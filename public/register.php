@@ -1,7 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/db.php';
-$departmentOptions = require __DIR__ . '/../config/academic_departments.php';
+require_once __DIR__ . '/../config/participant_profile.php';
 
 $pdo = db();
 
@@ -9,8 +9,26 @@ function e($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
-/* Allowed account types (stored exactly as written) */
-const ACCOUNT_TYPES = ['Student', 'Faculty', 'Non-teaching'];
+function post_str(string $key): string {
+    $v = $_POST[$key] ?? '';
+    return is_string($v) ? trim($v) : '';
+}
+
+$accountTypes = participant_types();
+$yearLevels   = psu_year_levels();
+$facultyRanks = psu_faculty_ranks();
+
+// Campus-first selection: campuses and the degree programs each one offers.
+$campuses = [];
+$programsByCampus = [];
+$setupError = '';
+try {
+    $campuses = psu_active_campuses($pdo);
+    $programsByCampus = psu_programs_by_campus($pdo);
+} catch (PDOException $ex) {
+    error_log('register: campus lookup failed: ' . $ex->getMessage());
+    $setupError = 'Registration is temporarily unavailable (campus list could not be loaded). Please contact the office.';
+}
 
 /* ==================================================================
  * STATE VARIABLES
@@ -22,133 +40,167 @@ $reg_first_name  = '';
 $reg_middle_name = '';
 $reg_last_name   = '';
 $reg_suffix      = '';
-$reg_email       = '';
 $reg_sex         = '';
 $reg_dob         = '';
-$reg_id_number   = '';
 
-$reg_account_type = 'Student';
-$reg_department   = '';
-$reg_program      = '';
-$reg_year_level   = '';
-$reg_faculty_rank = '';
-$reg_institution  = 'Pangasinan State University';
-$reg_term         = '';
+$reg_email       = '';   // institutional email (primary / login)
+$reg_alt_email   = '';   // optional personal email
+
+$reg_account_type   = 'Student';
+$reg_campus_id      = 0;
+$reg_program        = '';  // Student / Faculty: degree program offered by the campus
+$reg_office         = '';  // Non-teaching: office / unit
+$reg_student_number = '';
+$reg_year_level     = '';
+$reg_employee_id    = '';
+$reg_faculty_rank   = '';
+$reg_designation    = '';  // Faculty: optional designation
+$reg_position       = '';  // Non-teaching: position
+$reg_term           = '';
 
 $reg_step = 1;
+
+/** Records an error and moves the form back to the earliest step with a problem. */
+$failAt = function (string $message, int $step) use (&$reg_errors, &$reg_step) {
+    $reg_errors[] = $message;
+    if (count($reg_errors) === 1 || $step < $reg_step) {
+        $reg_step = $step;
+    }
+};
 
 /* ==================================================================
  * POST HANDLING
  * ================================================================== */
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Step 1
-    $reg_first_name  = trim($_POST['first_name'] ?? '');
-    $reg_middle_name = trim($_POST['middle_name'] ?? '');
-    $reg_last_name   = trim($_POST['last_name'] ?? '');
-    $reg_suffix      = trim($_POST['suffix'] ?? '');
-    $reg_sex         = trim($_POST['sex'] ?? '');
-    $reg_dob         = trim($_POST['date_of_birth'] ?? '');
-    $reg_id_number   = trim($_POST['id_number'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '') {
+    // Step 1 – personal
+    $reg_first_name  = post_str('first_name');
+    $reg_middle_name = post_str('middle_name');
+    $reg_last_name   = post_str('last_name');
+    $reg_suffix      = post_str('suffix');
+    $reg_sex         = post_str('sex');
+    $reg_dob         = post_str('date_of_birth');
 
-    // Step 2
-    $reg_email       = trim($_POST['email'] ?? '');
+    // Step 2 – account
+    $reg_email     = post_str('email');
+    $reg_alt_email = post_str('alternate_email');
 
-    // Step 3
-    $accountTypeInput = $_POST['account_type'] ?? 'Student';
-    $reg_account_type = is_string($accountTypeInput) ? trim($accountTypeInput) : '';
-    $reg_department  = trim($_POST['department'] ?? '');
+    // Step 3 – classification, campus and details
+    $reg_account_type   = participant_type_key(post_str('account_type'));
+    $reg_campus_id      = (int)post_str('campus_id');
+    $reg_program        = post_str('program');
+    $reg_office         = post_str('office');
+    $reg_student_number = post_str('student_number');
+    $reg_year_level     = post_str('year_level');
+    $reg_employee_id    = post_str('employee_id_number');
+    $reg_faculty_rank   = post_str('faculty_rank');
+    $reg_designation    = post_str('designation');
+    $reg_position       = post_str('position');
+    $reg_term           = post_str('term');
 
-    if (!in_array($reg_account_type, ACCOUNT_TYPES, true)) {
-        $reg_errors[] = 'Please select a valid account type.';
-        $reg_account_type = 'Student';
-        $reg_step = 3;
+    // Step 4 – security
+    $password    = $_POST['password'] ?? '';
+    $confirm     = $_POST['confirm_password'] ?? '';
+    $agree_terms = isset($_POST['agree_terms']);
+
+    /* ---------- Step 1 ---------- */
+    if ($reg_first_name === '' || $reg_last_name === '') {
+        $failAt('Please enter your first and last name.', 1);
     }
-
-    if ($reg_account_type === 'Student') {
-        $reg_program      = trim($_POST['program'] ?? '');
-        $reg_year_level   = trim($_POST['year_level'] ?? '');
-        $reg_faculty_rank = null;
-    } elseif ($reg_account_type === 'Faculty') {
-        $reg_faculty_rank = trim($_POST['faculty_rank'] ?? '');
-        $reg_program      = null;
-        $reg_year_level   = null;
-    } else { // Non-teaching: no program, year level or rank
-        $reg_program      = null;
-        $reg_year_level   = null;
-        $reg_faculty_rank = null;
+    if (mb_strlen($reg_first_name) > 100 || mb_strlen($reg_middle_name) > 100 || mb_strlen($reg_last_name) > 100) {
+        $failAt('Names must be 100 characters or fewer.', 1);
     }
-
-    $reg_institution = trim($_POST['institution'] ?? '');
-    $reg_term        = trim($_POST['term'] ?? '');
-
-    // Step 4
-    $password        = $_POST['password'] ?? '';
-    $confirm         = $_POST['confirm_password'] ?? '';
-    $agree_terms     = isset($_POST['agree_terms']);
-
-    $role = 'applicant';
-    $allowedSex = ['Male', 'Female', 'Prefer not to say'];
-
-    // Validation logic
-    if ($reg_first_name === '' || $reg_last_name === '' || $reg_id_number === '') {
-        $reg_errors[] = 'Please fill in all required personal fields.';
-        $reg_step = 1;
+    if (mb_strlen($reg_suffix) > 20) {
+        $failAt('Suffix must be 20 characters or fewer.', 1);
     }
-    if ($reg_sex === '' || !in_array($reg_sex, $allowedSex, true)) {
-        $reg_errors[] = 'Please select your sex.';
-        $reg_step = 1;
+    if (!in_array($reg_sex, ['Male', 'Female', 'Prefer not to say'], true)) {
+        $failAt('Please select your sex.', 1);
     }
 
     $dobForDb = null;
     if ($reg_dob !== '') {
-        $d = DateTime::createFromFormat('Y-m-d', $reg_dob);
-        $valid = $d && $d->format('Y-m-d') === $reg_dob;
-        if (!$valid) {
-            $reg_errors[] = 'Please enter a valid date of birth.';
-            $reg_step = 1;
+        $d = DateTime::createFromFormat('!Y-m-d', $reg_dob);
+        if (!$d || $d->format('Y-m-d') !== $reg_dob) {
+            $failAt('Please enter a valid date of birth.', 1);
         } elseif ($d > new DateTime()) {
-            $reg_errors[] = 'Date of birth cannot be in the future.';
-            $reg_step = 1;
+            $failAt('Date of birth cannot be in the future.', 1);
         } else {
             $dobForDb = $reg_dob;
         }
     }
 
+    /* ---------- Step 2: institutional email is primary, personal email optional ---------- */
     if ($reg_email === '') {
-        $reg_errors[] = 'Please enter your email address.';
-        if ($reg_step === 1) $reg_step = 2;
-    } elseif (!filter_var($reg_email, FILTER_VALIDATE_EMAIL)) {
-        $reg_errors[] = 'Invalid email address.';
-        if ($reg_step === 1) $reg_step = 2;
+        $failAt('Please enter your PSU institutional email address.', 2);
+    } elseif (!filter_var($reg_email, FILTER_VALIDATE_EMAIL) || mb_strlen($reg_email) > 150) {
+        $failAt('Invalid institutional email address.', 2);
+    } elseif (!is_psu_institutional_email($reg_email)) {
+        $failAt('Please register with your PSU institutional email (@' . PSU_EMAIL_DOMAIN . '). You can add a personal email below.', 2);
     }
-
-    if (!array_key_exists($reg_department, $departmentOptions)) {
-        $reg_errors[] = 'Please select a valid department.';
-        if ($reg_step <= 3) $reg_step = 3;
-    }
-
-    if ($reg_account_type === 'Student') {
-        if ($reg_program === '' || $reg_year_level === '') {
-            $reg_errors[] = 'Please complete all student academic details.';
-            if ($reg_step <= 3) $reg_step = 3;
-        }
-    } elseif ($reg_account_type === 'Faculty') {
-        if ($reg_faculty_rank === '') {
-            $reg_errors[] = 'Please select your faculty rank.';
-            if ($reg_step <= 3) $reg_step = 3;
+    if ($reg_alt_email !== '') {
+        if (!filter_var($reg_alt_email, FILTER_VALIDATE_EMAIL) || mb_strlen($reg_alt_email) > 150) {
+            $failAt('Invalid personal email address.', 2);
+        } elseif (strcasecmp($reg_alt_email, $reg_email) === 0) {
+            $failAt('Your personal email must be different from your institutional email.', 2);
         }
     }
 
+    /* ---------- Step 3: classification ---------- */
+    if ($reg_account_type === '') {
+        $failAt('Please select whether you are a student, faculty member, or non-teaching staff.', 3);
+        $reg_account_type = 'Student';
+    }
+    $isStudent     = $reg_account_type === 'Student';
+    $isFaculty     = $reg_account_type === 'Faculty';
+    $isNonTeaching = $reg_account_type === 'Non-teaching';
+
+    // Campus first, then a program offered on that campus (or an office for non-teaching staff).
+    if (!isset($campuses[$reg_campus_id])) {
+        $failAt('Please select your PSU campus.', 3);
+    } elseif ($isNonTeaching) {
+        if ($reg_office === '' || mb_strlen($reg_office) > 150) {
+            $failAt('Please enter your office/unit (150 characters max).', 3);
+        }
+    } elseif (!psu_campus_offers($programsByCampus, $reg_campus_id, $reg_program)) {
+        $failAt($isStudent
+            ? 'Please select a program offered at ' . $campuses[$reg_campus_id] . '.'
+            : 'Please select your department/program at ' . $campuses[$reg_campus_id] . '.', 3);
+    }
+
+    // Details that depend on the classification.
+    if ($isStudent) {
+        if ($reg_student_number === '' || mb_strlen($reg_student_number) > 30) {
+            $failAt('Please enter your student number (30 characters max).', 3);
+        }
+        if (!in_array($reg_year_level, $yearLevels, true)) {
+            $failAt('Please select your year level.', 3);
+        }
+    } else {
+        if ($reg_employee_id === '' || mb_strlen($reg_employee_id) > 30) {
+            $failAt('Please enter your employee ID number (30 characters max).', 3);
+        }
+    }
+    if ($isFaculty) {
+        if (!in_array($reg_faculty_rank, $facultyRanks, true)) {
+            $failAt('Please select your academic rank.', 3);
+        }
+        if (mb_strlen($reg_designation) > 150) {
+            $failAt('Designation must be 150 characters or fewer.', 3);
+        }
+    }
+    if ($isNonTeaching && ($reg_position === '' || mb_strlen($reg_position) > 150)) {
+        $failAt('Please enter your position (150 characters max).', 3);
+    }
+
+    /* ---------- Step 4 ---------- */
     if ($password === '' || $confirm === '') {
-        $reg_errors[] = 'Please create a password.';
-        if ($reg_step < 4) $reg_step = 4;
+        $failAt('Please create a password.', 4);
+    } elseif (strlen($password) < 8) {
+        $failAt('Password must be at least 8 characters long.', 4);
     } elseif ($password !== $confirm) {
-        $reg_errors[] = 'Passwords do not match.';
-        if ($reg_step < 4) $reg_step = 4;
+        $failAt('Passwords do not match.', 4);
     }
     if (!$agree_terms) {
-        $reg_errors[] = 'You must agree to the Terms and Conditions.';
-        if ($reg_step < 4) $reg_step = 4;
+        $failAt('You must agree to the Terms and Conditions.', 4);
     }
 
     // Save to database
@@ -157,19 +209,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $check->execute([':email' => $reg_email]);
 
         if ($check->fetch()) {
-            $reg_errors[] = 'This email address is already registered.';
-            $reg_step = 2;
+            $failAt('This email address is already registered.', 2);
         } else {
             try {
                 $stmt = $pdo->prepare("
                     INSERT INTO users (
-                        first_name, middle_name, last_name, suffix, email, department,
-                        program, year_level, faculty_rank,
-                        password_hash, sex, birthdate, student_id_number, user_role, account_type, status
+                        first_name, middle_name, last_name, suffix, email, alternate_email,
+                        campus_id, department, program, year_level, faculty_rank, designation,
+                        student_id_number, employee_id_number,
+                        password_hash, sex, birthdate, user_role, account_type, status
                     ) VALUES (
-                        :first_name, :middle_name, :last_name, :suffix, :email, :department,
-                        :program, :year_level, :faculty_rank,
-                        :password_hash, :sex, :birthdate, :id_number, :user_role, :account_type, :status
+                        :first_name, :middle_name, :last_name, :suffix, :email, :alternate_email,
+                        :campus_id, :department, :program, :year_level, :faculty_rank, :designation,
+                        :student_id_number, :employee_id_number,
+                        :password_hash, :sex, :birthdate, :user_role, :account_type, :status
                     )
                 ");
 
@@ -179,15 +232,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':last_name'          => $reg_last_name,
                     ':suffix'             => $reg_suffix !== '' ? $reg_suffix : null,
                     ':email'              => $reg_email,
-                    ':department'         => $reg_department,
-                    ':program'            => $reg_program,
-                    ':year_level'         => $reg_year_level,
-                    ':faculty_rank'       => $reg_faculty_rank,
+                    ':alternate_email'    => $reg_alt_email !== '' ? $reg_alt_email : null,
+                    ':campus_id'          => $reg_campus_id,
+                    ':department'         => $isNonTeaching ? $reg_office : $reg_program,
+                    ':program'            => $isNonTeaching ? null : $reg_program,
+                    ':year_level'         => $isStudent ? $reg_year_level : null,
+                    ':faculty_rank'       => $isFaculty ? $reg_faculty_rank : null,
+                    ':designation'        => $isNonTeaching
+                        ? $reg_position
+                        : (($isFaculty && $reg_designation !== '') ? $reg_designation : null),
+                    ':student_id_number'  => $isStudent ? $reg_student_number : null,
+                    ':employee_id_number' => $isStudent ? null : $reg_employee_id,
                     ':password_hash'      => password_hash($password, PASSWORD_DEFAULT),
                     ':sex'                => $reg_sex,
                     ':birthdate'          => $dobForDb,
-                    ':id_number'          => $reg_id_number,
-                    ':user_role'          => $role,
+                    ':user_role'          => 'applicant',
                     ':account_type'       => $reg_account_type,
                     ':status'             => 'active',
                 ]);
@@ -205,6 +264,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+}
+
+if ($setupError !== '') {
+    $reg_errors[] = $setupError;
 }
 ?>
 <!DOCTYPE html>
@@ -1010,7 +1073,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="line"><i></i></div>
                 <div class="st" data-s="2"><div class="dot"><span>2</span></div><div class="lbl">Account</div></div>
                 <div class="line"><i></i></div>
-                <div class="st" data-s="3"><div class="dot"><span>3</span></div><div class="lbl">Academic</div></div>
+                <div class="st" data-s="3"><div class="dot"><span>3</span></div><div class="lbl">Details</div></div>
                 <div class="line"><i></i></div>
                 <div class="st" data-s="4"><div class="dot"><span>4</span></div><div class="lbl">Security</div></div>
             </div>
@@ -1055,13 +1118,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">ID Number *</label>
-                            <div class="input-wrap">
-                                <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.5-2 2-3 3-3s2.5 1 3 3"/></svg>
-                                <input class="form-input" type="text" name="id_number" placeholder="Student / employee ID" required value="<?= e($reg_id_number) ?>">
-                            </div>
-                        </div>
-                        <div class="form-group">
                             <label class="form-label">Sex *</label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="4"/><path d="M12 14v7M8 18h8M19 5l-3 3M17 3l2 2"/></svg>
@@ -1073,13 +1129,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 </select>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Date of Birth *</label>
-                        <div class="input-wrap">
-                            <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                            <input class="form-input" type="date" name="date_of_birth" required value="<?= e($reg_dob) ?>" max="<?= date('Y-m-d') ?>">
+                        <div class="form-group">
+                            <label class="form-label">Date of Birth *</label>
+                            <div class="input-wrap">
+                                <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                <input class="form-input" type="date" name="date_of_birth" required value="<?= e($reg_dob) ?>" max="<?= date('Y-m-d') ?>">
+                            </div>
                         </div>
                     </div>
 
@@ -1091,11 +1146,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <!-- STEP 2: ACCOUNT INFO -->
                 <div class="form-step <?= ($reg_step === 2) ? 'active' : '' ?>" id="step-2">
                     <div class="form-group">
-                        <label class="form-label">PSU Email Address *</label>
+                        <label class="form-label">PSU Institutional Email *</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
-                            <input class="form-input" type="email" name="email" placeholder="juan.delacruz@psu.edu.ph" required value="<?= e($reg_email) ?>">
+                            <input class="form-input" type="email" name="email" id="institutional_email" placeholder="juan.delacruz@<?= e(PSU_EMAIL_DOMAIN) ?>" required maxlength="150" value="<?= e($reg_email) ?>">
                         </div>
+                        <div class="type-hint">Your school email is your primary email and is used to log in.</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Personal Email <span class="opt">(Optional)</span></label>
+                        <div class="input-wrap">
+                            <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
+                            <input class="form-input" type="email" name="alternate_email" placeholder="juan.delacruz@gmail.com" maxlength="150" value="<?= e($reg_alt_email) ?>">
+                        </div>
+                        <div class="type-hint">An alternative address we can use to reach you.</div>
                     </div>
 
                     <div class="form-actions">
@@ -1104,82 +1169,89 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <!-- STEP 3: ACADEMIC / EMPLOYMENT DETAILS -->
+                <!-- STEP 3: CLASSIFICATION, CAMPUS & DETAILS -->
                 <div class="form-step <?= ($reg_step === 3) ? 'active' : '' ?>" id="step-3">
                     <div class="form-group">
                         <label class="form-label">I am a... *</label>
                         <div class="radio-group">
-                            <label class="radio-pill"><input type="radio" name="account_type" value="Student" <?= $reg_account_type === 'Student' ? 'checked' : '' ?> onclick="toggleAccountType('Student')" required><span>Student</span></label>
-                            <label class="radio-pill"><input type="radio" name="account_type" value="Faculty" <?= $reg_account_type === 'Faculty' ? 'checked' : '' ?> onclick="toggleAccountType('Faculty')"><span>Faculty</span></label>
-                            <label class="radio-pill"><input type="radio" name="account_type" value="Non-teaching" <?= $reg_account_type === 'Non-teaching' ? 'checked' : '' ?> onclick="toggleAccountType('Non-teaching')"><span>Non-teaching</span></label>
+                            <?php foreach ($accountTypes as $typeValue => $typeLabel): ?>
+                                <label class="radio-pill"><input type="radio" name="account_type" value="<?= e($typeValue) ?>" <?= $reg_account_type === $typeValue ? 'checked' : '' ?> onclick="toggleAccountType(this.value)" required><span><?= e($typeValue) ?></span></label>
+                            <?php endforeach; ?>
                         </div>
                         <div class="type-hint" id="typeHint"></div>
                     </div>
 
+                    <!-- Campus comes first; it decides which programs are listed. -->
                     <div class="form-group">
-                        <label class="form-label">Institution *</label>
+                        <label class="form-label">PSU Campus *</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
-                            <select class="form-input" name="institution" required>
-                                <option value="Pangasinan State University" <?= $reg_institution === 'Pangasinan State University' ? 'selected' : '' ?>>Pangasinan State University</option>
-                                <option value="Other" <?= $reg_institution === 'Other' ? 'selected' : '' ?>>Other</option>
+                            <select class="form-input" name="campus_id" id="campus_id" required onchange="filterPrograms()">
+                                <option value="">Select your campus</option>
+                                <?php foreach ($campuses as $campusId => $campusName): ?>
+                                    <option value="<?= (int)$campusId ?>" <?= $reg_campus_id === (int)$campusId ? 'selected' : '' ?>><?= e($campusName) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" id="deptLabel">Department *</label>
-                        <select class="form-input no-ic" name="department" required>
-                            <option value="">Select</option>
-                            <?php foreach ($departmentOptions as $department => $label): ?>
-                                <option value="<?= e($department) ?>" <?= $reg_department === $department ? 'selected' : '' ?>><?= e($label) ?></option>
-                            <?php endforeach; ?>
+                    <!-- STUDENT / FACULTY: program offered on the selected campus -->
+                    <div class="form-group" id="program-field">
+                        <label class="form-label" id="programLabel">Program *</label>
+                        <select class="form-input no-ic" name="program" id="program" disabled>
+                            <option value="">Select a campus first</option>
                         </select>
                     </div>
 
-                    <!-- STUDENT FIELDS -->
-                    <div id="student-fields" style="display: <?= $reg_account_type === 'Student' ? 'block' : 'none' ?>;">
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label class="form-label">Program *</label>
-                                <select class="form-input no-ic" name="program" id="student_program" <?= $reg_account_type === 'Student' ? 'required' : '' ?>>
-                                    <option value="">Select</option>
-                                    <option value="BS Information Technology" <?= $reg_program === 'BS Information Technology' ? 'selected' : '' ?>>BS IT</option>
-                                    <option value="BS Computer Science" <?= $reg_program === 'BS Computer Science' ? 'selected' : '' ?>>BS CS</option>
-                                    <option value="BS Civil Engineering" <?= $reg_program === 'BS Civil Engineering' ? 'selected' : '' ?>>BS CE</option>
-                                    <option value="BS Accountancy" <?= $reg_program === 'BS Accountancy' ? 'selected' : '' ?>>BS Accountancy</option>
-                                    <option value="Bachelor of Elementary Education" <?= $reg_program === 'Bachelor of Elementary Education' ? 'selected' : '' ?>>BEEd</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Year Level *</label>
-                                <select class="form-input no-ic" name="year_level" id="student_year" <?= $reg_account_type === 'Student' ? 'required' : '' ?>>
-                                    <option value="">Select</option>
-                                    <option value="1st Year" <?= $reg_year_level === '1st Year' ? 'selected' : '' ?>>1st Year</option>
-                                    <option value="2nd Year" <?= $reg_year_level === '2nd Year' ? 'selected' : '' ?>>2nd Year</option>
-                                    <option value="3rd Year" <?= $reg_year_level === '3rd Year' ? 'selected' : '' ?>>3rd Year</option>
-                                    <option value="4th Year" <?= $reg_year_level === '4th Year' ? 'selected' : '' ?>>4th Year</option>
-                                    <option value="5th Year" <?= $reg_year_level === '5th Year' ? 'selected' : '' ?>>5th Year</option>
-                                </select>
-                            </div>
-                        </div>
+                    <!-- NON-TEACHING: office / unit on the selected campus -->
+                    <div class="form-group" id="office-field" style="display:none;">
+                        <label class="form-label">Office / Unit *</label>
+                        <input class="form-input no-ic" type="text" name="office" id="office" maxlength="150" placeholder="e.g. Registrar's Office" value="<?= e($reg_office) ?>">
                     </div>
 
-                    <!-- FACULTY FIELDS -->
-                    <div id="faculty-fields" style="display: <?= $reg_account_type === 'Faculty' ? 'block' : 'none' ?>;">
+                    <!-- STUDENT DETAILS -->
+                    <div id="student-fields" class="form-row">
                         <div class="form-group">
-                            <label class="form-label">Faculty Rank *</label>
-                            <select class="form-input no-ic" name="faculty_rank" id="faculty_rank" <?= $reg_account_type === 'Faculty' ? 'required' : '' ?>>
+                            <label class="form-label">Student Number *</label>
+                            <input class="form-input no-ic" type="text" name="student_number" id="student_number" maxlength="30" placeholder="e.g. 21-UR-0001" value="<?= e($reg_student_number) ?>">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Year Level *</label>
+                            <select class="form-input no-ic" name="year_level" id="student_year">
                                 <option value="">Select</option>
-                                <option value="Instructor" <?= $reg_faculty_rank === 'Instructor' ? 'selected' : '' ?>>Instructor</option>
-                                <option value="Assistant Professor" <?= $reg_faculty_rank === 'Assistant Professor' ? 'selected' : '' ?>>Assistant Professor</option>
-                                <option value="Associate Professor" <?= $reg_faculty_rank === 'Associate Professor' ? 'selected' : '' ?>>Associate Professor</option>
-                                <option value="Professor" <?= $reg_faculty_rank === 'Professor' ? 'selected' : '' ?>>Professor</option>
+                                <?php foreach ($yearLevels as $level): ?>
+                                    <option value="<?= e($level) ?>" <?= $reg_year_level === $level ? 'selected' : '' ?>><?= e($level) ?></option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
 
-                    <!-- NON-TEACHING: no extra fields (department / office above is enough) -->
+                    <!-- EMPLOYEE DETAILS (faculty and non-teaching) -->
+                    <div id="employee-fields">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Employee ID Number *</label>
+                                <input class="form-input no-ic" type="text" name="employee_id_number" id="employee_id" maxlength="30" placeholder="e.g. PSU-2015-0123" value="<?= e($reg_employee_id) ?>">
+                            </div>
+                            <div class="form-group" id="rank-field">
+                                <label class="form-label">Academic Rank *</label>
+                                <select class="form-input no-ic" name="faculty_rank" id="faculty_rank">
+                                    <option value="">Select</option>
+                                    <?php foreach ($facultyRanks as $rank): ?>
+                                        <option value="<?= e($rank) ?>" <?= $reg_faculty_rank === $rank ? 'selected' : '' ?>><?= e($rank) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group" id="position-field">
+                                <label class="form-label">Position *</label>
+                                <input class="form-input no-ic" type="text" name="position" id="position" maxlength="150" placeholder="e.g. Administrative Officer II" value="<?= e($reg_position) ?>">
+                            </div>
+                        </div>
+                        <div class="form-group" id="designation-field">
+                            <label class="form-label">Designation <span class="opt">(Optional)</span></label>
+                            <input class="form-input no-ic" type="text" name="designation" maxlength="150" placeholder="e.g. Department Chair, Program Coordinator" value="<?= e($reg_designation) ?>">
+                        </div>
+                    </div>
 
                     <div class="form-group">
                         <label class="form-label">Term <span class="opt">(Optional)</span></label>
@@ -1297,37 +1369,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     });
 
     const TYPE_HINTS = {
-        'Student': 'Enrolled students applying for exchange, internship, research or training programs.',
+        'Student': 'Enrolled PSU students applying for exchange, internship, research or training programs.',
         'Faculty': 'Teaching personnel (instructors and professors).',
-        'Non-teaching': 'Administrative and support staff. No program or rank is needed.'
+        'Non-teaching': 'Administrative and support staff. Provide your office and position.'
     };
 
+    // campus_id => [program names], from the degree_programs table.
+    const PROGRAMS_BY_CAMPUS = <?= json_encode((object)$programsByCampus, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const EMAIL_DOMAIN = <?= json_encode('@' . PSU_EMAIL_DOMAIN) ?>;
+    let selectedProgram = <?= json_encode($reg_program, JSON_HEX_TAG) ?>;
+    let currentType = 'Student';
+
+    // The program list stays locked until a campus is chosen, then shows only that campus's programs.
+    function filterPrograms() {
+        const campusId = document.getElementById('campus_id').value;
+        const select = document.getElementById('program');
+        if (select.value) selectedProgram = select.value;
+
+        select.innerHTML = '';
+        const programs = campusId ? (PROGRAMS_BY_CAMPUS[campusId] || []) : [];
+        const placeholder = new Option(
+            !campusId ? 'Select a campus first'
+                : (programs.length ? 'Select' : 'No programs listed for this campus'), '');
+        select.add(placeholder);
+        programs.forEach(name => select.add(new Option(name, name, false, name === selectedProgram)));
+        select.disabled = !campusId || programs.length === 0;
+        select.required = currentType !== 'Non-teaching';
+    }
+
+    function showField(id, visible, requiredInputId = null) {
+        document.getElementById(id).style.display = visible ? '' : 'none';
+        if (requiredInputId) document.getElementById(requiredInputId).required = visible;
+    }
+
     function toggleAccountType(type) {
-        const studentFields = document.getElementById('student-fields');
-        const facultyFields = document.getElementById('faculty-fields');
-
-        const progSelect = document.getElementById('student_program');
-        const yearSelect = document.getElementById('student_year');
-        const rankSelect = document.getElementById('faculty_rank');
-
+        currentType = type;
         const isStudent = type === 'Student';
         const isFaculty = type === 'Faculty';
+        const isNonTeaching = type === 'Non-teaching';
 
-        studentFields.style.display = isStudent ? 'block' : 'none';
-        facultyFields.style.display = isFaculty ? 'block' : 'none';
+        showField('program-field', !isNonTeaching, 'program');
+        showField('office-field', isNonTeaching, 'office');
+        showField('student-fields', isStudent);
+        document.getElementById('student_number').required = isStudent;
+        document.getElementById('student_year').required = isStudent;
+        showField('employee-fields', !isStudent, 'employee_id');
+        showField('rank-field', isFaculty, 'faculty_rank');
+        showField('designation-field', isFaculty);
+        showField('position-field', isNonTeaching, 'position');
 
-        progSelect.required = isStudent;
-        yearSelect.required = isStudent;
-        rankSelect.required = isFaculty;
-
-        document.getElementById('deptLabel').textContent =
-            (type === 'Non-teaching' ? 'Department / Office' : 'Department') + ' *';
+        document.getElementById('programLabel').textContent = (isFaculty ? 'Department / Program' : 'Program') + ' *';
         document.getElementById('typeHint').textContent = TYPE_HINTS[type] || '';
+        filterPrograms();
     }
+
+    // Primary email must be the PSU institutional address.
+    document.getElementById('institutional_email').addEventListener('input', function () {
+        const v = this.value.trim().toLowerCase();
+        this.setCustomValidity(v && !v.endsWith(EMAIL_DOMAIN)
+            ? 'Please use your PSU institutional email (' + EMAIL_DOMAIN + ').' : '');
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
         updateStepper(<?= (int)$reg_step ?>);
         toggleAccountType(<?= json_encode($reg_account_type) ?>);
+        document.getElementById('institutional_email').dispatchEvent(new Event('input'));
     });
 </script>
 

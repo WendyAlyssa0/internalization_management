@@ -4,8 +4,26 @@ if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     exit;
 }
 
-$departmentOptions = require __DIR__ . '/../config/academic_departments.php';
+require_once __DIR__ . '/../config/participant_profile.php';
 $activeTab = $_GET['tab'] ?? 'profile'; // profile, security, danger
+
+// The participant classification is chosen at registration; the profile shows the matching fields.
+$accountTypes    = participant_types();
+$participantType = participant_type_key($user['account_type'] ?? '') ?: 'Student';
+$isStudent       = $participantType === 'Student';
+$isFaculty       = $participantType === 'Faculty';
+$isNonTeaching   = $participantType === 'Non-teaching';
+$yearLevels      = psu_year_levels();
+$facultyRanks    = psu_faculty_ranks();
+
+$campuses = [];
+$programsByCampus = [];
+try {
+    $campuses = psu_active_campuses($pdo);
+    $programsByCampus = psu_programs_by_campus($pdo);
+} catch (PDOException $e) {
+    error_log('profile: campus lookup failed: ' . $e->getMessage());
+}
 
 $saved = false;
 $errors = [];
@@ -22,35 +40,109 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /* --- 1. UPDATE PROFILE --- */
         if ($action === 'update_profile') {
-            $first     = is_string($_POST['first_name'] ?? null) ? trim($_POST['first_name']) : '';
-            $middle    = is_string($_POST['middle_name'] ?? null) ? trim($_POST['middle_name']) : '';
-            $last      = is_string($_POST['last_name'] ?? null) ? trim($_POST['last_name']) : '';
-            $suffix    = is_string($_POST['suffix'] ?? null) ? trim($_POST['suffix']) : '';
-            $contact   = is_string($_POST['contact'] ?? null) ? trim($_POST['contact']) : '';
-            $birthdate = is_string($_POST['birthdate'] ?? null) ? trim($_POST['birthdate']) : '';
-            $sex       = is_string($_POST['sex'] ?? null) ? $_POST['sex'] : '';
-            $department = is_string($_POST['department'] ?? null) ? $_POST['department'] : '';
+            $field = static function (string $key): string {
+                $v = $_POST[$key] ?? '';
+                return is_string($v) ? trim($v) : '';
+            };
+            $first         = $field('first_name');
+            $middle        = $field('middle_name');
+            $last          = $field('last_name');
+            $suffix        = $field('suffix');
+            $contact       = $field('contact');
+            $birthdate     = $field('birthdate');
+            $sex           = $field('sex');
+            $altEmail      = $field('alternate_email');
+            $campusId      = (int)$field('campus_id');
+            $program       = $field('program');
+            $office        = $field('office');
+            $studentNumber = $field('student_number');
+            $yearLevel     = $field('year_level');
+            $employeeId    = $field('employee_id_number');
+            $facultyRank   = $field('faculty_rank');
+            $designation   = $field('designation');
+            $position      = $field('position');
 
             if ($first === '') $errors[] = 'First name is required.';
             if ($last === '')  $errors[] = 'Last name is required.';
             if (mb_strlen($first) > 100 || mb_strlen($middle) > 100 || mb_strlen($last) > 100) {
                 $errors[] = 'Names must be 100 characters or fewer.';
             }
-            if (!array_key_exists($department, $departmentOptions)) {
-                $errors[] = 'Select a valid department.';
+            if (mb_strlen($suffix) > 20) $errors[] = 'Suffix must be 20 characters or fewer.';
+            if (mb_strlen($contact) > 20) $errors[] = 'Contact number must be 20 characters or fewer.';
+            if ($sex !== '' && !in_array($sex, ['Male', 'Female', 'Prefer not to say'], true)) {
+                $errors[] = 'Select a valid sex.';
+            }
+            if ($birthdate !== '') {
+                $d = DateTime::createFromFormat('!Y-m-d', $birthdate);
+                if (!$d || $d->format('Y-m-d') !== $birthdate || $d > new DateTime()) {
+                    $errors[] = 'Enter a valid birthdate.';
+                }
+            }
+
+            // Optional personal email; the institutional email stays the login address.
+            if ($altEmail !== '') {
+                if (!filter_var($altEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($altEmail) > 150) {
+                    $errors[] = 'Enter a valid personal email address.';
+                } elseif (strcasecmp($altEmail, (string)($user['email'] ?? '')) === 0) {
+                    $errors[] = 'Your personal email must be different from your institutional email.';
+                }
+            }
+
+            // Campus first, then a program offered on that campus (or an office for non-teaching staff).
+            if (!isset($campuses[$campusId])) {
+                $errors[] = 'Select your PSU campus.';
+            } elseif ($isNonTeaching) {
+                if ($office === '' || mb_strlen($office) > 150) {
+                    $errors[] = 'Enter your office/unit (150 characters max).';
+                }
+            } elseif (!psu_campus_offers($programsByCampus, $campusId, $program)) {
+                $errors[] = 'Select a program offered at ' . $campuses[$campusId] . '.';
+            }
+
+            if ($isStudent) {
+                if ($studentNumber === '' || mb_strlen($studentNumber) > 30) {
+                    $errors[] = 'Enter your student number (30 characters max).';
+                }
+                if (!in_array($yearLevel, $yearLevels, true)) {
+                    $errors[] = 'Select your year level.';
+                }
+            } elseif ($employeeId === '' || mb_strlen($employeeId) > 30) {
+                $errors[] = 'Enter your employee ID number (30 characters max).';
+            }
+            if ($isFaculty) {
+                if (!in_array($facultyRank, $facultyRanks, true)) {
+                    $errors[] = 'Select your academic rank.';
+                }
+                if (mb_strlen($designation) > 150) {
+                    $errors[] = 'Designation must be 150 characters or fewer.';
+                }
+            }
+            if ($isNonTeaching && ($position === '' || mb_strlen($position) > 150)) {
+                $errors[] = 'Enter your position (150 characters max).';
             }
 
             if (!$errors) {
                 $stmt = $pdo->prepare("
                     UPDATE users
                     SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?,
-                        contact = ?, birthdate = ?, sex = ?, department = ?
+                        contact = ?, birthdate = ?, sex = ?, alternate_email = ?,
+                        campus_id = ?, department = ?, program = ?, year_level = ?,
+                        faculty_rank = ?, designation = ?, student_id_number = ?, employee_id_number = ?
                     WHERE id = ?
                 ");
                 $stmt->execute([
                     $first, $middle !== '' ? $middle : null, $last, $suffix !== '' ? $suffix : null,
-                    $contact !== '' ? $contact : null, $birthdate !== '' ? $birthdate : null, 
-                    $sex !== '' ? $sex : null, $department, $userId,
+                    $contact !== '' ? $contact : null, $birthdate !== '' ? $birthdate : null,
+                    $sex !== '' ? $sex : null, $altEmail !== '' ? $altEmail : null,
+                    $campusId,
+                    $isNonTeaching ? $office : $program,
+                    $isNonTeaching ? null : $program,
+                    $isStudent ? $yearLevel : null,
+                    $isFaculty ? $facultyRank : null,
+                    $isNonTeaching ? $position : (($isFaculty && $designation !== '') ? $designation : null),
+                    $isStudent ? $studentNumber : null,
+                    $isStudent ? null : $employeeId,
+                    $userId,
                 ]);
 
                 $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
@@ -421,10 +513,15 @@ if (isset($pdo, $userId)) {
          TAB 1: PERSONAL INFO
          ========================================== -->
     <?php if ($activeTab === 'profile'): ?>
+    <?php
+        $userCampusId = (int)($user['campus_id'] ?? 0);
+        $userProgram  = (string)($user['program'] ?? '');
+        $userOffice   = $isNonTeaching ? (string)($user['department'] ?? '') : '';
+    ?>
     <form method="post">
         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
         <input type="hidden" name="action" value="update_profile">
-        
+
         <div class="profile-form-grid">
             <div class="profile-form-group">
                 <label>First Name *</label>
@@ -455,22 +552,17 @@ if (isset($pdo, $userId)) {
                 </div>
             </div>
             <div class="profile-form-group">
-                <label>Email Address (Locked)</label>
+                <label>Institutional Email (Locked)</label>
                 <div class="input-wrapper">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
-                    <input type="email" value="<?= h($user['email'] ?? '') ?>" disabled title="Email cannot be changed">
+                    <input type="email" value="<?= h($user['email'] ?? '') ?>" disabled title="Your institutional email is your login and cannot be changed">
                 </div>
             </div>
             <div class="profile-form-group">
-                <label>Department *</label>
+                <label>Personal Email (Optional)</label>
                 <div class="input-wrapper">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
-                    <select name="department" required>
-                        <option value="">Select department</option>
-                        <?php foreach ($departmentOptions as $department => $label): ?>
-                            <option value="<?= h($department) ?>" <?= ($user['department'] ?? '') === $department ? 'selected' : '' ?>><?= h($label) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
+                    <input type="email" name="alternate_email" maxlength="150" value="<?= h($user['alternate_email'] ?? '') ?>" placeholder="juan.delacruz@gmail.com">
                 </div>
             </div>
             <div class="profile-form-group">
@@ -484,7 +576,7 @@ if (isset($pdo, $userId)) {
                 <label>Birthdate</label>
                 <div class="input-wrapper">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                    <input type="date" name="birthdate" value="<?= h($user['birthdate'] ?? '') ?>">
+                    <input type="date" name="birthdate" value="<?= h($user['birthdate'] ?? '') ?>" max="<?= date('Y-m-d') ?>">
                 </div>
             </div>
             <div class="profile-form-group">
@@ -500,10 +592,137 @@ if (isset($pdo, $userId)) {
                 </div>
             </div>
         </div>
+
+        <!-- Participant details: classification, campus first, then program/office and classification-specific fields -->
+        <h3 style="font-family: var(--font-heading); color: var(--psu-navy); margin: 8px 0 20px;">Participant Details</h3>
+        <div class="profile-form-grid">
+            <div class="profile-form-group">
+                <label>Classification (Locked)</label>
+                <div class="input-wrapper">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <input type="text" value="<?= h($accountTypes[$participantType]) ?>" disabled title="Contact the office to change your classification">
+                </div>
+            </div>
+            <div class="profile-form-group">
+                <label>PSU Campus *</label>
+                <div class="input-wrapper">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
+                    <select name="campus_id" id="profile_campus" required onchange="filterProfilePrograms()">
+                        <option value="">Select your campus</option>
+                        <?php foreach ($campuses as $campusOptionId => $campusName): ?>
+                            <option value="<?= (int)$campusOptionId ?>" <?= $userCampusId === (int)$campusOptionId ? 'selected' : '' ?>><?= h($campusName) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <?php if ($isNonTeaching): ?>
+                <div class="profile-form-group">
+                    <label>Office / Unit *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
+                        <input type="text" name="office" maxlength="150" required value="<?= h($userOffice) ?>" placeholder="e.g. Registrar's Office">
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="profile-form-group">
+                    <label><?= $isFaculty ? 'Department / Program' : 'Program' ?> *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                        <select name="program" id="profile_program" required>
+                            <option value="">Select a campus first</option>
+                        </select>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isStudent): ?>
+                <div class="profile-form-group">
+                    <label>Student Number *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.5-2 2-3 3-3s2.5 1 3 3"/></svg>
+                        <input type="text" name="student_number" maxlength="30" required value="<?= h($user['student_id_number'] ?? '') ?>">
+                    </div>
+                </div>
+                <div class="profile-form-group">
+                    <label>Year Level *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M4 15h16M4 11h16M4 7h16"/></svg>
+                        <select name="year_level" required>
+                            <option value="">Select</option>
+                            <?php foreach ($yearLevels as $level): ?>
+                                <option value="<?= h($level) ?>" <?= ($user['year_level'] ?? '') === $level ? 'selected' : '' ?>><?= h($level) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="profile-form-group">
+                    <label>Employee ID Number *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.5-2 2-3 3-3s2.5 1 3 3"/></svg>
+                        <input type="text" name="employee_id_number" maxlength="30" required value="<?= h($user['employee_id_number'] ?? '') ?>">
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isFaculty): ?>
+                <div class="profile-form-group">
+                    <label>Academic Rank *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"/></svg>
+                        <select name="faculty_rank" required>
+                            <option value="">Select</option>
+                            <?php foreach ($facultyRanks as $rank): ?>
+                                <option value="<?= h($rank) ?>" <?= ($user['faculty_rank'] ?? '') === $rank ? 'selected' : '' ?>><?= h($rank) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="profile-form-group">
+                    <label>Designation (Optional)</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                        <input type="text" name="designation" maxlength="150" value="<?= h($user['designation'] ?? '') ?>" placeholder="e.g. Department Chair">
+                    </div>
+                </div>
+            <?php elseif ($isNonTeaching): ?>
+                <div class="profile-form-group">
+                    <label>Position *</label>
+                    <div class="input-wrapper">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                        <input type="text" name="position" maxlength="150" required value="<?= h($user['designation'] ?? '') ?>" placeholder="e.g. Administrative Officer II">
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+
         <button type="submit" class="btn-save">
             <i class="fa-solid fa-floppy-disk"></i> Save Changes
         </button>
     </form>
+    <?php if (!$isNonTeaching): ?>
+    <script>
+        (function () {
+            const PROGRAMS_BY_CAMPUS = <?= json_encode((object)$programsByCampus, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            let selected = <?= json_encode($userProgram, JSON_HEX_TAG) ?>;
+
+            // Only programs offered on the selected campus are listed.
+            window.filterProfilePrograms = function () {
+                const campusId = document.getElementById('profile_campus').value;
+                const select = document.getElementById('profile_program');
+                if (select.value) selected = select.value;
+                const programs = campusId ? (PROGRAMS_BY_CAMPUS[campusId] || []) : [];
+                select.innerHTML = '';
+                select.add(new Option(!campusId ? 'Select a campus first'
+                    : (programs.length ? 'Select' : 'No programs listed for this campus'), ''));
+                programs.forEach(name => select.add(new Option(name, name, false, name === selected)));
+                select.disabled = !campusId || programs.length === 0;
+            };
+            window.filterProfilePrograms();
+        })();
+    </script>
+    <?php endif; ?>
     <?php endif; ?>
 
     <!-- ==========================================
