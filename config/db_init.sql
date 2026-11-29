@@ -279,11 +279,19 @@ CREATE TABLE audit_trail (
 CREATE TABLE travel_information (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NULL,
+    application_id INT NULL,
     applicant_name VARCHAR(150),
-    destination VARCHAR(150),
     departure_date DATE,
-    return_date DATE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    departure_time TIME,
+    departure_airport VARCHAR(150),
+    flight_number VARCHAR(50) NOT NULL,
+    arrival_date DATE NOT NULL,
+    arrival_time TIME,
+    arrival_airport VARCHAR(150),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    travel_status ENUM('pending','traveling','completed','rejected') NOT NULL DEFAULT 'pending',
+    passport_number VARCHAR(30),
+    passport_expiry_date DATE
 );
 
 CREATE TABLE countries_addresses (
