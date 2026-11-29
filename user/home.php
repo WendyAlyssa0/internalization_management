@@ -63,10 +63,10 @@ try {
     $progressApps = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $stmt = $pdo->prepare("
-        SELECT destination, departure_date, return_date
+        SELECT arrival_airport AS destination, departure_date, arrival_date
         FROM travel_information
         WHERE user_id = ?
-        ORDER BY departure_date DESC
+        ORDER BY departure_date DESC, id DESC
         LIMIT 1
     ");
     $stmt->execute([$userId]);
@@ -502,7 +502,7 @@ $unreadCount = (int)$stmt->fetchColumn();
             <div class="progress-meta">
                 <span><i class="fa-solid fa-location-dot"></i> <strong><?= h($travelInfo['destination'] ?? '—') ?></strong></span>
                 <?php if (!empty($travelInfo['departure_date'])): ?><span><i class="fa-solid fa-plane-departure"></i> Departure: <strong><?= h(date('M j, Y', strtotime($travelInfo['departure_date']))) ?></strong></span><?php endif; ?>
-                <?php if (!empty($travelInfo['return_date'])): ?><span><i class="fa-solid fa-plane-arrival"></i> Return: <strong><?= h(date('M j, Y', strtotime($travelInfo['return_date']))) ?></strong></span><?php endif; ?>
+                <?php if (!empty($travelInfo['arrival_date'])): ?><span><i class="fa-solid fa-plane-arrival"></i> Arrival: <strong><?= h(date('M j, Y', strtotime($travelInfo['arrival_date']))) ?></strong></span><?php endif; ?>
             </div>
         </div>
         <?php endif; ?>
