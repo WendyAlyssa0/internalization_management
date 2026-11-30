@@ -129,7 +129,7 @@ $roleLabel = $roleLabels[$role] ?? ucwords($role);
    FLASH MESSAGES
 ========================= */
 if (!empty($_SESSION['flash'])): ?>
-    <div class="alert alert-info" style="margin:16px 0;padding:12px 16px;border-radius:8px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">
+    <div class="alert info">
         <?= htmlspecialchars((string)$_SESSION['flash'], ENT_QUOTES, 'UTF-8') ?>
     </div>
     <?php unset($_SESSION['flash']);

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', '1');
+
+// Show errors only while developing. Keep this OFF in production.
+ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
 if (session_status() === PHP_SESSION_NONE) session_start();
@@ -53,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))'
                     )->execute([$userId, $email, $hash]);
 
-                    // Stash email so verify step knows who we're working with
+                    // Stash email so the verify step knows who we're working with
                     $_SESSION['reset_email'] = $email;
 
                     if (!sendPasswordResetOTP($email, $otp) && !MAIL_DEBUG) {
@@ -72,62 +74,89 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password · PSU Internationalization</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../asset/css/login.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body>
-    <div class="login-card">
-        <div class="login-left">
-            <div class="top-design">
-                <div class="wave-dark"></div>
-                <div class="wave-medium"></div>
-                <div class="wave-light"></div>
-            </div>
-            <div class="left-content">
-                <div class="left-logo"><img src="../asset/img/psu_logo.png" alt="PSU Logo"></div>
-                <div class="left-title">PSU Internationalization</div>
-                <div class="left-sub">Password Recovery</div>
-            </div>
+
+<div class="login-card">
+
+    <!-- LEFT PANEL -->
+    <div class="login-left">
+        <div class="top-line"></div>
+        <div class="world-map" aria-hidden="true"></div>
+
+        <svg class="flight-path" viewBox="0 0 480 380" preserveAspectRatio="none" aria-hidden="true">
+            <path class="route-line" d="M 40 300 Q 180 60 260 140 T 440 60" />
+            <circle class="route-node" cx="40" cy="300" r="4" />
+            <circle class="route-node" cx="260" cy="140" r="4" />
+            <circle class="route-node route-node--home" cx="440" cy="60" r="5" />
+        </svg>
+
+        <div class="left-content">
+            <div class="left-eyebrow">Pangasinan State University</div>
+            <div class="left-title"><span class="accent">PSU</span><br>Internationalization</div>
+            <div class="left-underline"></div>
+            <div class="left-sub">Password recovery &mdash; we'll get you back in securely.</div>
         </div>
 
-        <div class="login-right">
-            <div class="form-header">
-                <div class="form-title">Reset Password</div>
-                <div class="form-subtitle">Enter your email and we'll send you a 6-digit code</div>
-            </div>
-
-            <?php if ($error): ?>
-                <div class="error" style="color:#d9534f;margin-bottom:15px;"><?= htmlspecialchars($error) ?></div>
-            <?php endif; ?>
-            <?php if ($message): ?>
-                <div class="success" style="color:#5cb85c;margin-bottom:15px;"><?= htmlspecialchars($message) ?></div>
-            <?php endif; ?>
-
-            <form method="POST">
-                <div class="field">
-                    <label>Email Address</label>
-                    <div class="field-wrap">
-                        <i class="fa fa-envelope"></i>
-                        <input type="email" name="email" placeholder="Enter your email" required autofocus>
-                    </div>
-                </div>
-
-                <button type="submit" class="login-btn">
-                    Send Code <i class="fa fa-arrow-right"></i>
-                </button>
-
-                <a href="login.php" class="back-btn">Back to Login</a>
-            </form>
-
-            <?php if ($message): ?>
-                <p style="text-align:center;margin-top:14px;">
-                    <a href="verify_otp.php" style="color:#0b1f4a;font-weight:600;">
-                        Enter the 6-digit code →
-                    </a>
-                </p>
-            <?php endif; ?>
+        <div class="left-footer">
+            <div class="left-tagline">Admin Portal &nbsp;·&nbsp; Secure Access</div>
         </div>
     </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="login-right">
+        <div class="form-header">
+            <div class="icon-header" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 6.5 8 6 8-6"/></svg>
+            </div>
+            <div class="form-title">Reset Password</div>
+            <div class="form-subtitle">Enter your email and we'll send you a 6-digit code</div>
+        </div>
+
+        <?php if ($error): ?>
+            <div class="error" role="alert"><?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
+        <?php if ($message): ?>
+            <div class="success" role="status"><?= htmlspecialchars($message) ?></div>
+        <?php endif; ?>
+
+        <form method="POST" novalidate>
+            <div class="field">
+                <label for="email">Email Address</label>
+                <div class="field-wrap">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 6.5 8 6 8-6"/></svg>
+                    <input type="email" id="email" name="email"
+                        placeholder="Enter your email"
+                        maxlength="254"
+                        required autofocus autocomplete="email">
+                </div>
+            </div>
+
+            <button type="submit" class="login-btn">
+                <span class="btn-label">Send Code</span>
+                <svg class="icon-svg btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="14 5 21 12 14 19"/></svg>
+            </button>
+        </form>
+
+        <?php if ($message): ?>
+            <a href="verify_otp.php" class="code-link">Enter the 6-digit code &rarr;</a>
+        <?php endif; ?>
+
+        <a href="login.php" class="back-link">
+            <svg class="icon-svg" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="12" x2="3" y2="12"/><polyline points="10 5 3 12 10 19"/></svg>
+            Back to Login
+        </a>
+
+        <div class="form-footer">
+            &copy; <?= date('Y') ?> Pangasinan State University &nbsp;·&nbsp; PSU Internationalization
+        </div>
+    </div>
+
+</div>
+
 </body>
 </html>
