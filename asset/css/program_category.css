@@ -1,24 +1,32 @@
-﻿.usage-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 10px;
-        background: #f1f5f9;
-        color: #64748b;
-        margin-left: 6px;
-    }
-    .usage-badge.active-use {
-        background: #dbeafe;
-        color: #1e40af;
-    }
-    .status-badge {
-        cursor: pointer;
-        transition: all 0.15s;
-    }
-    .status-badge:hover {
-        transform: scale(1.05);
-        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-    }
+﻿/* -------------------------
+   USAGE BADGE (inline, next to status)
+------------------------- */
+.usage-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    margin-left: 6px;
+    white-space: nowrap;
+}
+
+.usage-badge.active-use {
+    background: var(--color-info-bg);
+    color: var(--color-info-text);
+}
+
+/* Status badge becomes interactive (clickable filter/toggle) */
+.status-badge {
+    cursor: pointer;
+    transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.status-badge:hover {
+    transform: scale(1.05);
+    box-shadow: 0 2px 6px rgba(12, 31, 74, 0.12);
+}

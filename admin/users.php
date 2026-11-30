@@ -10,6 +10,51 @@ require_once __DIR__ . '/role_helpers.php';
 $pdo = db();
 
 /* =========================
+   HELPERS (guarded)
+========================= */
+if (!function_exists('h')) {
+    function h($str): string {
+        return htmlspecialchars((string) $str, ENT_QUOTES, 'UTF-8');
+    }
+}
+
+if (!function_exists('initials')) {
+    function initials(string $name): string {
+        $parts = preg_split('/\s+/', trim($name));
+        $out = '';
+        foreach (array_slice($parts ?: [], 0, 2) as $p) {
+            $out .= mb_strtoupper(mb_substr($p, 0, 1));
+        }
+        return $out ?: '?';
+    }
+}
+
+if (!function_exists('logAudit')) {
+    function logAudit(PDO $pdo, int $userId, string $action, string $description): void {
+        try {
+            $pdo->prepare("INSERT INTO audit_trail (user_id, action, description, created_at) VALUES (?, ?, ?, NOW())")
+                ->execute([$userId, $action, $description]);
+        } catch (Throwable $e) {
+            error_log('audit log failed: ' . $e->getMessage());
+        }
+    }
+}
+
+if (!function_exists('generateEmail')) {
+    function generateEmail(string $firstName, string $lastName, string $role): string {
+        $prefix = match (strtolower($role)) {
+            'super admin' => 'SA', 'admin' => 'AD', 'applicant' => 'AP',
+            'campus coordinator' => 'CC', 'ovplia staff' => 'OS',
+            'approving official' => 'AO', 'bor secretary' => 'BS',
+            default => 'US',
+        };
+        $first = strtolower(mb_substr($firstName, 0, 1));
+        $last  = strtolower(preg_replace('/[^a-z]/i', '', $lastName));
+        return $prefix . $first . $last . '@psuxizn.com';
+    }
+}
+
+/* =========================
    AUTH CHECK
 ========================= */
 if (!isset($_SESSION['user_id'])) {
@@ -20,6 +65,7 @@ if (!isset($_SESSION['user_id'])) {
 $currentRole = adminCurrentRole();
 $isSuperAdmin = ($currentRole === 'super admin');
 $isCampusCoordinator = ($currentRole === 'campus coordinator');
+
 $currentUserStmt = $pdo->prepare('SELECT campus_id FROM users WHERE id = ?');
 $currentUserStmt->execute([(int)$_SESSION['user_id']]);
 $currentCampusId = (int)($currentUserStmt->fetchColumn() ?: 0);
@@ -48,80 +94,58 @@ $degreePrograms = $pdo->query("
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
-
-if (!function_exists('h')) {
-    function h($str): string {
-        return htmlspecialchars((string) $str, ENT_QUOTES, 'UTF-8');
-    }
-}
-
-function initials(string $name): string {
-    $parts = preg_split('/\s+/', trim($name));
-    $out = '';
-    foreach (array_slice($parts, 0, 2) as $p) {
-        $out .= strtoupper(substr($p, 0, 1));
-    }
-    return $out ?: '?';
-}
-
-/* =========================
-   AUDIT LOG HELPER
-========================= */
-function logAudit(PDO $pdo, int $userId, string $action, string $description): void {
-    try {
-        $pdo->prepare("INSERT INTO audit_trail (user_id, action, description, created_at) VALUES (?, ?, ?, NOW())")
-            ->execute([$userId, $action, $description]);
-    } catch (Throwable $e) {
-        error_log('audit log failed: ' . $e->getMessage());
-    }
-}
+$csrf = $_SESSION['csrf'];
 
 /* =========================
    DELETE USER (POST)
 ========================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
-    if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+    if (!hash_equals($csrf, $_POST['csrf'] ?? '')) {
         die("Invalid CSRF token");
     }
 
     $deleteId = (int) $_POST['delete_id'];
 
-    // PREVENT DELETING SELF
     if ($deleteId === (int)$_SESSION['user_id']) {
         $_SESSION['error'] = 'You cannot delete your own account.';
         header("Location: dashboard.php?page=users");
         exit();
     }
 
-    // PREVENT ADMIN FROM DELETING SUPER ADMINS
     $targetStmt = $pdo->prepare("SELECT user_role, campus_id, CONCAT(first_name, ' ', last_name) as name FROM users WHERE id = ?");
     $targetStmt->execute([$deleteId]);
     $target = $targetStmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($target) {
-        if ($isCampusCoordinator && (int)$target['campus_id'] !== $currentCampusId) {
-            http_response_code(403);
-            exit('You can only manage accounts from your campus.');
-        }
-        $targetRole = strtolower(str_replace('_', ' ', (string)$target['user_role']));
-        if ($isCampusCoordinator && $targetRole !== 'applicant') {
-            http_response_code(403);
-            exit('Campus coordinators can only manage applicant accounts.');
-        }
-        if (!$isSuperAdmin && $targetRole === 'campus coordinator') {
-            http_response_code(403);
-            exit('Only a Super Admin can delete a campus coordinator.');
-        }
-        if (!$isSuperAdmin && strtolower($target['user_role']) === 'super admin') {
-            $_SESSION['error'] = 'Only a Super Admin can delete another Super Admin.';
-            header("Location: dashboard.php?page=users");
-            exit();
-        }
-
-        logAudit($pdo, (int)$_SESSION['user_id'], 'delete_user', "Deleted user account #{$deleteId} ({$target['name']})");
-        $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$deleteId]);
+    if (!$target) {
+        $_SESSION['error'] = 'User not found.';
+        header("Location: dashboard.php?page=users");
+        exit();
     }
 
+    if ($isCampusCoordinator && (int)$target['campus_id'] !== $currentCampusId) {
+        http_response_code(403);
+        exit('You can only manage accounts from your campus.');
+    }
+    $targetRole = strtolower(str_replace('_', ' ', (string)$target['user_role']));
+    if ($isCampusCoordinator && $targetRole !== 'applicant') {
+        http_response_code(403);
+        exit('Campus coordinators can only manage applicant accounts.');
+    }
+    if (!$isSuperAdmin && $targetRole === 'campus coordinator') {
+        http_response_code(403);
+        exit('Only a Super Admin can delete a campus coordinator.');
+    }
+    if (!$isSuperAdmin && $targetRole === 'super admin') {
+        $_SESSION['error'] = 'Only a Super Admin can delete another Super Admin.';
+        header("Location: dashboard.php?page=users");
+        exit();
+    }
+
+    logAudit($pdo, (int)$_SESSION['user_id'], 'delete_user', "Deleted user account #{$deleteId} ({$target['name']})");
+    $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$deleteId]);
+
+    $_SESSION['flash'] = 'User account deleted successfully.';
+    $_SESSION['csrf'] = bin2hex(random_bytes(32));
     header("Location: dashboard.php?page=users");
     exit();
 }
@@ -132,20 +156,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
 $createErrors  = [];
 $createSuccess = false;
 
-function generateEmail(string $firstName, string $lastName, string $role): string {
-    $prefix = match (strtolower($role)) {
-        'super admin' => 'SA', 'admin' => 'AD', 'applicant' => 'AP',
-        'campus coordinator' => 'CC', 'ovplia staff' => 'OS',
-        'approving official' => 'AO', 'bor secretary' => 'BS',
-        default => 'US',
-    };
-    $first = strtolower(substr($firstName, 0, 1));
-    $last  = strtolower(str_replace(' ', '', $lastName));
-    return $prefix . $first . $last . '@psuxizn.com';
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
-    if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+    if (!hash_equals($csrf, $_POST['csrf'] ?? '')) {
         die("Invalid CSRF token");
     }
 
@@ -177,12 +189,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
     if ($isCampusCoordinator && $role !== 'applicant') {
         $createErrors[] = 'Campus coordinators can create applicant accounts only.';
     }
-
-    // SECURITY: Prevent Admins from creating Super Admins
     if (!$isSuperAdmin && $role === 'super admin') {
         $createErrors[] = 'Only a Super Admin can create another Super Admin.';
     }
-
     if ($role === 'applicant' && !in_array($accountType, ['student', 'faculty', 'non-teaching'], true)) {
         $createErrors[] = 'Choose Student, Faculty, or Non-teaching as the applicant type.';
     }
@@ -217,8 +226,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
             $createErrors[] = 'A campus coordinator account already exists for that campus.';
         }
     }
-
-    // Validate password
     if (strlen($password) < 8) {
         $createErrors[] = 'Password must be at least 8 characters long.';
     }
@@ -262,7 +269,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
 }
 
 /* =========================
-   EDIT USER (POST)
+   EDIT USER (POST / GET)
 ========================= */
 $editErrors  = [];
 $editSuccess = false;
@@ -270,7 +277,7 @@ $editUser    = null;
 $editId      = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
-    if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+    if (!hash_equals($csrf, $_POST['csrf'] ?? '')) {
         die("Invalid CSRF token");
     }
 
@@ -324,14 +331,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
             $editErrors[] = 'A campus coordinator account already exists for that campus.';
         }
     }
-
-    // SECURITY: Prevent Admins from promoting someone to Super Admin
     if (!$isSuperAdmin && $role === 'super admin') {
         $editErrors[] = 'Only a Super Admin can grant Super Admin privileges.';
     }
-
-    // S1: only a Super Admin can assign the campus coordinator role,
-    // and every coordinator must belong to a campus (one per campus).
     if (!$isSuperAdmin && $role === 'campus coordinator') {
         $editErrors[] = 'Only a Super Admin can assign the campus coordinator role.';
     }
@@ -339,11 +341,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
         $editErrors[] = 'Choose a campus for the coordinator account.';
     }
 
-    // SECURITY: Prevent Admins from demoting a Super Admin
     $targetStmt = $pdo->prepare("SELECT user_role, campus_id FROM users WHERE id = ?");
     $targetStmt->execute([$editId]);
     $target = $targetStmt->fetch(PDO::FETCH_ASSOC);
     $targetRole = strtolower(str_replace('_', ' ', (string)($target['user_role'] ?? '')));
+
     if (!$target) $editErrors[] = 'User account not found.';
     if (!$isSuperAdmin && $targetRole === 'campus coordinator') {
         $editErrors[] = 'Only a Super Admin can edit a campus coordinator.';
@@ -404,17 +406,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
         exit();
     }
 
+    // Re-fetch the target so the modal re-renders with the original DB values
     $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
     $stmt->execute([$editId]);
-    $editUser = $stmt->fetch(PDO::FETCH_ASSOC);
+    $editUser = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
 } elseif (isset($_GET['edit_id'])) {
     $editId = (int) $_GET['edit_id'];
     $stmt   = $pdo->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
     $stmt->execute([$editId]);
-    $editUser = $stmt->fetch(PDO::FETCH_ASSOC);
+    $editUser = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-    // SECURITY: Block Admins from opening the edit modal for a Super Admin
     if ($editUser && !$isSuperAdmin && strtolower($editUser['user_role']) === 'super admin') {
         $_SESSION['error'] = 'Only a Super Admin can edit another Super Admin.';
         header("Location: dashboard.php?page=users");
@@ -434,20 +436,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     }
 }
 
-$reopenCreateModal = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create']));
-$reopenEditModal   = ($editUser !== null);
+$reopenCreateModal = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create']) && !empty($createErrors));
+$reopenEditModal   = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit']) && !empty($editErrors)) || ($editUser !== null && isset($_GET['edit_id']));
 
 /* =========================
    PAGINATION
 ========================= */
-$page       = max(1, (int) ($_GET['p'] ?? 1));
-$limit      = 10;
-$offset     = ($page - 1) * $limit;
-$scopeSql = $isCampusCoordinator
-    ? " WHERE campus_id = $currentCampusId AND LOWER(REPLACE(user_role, '_', ' ')) = 'applicant'"
-    : '';
-$countUsersStmt = $pdo->query('SELECT COUNT(*) FROM users' . $scopeSql);
-$totalUsers = (int)$countUsersStmt->fetchColumn();
+$page    = max(1, (int) ($_GET['p'] ?? 1));
+$limit   = 10;
+$offset  = ($page - 1) * $limit;
+
+if ($isCampusCoordinator) {
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE campus_id = ? AND LOWER(REPLACE(user_role, '_', ' ')) = 'applicant'");
+    $countStmt->execute([$currentCampusId]);
+    $totalUsers = (int)$countStmt->fetchColumn();
+} else {
+    $totalUsers = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+}
 $totalPages = max(1, (int)ceil($totalUsers / $limit));
 
 $stmt = $pdo->prepare("
@@ -469,16 +474,25 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:wght@600;700&display=swap" rel="stylesheet">
 
 <div class="content">
 
     <?php if (isset($_SESSION['error'])): ?>
-        <div class="error-box" style="margin-bottom:20px;">
+        <div class="error-box" role="alert">
             <i class="fa-solid fa-circle-exclamation"></i> <?= h($_SESSION['error']) ?>
         </div>
         <?php unset($_SESSION['error']); ?>
+    <?php endif; ?>
+
+    <?php if (isset($_SESSION['flash'])): ?>
+        <div class="success-box" role="status">
+            <i class="fa-solid fa-circle-check"></i> <?= h($_SESSION['flash']) ?>
+        </div>
+        <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
 
     <div class="page-header">
@@ -491,7 +505,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <i class="fa fa-search"></i>
             <input type="text" id="searchInput" placeholder="Search by name">
         </div>
-        <select class="filter-select" id="roleFilter">
+        <select class="filter-select" id="roleFilter" aria-label="Filter by role">
             <option value="">All Roles</option>
             <option value="super admin">Super Admin</option>
             <option value="admin">Admin</option>
@@ -501,7 +515,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <option value="bor secretary">BOR Secretary</option>
             <option value="applicant">Applicant</option>
         </select>
-        <button class="create-btn" id="openModalBtn">
+        <button class="create-btn" id="openModalBtn" type="button">
             <i class="fa fa-plus"></i> Add Account
         </button>
     </div>
@@ -530,13 +544,13 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         $role   = strtolower(str_replace('_', ' ', (string)$u['user_role']));
                         $status = strtolower($u['status']);
                     ?>
-                    <tr data-name="<?= h(strtolower($fullname)) ?>"
+                    <tr data-name="<?= h(mb_strtolower($fullname)) ?>"
                         data-role="<?= h($role) ?>">
 
                         <td>
                             <div class="user-name-cell">
                                 <div class="user-avatar"><?= h(initials($fullname)) ?></div>
-                                <span style="font-weight:600; color:#0f172a;"><?= h($fullname) ?></span>
+                                <span><?= h($fullname) ?></span>
                             </div>
                         </td>
                         <td>
@@ -554,14 +568,18 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <div class="actions">
                                 <a href="?page=users&edit_id=<?= (int)$u['id'] ?>"
                                    class="action-btn edit-btn"
-                                   title="Edit user">
+                                   title="Edit user"
+                                   aria-label="Edit <?= h($fullname) ?>">
                                     <i class="fa fa-pen"></i>
                                 </a>
-                                <form method="POST" style="display:inline;"
-                                      onsubmit="return confirm('Delete this user?')">
+                                <form method="POST" style="display:inline;" class="delete-user-form">
                                     <input type="hidden" name="delete_id" value="<?= (int)$u['id'] ?>">
-                                    <input type="hidden" name="csrf"      value="<?= h($_SESSION['csrf']) ?>">
-                                    <button type="submit" class="action-btn delete-btn" title="Delete user">
+                                    <input type="hidden" name="csrf"      value="<?= h($csrf) ?>">
+                                    <button type="submit"
+                                            class="action-btn delete-btn"
+                                            title="Delete user"
+                                            aria-label="Delete <?= h($fullname) ?>"
+                                            data-name="<?= h($fullname) ?>">
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 </form>
@@ -628,18 +646,21 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <div id="createModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
     <div class="modal-box">
         <div class="modal-header">
-            <div>
-                <h3 id="createModalTitle">Add Account</h3>
-                <p>Super Admins can create campus coordinators; campus coordinators create student, faculty, and non-teaching applicant accounts for their campus.</p>
+            <div class="modal-header-left">
+                <div class="modal-icon"><i class="fa-solid fa-user-plus"></i></div>
+                <div>
+                    <h3 id="createModalTitle">Add Account</h3>
+                    <p>Super Admins can create campus coordinators; campus coordinators create applicant accounts for their campus.</p>
+                </div>
             </div>
-            <button class="modal-close" id="closeCreateModalBtn" aria-label="Close modal">
+            <button class="modal-close" id="closeCreateModalBtn" type="button" aria-label="Close modal">
                 <i class="fa fa-xmark"></i>
             </button>
         </div>
 
         <div class="modal-body">
             <?php if (!empty($createErrors)): ?>
-                <div class="error-box">
+                <div class="error-box" role="alert">
                     <?php foreach ($createErrors as $err): ?>
                         <div><i class="fa-solid fa-circle-exclamation"></i> <?= h($err) ?></div>
                     <?php endforeach; ?>
@@ -647,7 +668,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <?php endif; ?>
 
             <?php if ($createSuccess): ?>
-                <div class="success-box">
+                <div class="success-box" role="status">
                     <div><strong><i class="fa-solid fa-circle-check"></i> Account created successfully!</strong></div>
                     <div class="success-detail">
                         The user can now log in using their email and the password you set.
@@ -657,7 +678,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             <form method="POST" id="createUserForm">
                 <input type="hidden" name="user_create" value="1">
-                <input type="hidden" name="csrf"         value="<?= h($_SESSION['csrf']) ?>">
+                <input type="hidden" name="csrf"         value="<?= h($csrf) ?>">
 
                 <div class="form-section-title">Personal Details</div>
                 <div class="form-grid">
@@ -677,8 +698,8 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <label>Extension</label>
                         <select name="extension_name">
                             <?php
-                            $extensions     = ['', 'Jr.', 'Sr.', 'I', 'II', 'III', 'IV'];
-                            $selectedCExt   = $_POST['extension_name'] ?? '';
+                            $extensions   = ['', 'Jr.', 'Sr.', 'I', 'II', 'III', 'IV'];
+                            $selectedCExt = $_POST['extension_name'] ?? '';
                             foreach ($extensions as $ext):
                             ?>
                                 <option value="<?= h($ext) ?>" <?= $selectedCExt === $ext ? 'selected' : '' ?>>
@@ -701,7 +722,6 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 'applicant' => 'Applicant',
                             ];
                             if (!$isSuperAdmin) unset($roles['super admin']);
-                            if (!$isSuperAdmin) unset($roles['campus coordinator']);
                             if ($isCampusCoordinator) $roles = ['applicant' => 'Applicant'];
                             $selectedCRole = $_POST['role'] ?? '';
                             foreach ($roles as $val => $label):
@@ -752,16 +772,12 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <div class="form-group col-12">
                         <label>Generated Email Preview</label>
                         <input type="text" id="emailPreview" readonly placeholder="Fill in name and role to preview">
-                        <p class="form-instructions">
-                            The email is generated automatically from the role and name, and cannot be edited.
-                        </p>
+                        <p class="form-instructions">The email is generated automatically from the role and name and cannot be edited.</p>
                     </div>
                     <div class="form-group col-12">
                         <label>Initial Password <span class="required">*</span></label>
                         <input type="password" name="password" required minlength="8" placeholder="Minimum 8 characters">
-                        <p class="form-instructions">
-                            Set a secure initial password. Share this with the user so they can log in.
-                        </p>
+                        <p class="form-instructions">Set a secure initial password. Share this with the user so they can log in.</p>
                     </div>
                 </div>
 
@@ -777,27 +793,30 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 </div>
 
 <!-- EDIT USER MODAL -->
-<div id="editModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+<div id="editModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editModalTitle" aria-describedby="editModalSubtitle">
     <div class="modal-box">
         <div class="modal-header">
-            <div>
-                <h3 id="editModalTitle">Edit User</h3>
-                <p>
-                    <?php if ($editUser): ?>
-                        Modifying account #<?= h($editUser['id']) ?> — <?= h($editUser['first_name'] . ' ' . $editUser['last_name']) ?>
-                    <?php else: ?>
-                        Update account details and credentials.
-                    <?php endif; ?>
-                </p>
+            <div class="modal-header-left">
+                <div class="modal-icon"><i class="fa-solid fa-user-pen"></i></div>
+                <div>
+                    <h3 id="editModalTitle">Edit User</h3>
+                    <p id="editModalSubtitle">
+                        <?php if ($editUser): ?>
+                            Modifying account #<?= h($editUser['id']) ?> — <?= h($editUser['first_name'] . ' ' . $editUser['last_name']) ?>
+                        <?php else: ?>
+                            Update account details and credentials.
+                        <?php endif; ?>
+                    </p>
+                </div>
             </div>
-            <button class="modal-close" id="closeEditModalBtn" aria-label="Close modal">
+            <button class="modal-close" id="closeEditModalBtn" type="button" aria-label="Close modal">
                 <i class="fa fa-xmark"></i>
             </button>
         </div>
 
         <div class="modal-body">
             <?php if (!empty($editErrors)): ?>
-                <div class="error-box">
+                <div class="error-box" role="alert">
                     <?php foreach ($editErrors as $err): ?>
                         <div><i class="fa-solid fa-circle-exclamation"></i> <?= h($err) ?></div>
                     <?php endforeach; ?>
@@ -805,7 +824,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <?php endif; ?>
 
             <?php if ($editSuccess): ?>
-                <div class="success-box">
+                <div class="success-box" role="status">
                     <div><strong><i class="fa-solid fa-circle-check"></i> Changes saved successfully!</strong></div>
                     <div class="success-detail">The user record has been updated.</div>
                 </div>
@@ -820,7 +839,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <form method="POST" id="editUserForm">
                 <input type="hidden" name="user_edit" value="1">
                 <input type="hidden" name="edit_id"   value="<?= h($editId ?? '') ?>">
-                <input type="hidden" name="csrf"       value="<?= h($_SESSION['csrf']) ?>">
+                <input type="hidden" name="csrf"       value="<?= h($csrf) ?>">
 
                 <div class="form-section-title">Personal Details</div>
                 <div class="form-grid">
@@ -863,8 +882,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 'approving official' => 'Approving Official',
                                 'bor secretary' => 'BOR Secretary',
                             ];
-                            if (!$isSuperAdmin) unset($roles['super admin']);
-                            if (!$isSuperAdmin) unset($roles['campus coordinator']);
+                            if (!$isSuperAdmin) unset($roles['super admin'], $roles['campus coordinator']);
                             if ($isCampusCoordinator) $roles = ['applicant' => 'Applicant'];
                             $selectedRole = strtolower(str_replace('_', ' ', (string)($_POST['edit_role'] ?? ($editUser['user_role'] ?? ''))));
                             foreach ($roles as $val => $label):
@@ -896,8 +914,11 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <label>Campus</label>
                         <select name="edit_campus_id" id="editCampusSelect" <?= $isCampusCoordinator ? 'disabled' : '' ?>>
                             <option value="">Select Campus</option>
-                            <?php foreach ($campuses as $campus): ?>
-                                <option value="<?= (int)$campus['id'] ?>" <?= (int)($editUser['campus_id'] ?? 0) === (int)$campus['id'] ? 'selected' : '' ?>><?= h($campus['campus_name']) ?></option>
+                            <?php
+                            $selectedEditCampus = (int)($_POST['edit_campus_id'] ?? ($editUser['campus_id'] ?? 0));
+                            foreach ($campuses as $campus):
+                            ?>
+                                <option value="<?= (int)$campus['id'] ?>" <?= $selectedEditCampus === (int)$campus['id'] ? 'selected' : '' ?>><?= h($campus['campus_name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                         <?php if ($isCampusCoordinator): ?><input type="hidden" name="edit_campus_id" value="<?= $currentCampusId ?>"><?php endif; ?>
@@ -955,14 +976,52 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
 </div>
 
+<!-- DELETE CONFIRM MODAL -->
+<div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-box" style="max-width: 460px;">
+        <div class="modal-header">
+            <div class="modal-header-left">
+                <div class="modal-icon" style="background: var(--color-error); box-shadow: 0 0 0 3px #fecaca;">
+                    <i class="fa-solid fa-trash"></i>
+                </div>
+                <div>
+                    <h3 id="deleteModalTitle">Delete Account</h3>
+                    <p>This action cannot be undone.</p>
+                </div>
+            </div>
+            <button class="modal-close" id="closeDeleteModalBtn" type="button" aria-label="Close">
+                <i class="fa fa-xmark"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <p style="margin: 0 0 4px; font-size: 0.9rem; color: var(--color-text-secondary);">
+                Are you sure you want to delete
+            </p>
+            <p style="margin: 0; font-size: 1rem; font-weight: 600; color: var(--brand-900);" id="deleteTargetName"></p>
+        </div>
+        <div class="form-actions" style="padding: 16px 24px; margin: 0; border-top: 1px solid var(--color-border); background: var(--color-bg);">
+            <button type="button" class="btn-cancel" id="cancelDeleteBtn">Cancel</button>
+            <button type="button" class="btn-submit" id="confirmDeleteBtn" style="background: var(--color-error);">
+                <i class="fa-solid fa-trash"></i> Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toastMessage"></span>
+</div>
+
 <script>
 (function () {
     var searchInput = document.getElementById('searchInput');
     var roleFilter  = document.getElementById('roleFilter');
 
     function filterTable() {
-        var search = searchInput.value.toLowerCase();
-        var role   = roleFilter.value.toLowerCase();
+        var search = (searchInput.value || '').toLowerCase().trim();
+        var role   = (roleFilter.value || '').toLowerCase();
         document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
             var name     = row.dataset.name || '';
             var userRole = row.dataset.role || '';
@@ -973,44 +1032,87 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
         });
     }
 
-    searchInput.addEventListener('input',  filterTable);
-    roleFilter.addEventListener('change',  filterTable);
+    if (searchInput) searchInput.addEventListener('input',  filterTable);
+    if (roleFilter)  roleFilter.addEventListener('change', filterTable);
 
-    function openModal(modal)  { modal.classList.add('open');    document.body.style.overflow = 'hidden'; }
-    function closeModal(modal) { modal.classList.remove('open'); document.body.style.overflow = ''; }
+    /* ---------- Toast ---------- */
+    var toast        = document.getElementById('toast');
+    var toastMessage = document.getElementById('toastMessage');
+    var toastTimer   = null;
+    function showToast(message, isError) {
+        toastMessage.textContent = message;
+        toast.classList.toggle('toast--error',   !!isError);
+        toast.classList.toggle('toast--success', !isError);
+        toast.classList.add('toast--show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove('toast--show'); }, 3200);
+    }
 
-    function bindModal(modalId, openBtnId, closeBtnId, cancelBtnId) {
-        var modal     = document.getElementById(modalId);
+    /* ---------- Modal helpers ---------- */
+    var lastFocused = null;
+
+    function openModal(modal) {
+        lastFocused = document.activeElement;
+        modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        var focusable = modal.querySelector('input:not([type="hidden"]), select, textarea, button');
+        if (focusable) focusable.focus();
+    }
+
+    function closeModal(modal) {
+        modal.classList.remove('open');
+        document.body.style.overflow = '';
+        if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
+    }
+
+    function trapFocus(modal, event) {
+        if (event.key !== 'Tab') return;
+        var focusables = modal.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        var first = focusables[0];
+        var last  = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+
+    /* ---------- Bind modals ---------- */
+    var createModal = document.getElementById('createModal');
+    var editModal   = document.getElementById('editModal');
+    var deleteModal = document.getElementById('deleteModal');
+
+    function bindModal(modal, openBtnId, closeBtnId, cancelBtnId) {
         var openBtn   = openBtnId   ? document.getElementById(openBtnId)   : null;
         var closeBtn  = closeBtnId  ? document.getElementById(closeBtnId)  : null;
         var cancelBtn = cancelBtnId ? document.getElementById(cancelBtnId) : null;
 
-        if (openBtn)   openBtn.addEventListener('click',  function() { openModal(modal); });
-        if (closeBtn)  closeBtn.addEventListener('click', function() { closeModal(modal); });
-        if (cancelBtn) cancelBtn.addEventListener('click',function() { closeModal(modal); });
+        if (openBtn)   openBtn.addEventListener('click',  function () { openModal(modal); });
+        if (closeBtn)  closeBtn.addEventListener('click', function () { closeModal(modal); });
+        if (cancelBtn) cancelBtn.addEventListener('click',function () { closeModal(modal); });
 
-        modal.addEventListener('click', function(e) {
+        modal.addEventListener('click', function (e) {
             if (e.target === modal) closeModal(modal);
         });
+        modal.addEventListener('keydown', function (e) { trapFocus(modal, e); });
     }
 
-    bindModal('createModal', 'openModalBtn', 'closeCreateModalBtn', 'cancelCreateModalBtn');
-    bindModal('editModal', null, 'closeEditModalBtn', 'cancelEditModalBtn');
+    bindModal(createModal, 'openModalBtn', 'closeCreateModalBtn', 'cancelCreateModalBtn');
+    bindModal(editModal,   null,           'closeEditModalBtn',   'cancelEditModalBtn');
+    bindModal(deleteModal, null,           'closeDeleteModalBtn', 'cancelDeleteBtn');
 
-    var reopenCreate = <?= $reopenCreateModal ? 'true' : 'false' ?>;
-    if (reopenCreate) openModal(document.getElementById('createModal'));
-
-    var reopenEdit = <?= $reopenEditModal ? 'true' : 'false' ?>;
-    if (reopenEdit) openModal(document.getElementById('editModal'));
-
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        ['createModal','editModal'].forEach(function(id) {
-            var m = document.getElementById(id);
-            if (m.classList.contains('open')) closeModal(m);
+        [createModal, editModal, deleteModal].forEach(function (m) {
+            if (m && m.classList.contains('open')) closeModal(m);
         });
     });
 
+    /* ---------- Reopen after failed POST ---------- */
+    if (<?= $reopenCreateModal ? 'true' : 'false' ?>) openModal(createModal);
+    if (<?= $reopenEditModal   ? 'true' : 'false' ?>) openModal(editModal);
+
+    /* ---------- Email preview ---------- */
     function generateEmailPreview() {
         var fEl = document.querySelector('#createUserForm [name="first_name"]');
         var lEl = document.querySelector('#createUserForm [name="last_name"]');
@@ -1022,91 +1124,138 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
         var l = lEl.value.trim();
         var r = rEl.value;
         if (!f || !l || !r) { preview.value = ''; return; }
+
         var prefix = {
-            'super admin': 'SA',
-            'admin': 'AD',
-            'applicant': 'AP',
-            'campus coordinator': 'CC',
-            'ovplia staff': 'OS',
-            'approving official': 'AO',
-            'bor secretary': 'BS'
+            'super admin': 'SA', 'admin': 'AD', 'applicant': 'AP',
+            'campus coordinator': 'CC', 'ovplia staff': 'OS',
+            'approving official': 'AO', 'bor secretary': 'BS'
         }[r] || 'US';
-        preview.value = prefix + f[0].toLowerCase() + l.toLowerCase().replace(/\s/g, '') + '@psuxizn.com';
+        preview.value = prefix + f[0].toLowerCase() + l.toLowerCase().replace(/[^a-z]/g, '') + '@psuxizn.com';
     }
 
+    /* ---------- Degree filter helper ---------- */
+    function filterDegrees(campusSelect, programSelect) {
+        if (!campusSelect || !programSelect) return;
+        var selectedValue = programSelect.value;
+        var selectedHidden = false;
+        Array.from(programSelect.options).forEach(function (option) {
+            if (!option.value) return;
+            var match = !!campusSelect.value && option.dataset.campus === campusSelect.value;
+            option.hidden   = !match;
+            option.disabled = !match;
+            if (!match && option.value === selectedValue) selectedHidden = true;
+        });
+        if (selectedHidden) programSelect.value = '';
+    }
+
+    /* ---------- Create modal: program/campus visibility ---------- */
     function toggleProgram() {
         var roleEl = document.getElementById('roleSelect');
         var field  = document.getElementById('programField');
         var select = document.getElementById('programSelect');
-        var campusField = document.getElementById('campusField');
-        var campusSelect = document.getElementById('campusSelect');
+        var campusField      = document.getElementById('campusField');
+        var campusSelect     = document.getElementById('campusSelect');
         var accountTypeField = document.getElementById('accountTypeField');
-        var accountTypeSelect = document.getElementById('accountTypeSelect');
+        var accountTypeSelect= document.getElementById('accountTypeSelect');
         if (!roleEl || !field || !select) return;
 
-        var applicant = roleEl.value === 'applicant';
+        var applicant   = roleEl.value === 'applicant';
         var needsCampus = applicant || roleEl.value === 'campus coordinator';
-        field.style.display = applicant ? 'flex' : 'none';
-        campusField.style.display = needsCampus ? 'flex' : 'none';
-        accountTypeField.style.display = applicant ? 'flex' : 'none';
-        applicant ? select.setAttribute('required','required') : select.removeAttribute('required');
-        applicant ? accountTypeSelect.setAttribute('required','required') : accountTypeSelect.removeAttribute('required');
-        needsCampus ? campusSelect.setAttribute('required','required') : campusSelect.removeAttribute('required');
+
+        field.style.display           = applicant ? 'flex' : 'none';
+        campusField.style.display     = needsCampus ? 'flex' : 'none';
+        accountTypeField.style.display= applicant ? 'flex' : 'none';
+
+        if (applicant) {
+            select.setAttribute('required', 'required');
+            accountTypeSelect.setAttribute('required', 'required');
+        } else {
+            select.removeAttribute('required');
+            accountTypeSelect.removeAttribute('required');
+        }
+
+        if (needsCampus) {
+            campusSelect.setAttribute('required', 'required');
+        } else {
+            campusSelect.removeAttribute('required');
+            if (campusSelect) campusSelect.value = '';
+        }
+
         filterDegrees(campusSelect, select);
     }
 
-    function filterDegrees(campusSelect, programSelect) {
-        if (!campusSelect || !programSelect) return;
-        Array.from(programSelect.options).forEach(function(option) {
-            if (!option.value) return;
-            option.hidden = !campusSelect.value || option.dataset.campus !== campusSelect.value;
-            if (option.hidden) option.selected = false;
-        });
-    }
-
+    /* ---------- Edit modal: applicant fields visibility ---------- */
     function toggleEditApplicantFields() {
         var role = document.querySelector('#editUserForm [name="edit_role"]');
         if (!role) return;
-        var applicant = role.value === 'applicant';
+        var applicant   = role.value === 'applicant';
         var needsCampus = applicant || role.value === 'campus coordinator';
-        document.getElementById('editProgramField').style.display = applicant ? 'flex' : 'none';
+
+        document.getElementById('editProgramField').style.display     = applicant ? 'flex' : 'none';
         document.getElementById('editAccountTypeField').style.display = applicant ? 'flex' : 'none';
-        document.getElementById('editCampusField').style.display = needsCampus ? 'flex' : 'none';
-        var campus = document.getElementById('editCampusSelect');
+        document.getElementById('editCampusField').style.display      = needsCampus ? 'flex' : 'none';
+
+        var campus  = document.getElementById('editCampusSelect');
         var program = document.getElementById('editProgramSelect');
-        filterDegrees(campus, program);
+
         if (applicant) {
             document.getElementById('editAccountTypeSelect').setAttribute('required', 'required');
             program.setAttribute('required', 'required');
             campus.setAttribute('required', 'required');
+        } else {
+            document.getElementById('editAccountTypeSelect').removeAttribute('required');
+            program.removeAttribute('required');
+            campus.removeAttribute('required');
         }
+
+        filterDegrees(campus, program);
     }
 
+    /* ---------- Wire events ---------- */
     var createFirstName = document.querySelector('#createUserForm [name="first_name"]');
     var createLastName  = document.querySelector('#createUserForm [name="last_name"]');
     var roleSelectEl    = document.getElementById('roleSelect');
 
     if (createFirstName) createFirstName.addEventListener('input', generateEmailPreview);
     if (createLastName)  createLastName.addEventListener('input',  generateEmailPreview);
-    if (roleSelectEl) {
-        roleSelectEl.addEventListener('change', function() {
-            generateEmailPreview();
-            toggleProgram();
-        });
-    }
+    if (roleSelectEl)    roleSelectEl.addEventListener('change',   function () {
+        generateEmailPreview();
+        toggleProgram();
+    });
+
     var campusSelectEl = document.getElementById('campusSelect');
-    if (campusSelectEl) campusSelectEl.addEventListener('change', function() {
+    if (campusSelectEl) campusSelectEl.addEventListener('change', function () {
         filterDegrees(campusSelectEl, document.getElementById('programSelect'));
     });
+
     var editRoleSelect = document.querySelector('#editUserForm [name="edit_role"]');
     if (editRoleSelect) editRoleSelect.addEventListener('change', toggleEditApplicantFields);
+
     var editCampusSelect = document.getElementById('editCampusSelect');
-    if (editCampusSelect) editCampusSelect.addEventListener('change', function() {
+    if (editCampusSelect) editCampusSelect.addEventListener('change', function () {
         filterDegrees(editCampusSelect, document.getElementById('editProgramSelect'));
     });
 
     generateEmailPreview();
     toggleProgram();
     toggleEditApplicantFields();
+
+    /* ---------- Delete confirmation ---------- */
+    var deleteTargetForm = null;
+    var deleteTargetName = document.getElementById('deleteTargetName');
+
+    document.querySelectorAll('.delete-user-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            deleteTargetForm = form;
+            var btn = form.querySelector('button[type="submit"]');
+            deleteTargetName.textContent = btn ? (btn.dataset.name || 'this account') : 'this account';
+            openModal(deleteModal);
+        });
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function () {
+        if (deleteTargetForm) deleteTargetForm.submit();
+    });
 })();
 </script>
