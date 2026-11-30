@@ -1,6 +1,7 @@
 <?php
 // apply.php: pre-registration / application form for ?page=apply&program_id=X
 require_once __DIR__ . '/../config/program_info.php';
+require_once __DIR__ . '/../config/application_documents.php';
 
 if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=available_programs');
@@ -55,8 +56,6 @@ if ($isStudent) {
 }
 
 $termOptions  = ['1st Semester', '2nd Semester', 'Midyear / Summer', 'Full Academic Year'];
-$allowedMimes = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
-$maxFileSize  = 5 * 1024 * 1024;
 
 $errors   = [];
 $form = [
@@ -101,32 +100,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
             $errors[] = 'Please confirm that the information you provided is correct.';
         }
 
-        /* Initial application materials (e.g. letter of intent). Validate every file before saving anything. */
+        /* Initial application materials (e.g. letter of intent). PDF only.
+           Validate every file before saving anything. */
         $uploads = [];
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
         foreach ($materials as $m) {
-            $file = $_FILES['material']['error'][$m['id']] ?? UPLOAD_ERR_NO_FILE;
-            if ($file === UPLOAD_ERR_NO_FILE) {
-                if ($m['is_required']) $errors[] = 'Upload your ' . $m['requirement_name'] . '.';
+            $err = (int)($_FILES['material']['error'][$m['id']] ?? UPLOAD_ERR_NO_FILE);
+            if ($err === UPLOAD_ERR_NO_FILE) {
+                if ($m['is_required']) $errors[] = 'Upload your ' . $m['requirement_name'] . ' (PDF).';
                 continue;
             }
-            $tmp  = $_FILES['material']['tmp_name'][$m['id']] ?? '';
+            $tmp  = (string)($_FILES['material']['tmp_name'][$m['id']] ?? '');
             $size = (int)($_FILES['material']['size'][$m['id']] ?? 0);
-            if ($file !== UPLOAD_ERR_OK) {
-                $errors[] = $m['requirement_name'] . ': ' . (in_array($file, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'file is larger than 5 MB.' : 'upload failed, please try again.');
-            } elseif ($size <= 0 || $size > $maxFileSize) {
-                $errors[] = $m['requirement_name'] . ': file must be up to 5 MB.';
-            } elseif (!is_uploaded_file($tmp) || !isset($allowedMimes[$finfo->file($tmp)])) {
-                $errors[] = $m['requirement_name'] . ': only PDF, JPG and PNG files are allowed.';
+            if ($msg = appDocPdfError($err, $tmp, $size)) {
+                $errors[] = $m['requirement_name'] . ': ' . $msg;
             } else {
-                $uploads[$m['id']] = ['tmp' => $tmp, 'ext' => $allowedMimes[$finfo->file($tmp)]];
-            }
-        }
-
-        if (!$errors) {
-            $uploadDir = __DIR__ . '/../uploads/user_docs/';
-            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
-                $errors[] = 'Upload location unavailable. Please contact the office.';
+                $uploads[$m['id']] = $tmp;
             }
         }
 
@@ -155,13 +143,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
                     INSERT INTO user_documents (user_id, application_id, requirement_id, file_path, status, uploaded_at)
                     VALUES (?, ?, ?, ?, 'pending', NOW())
                 ");
-                foreach ($uploads as $reqId => $u) {
-                    $name = bin2hex(random_bytes(16)) . '.' . $u['ext'];
-                    if (!move_uploaded_file($u['tmp'], $uploadDir . $name)) {
-                        throw new RuntimeException('Could not save an uploaded file.');
-                    }
-                    $saved[] = $uploadDir . $name;
-                    $doc->execute([$userId, $appId, (int)$reqId, 'uploads/user_docs/' . $name]);
+                foreach ($uploads as $reqId => $tmp) {
+                    $rel = appDocStorePdf($tmp);
+                    $saved[] = $rel;
+                    $doc->execute([$userId, $appId, (int)$reqId, $rel]);
                 }
 
                 $pdo->commit();
@@ -169,9 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
                 exit;
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
-                foreach ($saved as $path) {
-                    if (is_file($path)) @unlink($path);
-                }
+                foreach ($saved as $rel) appDocDeleteFile($rel);
                 error_log('apply: ' . $e->getMessage());
                 $errors[] = 'Could not submit your application. Please try again.';
             }
@@ -323,7 +306,7 @@ $defaultYear = (int)date('Y');
         <?php if ($materials): ?>
         <section class="apply-section">
             <h3><span>4</span>Initial Application Materials</h3>
-            <p>This program asks for these with your application. PDF, JPG or PNG, up to 5 MB each.</p>
+            <p>This program asks for these with your application. PDF only, up to 5 MB each. Where a template is provided, download it, complete and sign it, then upload the completed copy.</p>
             <?php foreach ($materials as $m): ?>
                 <div class="apply-material">
                     <div>
@@ -334,7 +317,7 @@ $defaultYear = (int)date('Y');
                         <?php endif; ?>
                     </div>
                     <div class="apply-input">
-                        <input type="file" name="material[<?= (int)$m['id'] ?>]" accept=".pdf,.jpg,.jpeg,.png" <?= $m['is_required'] ? 'required' : '' ?> aria-label="<?= h($m['requirement_name']) ?>">
+                        <input type="file" name="material[<?= (int)$m['id'] ?>]" accept="application/pdf,.pdf" <?= $m['is_required'] ? 'required' : '' ?> aria-label="<?= h($m['requirement_name']) ?>">
                     </div>
                 </div>
             <?php endforeach; ?>

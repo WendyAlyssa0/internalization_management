@@ -35,29 +35,44 @@ $dlInline = false;                              // open in browser instead of do
 
 switch ($dlType) {
     case 'template':
-        /* Templates are part of the document stage: only for an application that is past approval */
+        /* Template of one of the applicant's own applications. Templates for initial
+           materials are open while the application is pending; the others after approval. */
         $id    = (int)($_GET['id'] ?? 0);
         $appId = (int)($_GET['application'] ?? 0);
         $st = $pdo->prepare("
-            SELECT pr.requirement_file, r.requirement_name
+            SELECT COALESCE(NULLIF(pr.template_path, ''), pr.requirement_file) AS template_file, r.requirement_name
             FROM program_requirements pr
             INNER JOIN requirements r ON r.id = pr.requirement_id
             INNER JOIN applications a ON a.program_id = pr.program_id
             WHERE pr.id = ? AND a.applicant_id = ?
               AND (? = 0 OR a.id = ?)
-              AND LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
+              AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
+                   OR (pr.submit_with_application = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
             LIMIT 1
         ");
         $st->execute([$id, $dlUserId, $appId, $appId]);
         if ($row = $st->fetch(PDO::FETCH_ASSOC)) {
-            $dlRel  = $row['requirement_file'];
+            $dlRel  = $row['template_file'];
             $dlName = $row['requirement_name'];
         }
         break;
 
+    case 'passport':
+        /* The applicant's own passport copy */
+        try {
+            $st = $pdo->prepare("SELECT file_path FROM applicant_passports WHERE user_id = ? LIMIT 1");
+            $st->execute([$dlUserId]);
+            $dlRel = $st->fetchColumn() ?: null;
+        } catch (PDOException $e) {
+            $dlRel = null;
+        }
+        $dlName   = 'Passport';
+        $dlInline = true;
+        break;
+
     case 'user_doc':
         /* The file belongs to one application: match it, or an older row saved before application_id existed */
-        $req   = (int)($_GET['req'] ?? 0);
+        $req   = (int)($_GET['req'] ?? $_GET['id'] ?? 0);
         $appId = (int)($_GET['application'] ?? 0);
         $st  = $pdo->prepare("
             SELECT file_path FROM user_documents
@@ -114,7 +129,7 @@ if ($dlFull === null) {
     error_log('Download: file not found for stored path "' . $dlRel . '"');
     while (ob_get_level() > 0) { ob_end_clean(); }
     http_response_code(404);
-    exit('File not found on the server. Stored path: ' . htmlspecialchars($dlRel, ENT_QUOTES, 'UTF-8'));
+    exit('File not found on the server.');
 }
 
 $ext  = strtolower(pathinfo($dlFull, PATHINFO_EXTENSION));

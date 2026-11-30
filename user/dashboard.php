@@ -75,11 +75,15 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
         $stmt->execute([$userId, $itemId, $appId, $appId]);
         $storedPath = $stmt->fetchColumn();
     } elseif ($downloadType === 'template') {
+        /* Template of one of the applicant's own applications. Templates for initial
+           materials are open while the application is pending; the others after approval. */
         $stmt = $pdo->prepare("
-            SELECT pr.requirement_file
+            SELECT COALESCE(NULLIF(pr.template_path, ''), pr.requirement_file)
             FROM program_requirements pr
             INNER JOIN applications a ON a.program_id = pr.program_id
-            WHERE pr.id = ? AND a.applicant_id = ? AND LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
+            WHERE pr.id = ? AND a.applicant_id = ?
+              AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
+                   OR (pr.submit_with_application = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
               AND (? = 0 OR a.id = ?)
             LIMIT 1
         ");
@@ -87,6 +91,15 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
         $stmt->execute([$itemId, $userId, $appId, $appId]);
         $storedPath = $stmt->fetchColumn();
         $disposition = 'attachment';
+    } elseif ($downloadType === 'passport') {
+        /* The applicant's own passport copy */
+        try {
+            $stmt = $pdo->prepare('SELECT file_path FROM applicant_passports WHERE user_id = ? LIMIT 1');
+            $stmt->execute([$userId]);
+            $storedPath = $stmt->fetchColumn();
+        } catch (PDOException $e) {
+            $storedPath = false;
+        }
     } elseif ($downloadType === 'managed_form') {
         $stmt = $pdo->prepare("
             SELECT file_path

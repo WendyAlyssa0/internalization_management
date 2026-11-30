@@ -96,12 +96,14 @@ if ($app) {
         $st = $pdo->prepare("
             SELECT ud.requirement_id, ud.status, ud.uploaded_at, r.requirement_name
             FROM user_documents ud
-            INNER JOIN requirements r ON r.id = ud.requirement_id
+            INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
+            INNER JOIN requirements r ON r.id = pr.requirement_id
             WHERE ud.user_id = ?
+              AND (ud.application_id = ? OR ud.application_id IS NULL)
               AND r.requirement_name REGEXP 'passport|visa|travel|flight|ticket|itinerary'
             ORDER BY ud.uploaded_at DESC
         ");
-        $st->execute([$userId]);
+        $st->execute([$userId, (int)$app['id']]);
         $docs = $st->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $e) {
         error_log('travel_information (docs): ' . $e->getMessage());
@@ -188,8 +190,18 @@ $doneCount = count(array_filter($stages, static fn($s) => $s[2]));
 $pct = $stages ? (int)round($doneCount / count($stages) * 100) : 0;
 
 /* passport (only meaningful once approved) */
-$passportNo  = $isApproved ? trim((string)($travel['passport_number'] ?? '')) : '';
-$passportExp = $isApproved ? ($travel['passport_expiry_date'] ?? null) : null;
+/* The applicant's own passport record (Documents page) comes first; the travel record is the fallback. */
+require_once __DIR__ . '/../config/application_documents.php';
+$ppRecord = null;
+try {
+    $ppRecord = passportLoad($pdo, (int)$userId);
+} catch (Throwable $e) {
+    error_log('travel_information (passport): ' . $e->getMessage());
+}
+$ppAvailable = $ppRecord && $ppRecord['availability'] === 'available';
+$passportNo  = $isApproved ? trim((string)($ppAvailable ? $ppRecord['passport_number'] : ($travel['passport_number'] ?? ''))) : '';
+$passportExp = $isApproved ? ($ppAvailable ? $ppRecord['expiry_date'] : ($travel['passport_expiry_date'] ?? null)) : null;
+$passportStatusLabel = passportState($ppRecord)[1];
 $passportMasked = $passportNo !== '' ? str_repeat('•', max(0, mb_strlen($passportNo) - 4)) . mb_substr($passportNo, -4) : '';
 $expSoon = $passportExp && strtotime((string)$passportExp) < strtotime('+6 months', strtotime((string)($app['end_date'] ?? 'now')));
 
@@ -382,12 +394,16 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
                             <?php endif; ?>
                         </dd>
                         <dt>Expiry date</dt><dd><?= h($fmtDate($passportExp) ?? '—') ?></dd>
+                        <?php if ($ppRecord): ?><dt>Status</dt><dd><?= h($passportStatusLabel) ?></dd><?php endif; ?>
                     </dl>
                     <?php if ($expSoon): ?>
                         <div class="mt-alert warn">Your passport expires within 6 months of your program end date. Many host countries require at least 6 months of validity — consider renewing.</div>
                     <?php endif; ?>
+                <?php elseif ($ppRecord && $ppRecord['availability'] === 'pending'): ?>
+                    <p class="mt-muted">Passport still pending<?= !empty($ppRecord['expected_release_date']) ? ' (expected ' . h($fmtDate($ppRecord['expected_release_date'])) . ')' : '' ?>.
+                        <a href="?page=documents&application=<?= (int)$app['id'] ?>#passport">Update it</a> once you receive it.</p>
                 <?php else: ?>
-                    <p class="mt-muted">No passport details are on file yet.</p>
+                    <p class="mt-muted">No passport details are on file yet. <a href="?page=documents&application=<?= (int)$app['id'] ?>#passport">Add them on the Documents page</a>.</p>
                 <?php endif; ?>
             </div>
 

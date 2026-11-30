@@ -1,0 +1,194 @@
+<?php
+/**
+ * Requirements and document uploads (applicant side).
+ *
+ *  - The checklist is per application: the requirements of that application's
+ *    program for the applicant's participant type (student / faculty / non-teaching).
+ *  - Every uploaded file is saved against one application (user_documents.application_id).
+ *  - Uploads are PDF only.
+ *  - Initial application materials (submit_with_application = 1) can be uploaded or
+ *    replaced while the application is pending; the rest open after approval.
+ *  - The passport (applicant_passports) belongs to the person and is shown on
+ *    every application's checklist.
+ *
+ * Used by user/documents.php, user/apply.php, user/home.php, user/my_applications.php,
+ * user/my_application_detail.php and user/travel_information.php.
+ */
+require_once __DIR__ . '/program_info.php';
+require_once __DIR__ . '/application_workflow.php';
+
+if (!function_exists('appDocTypeSql')) {
+
+    define('APPDOC_MAX_BYTES', 5 * 1024 * 1024);
+
+    /** 'student' | 'faculty' | 'non-teaching' (anything else counts as student). */
+    function appDocTypeKey(string $typeKey): string {
+        $k = strtolower(trim($typeKey));
+        return in_array($k, ['student', 'faculty', 'non-teaching'], true) ? $k : 'student';
+    }
+
+    /**
+     * SQL condition: the program requirement (alias $alias) applies to this participant type.
+     * The type key is whitelisted, so it is safe to inline (keeps placeholder order simple
+     * inside correlated sub-queries).
+     */
+    function appDocTypeSql(string $alias, string $typeKey): string {
+        $k = appDocTypeKey($typeKey);
+        return "({$alias}.applicant_type IS NULL OR {$alias}.applicant_type = '' OR LOWER({$alias}.applicant_type) = '{$k}')";
+    }
+
+    /**
+     * Validates one uploaded file as a PDF of at most 5 MB.
+     * Returns an error message, or null when the file is acceptable.
+     */
+    function appDocPdfError(int $error, string $tmp, int $size): ?string {
+        if ($error === UPLOAD_ERR_NO_FILE) return 'Please choose a PDF file.';
+        if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) return 'The file is larger than 5 MB.';
+        if ($error !== UPLOAD_ERR_OK) return 'The upload failed. Please try again.';
+        if ($size <= 0 || $size > APPDOC_MAX_BYTES) return 'The file must be a PDF of up to 5 MB.';
+        if (!is_uploaded_file($tmp)) return 'Invalid upload.';
+
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        $fh   = @fopen($tmp, 'rb');
+        $head = $fh ? (string)fread($fh, 5) : '';
+        if ($fh) fclose($fh);
+        if ($mime !== 'application/pdf' || $head !== '%PDF-') {
+            return 'Only PDF files are accepted. Please save or scan the document as a PDF.';
+        }
+        return null;
+    }
+
+    /** Moves a validated PDF into uploads/user_docs/. Returns the relative path; throws on failure. */
+    function appDocStorePdf(string $tmp): string {
+        $dir = __DIR__ . '/../uploads/user_docs/';
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            throw new RuntimeException('Upload folder unavailable: ' . $dir);
+        }
+        $name = bin2hex(random_bytes(16)) . '.pdf';
+        if (!move_uploaded_file($tmp, $dir . $name)) {
+            throw new RuntimeException('Could not move the uploaded file.');
+        }
+        return 'uploads/user_docs/' . $name;
+    }
+
+    /** Deletes a stored upload, only inside uploads/user_docs/. */
+    function appDocDeleteFile(?string $relative): void {
+        if (!is_string($relative) || !str_starts_with($relative, 'uploads/user_docs/') || str_contains($relative, '..')) return;
+        $full = __DIR__ . '/../' . $relative;
+        if (is_file($full) && !@unlink($full)) error_log('Could not delete old upload: ' . $full);
+    }
+
+    /**
+     * The checklist of one application: every requirement of its program for this
+     * participant type, with the file uploaded for THIS application (or an older
+     * row saved before uploads were tied to an application).
+     * Each row gets 'state': missing | pending | approved | rejected.
+     */
+    function applicationChecklist(PDO $pdo, int $userId, int $appId, int $programId, string $typeKey): array {
+        $st = $pdo->prepare("
+            SELECT pr.id, pr.is_required, pr.submit_with_application,
+                   COALESCE(NULLIF(pr.template_path, ''), pr.requirement_file) AS template_file,
+                   r.requirement_name, r.description,
+                   ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
+                   COALESCE(ud.status, 'pending') AS review_status
+            FROM program_requirements pr
+            INNER JOIN requirements r ON r.id = pr.requirement_id
+            LEFT JOIN user_documents ud ON ud.id = (
+                SELECT ud2.id FROM user_documents ud2
+                WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id
+                  AND (ud2.application_id = ? OR ud2.application_id IS NULL)
+                ORDER BY (ud2.application_id IS NULL) ASC, ud2.uploaded_at DESC
+                LIMIT 1
+            )
+            WHERE pr.program_id = ? AND " . appDocTypeSql('pr', $typeKey) . "
+            ORDER BY pr.submit_with_application DESC, pr.is_required DESC, r.requirement_name ASC
+        ");
+        $st->execute([$userId, $appId, $programId]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$row) {
+            $row['state'] = empty($row['uploaded_file']) ? 'missing' : strtolower((string)$row['review_status']);
+            if (!in_array($row['state'], ['missing', 'pending', 'approved', 'rejected'], true)) $row['state'] = 'pending';
+        }
+        unset($row);
+        return $rows;
+    }
+
+    /** Whether the applicant may upload/replace this requirement now. */
+    function checklistCanUpload(array $row, string $appStatus): bool {
+        if ($row['state'] === 'approved') return false;
+        $s = wfNormalize($appStatus);
+        if (!empty($row['submit_with_application'])) {
+            return in_array($s, ['submitted', 'under_review', 'approved'], true);
+        }
+        return $s === 'approved';
+    }
+
+    /**
+     * Counts for the checklist (required items only):
+     *   total, done (uploaded and not rejected), approved, pending,
+     *   missing (names not uploaded), rejected (names to upload again).
+     */
+    function checklistSummary(array $rows): array {
+        $out = ['total' => 0, 'done' => 0, 'approved' => 0, 'pending' => 0, 'missing' => [], 'rejected' => []];
+        foreach ($rows as $r) {
+            if (empty($r['is_required'])) continue;
+            $out['total']++;
+            switch ($r['state']) {
+                case 'approved': $out['done']++; $out['approved']++; break;
+                case 'pending':  $out['done']++; $out['pending']++;  break;
+                case 'rejected': $out['rejected'][] = (string)$r['requirement_name']; break;
+                default:         $out['missing'][]  = (string)$r['requirement_name'];
+            }
+        }
+        return $out;
+    }
+
+    /** Recomputes applications.documents_status for one application. */
+    function refreshApplicationDocumentsStatus(PDO $pdo, int $appId, int $userId, int $programId, string $typeKey): void {
+        $sum = checklistSummary(applicationChecklist($pdo, $userId, $appId, $programId, $typeKey));
+        $status = $sum['total'] > 0 && $sum['done'] >= $sum['total'] ? 'complete' : 'incomplete';
+        $pdo->prepare("UPDATE applications SET documents_status = ? WHERE id = ? AND applicant_id = ?")
+            ->execute([$status, $appId, $userId]);
+    }
+
+    /** True when the applicant_passports table exists (migration has been run). */
+    function passportTableReady(PDO $pdo): bool {
+        static $ready = null;
+        if ($ready === null) {
+            try {
+                $ready = (bool)$pdo->query("SHOW TABLES LIKE 'applicant_passports'")->fetchColumn();
+            } catch (Throwable $e) {
+                $ready = false;
+            }
+        }
+        return $ready;
+    }
+
+    /** The applicant's passport record, or null. */
+    function passportLoad(PDO $pdo, int $userId): ?array {
+        if (!passportTableReady($pdo)) return null;
+        $st = $pdo->prepare("SELECT * FROM applicant_passports WHERE user_id = ? LIMIT 1");
+        $st->execute([$userId]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Plain status of the passport: [key, label]
+     *   none      Not provided yet
+     *   pending   Passport still pending (applying / renewing)
+     *   no_copy   Available, copy not uploaded
+     *   review    Available, copy awaiting review
+     *   approved  Available, verified
+     *   rejected  Copy rejected, upload again
+     */
+    function passportState(?array $p): array {
+        if (!$p) return ['none', 'Not provided yet'];
+        if (($p['availability'] ?? '') !== 'available') return ['pending', 'Passport still pending'];
+        if (empty($p['file_path'])) return ['no_copy', 'Available. Copy not uploaded'];
+        return match (strtolower((string)$p['status'])) {
+            'approved' => ['approved', 'Available. Verified by admin'],
+            'rejected' => ['rejected', 'Copy rejected. Please upload again'],
+            default    => ['review',   'Available. Awaiting review'],
+        };
+    }
+}

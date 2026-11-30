@@ -6,6 +6,11 @@ if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     exit;
 }
 
+require_once __DIR__ . '/../config/application_documents.php';
+/* Requirements apply per participant type (student / faculty / non-teaching) */
+$docTypeKey = applicantTypeKey($user ?? []);
+$docTypePr  = appDocTypeSql('pr', $docTypeKey);
+
 $appId = (int) ($_GET['id'] ?? 0);
 
 if ($appId <= 0) {
@@ -74,7 +79,7 @@ try {
         FROM program_requirements pr
         INNER JOIN requirements r
             ON r.id = pr.requirement_id
-        WHERE pr.program_id = ?
+        WHERE pr.program_id = ? AND $docTypePr
         ORDER BY
             pr.is_required DESC,
             r.requirement_name ASC
@@ -91,7 +96,7 @@ try {
         LEFT JOIN user_documents ud
                ON ud.requirement_id = pr.id AND ud.user_id = ?
               AND (ud.application_id = ? OR ud.application_id IS NULL)
-        WHERE pr.program_id = ? AND pr.is_required = 1
+        WHERE pr.program_id = ? AND pr.is_required = 1 AND $docTypePr
     ");
     $progStmt->execute([$userId, $appId, $app['program_id']]);
     $docProgress = $progStmt->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'done' => 0];

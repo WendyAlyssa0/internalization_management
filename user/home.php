@@ -4,7 +4,11 @@ if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=home');
     exit;
 }
-require_once __DIR__ . '/../config/application_workflow.php';
+require_once __DIR__ . '/../config/application_documents.php';
+/* Requirements apply per participant type (student / faculty / non-teaching) */
+$docTypeKey = applicantTypeKey($user ?? []);
+$docTypePr  = appDocTypeSql('pr', $docTypeKey);
+$docTypePr2 = appDocTypeSql('pr2', $docTypeKey);
 
 /*
  * Applicant dashboard: only the logged-in user's own applications, mobility,
@@ -56,11 +60,11 @@ try {
             p.program_name, p.start_date, p.end_date,
             c.country_name,
             (SELECT COUNT(*) FROM program_requirements pr
-              WHERE pr.program_id = a.program_id AND pr.is_required = 1) AS req_total,
+              WHERE pr.program_id = a.program_id AND pr.is_required = 1 AND $docTypePr) AS req_total,
             (SELECT COUNT(DISTINCT ud.requirement_id) FROM user_documents ud
               INNER JOIN program_requirements pr2 ON pr2.id = ud.requirement_id
               WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id
-                AND pr2.is_required = 1
+                AND pr2.is_required = 1 AND $docTypePr2
                 AND (ud.application_id = a.id OR ud.application_id IS NULL)
                 AND COALESCE(ud.status, 'pending') <> 'rejected') AS req_done
         FROM applications a
@@ -105,7 +109,7 @@ try {
             LIMIT 1
         )
         WHERE pr.program_id = (SELECT program_id FROM applications WHERE id = ? AND applicant_id = ?)
-          AND pr.is_required = 1
+          AND pr.is_required = 1 AND $docTypePr
         ORDER BY r.requirement_name
     ");
     foreach ($progressApps as $pa) {

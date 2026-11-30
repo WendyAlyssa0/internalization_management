@@ -201,10 +201,65 @@ if ($view !== 'new') {
     }
 }
 
+/* =========================================================
+   SOURCE C: applicant_passports (passport copies, one per applicant)
+========================================================= */
+$docsFromPassports = [];
+
+if ($view !== 'new' && ($type === '' || strtolower($type) === 'pdf')) {
+    $whereC  = "WHERE ap.file_path IS NOT NULL AND ap.file_path <> ''";
+    $paramsC = [];
+
+    if (!$isAdminRole) {
+        $whereC .= " AND ap.user_id = :user_id";
+        $paramsC[':user_id'] = $user_id;
+    }
+    if ($search !== '') {
+        $whereC .= " AND ('passport' LIKE :s1 OR COALESCE(CONCAT(u.first_name,' ',u.last_name), '') LIKE :s2)";
+        $paramsC[':s1'] = $like;
+        $paramsC[':s2'] = $like;
+    }
+    if ($applicationId > 0) {
+        $whereC .= " AND EXISTS (SELECT 1 FROM applications app WHERE app.id = :application_id AND app.applicant_id = ap.user_id)";
+        $paramsC[':application_id'] = $applicationId;
+    }
+    if ($scopedCampusId > 0) {
+        $whereC .= " AND u.campus_id = :campus_id";
+        $paramsC[':campus_id'] = $scopedCampusId;
+    }
+
+    try {
+        $stmtC = $pdo->prepare("
+            SELECT
+                ap.id,
+                CONCAT('Passport copy', CASE WHEN ap.expiry_date IS NOT NULL
+                    THEN CONCAT(' (expires ', DATE_FORMAT(ap.expiry_date, '%b %d, %Y'), ')') ELSE '' END) AS title,
+                'pdf' AS file_type,
+                ap.file_path,
+                ap.status,
+                ap.updated_at AS created_at,
+                COALESCE(CONCAT(u.first_name,' ',u.last_name), 'Unknown') AS uploader
+            FROM applicant_passports ap
+            LEFT JOIN users u ON u.id = ap.user_id
+            $whereC
+            ORDER BY ap.updated_at DESC
+            LIMIT 2000
+        ");
+        $stmtC->execute($paramsC);
+        foreach ($stmtC->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $row['source'] = 'passport';
+            $docsFromPassports[] = $row;
+        }
+    } catch (PDOException $e) {
+        // Table not created yet (config/migration_add_applicant_passports.sql)
+        error_log('documents page: passport query skipped: ' . $e->getMessage());
+    }
+}
+
 /* =========================
    MERGE + SORT + PAGINATE
 ========================= */
-$allDocs = array_merge($docsFromDocuments, $docsFromApplicants);
+$allDocs = array_merge($docsFromDocuments, $docsFromApplicants, $docsFromPassports);
 usort($allDocs, static function (array $a, array $b): int {
     return strtotime((string)$b['created_at']) <=> strtotime((string)$a['created_at']);
 });
@@ -469,6 +524,8 @@ $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
         <?= h($d['title']) ?>
         <?php if ($isApplicantUpload): ?>
             <br><small style="color:#64748b;">Applicant requirement</small>
+        <?php elseif ($d['source'] === 'passport'): ?>
+            <br><small style="color:#64748b;">Applicant passport</small>
         <?php endif; ?>
     </td>
     <td><?= h($d['file_type']) ?></td>

@@ -35,7 +35,7 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', (string)$sent)) {
 /* INPUT */
 $id = (int)($_POST['id'] ?? 0);
 $source = (string)($_POST['source'] ?? 'document');
-$table = $source === 'applicant' ? 'user_documents' : ($source === 'document' ? 'documents' : '');
+$table = ['applicant' => 'user_documents', 'document' => 'documents', 'passport' => 'applicant_passports'][$source] ?? '';
 if ($id <= 0 || $table === '') {
     echo json_encode(['success' => false, 'message' => 'Missing ID']);
     exit;
@@ -55,7 +55,12 @@ if ($file === false) {
 
 /* DELETE */
 try {
-    $pdo->prepare("DELETE FROM $table WHERE id = ?")->execute([$id]);
+    if ($source === 'passport') {
+        /* Keep the applicant's passport details; remove only the uploaded copy */
+        $pdo->prepare("UPDATE applicant_passports SET file_path = NULL, status = 'pending' WHERE id = ?")->execute([$id]);
+    } else {
+        $pdo->prepare("DELETE FROM $table WHERE id = ?")->execute([$id]);
+    }
 
     /* Unlink safely — only inside /uploads */
     if (!empty($file)) {

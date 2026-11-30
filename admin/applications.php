@@ -178,11 +178,15 @@ $programNames = $pdo->query("SELECT DISTINCT program_name FROM programs ORDER BY
 $sql = "
 SELECT
     a.id,
+    a.applicant_id,
     a.mobility_type,
     a.institution,
     a.documents_status,
     a.created_at,
     a.reviewed_at,
+    a.semester,
+    a.school_year,
+    a.reason,
     p.program_name AS program,
     u.program AS degree_program,
     campus.campus_name AS campus,
@@ -204,6 +208,58 @@ LIMIT $limit OFFSET $offset
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/* Initial application materials (e.g. letter of intent) submitted with each listed application */
+if ($applications) {
+    $ids = array_map(static fn($a) => (int)$a['id'], $applications);
+    $in  = implode(',', array_fill(0, count($ids), '?'));
+    $matStmt = $pdo->prepare("
+        SELECT ud.application_id, r.requirement_name, ud.file_path, ud.status
+        FROM user_documents ud
+        INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
+        INNER JOIN requirements r ON r.id = pr.requirement_id
+        WHERE ud.application_id IN ($in) AND pr.submit_with_application = 1
+        ORDER BY r.requirement_name
+    ");
+    $matStmt->execute($ids);
+    $materialsByApp = [];
+    foreach ($matStmt->fetchAll(PDO::FETCH_ASSOC) as $m) {
+        $path = str_replace('\\', '/', (string)$m['file_path']);
+        $materialsByApp[(int)$m['application_id']][] = [
+            'name'   => (string)$m['requirement_name'],
+            'status' => (string)($m['status'] ?? 'pending'),
+            'href'   => (str_starts_with($path, 'uploads/user_docs/') && !str_contains($path, '..')) ? '../' . $path : null,
+        ];
+    }
+    foreach ($applications as &$appRow) {
+        $appRow['materials'] = $materialsByApp[(int)$appRow['id']] ?? [];
+    }
+    unset($appRow);
+
+    /* Passport availability of each listed applicant (one record per person) */
+    $passportByUser = [];
+    try {
+        $userIds = array_values(array_unique(array_map(static fn($a) => (int)$a['applicant_id'], $applications)));
+        $inU = implode(',', array_fill(0, count($userIds), '?'));
+        $ppStmt = $pdo->prepare("SELECT user_id, availability, expiry_date, expected_release_date, file_path, status FROM applicant_passports WHERE user_id IN ($inU)");
+        $ppStmt->execute($userIds);
+        foreach ($ppStmt->fetchAll(PDO::FETCH_ASSOC) as $pp) {
+            if ($pp['availability'] === 'available') {
+                $label = 'Available' . ($pp['expiry_date'] ? ', expires ' . date('M d, Y', strtotime((string)$pp['expiry_date'])) : '')
+                       . (empty($pp['file_path']) ? ' (no copy uploaded)' : ' (copy ' . $pp['status'] . ')');
+            } else {
+                $label = 'Pending' . ($pp['expected_release_date'] ? ', expected ' . date('M d, Y', strtotime((string)$pp['expected_release_date'])) : '');
+            }
+            $passportByUser[(int)$pp['user_id']] = $label;
+        }
+    } catch (PDOException $e) {
+        // applicant_passports not created yet (config/migration_add_applicant_passports.sql)
+    }
+    foreach ($applications as &$appRow) {
+        $appRow['passport'] = $passportByUser[(int)$appRow['applicant_id']] ?? 'Not provided yet';
+    }
+    unset($appRow);
+}
 
 function sortHeader(string $label, string $col, string $sort, string $order): string {
     $isActive = $sort === $col;
@@ -567,6 +623,15 @@ function docStatusClass(string $status): string {
                 <div class="form-group col-6"><label>Submitted</label><span id="m-created" style="font-weight:500;"></span></div>
                 <div class="form-group col-6"><label>Reviewed</label><span id="m-reviewed" style="font-weight:500;"></span></div>
             </div>
+
+            <div class="form-section-title">Pre-registration</div>
+            <div class="form-grid">
+                <div class="form-group col-6"><label>Term</label><span id="m-semester" style="font-weight:500;"></span></div>
+                <div class="form-group col-6"><label>School Year</label><span id="m-school-year" style="font-weight:500;"></span></div>
+                <div class="form-group col-12"><label>Statement of Purpose</label><p id="m-reason" style="margin:0; white-space:pre-wrap; font-weight:500;"></p></div>
+                <div class="form-group col-12"><label>Initial Application Materials</label><div id="m-materials" style="font-weight:500;"></div></div>
+                <div class="form-group col-12"><label>Passport</label><span id="m-passport" style="font-weight:500;"></span></div>
+            </div>
         </div>
         <div class="form-actions">
             <button class="btn-cancel" onclick="closeModal()">Close</button>
@@ -643,6 +708,29 @@ function docStatusClass(string $status): string {
             document.getElementById('m-docs-status').innerHTML    = statusHtml(data.documents_status);
             document.getElementById('m-created').textContent      = fmtDate(data.created_at);
             document.getElementById('m-reviewed').textContent     = fmtDate(data.reviewed_at);
+            document.getElementById('m-semester').textContent     = fmt(data.semester);
+            document.getElementById('m-school-year').textContent  = fmt(data.school_year);
+            document.getElementById('m-reason').textContent       = fmt(data.reason);
+            document.getElementById('m-passport').textContent = fmt(data.passport);
+            var matBox = document.getElementById('m-materials');
+            matBox.textContent = '';
+            if (!data.materials || !data.materials.length) {
+                matBox.textContent = '—';
+            } else {
+                data.materials.forEach(function (m) {
+                    var row = document.createElement('div');
+                    var label = m.name + ' (' + (m.status || 'pending') + ')';
+                    if (m.href) {
+                        var a = document.createElement('a');
+                        a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
+                        a.textContent = label;
+                        row.appendChild(a);
+                    } else {
+                        row.textContent = label;
+                    }
+                    matBox.appendChild(row);
+                });
+            }
             document.getElementById('appModal').classList.add('open');
             document.body.style.overflow = 'hidden';
         } catch (err) { console.error('Modal error:', err); }
