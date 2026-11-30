@@ -50,7 +50,7 @@ switch ($dlType) {
             WHERE pr.id = ? AND a.applicant_id = ?
               AND (? = 0 OR a.id = ?)
               AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
-                   OR (pr.submit_with_application = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
+                   OR (" . prCol('pr', 'submit_with_application', '0') . " = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
             LIMIT 1
         ");
         $st->execute([$id, $dlUserId, $appId, $appId]);

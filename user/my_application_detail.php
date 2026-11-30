@@ -75,7 +75,7 @@ try {
             r.requirement_name,
             r.description,
             pr.is_required,
-            pr.requirement_file
+            " . prCol('pr', 'requirement_file') . " AS requirement_file
         FROM program_requirements pr
         INNER JOIN requirements r
             ON r.id = pr.requirement_id
@@ -107,7 +107,7 @@ try {
         FROM user_documents ud
         INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
         INNER JOIN requirements r ON r.id = pr.requirement_id
-        WHERE ud.user_id = ? AND ud.application_id = ? AND pr.submit_with_application = 1
+        WHERE ud.user_id = ? AND ud.application_id = ? AND " . prCol('pr', 'submit_with_application', '0') . " = 1
         ORDER BY r.requirement_name
     ");
     $matStmt->execute([$userId, $appId]);

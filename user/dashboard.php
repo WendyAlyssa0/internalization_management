@@ -86,7 +86,7 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
             $tplJoin
             WHERE pr.id = ? AND a.applicant_id = ?
               AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
-                   OR (pr.submit_with_application = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
+                   OR (" . prCol('pr', 'submit_with_application', '0') . " = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
               AND (? = 0 OR a.id = ?)
             LIMIT 1
         ");
@@ -125,7 +125,7 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
                 SELECT $tplCols
                 FROM program_requirements pr
                 $tplJoin
-                WHERE pr.id = ? AND pr.program_id = ? AND pr.submit_with_application = 1
+                WHERE pr.id = ? AND pr.program_id = ? AND " . prCol('pr', 'submit_with_application', '0') . " = 1
                 LIMIT 1
             ");
             $stmt->execute([$itemId, $programId]);

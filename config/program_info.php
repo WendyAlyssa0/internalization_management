@@ -116,18 +116,19 @@ if (!function_exists('loadEligibleProgram')) {
         /* Template: the requirement's own file, else its linked form from the Forms library */
         require_once __DIR__ . '/application_documents.php';
         [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
+        $withApp = prCol('pr', 'submit_with_application', '0');
         $st = $pdo->prepare("
-            SELECT pr.id, pr.is_required, pr.submit_with_application,
+            SELECT pr.id, pr.is_required, $withApp AS submit_with_application,
                    $tplCols,
                    r.requirement_name, r.description
             FROM program_requirements pr
             INNER JOIN requirements r ON r.id = pr.requirement_id
             $tplJoin
             WHERE pr.program_id = ?
-              AND (pr.applicant_type IS NULL OR LOWER(pr.applicant_type) = ?)
-            ORDER BY pr.submit_with_application DESC, pr.is_required DESC, r.requirement_name
+              AND " . appDocTypeSql('pr', $typeKey) . "
+            ORDER BY submit_with_application DESC, pr.is_required DESC, r.requirement_name
         ");
-        $st->execute([$programId, $typeKey]);
+        $st->execute([$programId]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 

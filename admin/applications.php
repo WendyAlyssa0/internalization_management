@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/role_helpers.php';
+require_once __DIR__ . '/../config/application_documents.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -218,7 +219,7 @@ if ($applications) {
         FROM user_documents ud
         INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
         INNER JOIN requirements r ON r.id = pr.requirement_id
-        WHERE ud.application_id IN ($in) AND pr.submit_with_application = 1
+        WHERE ud.application_id IN ($in) AND " . prCol('pr', 'submit_with_application', '0') . " = 1
         ORDER BY r.requirement_name
     ");
     $matStmt->execute($ids);

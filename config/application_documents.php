@@ -21,6 +21,38 @@ if (!function_exists('appDocTypeSql')) {
 
     define('APPDOC_MAX_BYTES', 5 * 1024 * 1024);
 
+    /**
+     * Columns of program_requirements, read once. Several were added by migrations
+     * (applicant_type, submit_with_application, template_path, requirement_file, form_id);
+     * on a database where one is missing the pages fall back instead of failing.
+     * Run config/migration_requirements_catchup.sql to add them all.
+     */
+    function appDocPrColumns(): array {
+        static $cols = null;
+        if ($cols === null) {
+            $cols = [];
+            try {
+                if (function_exists('db')) {
+                    foreach (db()->query("SHOW COLUMNS FROM program_requirements")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                        $cols[strtolower((string)$c['Field'])] = true;
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log('appDocPrColumns: ' . $e->getMessage());
+            }
+            if (!$cols) {
+                // Could not inspect the table: assume the current schema.
+                foreach (['applicant_type', 'submit_with_application', 'template_path', 'requirement_file', 'form_id'] as $c) $cols[$c] = true;
+            }
+        }
+        return $cols;
+    }
+
+    /** "{$alias}.{$col}" when the column exists, otherwise the SQL fallback (e.g. '0'). */
+    function prCol(string $alias, string $col, string $fallback = 'NULL'): string {
+        return isset(appDocPrColumns()[$col]) ? "{$alias}.{$col}" : $fallback;
+    }
+
     /** 'student' | 'faculty' | 'non-teaching' (anything else counts as student). */
     function appDocTypeKey(string $typeKey): string {
         $k = strtolower(trim($typeKey));
@@ -34,6 +66,7 @@ if (!function_exists('appDocTypeSql')) {
      */
     function appDocTypeSql(string $alias, string $typeKey): string {
         $k = appDocTypeKey($typeKey);
+        if (!isset(appDocPrColumns()['applicant_type'])) return '1=1'; // no per-type requirements yet
         return "({$alias}.applicant_type IS NULL OR {$alias}.applicant_type = '' OR LOWER({$alias}.applicant_type) = '{$k}')";
     }
 
@@ -97,9 +130,13 @@ if (!function_exists('appDocTypeSql')) {
      * Returns [select columns, LEFT JOIN] for the program_requirements alias $alias.
      */
     function appDocTemplateSql(PDO $pdo, string $alias = 'pr'): array {
-        $own = "NULLIF({$alias}.template_path, ''), NULLIF({$alias}.requirement_file, '')";
+        $parts = [];
+        foreach (['template_path', 'requirement_file'] as $c) {
+            if (isset(appDocPrColumns()[$c])) $parts[] = "NULLIF({$alias}.{$c}, '')";
+        }
+        $own = $parts ? implode(', ', $parts) : 'NULL';
         if (!appDocFormLinkReady($pdo)) {
-            return ["COALESCE($own) AS template_file, NULL AS form_id, NULL AS form_name", ''];
+            return ["COALESCE($own, NULL) AS template_file, NULL AS form_id, NULL AS form_name", ''];
         }
         return [
             "COALESCE($own, lf.file_path) AS template_file, lf.id AS form_id, lf.form_name AS form_name",
@@ -116,8 +153,9 @@ if (!function_exists('appDocTypeSql')) {
      */
     function applicationChecklist(PDO $pdo, int $userId, int $appId, int $programId, string $typeKey): array {
         [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
+        $withApp = prCol('pr', 'submit_with_application', '0');
         $st = $pdo->prepare("
-            SELECT pr.id, pr.is_required, pr.submit_with_application,
+            SELECT pr.id, pr.is_required, $withApp AS submit_with_application,
                    $tplCols,
                    r.requirement_name, r.description,
                    ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
@@ -133,7 +171,7 @@ if (!function_exists('appDocTypeSql')) {
                 LIMIT 1
             )
             WHERE pr.program_id = ? AND " . appDocTypeSql('pr', $typeKey) . "
-            ORDER BY pr.submit_with_application DESC, pr.is_required DESC, r.requirement_name ASC
+            ORDER BY submit_with_application DESC, pr.is_required DESC, r.requirement_name ASC
         ");
         $st->execute([$userId, $appId, $programId]);
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);
