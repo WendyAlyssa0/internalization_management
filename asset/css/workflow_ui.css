@@ -1,0 +1,186 @@
+/* =====================================================================
+   workflow_ui.css  —  PSUxIZN approval & requirements workflow (UI only)
+   Shared by (applicant portal only): user/my_applications.php, user/documents.php
+   HOW TO EDIT: change colors/sizes in the :root block below. No PHP here.
+   ===================================================================== */
+
+:root {
+    /* Fixes: these tokens were used by pages but never defined in dashboard.php */
+    --psu-gold-light: #f0c85a;
+    --radius-full: 999px;
+    --shadow-lg: 0 20px 40px -12px rgba(11, 26, 48, .22);
+
+    /* Workflow status palette (one place to retheme) */
+    --wf-ok: #047857;      --wf-ok-bg: #ecfdf5;      --wf-ok-bd: #a7f3d0;
+    --wf-warn: #92400e;    --wf-warn-bg: #fffbeb;    --wf-warn-bd: #fde68a;
+    --wf-bad: #b91c1c;     --wf-bad-bg: #fef2f2;     --wf-bad-bd: #fecaca;
+    --wf-info: #1d4ed8;    --wf-info-bg: #eff6ff;    --wf-info-bd: #bfdbfe;
+}
+
+/* ---------- Focus visibility (accessibility) ---------- */
+.wf-btn:focus-visible, .btn-view:focus-visible, .btn-gold:focus-visible,
+.upload-btn:focus-within, .view-file:focus-visible, .wf-app-tab:focus-visible {
+    outline: 3px solid var(--psu-gold); outline-offset: 2px;
+}
+
+/* ---------- Status badges (applications list) ---------- */
+.status-badge { padding: 6px 12px; border-radius: var(--radius-full); font-size: .72rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .05em; display: inline-flex; align-items: center; gap: 6px; border: 1px solid; white-space: nowrap; }
+.badge-pending  { background: var(--wf-warn-bg); color: var(--wf-warn); border-color: var(--wf-warn-bd); }
+.badge-review   { background: var(--wf-info-bg); color: var(--wf-info); border-color: var(--wf-info-bd); }
+.badge-approved { background: var(--wf-ok-bg);   color: var(--wf-ok);   border-color: var(--wf-ok-bd); }
+.badge-rejected { background: var(--wf-bad-bg);  color: var(--wf-bad);  border-color: var(--wf-bad-bd); }
+
+/* ---------- Application cards (my_applications.php) ---------- */
+.app-list { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+.app-card { background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius);
+    padding: 20px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px;
+    transition: var(--transition); position: relative; overflow: hidden; }
+.app-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--border-light); transition: var(--transition); }
+.app-card:hover { border-color: var(--psu-gold); box-shadow: var(--shadow-card); }
+.app-card:hover::before { background: var(--psu-gold); }
+.app-card.is-approved::before { background: var(--wf-ok); }
+.app-card.is-rejected::before { background: var(--wf-bad); }
+.app-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 320px; }
+.app-title { font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800; color: var(--psu-navy); line-height: 1.3; }
+.app-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: .8rem; color: var(--text-muted); font-weight: 500; }
+.app-meta span { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-main); padding: 5px 10px; border-radius: var(--radius-sm); }
+.app-meta i { color: var(--psu-navy); opacity: .7; }
+.app-status { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
+.btn-view, .btn-gold { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: var(--radius-sm);
+    font-family: var(--font-heading); font-weight: 700; font-size: .83rem; text-decoration: none; transition: var(--transition); }
+.btn-view { background: var(--bg-main); color: var(--psu-navy); }
+.btn-view:hover { background: var(--psu-navy); color: var(--white); }
+.btn-gold { background: var(--psu-gold); color: var(--psu-navy); padding: 11px 22px; }
+.btn-gold:hover { background: var(--psu-gold-light); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(228,177,52,.3); }
+.app-card .wf-stepper { flex: 1 1 100%; margin: 6px 0 0; padding-top: 16px; border-top: 1px solid var(--border-light); }
+.app-next { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; margin: 0; font-size: .84rem; color: var(--text-muted); }
+.app-next i { color: var(--psu-navy); opacity: .6; }
+
+/* ---------- Stepper refinements (overrides approval_stepper.css) ---------- */
+.wf-stepper { margin: 16px 0 4px; }
+.wf-step { gap: 8px; }
+.wf-step::before { top: 17px; height: 3px; border-radius: 2px; }
+.wf-dot { width: 36px; height: 36px; font-size: .85rem; }
+.wf-text strong { font-size: .8rem; }
+.wf-text small { font-size: .72rem; }
+.wf-step.wf-locked .wf-dot { background: var(--bg-main); }
+
+/* ---------- Banner panel ---------- */
+.wf-panel { padding: 16px 20px; margin: 16px 0; gap: 14px; }
+.wf-panel h4 { font-size: 1rem; }
+.wf-panel p { margin: 0; }
+
+/* ---------- Page-level alerts ---------- */
+.program-alert { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); font-size: .9rem; font-weight: 600; border: 1px solid; margin-bottom: 20px; }
+.program-alert.success { background: var(--wf-ok-bg);  color: var(--wf-ok);  border-color: var(--wf-ok-bd); }
+.program-alert.error   { background: var(--wf-bad-bg); color: var(--wf-bad); border-color: var(--wf-bad-bd); }
+
+/* ---------- Application forms (documents.php top section) ---------- */
+.managed-forms { margin-bottom: 28px; }
+.section-title { font-family: var(--font-heading); font-size: 1.1rem; font-weight: 800; color: var(--psu-navy); margin: 0 0 4px; }
+.section-sub { color: var(--text-muted); font-size: .88rem; margin: 0 0 16px; }
+.form-download-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.form-download-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: var(--white);
+    border: 1px solid var(--border-light); border-radius: var(--radius-sm); transition: var(--transition); }
+.form-download-item:hover { border-color: var(--psu-gold); box-shadow: var(--shadow-sm); }
+.form-download-item strong { font-size: .88rem; color: var(--psu-navy); }
+.form-download-item a { font-size: .78rem; font-weight: 700; color: var(--psu-blue); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.form-download-item a:hover { text-decoration: underline; }
+.muted-note { color: var(--text-muted); font-size: .9rem; }
+
+/* Online form (was inline styles) */
+.wf-form { display: grid; gap: 14px; max-width: 720px; }
+.wf-field { display: flex; flex-direction: column; gap: 6px; }
+.wf-field label { font-weight: 700; font-size: .85rem; color: var(--psu-navy); }
+.wf-field input, .wf-field textarea, .wf-field select { padding: 10px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+    font: inherit; background: var(--white); color: var(--text-main); transition: var(--transition); }
+.wf-field textarea { min-height: 100px; resize: vertical; }
+.wf-field input:focus, .wf-field textarea:focus, .wf-field select:focus { outline: none; border-color: var(--psu-blue); box-shadow: 0 0 0 3px rgba(28,61,110,.15); }
+
+/* ---------- Checklist summary ---------- */
+.requirements-summary { background: var(--bg-main); border: 1px solid var(--border-light); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 24px; }
+.progress-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.progress-title { font-family: var(--font-heading); font-size: 1.05rem; font-weight: 800; color: var(--psu-navy); }
+.progress-text { font-family: var(--font-heading); font-size: .85rem; font-weight: 700; color: var(--psu-navy); background: var(--white); padding: 6px 14px; border-radius: var(--radius-full); border: 1px solid var(--border-light); }
+.progress-bar-bg { width: 100%; height: 10px; background: var(--border-light); border-radius: var(--radius-full); overflow: hidden; margin-bottom: 16px; }
+.progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--psu-gold), var(--psu-gold-light)); border-radius: var(--radius-full); transition: width .8s cubic-bezier(.4,0,.2,1); }
+.req-pill-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.req-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: var(--radius-full); font-size: .76rem; font-weight: 600;
+    background: var(--white); border: 1px solid var(--border-light); color: var(--text-muted); }
+.req-pill i { color: var(--text-light); }
+.req-pill.completed { background: var(--wf-ok-bg); border-color: var(--wf-ok-bd); color: var(--wf-ok); }
+.req-pill.completed i { color: var(--wf-ok); }
+
+/* ---------- Checklist cards ---------- */
+.checklist-grid { display: flex; flex-direction: column; gap: 12px; }
+.checklist-item { display: flex; align-items: flex-start; gap: 16px; padding: 18px 20px; background: var(--white); border: 1px solid var(--border-light);
+    border-radius: var(--radius); transition: var(--transition); position: relative; overflow: hidden; }
+.checklist-item::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--border-light); }
+.checklist-item:hover { border-color: var(--psu-gold); box-shadow: var(--shadow-sm); }
+.checklist-item.completed::before { background: var(--wf-ok); }
+.checklist-item.needs-action::before { background: var(--psu-gold); }
+.checklist-item.is-rejected { border-color: var(--wf-bad-bd); background: #fffafa; }
+.checklist-item.is-rejected::before { background: var(--wf-bad); }
+.checklist-icon { width: 40px; height: 40px; border-radius: 50%; background: var(--bg-main); display: grid; place-items: center; flex-shrink: 0; font-size: 1.05rem; color: var(--text-light); }
+.checklist-item.completed .checklist-icon { background: var(--wf-ok-bg); color: var(--wf-ok); }
+.checklist-item.is-rejected .checklist-icon { background: var(--wf-bad-bg); color: var(--wf-bad); }
+.checklist-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.checklist-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.checklist-info strong { font-family: var(--font-heading); font-size: 1rem; color: var(--psu-navy); font-weight: 700; }
+.checklist-desc { font-size: .84rem; color: var(--text-muted); line-height: 1.5; margin: 0; }
+.checklist-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 2px; }
+.view-file { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; color: var(--psu-blue); text-decoration: none; }
+.view-file:hover { text-decoration: underline; }
+.uploaded-date { font-size: .74rem; color: var(--text-muted); font-weight: 600; }
+.checklist-action { flex-shrink: 0; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.upload-hint { font-size: .7rem; color: var(--text-light); }
+
+.req-tag { font-size: .66rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid; }
+.req-tag--required { background: var(--wf-warn-bg); color: var(--wf-warn); border-color: var(--wf-warn-bd); }
+.req-tag--optional { background: var(--bg-main); color: var(--text-muted); border-color: var(--border-light); }
+
+.upload-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; background: var(--psu-navy); color: var(--white); border-radius: var(--radius-sm);
+    font-family: var(--font-heading); font-weight: 700; font-size: .82rem; cursor: pointer; transition: var(--transition); border: 1px solid var(--psu-navy); }
+.upload-btn:hover { background: var(--psu-blue); border-color: var(--psu-blue); }
+.checklist-item.completed .upload-btn { background: var(--white); color: var(--psu-navy); border-color: var(--border-light); }
+.checklist-item.completed .upload-btn:hover { border-color: var(--psu-navy); background: var(--bg-main); }
+.upload-btn input[type="file"] { display: none; }
+
+/* ---------- Review chips + lock note (extend approval_stepper.css) ---------- */
+.wf-chip { padding: 3px 10px; font-size: .7rem; }
+.wf-chip.approved { background: var(--wf-ok-bg);   color: var(--wf-ok);   border-color: var(--wf-ok-bd); }
+.wf-chip.pending  { background: var(--wf-warn-bg); color: var(--wf-warn); border-color: var(--wf-warn-bd); }
+.wf-chip.rejected { background: var(--wf-bad-bg);  color: var(--wf-bad);  border-color: var(--wf-bad-bd); }
+
+/* ---------- Locked / empty states ---------- */
+.empty-state { text-align: center; padding: 40px 24px; background: var(--bg-main); border-radius: var(--radius-lg); border: 2px dashed var(--border-light); }
+.empty-icon { width: 60px; height: 60px; background: var(--white); border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; box-shadow: var(--shadow-sm); color: var(--psu-navy); font-size: 1.4rem; }
+.empty-state h4 { font-family: var(--font-heading); font-size: 1.15rem; color: var(--psu-navy); margin: 0 0 6px; }
+.empty-state p { color: var(--text-muted); font-size: .9rem; max-width: 460px; margin: 0 auto 18px; line-height: 1.55; }
+.empty-state.is-danger { background: var(--wf-bad-bg); border-color: var(--wf-bad-bd); }
+.empty-state.is-danger .empty-icon { color: var(--wf-bad); }
+
+/* "What happens next" mini list inside the locked state (static text only) */
+.next-steps { list-style: none; margin: 4px auto 0; padding: 0; display: grid; gap: 8px; max-width: 420px; text-align: left; counter-reset: ns; }
+.next-steps li { display: flex; align-items: center; gap: 10px; font-size: .82rem; color: var(--text-muted); background: var(--white); border: 1px solid var(--border-light); padding: 8px 12px; border-radius: var(--radius-sm); }
+.next-steps li::before { counter-increment: ns; content: counter(ns); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 800; background: var(--bg-main); color: var(--psu-navy); flex-shrink: 0; }
+.next-steps li.is-now { border-color: var(--psu-gold); color: var(--psu-navy); font-weight: 600; }
+.next-steps li.is-now::before { background: var(--psu-gold); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 768px) {
+    .app-card { padding: 18px; }
+    .app-status { width: 100%; padding-top: 12px; border-top: 1px solid var(--border-light); }
+    .requirements-summary { padding: 16px; }
+}
+@media (max-width: 640px) {
+    .checklist-item { flex-direction: column; gap: 12px; padding: 16px; }
+    .checklist-action { width: 100%; margin-left: 0; align-items: stretch; }
+    .upload-btn { width: 100%; justify-content: center; }
+    .upload-hint { text-align: center; }
+    .wf-panel { flex-direction: column; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .app-card, .checklist-item, .progress-bar-fill, .upload-btn { transition: none; }
+}

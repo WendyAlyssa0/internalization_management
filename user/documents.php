@@ -311,56 +311,10 @@ foreach ($requiredReqs as $r) {
 $progressPercent = $totalReqs > 0 ? round(($uploadedReqs / $totalReqs) * 100) : 0;
 $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReqs] : null;
 ?>
-<style>
-    .requirements-summary { background: var(--bg-main); border: 1px solid var(--border-light); border-radius: var(--radius); padding: 32px; margin-bottom: 40px; box-shadow: var(--shadow-sm); }
-    .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .progress-title { font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800; color: var(--psu-navy); }
-    .progress-text { font-family: var(--font-heading); font-size: 0.95rem; font-weight: 700; color: var(--psu-navy); background: var(--white); padding: 8px 16px; border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); border: 1px solid var(--border-light); }
-    .progress-bar-bg { width: 100%; height: 12px; background: var(--border-light); border-radius: 999px; overflow: hidden; margin-bottom: 28px; }
-    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--psu-gold) 0%, var(--psu-gold-light) 100%); border-radius: 999px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); box-shadow: 0 0 10px rgba(228,177,52,0.4); }
-    .req-pill-grid { display: flex; flex-wrap: wrap; gap: 12px; }
-    .req-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-full); font-size: 0.8rem; font-weight: 600; background: var(--white); border: 1px solid var(--border-light); color: var(--text-muted); transition: var(--transition); }
-    .req-pill.completed { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
-    .req-pill i { color: var(--text-light); }
-    .req-pill.completed i { color: #047857; }
-    .managed-forms { margin-bottom: 40px; }
-    .managed-forms h3 { font-family: var(--font-heading); font-size: 1.25rem; color: var(--psu-navy); margin-bottom: 16px; }
-    .form-download-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
-    .form-download-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius-sm); transition: var(--transition); }
-    .form-download-item:hover { border-color: var(--psu-gold); box-shadow: var(--shadow-sm); }
-    .form-download-item strong { font-size: 0.9rem; color: var(--psu-navy); }
-    .form-download-item a { font-size: 0.8rem; font-weight: 700; color: var(--psu-gold); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-    .form-download-item a:hover { text-decoration: underline; }
-    .checklist-grid { display: flex; flex-direction: column; gap: 16px; }
-    .checklist-item { display: flex; align-items: flex-start; gap: 20px; padding: 24px; background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius); transition: var(--transition); position: relative; overflow: hidden; }
-    .checklist-item:hover { border-color: var(--psu-gold); box-shadow: var(--shadow-sm); }
-    .checklist-item.completed { border-color: #a7f3d0; background: #fcfdfd; }
-    .checklist-item::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--border-light); transition: var(--transition); }
-    .checklist-item.completed::before { background: #047857; }
-    .checklist-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--bg-main); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.25rem; color: var(--text-light); transition: var(--transition); }
-    .checklist-item.completed .checklist-icon { background: #ecfdf5; color: #047857; }
-    .checklist-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-    .checklist-info strong { font-family: var(--font-heading); font-size: 1.05rem; color: var(--psu-navy); font-weight: 700; }
-    .checklist-info small { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
-    .checklist-info small.uploaded-date { font-size: 0.75rem; color: #047857; font-weight: 600; margin-top: 4px; }
-    .view-file { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--psu-navy); text-decoration: none; margin-top: 8px; }
-    .view-file:hover { text-decoration: underline; }
-    .checklist-action { flex-shrink: 0; margin-left: auto; display: flex; align-items: center; }
-    .upload-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: var(--psu-navy); color: var(--white); border-radius: var(--radius-sm); font-family: var(--font-heading); font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: var(--transition); border: 1px solid var(--psu-navy); }
-    .upload-btn:hover { background: var(--psu-blue); border-color: var(--psu-blue); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(11,26,48,0.15); }
-    .checklist-item.completed .upload-btn { background: var(--white); color: var(--psu-navy); border-color: var(--border-light); }
-    .checklist-item.completed .upload-btn:hover { background: var(--bg-main); border-color: var(--psu-navy); }
-    .upload-btn input[type="file"] { display: none; }
-    .empty-state { text-align: center; padding: 60px 24px; background: var(--bg-main); border-radius: var(--radius-lg); border: 2px dashed var(--border-light); }
-    .empty-icon { width: 72px; height: 72px; background: var(--white); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; box-shadow: var(--shadow-sm); color: var(--psu-navy); font-size: 1.75rem; }
-    @media (max-width: 640px) {
-        .checklist-item { flex-direction: column; gap: 16px; }
-        .checklist-action { width: 100%; margin-left: 0; }
-        .upload-btn { width: 100%; justify-content: center; }
-    }
-</style>
-
+<!-- UI CHANGE: the ~45 lines of inline CSS that lived here moved to asset/css/workflow_ui.css
+     (colors, spacing and status palette are all editable from :root there). -->
 <link rel="stylesheet" href="../asset/css/approval_stepper.css">
+<link rel="stylesheet" href="../asset/css/workflow_ui.css">
 <div class="content-card">
     <div class="page-header">
         <div>
@@ -370,14 +324,16 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
     </div>
 
     <?php if ($message): ?>
-        <div class="program-alert <?= h($msgType) ?>" style="margin-bottom:24px;" role="<?= $msgType === 'success' ? 'status' : 'alert' ?>">
+        <div class="program-alert <?= h($msgType) ?>" role="<?= $msgType === 'success' ? 'status' : 'alert' ?>">
             <i class="fa-solid <?= $msgType === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' ?>"></i>
             <?= h($message) ?>
         </div>
     <?php endif; ?>
 
     <section class="managed-forms" id="forms">
-        <h3>Application Forms</h3>
+        <!-- UI CHANGE: clearer section heading + helper line -->
+        <h3 class="section-title">Application Forms</h3>
+        <p class="section-sub">Download or fill in the forms your program asks for.</p>
         <?php if ($availableForms): ?>
             <ul class="form-download-list">
                 <?php foreach ($availableForms as $form): ?>
@@ -396,7 +352,7 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">No application forms are available right now.</p>
+            <p class="muted-note"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> No application forms are available right now.</p>
         <?php endif; ?>
     </section>
 
@@ -416,8 +372,8 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
         ?>
         <?php if ($selectedOnlineForm): ?>
             <section class="managed-forms">
-                <h3>Fill Online: <?= h($selectedOnlineForm['form_name']) ?></h3>
-                <form method="POST" style="display:grid;gap:16px;max-width:720px;">
+                <h3 class="section-title">Fill Online: <?= h($selectedOnlineForm['form_name']) ?></h3>
+                <form method="POST" class="wf-form">
                     <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                     <input type="hidden" name="online_form_id" value="<?= (int)$selectedOnlineForm['id'] ?>">
                     <?php foreach ((json_decode((string)$selectedOnlineForm['form_schema'], true) ?: []) as $field):
@@ -427,12 +383,12 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
                         $required = !empty($field['required']) ? 'required' : '';
                         $value = h($existingAnswers[$name] ?? '');
                     ?>
-                        <div style="display:flex;flex-direction:column;gap:6px;">
-                            <label style="font-weight:700;color:var(--psu-navy);"><?= $label ?></label>
+                        <div class="wf-field">
+                            <label><?= $label ?></label>
                             <?php if (($field['type'] ?? 'text') === 'textarea'): ?>
-                                <textarea name="form_<?= h($name) ?>" <?= $required ?> style="min-height:100px;padding:10px;border:1px solid var(--border-light);border-radius:8px;"><?= $value ?></textarea>
+                                <textarea name="form_<?= h($name) ?>" <?= $required ?>><?= $value ?></textarea>
                             <?php elseif (($field['type'] ?? 'text') === 'select'): ?>
-                                <select name="form_<?= h($name) ?>" <?= $required ?> style="padding:10px;border:1px solid var(--border-light);border-radius:8px;">
+                                <select name="form_<?= h($name) ?>" <?= $required ?>>
                                     <option value="">Select...</option>
                                     <?php foreach ((array)($field['options'] ?? []) as $option): ?>
                                         <option value="<?= h($option) ?>" <?= ($existingAnswers[$name] ?? '') === $option ? 'selected' : '' ?>><?= h($option) ?></option>
@@ -440,12 +396,11 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
                                 </select>
                             <?php else: ?>
                                 <input type="<?= h(in_array($field['type'] ?? 'text', ['text','email','date'], true) ? $field['type'] : 'text') ?>"
-                                       name="form_<?= h($name) ?>" value="<?= $value ?>" <?= $required ?>
-                                       style="padding:10px;border:1px solid var(--border-light);border-radius:8px;">
+                                       name="form_<?= h($name) ?>" value="<?= $value ?>" <?= $required ?>>
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
-                    <button type="submit" class="upload-btn" style="width:max-content;">Submit Form</button>
+                    <button type="submit" class="upload-btn">Submit Form</button>
                 </form>
             </section>
         <?php endif; ?>
@@ -453,20 +408,17 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
 
     <?php if (!$selectedApp): ?>
         <!-- No application yet -->
+        <!-- UI CHANGE: inline styles removed; uses .empty-state from workflow_ui.css -->
         <div class="empty-state">
-            <div class="empty-icon"><i class="fa-solid fa-folder-open"></i></div>
-            <h4 style="font-size:1.25rem; font-family:var(--font-heading); color:var(--psu-navy); margin-bottom:8px;">No application on file</h4>
-            <p style="color:var(--text-muted); font-size:0.95rem; max-width:420px; margin:0 auto 24px;">
-                Submit a pre-registration for a program first. Once the administrator approves it, that program's document checklist will appear here.
-            </p>
-            <a href="?page=available_programs" style="display:inline-flex; padding:12px 24px; background:var(--psu-gold); color:var(--psu-navy); border-radius:var(--radius-sm); font-family:var(--font-heading); font-weight:700; text-decoration:none;">
-                <i class="fa-solid fa-globe" style="margin-right:8px;"></i> Browse Programs
-            </a>
+            <div class="empty-icon"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></div>
+            <h4>No application on file</h4>
+            <p>Submit a pre-registration for a program first. Once the administrator approves it, that program's document checklist will appear here.</p>
+            <a href="?page=available_programs" class="btn-gold"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a>
         </div>
     <?php else: ?>
 
         <?php if (count($myApps) > 1): ?>
-            <div class="wf-label" style="margin-top:8px;">Upload documents for</div>
+            <div class="wf-label">Upload documents for</div>
             <nav class="wf-apps" aria-label="Choose application">
                 <?php foreach ($myApps as $ma):
                     $maOpen = wfDocumentsUnlocked($ma['status']);
@@ -504,11 +456,9 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
         <?php if (wfPassedApproval($applicationStatus) && !$programHasRequirements): ?>
             <!-- Approved, but the program has no requirements configured -->
             <div class="empty-state">
-                <div class="empty-icon"><i class="fa-solid fa-list-check"></i></div>
-                <h4 style="font-size:1.25rem; font-family:var(--font-heading); color:var(--psu-navy); margin-bottom:8px;">No requirements configured</h4>
-                <p style="color:var(--text-muted); font-size:0.95rem; max-width:460px; margin:0 auto 24px;">
-                    <?= h($selectedApp['program_name'] ?? 'This program') ?> has no document requirements yet. Please check back later or contact the program coordinator.
-                </p>
+                <div class="empty-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
+                <h4>No requirements configured</h4>
+                <p><?= h($selectedApp['program_name'] ?? 'This program') ?> has no document requirements yet. Please check back later or contact the program coordinator.</p>
             </div>
         <?php elseif (wfPassedApproval($applicationStatus)): ?>
 
@@ -532,10 +482,9 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
                 </div>
             </div>
 
-            <h3 id="required-documents" style="font-family:var(--font-heading); font-size:1.25rem; color:var(--psu-navy); margin-bottom:8px;">Required Documents for <?= h($selectedApp['program_name'] ?? 'Your Program') ?></h3>
-            <p style="color:var(--text-muted); font-size:0.95rem; margin-bottom:24px;">
-                Upload clear copies (PDF, JPG, or PNG, max 5 MB each). Each file is saved against this application only.
-            </p>
+            <!-- UI CHANGE: heading + helper text use shared classes -->
+            <h3 id="required-documents" class="section-title">Required Documents for <?= h($selectedApp['program_name'] ?? 'Your Program') ?></h3>
+            <p class="section-sub">Upload clear copies (PDF, JPG, or PNG, max 5 MB each). Each file is saved against this application only.</p>
 
             <div class="checklist-grid">
                 <?php foreach ($requirements as $req):
@@ -555,30 +504,36 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
                         default    => 'fa-circle',
                     };
                 ?>
-                    <div class="checklist-item <?= $itemDone ? 'completed' : '' ?>">
+                    <!-- UI CHANGE: card now shows title + Required/Optional tag + status chip on one row,
+                         then description, then file links. State classes: completed / needs-action / is-rejected -->
+                    <div class="checklist-item <?= $itemDone ? 'completed' : ($review === 'rejected' ? 'is-rejected' : 'needs-action') ?>">
                         <div class="checklist-icon">
-                            <i class="fa-solid <?= $itemDone ? 'fa-check' : 'fa-file-arrow-up' ?>"></i>
+                            <i class="fa-solid <?= $itemDone ? 'fa-check' : ($review === 'rejected' ? 'fa-triangle-exclamation' : 'fa-file-arrow-up') ?>" aria-hidden="true"></i>
                         </div>
                         <div class="checklist-info">
-                            <strong><?= h($req['requirement_name']) ?></strong>
-                            <small><?= !empty($req['is_required']) ? 'Required Document' : 'Optional Document' ?></small>
-                            <small><?= h($req['description'] ?? 'No description provided.') ?></small>
-                            <span><span class="wf-chip <?= h($review) ?>"><i class="fa-solid <?= h($chipIcon) ?>"></i> <?= h($chipLabel) ?></span></span>
+                            <div class="checklist-head">
+                                <strong><?= h($req['requirement_name']) ?></strong>
+                                <span class="req-tag <?= !empty($req['is_required']) ? 'req-tag--required' : 'req-tag--optional' ?>"><?= !empty($req['is_required']) ? 'Required' : 'Optional' ?></span>
+                                <span class="wf-chip <?= h($review) ?>"><i class="fa-solid <?= h($chipIcon) ?>" aria-hidden="true"></i> <?= h($chipLabel) ?></span>
+                            </div>
+                            <p class="checklist-desc"><?= h($req['description'] ?? 'No description provided.') ?></p>
 
-                            <?php if (!empty($req['template_file'])): ?>
-                                <a href="dashboard.php?page=<?= h($page) ?>&download_type=template&id=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" class="view-file">
-                                    <i class="fa-solid fa-download"></i> Download template
-                                </a>
-                            <?php endif; ?>
-
-                            <?php if ($isUploaded): ?>
-                                <a href="dashboard.php?page=<?= h($page) ?>&download_type=user_doc&req=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" class="view-file" target="_blank" rel="noopener">
-                                    <i class="fa-solid fa-eye"></i> View uploaded file
-                                </a>
-                                <?php if (!empty($req['uploaded_at'])): ?>
-                                    <small class="uploaded-date">Uploaded <?= h(date('M d, Y g:i A', strtotime($req['uploaded_at']))) ?></small>
+                            <div class="checklist-meta">
+                                <?php if (!empty($req['template_file'])): ?>
+                                    <a href="dashboard.php?page=<?= h($page) ?>&download_type=template&id=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" class="view-file">
+                                        <i class="fa-solid fa-download" aria-hidden="true"></i> Download template
+                                    </a>
                                 <?php endif; ?>
-                            <?php endif; ?>
+
+                                <?php if ($isUploaded): ?>
+                                    <a href="dashboard.php?page=<?= h($page) ?>&download_type=user_doc&req=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" class="view-file" target="_blank" rel="noopener">
+                                        <i class="fa-solid fa-eye" aria-hidden="true"></i> View uploaded file
+                                    </a>
+                                    <?php if (!empty($req['uploaded_at'])): ?>
+                                        <span class="uploaded-date"><i class="fa-regular fa-clock" aria-hidden="true"></i> Uploaded <?= h(date('M d, Y g:i A', strtotime($req['uploaded_at']))) ?></span>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
                         </div>
 
                         <div class="checklist-action">
@@ -588,15 +543,17 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
                                     <input type="hidden" name="application_id" value="<?= $selectedAppId ?>">
                                     <input type="hidden" name="requirement_id" value="<?= (int)$req['id'] ?>">
                                     <label class="upload-btn">
-                                        <i class="fa-solid fa-upload upload-icon"></i>
+                                        <i class="fa-solid fa-upload upload-icon" aria-hidden="true"></i>
                                         <span class="upload-label"><?= $isUploaded ? 'Replace' : 'Upload' ?></span>
                                         <input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png" onchange="submitUpload(this)" required>
                                     </label>
                                 </form>
+                                <!-- UI CHANGE: static file-rule hint under the button (text only) -->
+                                <span class="upload-hint">PDF, JPG or PNG · max 5 MB</span>
                             <?php elseif ($review === 'approved'): ?>
-                                <span class="wf-chip approved"><i class="fa-solid fa-lock"></i> Locked: verified</span>
+                                <span class="wf-chip approved"><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked: verified</span>
                             <?php else: ?>
-                                <span class="wf-lock-note"><i class="fa-solid fa-lock"></i> Uploads closed</span>
+                                <span class="wf-lock-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Uploads closed</span>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -604,16 +561,22 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
             </div>
         <?php else: ?>
             <!-- Submitted / under review / rejected: the checklist is intentionally NOT shown yet -->
-            <div class="empty-state" id="required-documents">
-                <div class="empty-icon"><i class="fa-solid <?= $applicationStatus === 'rejected' ? 'fa-ban' : 'fa-lock' ?>"></i></div>
-                <h4 style="font-size:1.25rem; font-family:var(--font-heading); color:var(--psu-navy); margin-bottom:8px;">
-                    <?= $applicationStatus === 'rejected' ? 'No documents needed' : 'Document checklist is locked' ?>
-                </h4>
-                <p style="color:var(--text-muted); font-size:0.95rem; max-width:460px; margin:0 auto;">
+            <!-- UI CHANGE: locked state now explains the next steps (static text, no logic) -->
+            <div class="empty-state <?= $applicationStatus === 'rejected' ? 'is-danger' : '' ?>" id="required-documents">
+                <div class="empty-icon"><i class="fa-solid <?= $applicationStatus === 'rejected' ? 'fa-ban' : 'fa-lock' ?>" aria-hidden="true"></i></div>
+                <h4><?= $applicationStatus === 'rejected' ? 'No documents needed' : 'Document checklist is locked' ?></h4>
+                <p>
                     <?= $applicationStatus === 'rejected'
                         ? 'This application was not approved, so there is nothing to upload for it.'
                         : 'The checklist for ' . h($selectedApp['program_name'] ?? 'your program') . ' unlocks as soon as the administrator approves your application.' ?>
                 </p>
+                <?php if ($applicationStatus !== 'rejected'): ?>
+                    <ol class="next-steps">
+                        <li class="is-now">Administrator reviews your pre-registration</li>
+                        <li>You receive the decision in your notifications</li>
+                        <li>This program's checklist opens and you upload each file</li>
+                    </ol>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
     <?php endif; ?>

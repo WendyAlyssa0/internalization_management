@@ -1,0 +1,17 @@
+/* =====================================================================
+   workflow_admin.css — admin/applications.php review-table polish (UI only)
+   Standalone: uses plain hex values, no dependency on the applicant portal tokens.
+   ===================================================================== */
+
+/* ---------- Admin: applications review table (admin/applications.php) ---------- */
+.cell-person { font-weight: 600; color: #0f172a; }
+.cell-sub { font-size: .78rem; color: #94a3b8; }
+.docs-locked { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; color: #94a3b8; }
+.docs-none { color: #94a3b8; }
+.status-badge.status-traveling, .status-badge.status-completed { background: #dcfce7; color: #15803d; }
+.review-link { padding: 5px 12px; transition: .2s; }
+.review-hint { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+.review-hint .rh-step { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.review-hint .rh-step i { color: #2563eb; }
+.review-hint .rh-sep { color: #cbd5e1; }
+
