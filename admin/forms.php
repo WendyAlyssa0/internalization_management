@@ -142,11 +142,30 @@ function deleteManagedFormFile(?string $path): void
 }
 
 /* ===================================================
+   Post-program templates: a downloadable form can be the template applicants
+   use for a post-program item (config/migration_add_post_program.sql).
+   =================================================== */
+$postProgramItems = [
+    'narrative_report' => 'Narrative report',
+    'evaluation'       => 'Program evaluation',
+    'certificate'      => 'Certificate of participation/completion',
+    'documentation'    => 'Photos and documentation',
+];
+$ppColumnReady = false;
+try {
+    $ppColumnReady = (bool)$pdo->query("SHOW COLUMNS FROM forms LIKE 'post_program_item'")->fetchColumn();
+} catch (Throwable $e) {
+    $ppColumnReady = false;
+}
+
+/* ===================================================
    AJAX ENDPOINT (create or update form)
    =================================================== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save') {
     header('Content-Type: application/json');
     checkCsrf();
+    $ppItem = (string)($_POST['post_program_item'] ?? '');
+    $ppItem = isset($postProgramItems[$ppItem]) ? $ppItem : null;
 
     $formId   = (int)($_POST['id'] ?? 0);
     $formName = trim((string)($_POST['form_name'] ?? ''));
@@ -210,6 +229,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 VALUES (?, ?, ?, ?, ?)
             ");
             $stmt->execute([$formName, $formType, $formType === 'downloadable' ? $filePath : null, $formType === 'online' ? $formSchema : null, $status]);
+        }
+
+        /* Post-program template (downloadable forms only) */
+        if ($ppColumnReady) {
+            $savedId = $formId > 0 ? $formId : (int)$pdo->lastInsertId();
+            $pdo->prepare("UPDATE forms SET post_program_item = ? WHERE id = ?")
+                ->execute([$formType === 'downloadable' ? $ppItem : null, $savedId]);
         }
 
         if ($newPath !== null && is_string($oldPath) && $oldPath !== $newPath) {
@@ -319,6 +345,9 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                     </div>
                                     <div class="form-info">
                                         <strong><?= h($f['form_name'] ?? '') ?></strong>
+                                        <?php if (!empty($f['post_program_item']) && isset($postProgramItems[$f['post_program_item']])): ?>
+                                            <br><small style="color:#64748b;"><i class="fa-solid fa-flag-checkered"></i> Post-program template: <?= h($postProgramItems[$f['post_program_item']]) ?></small>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </td>
@@ -467,6 +496,19 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <small>Allowed types: text, email, date, textarea, select.</small>
                 </div>
 
+                <?php if ($ppColumnReady): ?>
+                    <div class="form-group" id="formPostProgramGroup">
+                        <label class="form-label"><i class="fa-solid fa-flag-checkered"></i> Post-program template</label>
+                        <select name="post_program_item" class="form-input">
+                            <option value="">Not a post-program template</option>
+                            <?php foreach ($postProgramItems as $ppKey => $ppLabel): ?>
+                                <option value="<?= h($ppKey) ?>"><?= h($ppLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small>Applicants download this form on their Post-program page, complete/sign it, and upload it.</small>
+                    </div>
+                <?php endif; ?>
+
                 <div class="form-group">
                     <label class="form-label">
                         <i class="fa fa-toggle-on"></i> Status
@@ -556,8 +598,10 @@ document.getElementById('formsBody').addEventListener('click', function (event) 
     form.elements.status.value = formData.status || 'active';
     form.elements.form_type.value = formData.form_type || 'downloadable';
     form.elements.form_schema.value = formData.form_schema || '';
+    if (form.elements.post_program_item) form.elements.post_program_item.value = formData.post_program_item || '';
     toggleFormFields(formData.form_type || 'downloadable');
-    form.elements.form_file.required = (formData.form_type || 'downloadable') === 'downloadable';
+    /* Keep the current file when editing: a new file is only required if none is on file */
+    form.elements.form_file.required = (formData.form_type || 'downloadable') === 'downloadable' && !formData.file_path;
     document.getElementById('formModalTitle').textContent = 'Edit Application Form';
     form.querySelector('[type="submit"]').innerHTML = '<i class="fa fa-floppy-disk"></i> Update Form';
     openModal('addModal');

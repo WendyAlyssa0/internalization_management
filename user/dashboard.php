@@ -39,6 +39,7 @@ $routes = [
     'partner_directory'     => 'partner_directory.php',
     'mobility_schedule'     => 'mobility_schedule.php',
     'travel_information'    => 'travel_information.php',
+    'post_program'          => 'post_program.php',
     'notifications'         => 'notifications.php',
     'profile'               => 'profile.php',
     'settings'              => 'profile.php',
@@ -64,7 +65,7 @@ function checkCsrf(): bool {
 
 /* Stream authorized document downloads */
 $downloadType = is_string($_GET['download_type'] ?? null) ? $_GET['download_type'] : '';
-if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $downloadType !== '') {
+if (in_array($page, ['documents', 'forms_requirements', 'apply', 'post_program'], true) && $downloadType !== '') {
     $itemId = (int)($_GET['id'] ?? $_GET['req'] ?? 0);
     $storedPath = false;
     $disposition = 'inline';
@@ -129,6 +130,26 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
                 LIMIT 1
             ");
             $stmt->execute([$itemId, $programId]);
+            $storedPath = $stmt->fetchColumn();
+        }
+        $disposition = 'attachment';
+    } elseif ($downloadType === 'pp_file' && $page === 'post_program') {
+        /* One of the applicant's own post-program files */
+        try {
+            $stmt = $pdo->prepare('SELECT file_path FROM post_program_submissions WHERE id = ? AND user_id = ? LIMIT 1');
+            $stmt->execute([$itemId, $userId]);
+            $storedPath = $stmt->fetchColumn();
+        } catch (PDOException $e) {
+            $storedPath = false;
+        }
+    } elseif ($downloadType === 'pp_template' && $page === 'post_program') {
+        /* Template from the Forms library for a post-program item */
+        require_once __DIR__ . '/../config/post_program.php';
+        $item = is_string($_GET['item'] ?? null) ? $_GET['item'] : '';
+        $tpl  = ppTemplates($pdo)[$item] ?? null;
+        if ($tpl) {
+            $stmt = $pdo->prepare("SELECT file_path FROM forms WHERE id = ? AND status = 'active' AND file_path LIKE 'uploads/forms/%' LIMIT 1");
+            $stmt->execute([$tpl['id']]);
             $storedPath = $stmt->fetchColumn();
         }
         $disposition = 'attachment';

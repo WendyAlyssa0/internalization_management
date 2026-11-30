@@ -35,7 +35,7 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', (string)$sent)) {
 /* INPUT */
 $id = (int)($_POST['id'] ?? 0);
 $source = (string)($_POST['source'] ?? 'document');
-$table = ['applicant' => 'user_documents', 'document' => 'documents', 'passport' => 'applicant_passports'][$source] ?? '';
+$table = ['applicant' => 'user_documents', 'document' => 'documents', 'passport' => 'applicant_passports', 'postprogram' => 'post_program_submissions'][$source] ?? '';
 if ($id <= 0 || $table === '') {
     echo json_encode(['success' => false, 'message' => 'Missing ID']);
     exit;

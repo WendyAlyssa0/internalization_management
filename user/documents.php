@@ -275,7 +275,7 @@ foreach ($programForms as $pfRow) {
 /* Other forms from the office: active library forms not already linked to this program's checklist */
 $linkedFormIds = array_filter(array_map(static fn($r) => (int)($r['form_id'] ?? 0), $requirements));
 $formsStmt = $pdo->query("
-    SELECT id, form_name, form_type, file_path, form_schema
+    SELECT *
     FROM forms
     WHERE status = 'active'
       AND ((form_type = 'downloadable' AND file_path LIKE 'uploads/forms/%')
@@ -284,7 +284,7 @@ $formsStmt = $pdo->query("
 ");
 $availableForms = array_values(array_filter(
     $formsStmt->fetchAll(PDO::FETCH_ASSOC),
-    static fn($f) => !in_array((int)$f['id'], $linkedFormIds, true)
+    static fn($f) => !in_array((int)$f['id'], $linkedFormIds, true) && empty($f['post_program_item']) // post-program templates live on the Post-program page
 ));
 
 /* Handle online form submissions */

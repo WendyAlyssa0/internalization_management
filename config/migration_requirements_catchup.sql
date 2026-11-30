@@ -1,4 +1,4 @@
--- Catch-up for the requirements, document uploads, passport and forms features.
+-- Catch-up for the requirements, document uploads, passport, forms and post-program features.
 --
 -- Run this ONE file on any database that shows errors such as
 --   "Unknown column 'pr.submit_with_application'"
@@ -11,6 +11,7 @@
 --   migration_add_application_materials.sql
 --   migration_add_applicant_passports.sql
 --   migration_add_requirement_form_link.sql
+--   migration_add_post_program.sql
 -- plus program_requirements.applicant_type / template_path and user_documents.application_id.
 
 -- program_requirements -------------------------------------------------------
@@ -60,3 +61,24 @@ CREATE TABLE IF NOT EXISTS applicant_passports (
     CONSTRAINT fk_applicant_passports_user
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- post-program submissions ---------------------------------------------------
+CREATE TABLE IF NOT EXISTS post_program_submissions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    application_id INT NOT NULL,
+    user_id INT NOT NULL,
+    item ENUM('narrative_report','evaluation','certificate','documentation') NOT NULL,
+    file_path VARCHAR(255) NOT NULL,
+    original_name VARCHAR(255) NULL,
+    caption VARCHAR(255) NULL,
+    status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_post_program_app_item (application_id, item),
+    CONSTRAINT fk_post_program_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_post_program_application
+        FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+ALTER TABLE forms
+    ADD COLUMN IF NOT EXISTS post_program_item VARCHAR(30) NULL AFTER form_type;

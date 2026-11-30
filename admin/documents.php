@@ -256,10 +256,83 @@ if ($view !== 'new' && ($type === '' || strtolower($type) === 'pdf')) {
     }
 }
 
+/* =========================================================
+   SOURCE D: post_program_submissions (narrative report, evaluation,
+   certificate, photos and documentation)
+========================================================= */
+$docsFromPostProgram = [];
+$ppLabels = [
+    'narrative_report' => 'Narrative report',
+    'evaluation'       => 'Program evaluation',
+    'certificate'      => 'Certificate of participation/completion',
+    'documentation'    => 'Photos and documentation',
+];
+
+if ($view !== 'new') {
+    $extExprD = "LOWER(SUBSTRING_INDEX(pp.file_path, '.', -1))";
+    $whereD  = "WHERE 1=1";
+    $paramsD = [];
+
+    if (!$isAdminRole) {
+        $whereD .= " AND pp.user_id = :user_id";
+        $paramsD[':user_id'] = $user_id;
+    }
+    if ($search !== '') {
+        $whereD .= " AND (pp.item LIKE :s1 OR COALESCE(pp.caption, '') LIKE :s2 OR COALESCE(p.program_name, '') LIKE :s3
+                          OR COALESCE(CONCAT(u.first_name,' ',u.last_name), '') LIKE :s4 OR 'post-program' LIKE :s5)";
+        foreach ([':s1', ':s2', ':s3', ':s4', ':s5'] as $k) $paramsD[$k] = $like;
+    }
+    if ($type !== '') {
+        if (strtolower($type) === 'image') {
+            $whereD .= " AND $extExprD IN ('jpg','jpeg','png')";
+        } else {
+            $whereD .= " AND $extExprD = LOWER(:type)";
+            $paramsD[':type'] = $type;
+        }
+    }
+    if ($applicationId > 0) {
+        $whereD .= " AND pp.application_id = :application_id";
+        $paramsD[':application_id'] = $applicationId;
+    }
+    if ($scopedCampusId > 0) {
+        $whereD .= " AND u.campus_id = :campus_id";
+        $paramsD[':campus_id'] = $scopedCampusId;
+    }
+
+    try {
+        $stmtD = $pdo->prepare("
+            SELECT pp.id, pp.item, pp.caption, p.program_name,
+                   $extExprD AS file_type,
+                   pp.file_path,
+                   pp.status,
+                   pp.uploaded_at AS created_at,
+                   COALESCE(CONCAT(u.first_name,' ',u.last_name), 'Unknown') AS uploader
+            FROM post_program_submissions pp
+            LEFT JOIN applications a ON a.id = pp.application_id
+            LEFT JOIN programs p     ON p.id = a.program_id
+            LEFT JOIN users u        ON u.id = pp.user_id
+            $whereD
+            ORDER BY pp.uploaded_at DESC
+            LIMIT 2000
+        ");
+        $stmtD->execute($paramsD);
+        foreach ($stmtD->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $label = $ppLabels[$row['item']] ?? 'Post-program file';
+            $row['title'] = implode(' - ', array_filter([$label, $row['program_name']]))
+                          . (!empty($row['caption']) ? ' (' . $row['caption'] . ')' : '');
+            $row['source'] = 'postprogram';
+            $docsFromPostProgram[] = $row;
+        }
+    } catch (PDOException $e) {
+        // Table not created yet (config/migration_add_post_program.sql)
+        error_log('documents page: post-program query skipped: ' . $e->getMessage());
+    }
+}
+
 /* =========================
    MERGE + SORT + PAGINATE
 ========================= */
-$allDocs = array_merge($docsFromDocuments, $docsFromApplicants, $docsFromPassports);
+$allDocs = array_merge($docsFromDocuments, $docsFromApplicants, $docsFromPassports, $docsFromPostProgram);
 usort($allDocs, static function (array $a, array $b): int {
     return strtotime((string)$b['created_at']) <=> strtotime((string)$a['created_at']);
 });
@@ -526,6 +599,8 @@ $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
             <br><small style="color:#64748b;">Applicant requirement</small>
         <?php elseif ($d['source'] === 'passport'): ?>
             <br><small style="color:#64748b;">Applicant passport</small>
+        <?php elseif ($d['source'] === 'postprogram'): ?>
+            <br><small style="color:#64748b;">Post-program submission</small>
         <?php endif; ?>
     </td>
     <td><?= h($d['file_type']) ?></td>

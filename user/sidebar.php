@@ -84,6 +84,9 @@ $gTravel    = ['travel_information'];
             <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
         </a>
         <?php $renderSubnav($gTravel); ?>
+        <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
+            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
+        </a>
 
         <div class="nav-section">Updates</div>
         <a href="?page=notifications" class="nav-link <?= $currentPage === 'notifications' ? 'active' : '' ?>"<?= $ariaCurrent(['notifications']) ?>>
