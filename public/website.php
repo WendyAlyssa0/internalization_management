@@ -167,12 +167,13 @@ $facultyRequirements = [
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<link rel="icon" type="image/png" href="../assets/psu-logo.png">
+<link rel="icon" type="image/png" href="../asset/img/psu_logo.png">
 <title>PSU Internationalization — Programs Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/website.css">
+<link rel="stylesheet" href="../asset/css/website-ux.css">
 </head>
 <body>
 
@@ -181,8 +182,8 @@ $facultyRequirements = [
   <nav>
     <a href="#overview" class="nav-brand">
       <div class="nav-logo-frame">
-        <!-- Place the official PSU logo at ../assets/psu-logo.png -->
-        <img src="../assets/psu-logo.png" alt="PSU logo" class="nav-logo-img"
+        <!-- Place the official PSU logo at ../asset/img/psu_logo.png -->
+        <img src="../asset/img/psu_logo.png" alt="PSU logo" class="nav-logo-img"
              onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
         <span class="nav-logo-fallback">PSU</span>
         <span class="logo-globe" aria-hidden="true"></span>
@@ -222,7 +223,7 @@ $facultyRequirements = [
   <div class="hero-bg-dots"></div>
   <div class="hero-globe"></div>
   <div class="hero-content">
-    <div class="hero-eyebrow"><span>Student &amp; Faculty Mobility Portal</span></div>
+    <div class="hero-eyebrow"><span>Student, Faculty &amp; Staff Mobility Portal</span></div>
     <h1>Find your next program, <em>abroad.</em></h1>
     <p class="hero-desc">Discover opportunities for PSU students, faculty, and non-teaching personnel — from internships and exchanges to research collaborations and teaching programs with our partner institutions worldwide.</p>
 
@@ -230,7 +231,7 @@ $facultyRequirements = [
       <div class="search-bar">
         <div class="search-input-wrapper">
           <svg class="search-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-          <input type="text" placeholder="Search by program name, country, or type" id="searchInput"/>
+          <input type="text" placeholder="Search programs, countries, institutions" id="searchInput"/>
         </div>
         <div class="search-divider"></div>
         <div class="search-select-wrapper">
@@ -256,6 +257,21 @@ $facultyRequirements = [
       <div class="stat-item"><div class="stat-value"><?= (int)$totalInstitutions ?></div><div class="stat-label">Partner Institutions</div><div class="stat-underline"></div></div>
     </div>
   </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how-section" id="how">
+  <div class="section-header">
+    <div class="section-eyebrow">How it works</div>
+    <h2>Your path <em>abroad</em> in four steps</h2>
+    <p>From browsing to departure, the International Affairs office guides you through every stage.</p>
+  </div>
+  <ol class="how-steps">
+    <li class="how-step"><span class="how-num">1</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div><h3>Browse programs</h3><p>Explore exchanges, internships, research and training that fit your group.</p></li>
+    <li class="how-step"><span class="how-num">2</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><h3>Pre-register</h3><p>Create an account with your PSU email to start your application.</p></li>
+    <li class="how-step"><span class="how-num">3</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><h3>Get approved</h3><p>The International Affairs office reviews and approves your application.</p></li>
+    <li class="how-step"><span class="how-num">4</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div><h3>Upload requirements</h3><p>Once approved, submit your documents from your portal.</p></li>
+  </ol>
 </section>
 
 <!-- ABOUT -->
@@ -562,12 +578,40 @@ $facultyRequirements = [
   </div>
 </div>
 
+<!-- FAQ + CTA -->
+<section class="faq-section" id="faq">
+  <div class="section-header">
+    <div class="section-eyebrow">FAQ</div>
+    <h2>Common <em>questions</em></h2>
+  </div>
+  <div class="faq-list">
+    <details class="faq-item" open><summary>Who can apply?</summary><p>Currently enrolled PSU students, full-time PSU faculty, and PSU non-teaching personnel. Each program lists which groups are eligible.</p></details>
+    <details class="faq-item"><summary>How do I apply?</summary><p>Create an account with your PSU email (pre-registration). The International Affairs office then reviews and approves your application, and once approved you upload your requirements in your portal.</p></details>
+    <details class="faq-item"><summary>Does creating an account mean I am accepted?</summary><p>No. Creating an account is pre-registration only. Your application must be reviewed and approved by the International Affairs office first.</p></details>
+    <details class="faq-item"><summary>Which email should I use?</summary><p>Use your PSU email address when you register.</p></details>
+    <details class="faq-item"><summary>When do I upload my requirements?</summary><p>After your application is approved. The upload option becomes available in your portal.</p></details>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="cta-inner">
+    <div>
+      <h2>Ready to take your next step abroad?</h2>
+      <p>Pre-register with your PSU email and the International Affairs office will take it from there.</p>
+    </div>
+    <div class="cta-actions">
+      <a href="register.php" class="cta-btn primary">Create Account</a>
+      <a href="user_login.php" class="cta-btn ghost">Log In</a>
+    </div>
+  </div>
+</section>
+
 <!-- FOOTER -->
 <footer>
   <div class="footer-inner">
     <div class="footer-grid">
       <div class="footer-brand">
-        <img src="../assets/psu-logo.png" alt="PSU logo" width="64" height="64" style="margin-bottom:14px">
+        <img src="../asset/img/psu_logo.png" alt="PSU logo" width="64" height="64" style="margin-bottom:14px">
         <h4>PSU Internationalization</h4>
         <p>The official student and faculty mobility portal of Pangasinan State University's Office of International Affairs.</p>
       </div>
@@ -575,6 +619,7 @@ $facultyRequirements = [
         <h5>Explore</h5>
         <ul>
           <li><a href="#overview">Overview</a></li>
+          <li><a href="#how">How It Works</a></li>
           <li><a href="#about">About Us</a></li>
           <li><a href="#studentPrograms">Student Programs</a></li>
           <li><a href="#facultyPrograms">Faculty Programs</a></li>
@@ -584,7 +629,7 @@ $facultyRequirements = [
       </div>
       <div class="footer-col">
         <h5>Support</h5>
-        <ul><li><a href="#">Contact Us</a></li><li><a href="#">FAQ</a></li><li><a href="#">Student Handbook</a></li></ul>
+        <ul><li><a href="#">Contact Us</a></li><li><a href="#faq">FAQ</a></li><li><a href="#">Student Handbook</a></li></ul>
       </div>
       <div class="footer-col">
         <h5>Connect</h5>
@@ -1022,5 +1067,6 @@ $facultyRequirements = [
   bindSort('faculty');
   bindSort('non-teaching');
 </script>
+<script src="../asset/js/website-ux.js"></script>
 </body>
 </html>

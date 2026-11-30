@@ -152,12 +152,12 @@ $pageTitle = $pageTitles[$page];
 <style>
     /* ===== DESIGN TOKENS (colors sampled from the PSU logo, same as website.css) ===== */
     :root {
-        --psu-navy: #00094f;
-        --psu-navy-light: #000f7a;
-        --psu-blue: #000fda;
-        --psu-gold: #fff74e;
-        --psu-gold-light: #fffb9a;
-        --psu-gold-deep: #c9b800;
+        --psu-navy: #0c1f4a;
+        --psu-navy-light: #17306b;
+        --psu-blue: #1d3f93;
+        --psu-gold: #f0b429;
+        --psu-gold-light: #f6cf6b;
+        --psu-gold-deep: #b98512;
 
         --bg-main: #f4f7fb;
         --white: #ffffff;
@@ -172,7 +172,7 @@ $pageTitle = $pageTitles[$page];
         --radius-full: 9999px;
 
         --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-        --shadow-card: 0 20px 40px -10px rgba(0, 9, 79, 0.14), 0 0 0 1px rgba(0, 9, 79, 0.04);
+        --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, 0.14), 0 0 0 1px rgba(12, 31, 74, 0.04);
 
         --font-heading: 'Plus Jakarta Sans', sans-serif;
         --font-body: 'Inter', sans-serif;
@@ -212,7 +212,7 @@ $pageTitle = $pageTitles[$page];
         left: 0;
         width: 100%;
         height: 25vh;
-        background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%2300094f" fill-opacity="1" d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,224C672,245,768,267,864,250.7C960,235,1056,181,1152,165.3C1248,149,1344,171,1392,181.3L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path><path fill="%23fff74e" fill-opacity="1" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+        background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%230c1f4a" fill-opacity="1" d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,224C672,245,768,267,864,250.7C960,235,1056,181,1152,165.3C1248,149,1344,171,1392,181.3L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path><path fill="%23f0b429" fill-opacity="1" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
         background-size: cover;
         background-repeat: no-repeat;
         background-position: bottom center;
@@ -267,7 +267,7 @@ $pageTitle = $pageTitles[$page];
         width: 2px;
         height: 24px;
         background: var(--psu-gold);
-        box-shadow: 0 0 0 1px rgba(201, 184, 0, 0.35);
+        box-shadow: 0 0 0 1px rgba(185, 133, 18, 0.35);
         border-radius: 2px;
     }
 
@@ -281,7 +281,7 @@ $pageTitle = $pageTitles[$page];
         align-items: center;
         gap: 12px;
         background: var(--white);
-        border: 1px solid rgba(201, 184, 0, 0.55);
+        border: 1px solid rgba(185, 133, 18, 0.55);
         padding: 8px 24px;
         border-radius: var(--radius-full);
         font-size: 0.9rem;
@@ -294,7 +294,7 @@ $pageTitle = $pageTitles[$page];
     .eyebrow i {
         width: 20px;
         height: 20px;
-        background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000fda" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>') no-repeat center;
+        background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%231d3f93" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>') no-repeat center;
         display: inline-block;
     }
 
@@ -326,7 +326,7 @@ $pageTitle = $pageTitles[$page];
         display: flex;
         gap: 32px;
         padding-top: 32px;
-        border-top: 1px solid rgba(0, 9, 79, 0.1);
+        border-top: 1px solid rgba(12, 31, 74, 0.1);
     }
 
     .features li {
@@ -346,7 +346,7 @@ $pageTitle = $pageTitles[$page];
         top: 20%;
         height: 60%;
         width: 1px;
-        background: rgba(0, 9, 79, 0.1);
+        background: rgba(12, 31, 74, 0.1);
     }
 
     .features .ico {
@@ -496,7 +496,7 @@ $pageTitle = $pageTitles[$page];
     .form-input:focus {
         outline: none;
         border-color: var(--psu-blue);
-        box-shadow: 0 0 0 3px rgba(0, 15, 218, 0.12);
+        box-shadow: 0 0 0 3px rgba(29, 63, 147, 0.12);
     }
 
     .input-wrap:focus-within > svg.lead-ic { color: var(--psu-blue); }
@@ -542,13 +542,13 @@ $pageTitle = $pageTitles[$page];
         padding: 16px; cursor: pointer; transition: var(--transition);
         display: flex; align-items: center; justify-content: center; gap: 8px;
         position: relative;
-        box-shadow: 0 6px 18px -6px rgba(0, 15, 218, 0.45);
+        box-shadow: 0 6px 18px -6px rgba(29, 63, 147, 0.45);
     }
 
     .btn-submit:hover {
         background: linear-gradient(135deg, var(--psu-navy-light), var(--psu-blue));
         transform: translateY(-1px);
-        box-shadow: 0 10px 24px -6px rgba(0, 15, 218, 0.55);
+        box-shadow: 0 10px 24px -6px rgba(29, 63, 147, 0.55);
     }
 
     .btn-submit.loading {
@@ -640,7 +640,7 @@ $pageTitle = $pageTitles[$page];
         left: 10%;
         width: 80%;
         height: 100px;
-        border-top: 2px dashed rgba(255, 247, 78, 0.25);
+        border-top: 2px dashed rgba(240, 180, 41, 0.25);
         border-radius: 50% / 100% 100% 0 0;
         transform: translateY(-50%) rotate(-5deg);
     }
@@ -654,7 +654,7 @@ $pageTitle = $pageTitles[$page];
         color: #ffffff;
         transform: translateY(-50%) rotate(15deg);
         animation: flyAcross 20s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-        filter: drop-shadow(0 0 15px rgba(255, 247, 78, 0.7)) drop-shadow(0 0 30px rgba(255, 247, 78, 0.35));
+        filter: drop-shadow(0 0 15px rgba(240, 180, 41, 0.7)) drop-shadow(0 0 30px rgba(240, 180, 41, 0.35));
         z-index: 2;
     }
 
@@ -733,7 +733,7 @@ $pageTitle = $pageTitles[$page];
         background: linear-gradient(90deg, var(--psu-blue), var(--psu-gold));
         border-radius: 999px;
         width: 0%;
-        box-shadow: 0 0 15px rgba(255, 247, 78, 0.45);
+        box-shadow: 0 0 15px rgba(240, 180, 41, 0.45);
         transition: width 0.1s linear;
     }
 
@@ -769,6 +769,74 @@ $pageTitle = $pageTitles[$page];
         .loading-subtext { font-size: 0.95rem; }
         .progress-bar-container { max-width: 280px; }
     }
+
+    /* ===================== RICHER LAYER (matches website.php) ===================== */
+    body{background:linear-gradient(180deg,#f6f8fc,#eaeff8)}
+    body::after{display:none}
+    :focus-visible{outline:3px solid var(--psu-blue);outline-offset:3px;border-radius:6px}
+    .skip-link{position:fixed;top:-60px;left:16px;z-index:10000;background:var(--psu-navy);color:#fff;padding:12px 20px;border-radius:var(--radius-full);font-weight:600;text-decoration:none;transition:top .2s}
+    .skip-link:focus{top:12px}
+
+    /* Hero panel: deep navy with gold glow */
+    .hero{
+        flex:1.08;color:#fff;overflow:hidden;
+        background:
+            radial-gradient(700px 380px at 90% 0%,rgba(240,180,41,.22),transparent 60%),
+            radial-gradient(600px 460px at 0% 100%,rgba(29,63,147,.6),transparent 65%),
+            linear-gradient(160deg,var(--psu-navy) 0%,#12296b 60%,var(--psu-blue) 140%);
+        border-bottom-right-radius:48px;
+    }
+    .hero::before{content:'';position:absolute;right:-20px;bottom:70px;width:min(380px,60%);aspect-ratio:942/701;
+        background:url('../asset/img/psu-lion.png') no-repeat center/contain;filter:brightness(0) invert(1);opacity:.07;pointer-events:none}
+    .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--psu-gold),var(--psu-gold-deep))}
+    .brand{color:#fff}
+    .brand-logo{position:relative;width:52px;height:52px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 0 4px rgba(255,255,255,.15)}
+    .brand-logo img{width:44px;height:44px;object-fit:contain}
+    .brand-logo b{display:none;font:800 .85rem var(--font-heading);color:var(--psu-navy)}
+    .brand-logo.nologo img{display:none}.brand-logo.nologo b{display:block}
+    .brand .divider-line{background:var(--psu-gold);box-shadow:none}
+    .eyebrow{background:var(--psu-gold);border:none;color:var(--psu-navy);font-weight:800;letter-spacing:.04em;box-shadow:0 8px 22px -8px rgba(240,180,41,.7)}
+    .eyebrow i{filter:none;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%230c1f4a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>')}
+    .hero h2{color:#fff;text-wrap:balance}
+    .hero h2 em{color:var(--psu-gold)}
+    .hero .lead{color:rgba(255,255,255,.82)}
+    .features{border-top:none;padding-top:0;gap:16px}
+    .features li{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:var(--radius-lg);padding:20px 12px;backdrop-filter:blur(8px);transition:var(--transition)}
+    .features li:hover{background:rgba(255,255,255,.15);transform:translateY(-4px)}
+    .features li:not(:last-child)::after{display:none}
+    .features .ico{color:var(--psu-gold);width:52px;height:52px;border-radius:50%;background:rgba(240,180,41,.14)}
+    .features strong{color:#fff}
+    .hero-foot{color:rgba(255,255,255,.6)}
+
+    /* Form side */
+    .form-side{background:transparent}
+    .login-card{border-top:5px solid var(--psu-gold);box-shadow:0 30px 60px -15px rgba(12,31,74,.28),0 0 0 1px rgba(12,31,74,.05);padding:44px 44px 36px}
+    .user-plus-icon{background:linear-gradient(135deg,var(--psu-navy),var(--psu-blue));width:68px;height:68px;box-shadow:0 12px 26px -10px rgba(12,31,74,.6)}
+    .user-plus-icon svg{color:var(--psu-gold)}
+    .user-plus-icon::after{background:var(--psu-gold);color:var(--psu-navy)}
+    .login-header h1{font-size:2rem}
+    .form-input{background:#f8fafd;border-color:#dbe3ef}
+    .form-input:hover{border-color:#b8c6dc}
+    .form-input:focus{background:#fff}
+    .field-hint{display:block;margin-top:6px;font-size:.78rem;color:var(--text-light)}
+    .caps-hint{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.8rem;font-weight:600;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius-sm);padding:6px 10px}
+    .caps-hint[hidden]{display:none}
+    .btn-submit{box-shadow:0 10px 24px -8px rgba(12,31,74,.55)}
+    .btn-submit:hover{box-shadow:0 14px 28px -8px rgba(12,31,74,.6)}
+    .btn-register{border-color:var(--psu-blue)}
+    .btn-register:hover{background:var(--psu-blue);color:#fff}
+    .back-link{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:.85rem;font-weight:600;color:var(--text-muted);text-decoration:none;transition:var(--transition)}
+    .back-link:hover{color:var(--psu-blue)}
+    .login-footer{margin-top:22px;padding-top:20px;border-top:1px solid var(--border-light)}
+    .card-links{text-align:center}
+
+    @media (max-width:860px){
+        .hero{border-bottom-right-radius:0;border-bottom-left-radius:32px;border-bottom-right-radius:32px;padding-bottom:56px}
+        .hero::before{display:none}
+        .form-side{margin-top:-24px}
+    }
+    @media (max-width:480px){.login-card{padding:32px 22px 28px}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
     <?php else: ?>
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -797,12 +865,13 @@ $pageTitle = $pageTitles[$page];
         </div>
     </div>
 
+    <a class="skip-link" href="#username">Skip to sign in</a>
     <div class="page">
         <!-- HERO PANEL -->
         <aside class="hero">
             <div class="hero-top">
                 <a href="website.php" class="brand">
-                    <span class="badge">PSU</span>
+                    <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
                     <div class="divider-line"></div>
                     PSU Internationalization
                 </a>
@@ -844,7 +913,7 @@ $pageTitle = $pageTitles[$page];
                 </div>
 
                 <?php if ($login_error): ?>
-                    <div class="alert-error">
+                    <div class="alert-error" role="alert">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                         <div><?= e($login_error) ?></div>
                     </div>
@@ -858,8 +927,9 @@ $pageTitle = $pageTitles[$page];
                             <input class="form-input" type="email" name="username" id="username"
                                 placeholder="e.g. juan.delacruz@psu.edu.ph"
                                 value="<?= e($login_username) ?>"
-                                required autocomplete="username" autofocus>
+                                required autocomplete="username" autofocus autocapitalize="off" spellcheck="false" inputmode="email">
                         </div>
+                        <small class="field-hint">Use the email address you registered with.</small>
                     </div>
 
                     <div class="form-group">
@@ -869,9 +939,13 @@ $pageTitle = $pageTitles[$page];
                             <input class="form-input" type="password" name="password" id="password"
                                 placeholder="Enter your password"
                                 required autocomplete="current-password" style="padding-right:48px;">
-                            <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password">
+                            <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password" aria-pressed="false">
                                 <svg id="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
+                        </div>
+                        <div class="caps-hint" id="capsHint" hidden>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                            Caps Lock is on
                         </div>
                     </div>
 
@@ -898,6 +972,7 @@ $pageTitle = $pageTitles[$page];
 
                 <div class="login-footer">
                     By signing in, you agree to our <a href="#">Terms of Service</a> and<br><a href="#">Privacy Policy</a>.
+                    <div class="card-links"><a class="back-link" href="website.php">&larr; Back to programs</a></div>
                 </div>
             </div>
         </main>
@@ -909,9 +984,11 @@ $pageTitle = $pageTitles[$page];
         const icon = document.getElementById('eye-icon');
         if (pw.type === 'password') {
             pw.type = 'text';
+            document.querySelector('.toggle-pw').setAttribute('aria-pressed','true');
             icon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
         } else {
             pw.type = 'password';
+            document.querySelector('.toggle-pw').setAttribute('aria-pressed','false');
             icon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
         }
     }
@@ -925,24 +1002,39 @@ $pageTitle = $pageTitles[$page];
         const btn = document.getElementById('submitBtn');
         btn.classList.add('loading');
 
-        // Animate the progress bar from 0 to 100 over 20 seconds
+        // Eased progress: moves fast, then slows near the end so it never looks "stuck at 100%"
         let progress = 0;
         const progressBar = document.getElementById('progressBarFill');
 
-        const interval = setInterval(() => {
-            progress += 0.5;
-
-            if (progress > 100) {
-                progress = 100;
-            }
-
-            progressBar.style.width = progress + '%';
-
-            if (progress >= 100) {
-                clearInterval(interval);
-            }
+        window.__loginProgress = setInterval(() => {
+            progress += (92 - progress) * 0.04;
+            progressBar.style.width = progress.toFixed(1) + '%';
         }, 100);
     });
+
+    // Caps Lock warning on the password field
+    (function () {
+        const pw = document.getElementById('password');
+        const hint = document.getElementById('capsHint');
+        const check = e => { hint.hidden = !(e.getModifierState && e.getModifierState('CapsLock')); };
+        pw.addEventListener('keydown', check);
+        pw.addEventListener('keyup', check);
+        pw.addEventListener('blur', () => { hint.hidden = true; });
+    })();
+
+    // Browser Back button: reset the loading overlay if the page is restored from cache
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        clearInterval(window.__loginProgress);
+        document.getElementById('loadingOverlay').classList.remove('active');
+        document.getElementById('submitBtn').classList.remove('loading');
+        document.getElementById('progressBarFill').style.width = '0%';
+    });
+
+    // After a failed attempt, put the cursor in the password field
+    <?php if ($login_error): ?>
+    document.getElementById('password').focus();
+    <?php endif; ?>
 </script>
 
 <?php elseif ($page === 'browse'): ?>

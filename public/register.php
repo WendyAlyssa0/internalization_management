@@ -280,12 +280,12 @@ if ($setupError !== '') {
     <style>
         /* ===== CSS DESIGN TOKENS (colors sampled from the PSU logo, same as website.css) ===== */
         :root {
-            --psu-navy: #00094f;
-            --psu-navy-light: #000f7a;
-            --psu-blue: #000fda;
-            --psu-gold: #fff74e;
-            --psu-gold-light: #fffb9a;
-            --psu-gold-deep: #c9b800;
+            --psu-navy: #0c1f4a;
+            --psu-navy-light: #17306b;
+            --psu-blue: #1d3f93;
+            --psu-gold: #f0b429;
+            --psu-gold-light: #f6cf6b;
+            --psu-gold-deep: #b98512;
 
             --bg-main: #f4f7fb;
             --white: #ffffff;
@@ -301,7 +301,7 @@ if ($setupError !== '') {
             --radius-full: 9999px;
 
             --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-            --shadow-card: 0 20px 40px -10px rgba(0, 9, 79, 0.14), 0 0 0 1px rgba(0, 9, 79, 0.04);
+            --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, 0.14), 0 0 0 1px rgba(12, 31, 74, 0.04);
 
             --font-heading: 'Plus Jakarta Sans', sans-serif;
             --font-body: 'Inter', sans-serif;
@@ -342,7 +342,7 @@ if ($setupError !== '') {
             left: 0;
             width: 100%;
             height: 25vh;
-            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%2300094f" fill-opacity="1" d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,224C672,245,768,267,864,250.7C960,235,1056,181,1152,165.3C1248,149,1344,171,1392,181.3L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path><path fill="%23fff74e" fill-opacity="1" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%230c1f4a" fill-opacity="1" d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,224C672,245,768,267,864,250.7C960,235,1056,181,1152,165.3C1248,149,1344,171,1392,181.3L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path><path fill="%23f0b429" fill-opacity="1" d="M0,288L48,272C96,256,192,224,288,213.3C384,203,480,213,576,229.3C672,245,768,267,864,261.3C960,256,1056,224,1152,208C1248,192,1344,192,1392,192L1440,192L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
             background-size: cover;
             background-repeat: no-repeat;
             background-position: bottom center;
@@ -397,7 +397,7 @@ if ($setupError !== '') {
             width: 2px;
             height: 24px;
             background: var(--psu-gold);
-            box-shadow: 0 0 0 1px rgba(201, 184, 0, 0.35);
+            box-shadow: 0 0 0 1px rgba(185, 133, 18, 0.35);
             border-radius: 2px;
         }
 
@@ -410,7 +410,7 @@ if ($setupError !== '') {
             align-items: center;
             gap: 12px;
             background: var(--white);
-            border: 1px solid rgba(201, 184, 0, 0.55);
+            border: 1px solid rgba(185, 133, 18, 0.55);
             padding: 8px 24px;
             border-radius: var(--radius-full);
             font-size: 0.9rem;
@@ -423,7 +423,7 @@ if ($setupError !== '') {
         .eyebrow i {
             width: 20px;
             height: 20px;
-            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000fda" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>') no-repeat center;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%231d3f93" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>') no-repeat center;
             display: inline-block;
         }
 
@@ -455,7 +455,7 @@ if ($setupError !== '') {
             display: flex;
             gap: 40px;
             padding-top: 40px;
-            border-top: 1px solid rgba(0, 9, 79, 0.1);
+            border-top: 1px solid rgba(12, 31, 74, 0.1);
         }
 
         .features li {
@@ -475,7 +475,7 @@ if ($setupError !== '') {
             top: 20%;
             height: 60%;
             width: 1px;
-            background: rgba(0, 9, 79, 0.1);
+            background: rgba(12, 31, 74, 0.1);
         }
 
         .features .ico {
@@ -630,7 +630,7 @@ if ($setupError !== '') {
             background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue));
             border-color: var(--psu-blue);
             color: var(--white);
-            box-shadow: 0 4px 10px rgba(0, 15, 218, 0.3);
+            box-shadow: 0 4px 10px rgba(29, 63, 147, 0.3);
         }
 
         .stepper .st.active .lbl { color: var(--psu-blue); }
@@ -792,7 +792,7 @@ if ($setupError !== '') {
 
         .form-input:focus {
             border-color: var(--psu-blue);
-            box-shadow: 0 0 0 3px rgba(0, 15, 218, 0.12);
+            box-shadow: 0 0 0 3px rgba(29, 63, 147, 0.12);
         }
 
         .input-wrap .form-input { padding-left: 44px; }
@@ -800,7 +800,7 @@ if ($setupError !== '') {
 
         select.form-input {
             appearance: none;
-            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%2300094f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>');
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%230c1f4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>');
             background-repeat: no-repeat;
             background-position: right 16px center;
             padding-right: 40px;
@@ -852,7 +852,7 @@ if ($setupError !== '') {
         }
 
         .radio-pill input:focus-visible + span {
-            box-shadow: 0 0 0 3px rgba(0, 15, 218, 0.2);
+            box-shadow: 0 0 0 3px rgba(29, 63, 147, 0.2);
         }
 
         .type-hint {
@@ -954,13 +954,13 @@ if ($setupError !== '') {
             background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue));
             color: var(--white);
             flex: 1;
-            box-shadow: 0 6px 18px -6px rgba(0, 15, 218, 0.45);
+            box-shadow: 0 6px 18px -6px rgba(29, 63, 147, 0.45);
         }
 
         .btn-primary:hover {
             background: linear-gradient(135deg, var(--psu-navy-light), var(--psu-blue));
             transform: translateY(-1px);
-            box-shadow: 0 10px 24px -6px rgba(0, 15, 218, 0.55);
+            box-shadow: 0 10px 24px -6px rgba(29, 63, 147, 0.55);
         }
 
         .btn-secondary {
@@ -1017,16 +1017,84 @@ if ($setupError !== '') {
             .hero h2 { font-size: 2.5rem; }
             .radio-pill { min-width: 100%; }
         }
+
+        /* ===================== RICHER LAYER (matches website.php) ===================== */
+        body{background:linear-gradient(180deg,#f6f8fc,#eaeff8)}
+        body::after{display:none}
+        :focus-visible{outline:3px solid var(--psu-blue);outline-offset:3px;border-radius:6px}
+        .skip-link{position:fixed;top:-60px;left:16px;z-index:10000;background:var(--psu-navy);color:#fff;padding:12px 20px;border-radius:var(--radius-full);font-weight:600;text-decoration:none;transition:top .2s}
+        .skip-link:focus{top:12px}
+
+        .hero{
+            color:#fff;overflow:hidden;
+            background:
+                radial-gradient(700px 380px at 90% 0%,rgba(240,180,41,.22),transparent 60%),
+                radial-gradient(600px 460px at 0% 100%,rgba(29,63,147,.6),transparent 65%),
+                linear-gradient(160deg,var(--psu-navy) 0%,#12296b 60%,var(--psu-blue) 140%);
+            border-bottom-right-radius:48px;
+        }
+        .hero::before{content:'';position:absolute;right:-20px;bottom:70px;width:min(380px,60%);aspect-ratio:942/701;
+            background:url('../asset/img/psu-lion.png') no-repeat center/contain;filter:brightness(0) invert(1);opacity:.07;pointer-events:none}
+        .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--psu-gold),var(--psu-gold-deep))}
+        .brand{color:#fff}
+        .brand-logo{position:relative;width:52px;height:52px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 0 4px rgba(255,255,255,.15)}
+        .brand-logo img{width:44px;height:44px;object-fit:contain}
+        .brand-logo b{display:none;font:800 .85rem var(--font-heading);color:var(--psu-navy)}
+        .brand-logo.nologo img{display:none}.brand-logo.nologo b{display:block}
+        .brand .divider-line{box-shadow:none}
+        .eyebrow{background:var(--psu-gold);border:none;color:var(--psu-navy);font-weight:800;letter-spacing:.04em;box-shadow:0 8px 22px -8px rgba(240,180,41,.7)}
+        .hero h2{color:#fff;text-wrap:balance}
+        .hero h2 em{color:var(--psu-gold)}
+        .hero .lead{color:rgba(255,255,255,.82)}
+        .features{border-top:none;padding-top:0;gap:16px}
+        .features li{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:var(--radius-lg);padding:20px 12px;backdrop-filter:blur(8px);transition:var(--transition)}
+        .features li:hover{background:rgba(255,255,255,.15);transform:translateY(-4px)}
+        .features li:not(:last-child)::after{display:none}
+        .features .ico{color:var(--psu-gold);width:52px;height:52px;border-radius:50%;background:rgba(240,180,41,.14)}
+        .features strong{color:#fff}
+        .hero-foot{color:rgba(255,255,255,.6)}
+
+        .register-card{border-top:5px solid var(--psu-gold);box-shadow:0 30px 60px -15px rgba(12,31,74,.28),0 0 0 1px rgba(12,31,74,.05)}
+        .user-plus-icon{background:linear-gradient(135deg,var(--psu-navy),var(--psu-blue));width:62px;height:62px;box-shadow:0 12px 26px -10px rgba(12,31,74,.6)}
+        .user-plus-icon svg{color:var(--psu-gold)}
+        .step-title .ic{background:linear-gradient(135deg,var(--psu-navy),var(--psu-blue));color:var(--psu-gold);box-shadow:0 8px 18px -8px rgba(12,31,74,.5)}
+        .stepper .st.done{cursor:pointer}
+        .stepper .st.done:hover .dot{transform:scale(1.08)}
+        .stepper .line i{background:var(--psu-gold)}
+        .form-input{background:#f8fafd;border-color:#dbe3ef}
+        .form-input:hover{border-color:#b8c6dc}
+        .form-input:focus{background:#fff}
+        .form-input.touched:invalid{border-color:#dc2626;background:#fef8f8}
+        .form-input.touched:invalid:focus{box-shadow:0 0 0 3px rgba(220,38,38,.15)}
+        .radio-pill input:checked + span{background:#eef2fb}
+        .btn-primary{box-shadow:0 10px 24px -8px rgba(12,31,74,.55)}
+        .btn-primary:disabled{opacity:.7;cursor:wait;transform:none}
+        .btn-secondary:hover{background:var(--psu-blue);color:#fff}
+        .match-text{font-size:.75rem;font-weight:600;min-height:1.1em}
+        .match-text.ok{color:#047857}.match-text.bad{color:#b91c1c}
+        .pw-rule{font-size:.78rem;color:var(--text-light)}
+        .back-link{display:block;text-align:center;margin-top:14px;font-size:.85rem;font-weight:600;color:var(--text-muted);text-decoration:none}
+        .back-link:hover{color:var(--psu-blue)}
+        .login-link{padding-top:20px;border-top:1px solid var(--border-light)}
+
+        @media (max-width:900px){
+            .hero{border-radius:0 0 32px 32px;padding-bottom:56px}
+            .hero::before{display:none}
+            .form-side{margin-top:-24px}
+        }
+        @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
     </style>
 </head>
 <body>
+
+<a class="skip-link" href="#step-1">Skip to form</a>
 
 <div class="page">
     <!-- LEFT HERO SECTION -->
     <aside class="hero">
         <div class="hero-top">
             <a href="website.php" class="brand">
-                <span class="badge">PSU</span>
+                <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
                 <div class="divider-line"></div>
                 PSU Internationalization
             </a>
@@ -1079,7 +1147,7 @@ if ($setupError !== '') {
             </div>
 
             <?php if (!empty($reg_errors)): ?>
-                <div class="alert-error">
+                <div class="alert-error" role="alert">
                     <div>
                         <?php foreach ($reg_errors as $error): ?>
                             &bull; <?= e($error) ?><br>
@@ -1089,7 +1157,7 @@ if ($setupError !== '') {
             <?php endif; ?>
 
             <?php if ($reg_success): ?>
-                <div class="alert-success">
+                <div class="alert-success" role="status">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
                     Registration successful! Redirecting...
                 </div>
@@ -1099,6 +1167,8 @@ if ($setupError !== '') {
 
                 <!-- STEP 1: PERSONAL INFO -->
                 <div class="form-step <?= ($reg_step === 1) ? 'active' : '' ?>" id="step-1">
+                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div><div><h3>Personal information</h3><p>Step 1 of 4 &middot; Tell us about yourself</p></div></div>
+
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label">First Name *</label>
@@ -1145,11 +1215,13 @@ if ($setupError !== '') {
 
                 <!-- STEP 2: ACCOUNT INFO -->
                 <div class="form-step <?= ($reg_step === 2) ? 'active' : '' ?>" id="step-2">
+                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg></div><div><h3>Your email</h3><p>Step 2 of 4 &middot; Use your PSU email to sign in</p></div></div>
+
                     <div class="form-group">
                         <label class="form-label">PSU Institutional Email *</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
-                            <input class="form-input" type="email" name="email" id="institutional_email" placeholder="juan.delacruz@<?= e(PSU_EMAIL_DOMAIN) ?>" required maxlength="150" value="<?= e($reg_email) ?>">
+                            <input class="form-input" type="email" name="email" id="institutional_email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@<?= e(PSU_EMAIL_DOMAIN) ?>" required maxlength="150" value="<?= e($reg_email) ?>">
                         </div>
                         <div class="type-hint">Your school email is your primary email and is used to log in.</div>
                     </div>
@@ -1171,6 +1243,8 @@ if ($setupError !== '') {
 
                 <!-- STEP 3: CLASSIFICATION, CAMPUS & DETAILS -->
                 <div class="form-step <?= ($reg_step === 3) ? 'active' : '' ?>" id="step-3">
+                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg></div><div><h3>Campus &amp; details</h3><p>Step 3 of 4 &middot; Where you study or work</p></div></div>
+
                     <div class="form-group">
                         <label class="form-label">I am a... *</label>
                         <div class="radio-group">
@@ -1266,17 +1340,20 @@ if ($setupError !== '') {
 
                 <!-- STEP 4: SECURITY -->
                 <div class="form-step <?= ($reg_step === 4) ? 'active' : '' ?>" id="step-4">
+                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><h3>Secure your account</h3><p>Step 4 of 4 &middot; Create a password</p></div></div>
+
                     <div class="form-group">
                         <label class="form-label">Password *</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            <input class="form-input" type="password" name="password" id="pw" placeholder="Create a password" required autocomplete="new-password" style="padding-right:46px;">
-                            <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password">
+                            <input class="form-input" type="password" name="password" id="pw" placeholder="Create a password" required minlength="8" autocomplete="new-password" style="padding-right:46px;">
+                            <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password" aria-pressed="false">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
                         <div class="strength" id="strength"><i></i><i></i><i></i><i></i></div>
                         <div class="strength-text" id="strengthText"></div>
+                        <div class="pw-rule">Use at least 8 characters. Mix letters, numbers and symbols for a stronger password.</div>
                     </div>
 
                     <div class="form-group">
@@ -1288,6 +1365,7 @@ if ($setupError !== '') {
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
+                        <div class="match-text" id="matchText" aria-live="polite"></div>
                     </div>
 
                     <label class="checkbox-group">
@@ -1297,7 +1375,7 @@ if ($setupError !== '') {
 
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(3)">&larr; Back</button>
-                        <button type="submit" class="btn-primary" onclick="return validateFinal()">Register Account &rarr;</button>
+                        <button type="submit" class="btn-primary" id="submitBtn" onclick="return validateFinal()">Register Account &rarr;</button>
                     </div>
                 </div>
 
@@ -1306,6 +1384,7 @@ if ($setupError !== '') {
             <div class="login-link">
                 Already have an account? <a href="user_login.php">Log in</a>
             </div>
+            <a class="back-link" href="website.php">&larr; Back to programs</a>
 
         </div>
     </main>
@@ -1320,6 +1399,9 @@ if ($setupError !== '') {
             const s = Number(node.dataset.s);
             node.classList.toggle('active', s === step);
             node.classList.toggle('done', s < step);
+            node.setAttribute('role', s < step ? 'button' : 'presentation');
+            node.setAttribute('tabindex', s < step ? '0' : '-1');
+            node.setAttribute('aria-current', s === step ? 'step' : 'false');
         });
         lineNodes.forEach((line, i) => line.classList.toggle('fill', i + 1 < step));
     }
@@ -1337,7 +1419,35 @@ if ($setupError !== '') {
         document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
         document.getElementById('step-' + step).classList.add('active');
         updateStepper(step);
+        const card = document.querySelector('.register-card');
+        if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+
+    // Completed steps in the stepper are clickable
+    stepNodes.forEach(node => {
+        const go = () => { if (node.classList.contains('done')) nextStep(Number(node.dataset.s)); };
+        node.addEventListener('click', go);
+        node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+
+    // Enter moves to the next step instead of submitting early
+    document.getElementById('registerForm').addEventListener('keydown', e => {
+        const t = e.target;
+        if (e.key !== 'Enter' || t.tagName !== 'INPUT' || t.type === 'checkbox' || t.type === 'radio') return;
+        const n = Number(t.closest('.form-step').id.split('-')[1]);
+        if (n < 4) { e.preventDefault(); nextStep(n + 1, n); }
+    });
+
+    // Prevent double submits
+    document.getElementById('registerForm').addEventListener('submit', () => {
+        const b = document.getElementById('submitBtn');
+        b.disabled = true; b.textContent = 'Creating account…';
+    });
+    window.addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+        const b = document.getElementById('submitBtn');
+        b.disabled = false; b.innerHTML = 'Register Account &rarr;';
+    });
 
     function validateFinal() {
         for (let n = 1; n <= 4; n++) {
@@ -1351,6 +1461,7 @@ if ($setupError !== '') {
         const pw2 = document.getElementById('pw2');
         const type = pw.type === 'password' ? 'text' : 'password';
         pw.type = type; pw2.type = type;
+        document.querySelectorAll('.toggle-pw').forEach(b => b.setAttribute('aria-pressed', String(type === 'text')));
     }
 
     document.getElementById('pw').addEventListener('input', function () {
@@ -1428,6 +1539,29 @@ if ($setupError !== '') {
         const v = this.value.trim().toLowerCase();
         this.setCustomValidity(v && !v.endsWith(EMAIL_DOMAIN)
             ? 'Please use your PSU institutional email (' + EMAIL_DOMAIN + ').' : '');
+    });
+
+    // Live "passwords match" feedback
+    function checkMatch() {
+        const a = document.getElementById('pw'), b = document.getElementById('pw2'), t = document.getElementById('matchText');
+        if (!b.value) { t.textContent = ''; t.className = 'match-text'; b.setCustomValidity(''); return; }
+        const ok = a.value === b.value;
+        t.textContent = ok ? '✓ Passwords match' : 'Passwords do not match';
+        t.className = 'match-text ' + (ok ? 'ok' : 'bad');
+        b.setCustomValidity(ok ? '' : 'Passwords do not match.');
+    }
+    document.getElementById('pw').addEventListener('input', checkMatch);
+    document.getElementById('pw2').addEventListener('input', checkMatch);
+
+    // Link labels to fields; mark fields "touched" after the user leaves them (inline error styling)
+    document.querySelectorAll('.form-group').forEach(g => {
+        const l = g.querySelector('label.form-label');
+        const f = g.querySelector('input:not([type=radio]):not([type=checkbox]), select');
+        if (l && f) { if (!f.id) f.id = 'f_' + f.name; l.htmlFor = f.id; }
+    });
+    document.querySelectorAll('.form-input').forEach(el => {
+        el.addEventListener('blur', () => el.classList.add('touched'));
+        el.addEventListener('change', () => el.classList.add('touched'));
     });
 
     document.addEventListener('DOMContentLoaded', () => {

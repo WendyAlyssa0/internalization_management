@@ -1,454 +1,253 @@
-/* =========================================
-   PSU INTERNATIONALIZATION — MAIN JS
-   ========================================= */
+/* PSU Internationalization Portal — UX enhancement layer.
+   Load AFTER the page's inline script (just before </body>).
+   Everything degrades gracefully if an expected element is missing. */
+(function () {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hasState = typeof state !== 'undefined';
 
-// ── Scroll effect for header ──
-const header = document.getElementById('siteHeader');
-if (header) {
-  window.addEventListener('scroll', () => {
-    header.classList.toggle('scrolled', window.scrollY > 20);
-  }, { passive: true });
-}
+  const AUDIENCES = [
+    { key: 'student',      id: 'studentPrograms',     label: 'Students',      icon: '🎓' },
+    { key: 'faculty',      id: 'facultyPrograms',     label: 'Faculty',       icon: '👩‍🏫' },
+    { key: 'non-teaching', id: 'nonTeachingPrograms', label: 'Non-teaching',  icon: '🧑‍💼' }
+  ];
 
-// ── Mobile menu toggle ──
-document.querySelector('.menu-button')?.addEventListener('click', function () {
-  const isOpen = document.body.classList.toggle('menu-open');
-  this.setAttribute('aria-expanded', isOpen);
-});
-
-// Close mobile menu when a nav link is clicked
-document.querySelectorAll('.main-nav a').forEach(link => {
-  link.addEventListener('click', () => {
-    document.body.classList.remove('menu-open');
-  });
-});
-
-
-document.addEventListener("DOMContentLoaded", () => {
-  /* ── NAV ACTIVE STATE ── */
-  const navLinks = document.querySelectorAll(".main-nav a");
-  navLinks.forEach((link) => {
-    link.addEventListener("click", () => {
-      navLinks.forEach((navLink) => navLink.classList.remove("active"));
-      link.classList.add("active");
-    });
-  });
-
-  /* ── CONFIG ── */
-  const PER_PAGE = 8;
-  const allPrograms = Array.isArray(window.PROGRAMS) ? window.PROGRAMS : [];
-
-  let filtered = [...allPrograms];
-  let currentPage = 1;
-  let currentSort = "deadline";
-
-  /* ── DOM REFERENCES ── */
-  const programList = document.getElementById("programList");
-  const paginationBar = document.getElementById("pagination");
-  const resultSummary = document.getElementById("resultSummary");
-  const programModal = document.getElementById("programModal");
-  const modalClose = document.getElementById("modalClose");
-  const modalCancel = document.getElementById("modalCancel");
-
-  const modalProgramType   = document.getElementById("modalProgramType");
-  const modalProgramTitle  = document.getElementById("modalProgramTitle");
-  const modalInstitution   = document.getElementById("modalInstitution");
-  const modalDescription   = document.getElementById("modalDescription");
-  const modalCountry       = document.getElementById("modalCountry");
-  const modalDuration      = document.getElementById("modalDuration");
-  const modalStartDate     = document.getElementById("modalStartDate");
-  const modalSlots         = document.getElementById("modalSlots");
-
-  if (!programList || !paginationBar || !resultSummary) {
-    console.error("Required elements missing:", { programList, paginationBar, resultSummary });
-    return;
+  /* ---------- Toast ---------- */
+  const toast = document.createElement('div');
+  toast.className = 'ux-toast';
+  toast.setAttribute('role', 'status');
+  document.body.appendChild(toast);
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
   }
 
-  /* ── TYPE META ── */
-  const typeIcons = {
-    Exchange: "fa-earth-asia",
-    "Student Exchange": "fa-earth-asia",
-    "Faculty Exchange": "fa-earth-asia",
-    Internship: "fa-building",
-    Research: "fa-wand-magic-sparkles",
-    "Short-term Program": "fa-landmark",
-    "Summer Program": "fa-sun",
-    Volunteering: "fa-hand-holding-heart",
-  };
+  /* ---------- Skip link ---------- */
+  const skip = document.createElement('a');
+  skip.className = 'skip-link';
+  skip.href = '#studentPrograms';
+  skip.textContent = 'Skip to programs';
+  document.body.prepend(skip);
 
-  const typeColors = {
-    Exchange: "blue",
-    "Student Exchange": "blue",
-    "Faculty Exchange": "blue",
-    Internship: "gold",
-    Research: "green",
-    "Short-term Program": "orange",
-    "Summer Program": "orange",
-    Volunteering: "rose",
-  };
+  /* ---------- Hero copy + search placeholder ---------- */
+  const eyebrow = $('.hero-eyebrow span');
+  if (eyebrow) eyebrow.textContent = 'Student, Faculty & Staff Mobility Portal';
+  const searchInput = $('#searchInput');
+  if (searchInput) {
+    searchInput.placeholder = 'Search programs, countries, institutions';
+    searchInput.setAttribute('aria-label', 'Search programs');
+  }
+  const typeFilter = $('#typeFilter');
+  if (typeFilter) typeFilter.setAttribute('aria-label', 'Program type');
 
-  /* ── HELPERS ── */
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    }[c]));
+  /* ---------- Audience quick-pick chips ---------- */
+  const searchContainer = $('.search-container');
+  if (searchContainer) {
+    const chips = document.createElement('div');
+    chips.className = 'audience-chips';
+    chips.innerHTML = '<div class="chips-label">I am a…</div>' + AUDIENCES.map(a => {
+      const n = hasState && state[a.key] ? state[a.key].all.length : '';
+      return `<a class="audience-chip" href="#${a.id}"><span aria-hidden="true">${a.icon}</span>${a.label}${n !== '' ? `<span class="chip-count">${n}</span>` : ''}</a>`;
+    }).join('');
+    searchContainer.after(chips);
+
+    const summary = document.createElement('div');
+    summary.className = 'search-summary';
+    summary.id = 'searchSummary';
+    summary.hidden = true;
+    summary.setAttribute('aria-live', 'polite');
+    chips.after(summary);
   }
 
-  function normalize(value) {
-    return String(value ?? "").trim().toLowerCase();
+  /* ---------- Search: summary, scroll to results, keep sort ---------- */
+  function searchIsActive() {
+    return !!((searchInput && searchInput.value.trim()) || (typeFilter && typeFilter.value));
   }
-
-  function debounce(fn, delay) {
-    let timer;
-    return function (...args) {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn.apply(this, args), delay);
+  function updateSummary() {
+    const box = $('#searchSummary');
+    if (!box || !hasState) return;
+    if (!searchIsActive()) { box.hidden = true; return; }
+    const counts = AUDIENCES.map(a => ({ ...a, n: state[a.key].filtered.length }));
+    const total = counts.reduce((t, c) => t + c.n, 0);
+    box.hidden = false;
+    if (!total) {
+      box.innerHTML = 'No programs match your search. <button type="button" id="summaryClear">Clear search</button>';
+    } else {
+      box.innerHTML = `<strong>${total}</strong> match${total === 1 ? 'es' : ''}:` +
+        counts.filter(c => c.n).map(c => `<a href="#${c.id}">${c.icon} ${c.label} (${c.n})</a>`).join('') +
+        '<button type="button" id="summaryClear">Clear</button>';
+    }
+    const clr = $('#summaryClear');
+    if (clr) clr.onclick = () => {
+      searchInput.value = ''; typeFilter.value = '';
+      window.applySearch();
+      box.hidden = true;
     };
   }
-
-  function formatDate(isoDate) {
-    if (!isoDate) return "TBA";
-    const date = new Date(`${isoDate}T00:00:00`);
-    if (Number.isNaN(date.getTime())) return "TBA";
-    return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  function scrollToFirstResult() {
+    if (!hasState || !searchIsActive()) return;
+    const first = AUDIENCES.find(a => state[a.key].filtered.length);
+    if (!first) { showToast('No programs matched your search.'); return; }
+    const el = document.getElementById(first.id);
+    if (el) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
-  function getIcon(type) {
-    const t = normalize(type);
-    if (t.includes("exchange")) return "fa-earth-asia";
-    if (t.includes("intern"))   return "fa-building";
-    if (t.includes("research")) return "fa-wand-magic-sparkles";
-    if (t.includes("short") || t.includes("summer")) return "fa-landmark";
-    if (t.includes("volunteer")) return "fa-hand-holding-heart";
-    return typeIcons[type] || "fa-circle";
+  if (hasState && typeof window.applySearchToAudience === 'function') {
+    const origAudience = window.applySearchToAudience;
+    window.applySearchToAudience = function (audience) {
+      origAudience(audience);
+      // The page re-renders in database order after filtering; re-apply the chosen sort
+      const sel = $('#' + state[audience].sortSelect);
+      if (sel) sel.dispatchEvent(new Event('change'));
+    };
+    const origSearch = window.applySearch;
+    window.applySearch = function () { origSearch(); updateSummary(); };
   }
+  const searchBtn = $('.search-btn');
+  if (searchBtn) searchBtn.addEventListener('click', () => setTimeout(scrollToFirstResult, 30));
+  if (searchInput) searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') setTimeout(scrollToFirstResult, 30); });
 
-  function getColor(type) {
-    const t = normalize(type);
-    if (t.includes("exchange")) return "blue";
-    if (t.includes("intern"))   return "gold";
-    if (t.includes("research")) return "green";
-    if (t.includes("short") || t.includes("summer")) return "orange";
-    if (t.includes("volunteer")) return "rose";
-    return typeColors[type] || "blue";
-  }
+  // Default sort says "Deadline (Soonest)" — actually apply it on load
+  if (hasState) AUDIENCES.forEach(a => {
+    const sel = $('#' + state[a.key].sortSelect);
+    if (sel) sel.dispatchEvent(new Event('change'));
+  });
 
-  function inDurationBucket(months, bucket) {
-    const m = Number(months);
-    if (!Number.isFinite(m)) return false;
-    if (bucket === "1-3")  return m >= 1 && m <= 3;
-    if (bucket === "3-6")  return m > 3 && m <= 6;
-    if (bucket === "6-12") return m > 6 && m <= 12;
-    if (bucket === "12+")  return m > 12;
-    return false;
-  }
-
-  function selectedFilterValues(name) {
-    return Array.from(document.querySelectorAll(`input[data-filter="${name}"]:checked`))
-      .map(cb => normalize(cb.value));
-  }
-
-  function programMatchesType(programType, filters) {
-    if (filters.length === 0) return true;
-    const type = normalize(programType);
-    return filters.some(f => {
-      if (type === f) return true;
-      if (f === "exchange" && type.includes("exchange")) return true;
-      if (f === "short-term program" && (type.includes("short") || type.includes("summer"))) return true;
-      return type.includes(f);
+  /* ---------- Card accessibility + empty-state "clear filters" ---------- */
+  function enhanceList(container, audience) {
+    $$('.program-card', container).forEach(c => {
+      if (c.hasAttribute('tabindex')) return;
+      c.tabIndex = 0;
+      c.setAttribute('role', 'button');
+      const t = $('.card-title', c);
+      if (t) c.setAttribute('aria-label', 'View details: ' + t.textContent);
     });
-  }
-
-  /* ── FILTER + SORT ── */
-  function applyFilters() {
-    const searchInput    = document.getElementById("searchInput");
-    const typeSelect     = document.getElementById("typeSelect");
-    const countrySelect  = document.getElementById("countrySelect");
-
-    const searchText      = normalize(searchInput?.value);
-    const selectedType    = normalize(typeSelect?.value);
-    const selectedCountry = normalize(countrySelect?.value);
-
-    const checkedTypes     = selectedFilterValues("type");
-    const checkedCountries = selectedFilterValues("country");
-    const checkedDurations = selectedFilterValues("duration");
-
-    filtered = allPrograms.filter(program => {
-      // Short-circuit text search
-      if (searchText) {
-        const searchable = [
-          normalize(program.title),
-          normalize(program.type),
-          normalize(program.country),
-          normalize(program.institution),
-          normalize(program.description),
-        ].join(" ");
-        if (!searchable.includes(searchText)) return false;
-      }
-
-      // Short-circuit type filter
-      if (selectedType && !programMatchesType(program.type, [selectedType])) return false;
-      if (checkedTypes.length > 0 && !programMatchesType(program.type, checkedTypes)) return false;
-
-      // Short-circuit country filter
-      const country = normalize(program.country);
-      if (selectedCountry && country !== selectedCountry) return false;
-      if (checkedCountries.length > 0 && !checkedCountries.includes(country)) return false;
-
-      // Short-circuit duration filter
-      if (checkedDurations.length > 0 &&
-          !checkedDurations.some(b => inDurationBucket(program.durationMonths, b))) return false;
-
-      return true;
-    });
-
-    currentPage = 1;
-    sortPrograms(false);
-    renderPrograms();
-  }
-
-  function sortPrograms(render = true) {
-    filtered.sort((a, b) => {
-      if (currentSort === "title") {
-        return String(a.title ?? "").localeCompare(String(b.title ?? ""));
-      }
-      const aTime = a.deadline ? new Date(`${a.deadline}T00:00:00`).getTime() : Number.MAX_SAFE_INTEGER;
-      const bTime = b.deadline ? new Date(`${b.deadline}T00:00:00`).getTime() : Number.MAX_SAFE_INTEGER;
-      return aTime - bTime;
-    });
-    if (render) renderPrograms();
-  }
-
-  /* ── RENDER ── */
-  function renderPrograms() {
-    const total      = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
-    if (currentPage > totalPages) currentPage = totalPages;
-
-    const start     = (currentPage - 1) * PER_PAGE;
-    const pageItems = filtered.slice(start, start + PER_PAGE);
-
-    programList.innerHTML = "";
-    paginationBar.innerHTML = "";
-
-    if (total === 0) {
-      resultSummary.textContent = "No programs found";
-      programList.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
-          <strong>No programs found</strong>
-          <span>Try changing your filters or searching for another program.</span>
-          <button type="button" id="emptyClear">Clear filters</button>
-        </div>`;
-      document.getElementById("emptyClear")?.addEventListener("click", clearFilters);
-      return;
+    $$('.card-institution', container).forEach(a => { a.tabIndex = 0; a.setAttribute('role', 'link'); });
+    const empty = $('.programs-empty', container);
+    if (empty && !$('.empty-clear', empty)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'empty-clear';
+      b.textContent = 'Clear all filters';
+      b.onclick = () => window.clearFilters(audience);
+      empty.appendChild(b);
     }
-
-    const fragment = document.createDocumentFragment();
-
-    pageItems.forEach(program => {
-      const card = document.createElement("article");
-      card.className = "program-card";
-
-      const safeTitle       = escapeHtml(program.title || "Untitled Program");
-      const safeType        = escapeHtml(program.type || "Program");
-      const safeCountry     = escapeHtml(program.country || "Country TBA");
-      const safeInstitution = escapeHtml(program.institution || "Partner institution");
-      const safeDescription = escapeHtml(program.description || "No description available.");
-      const safeDuration    = escapeHtml(program.duration || "Duration TBA");
-      const safeDate        = escapeHtml(formatDate(program.deadline));
-
-      const icon  = getIcon(program.type);
-      const color = getColor(program.type);
-
-      card.innerHTML = `
-        <div class="card-content">
-          <div class="card-top">
-            <span class="card-type-badge ${color}">
-              <i class="fa-solid ${icon}" aria-hidden="true"></i>
-              ${safeType}
-            </span>
-            <h3 class="card-title">${safeTitle}</h3>
-            <p class="card-institution">
-              <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
-              ${safeInstitution}
-            </p>
-          </div>
-          <p class="card-desc">${safeDescription}</p>
-          <div class="card-tags">
-            <span class="tag country">
-              <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-              ${safeCountry}
-            </span>
-            <span class="tag duration">
-              <i class="fa-regular fa-clock" aria-hidden="true"></i>
-              ${safeDuration}
-            </span>
-          </div>
-          <div class="card-meta">
-            <span class="card-meta-item">
-              <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-              <strong>${safeDate}</strong>
-            </span>
-            <button
-              type="button"
-              class="card-deadline details-button"
-              data-program-id="${Number(program.id) || 0}"
-            >
-              Details <i class="fa-solid fa-arrow-right"></i>
-            </button>
-          </div>
-        </div>`;
-      fragment.appendChild(card);
-    });
-
-    programList.appendChild(fragment);
-
-    resultSummary.textContent =
-      `Showing ${start + 1}–${Math.min(start + PER_PAGE, total)} ` +
-      `of ${total} program${total === 1 ? "" : "s"}`;
-
-    renderPagination(totalPages);
   }
+  if (hasState) AUDIENCES.forEach(a => {
+    const c = document.getElementById(state[a.key].listContainer);
+    if (!c) return;
+    enhanceList(c, a.key);
+    new MutationObserver(() => enhanceList(c, a.key)).observe(c, { childList: true });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const t = e.target;
+    if (t.matches && (t.matches('.program-card') || t.matches('.card-institution'))) {
+      e.preventDefault();
+      t.click();
+    }
+  });
 
-  function renderPagination(totalPages) {
-    paginationBar.innerHTML = "";
-    if (totalPages <= 1) return;
+  /* ---------- Mobile filter toggle ---------- */
+  $$('.page-body').forEach(body => {
+    const sidebar = $('.sidebar', body);
+    if (!sidebar) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filters-toggle';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<span>⚙ Filters</span><span class="filters-badge" hidden>0</span>';
+    body.prepend(btn);
+    const badge = $('.filters-badge', btn);
+    function refresh() {
+      const n = $$('input:checked', sidebar).length + $$('select', sidebar).filter(s => s.value).length;
+      badge.textContent = n; badge.hidden = !n;
+    }
+    btn.addEventListener('click', () => {
+      const open = body.classList.toggle('sidebar-open');
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    sidebar.addEventListener('change', refresh);
+    $('.clear-btn', sidebar)?.addEventListener('click', () => setTimeout(refresh, 0));
+  });
 
-    function createPageButton(label, page, disabled = false, active = false) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `page-btn${active ? " active" : ""}`;
-      btn.innerHTML = label;
-      btn.disabled = disabled;
-      if (!disabled && !active) {
-        btn.addEventListener("click", () => {
-          currentPage = page;
-          renderPrograms();
-          document.getElementById("programs")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
+  /* ---------- Modal accessibility: roles, focus, trap, restore ---------- */
+  const dialogs = [
+    { overlay: '#modalOverlay', box: '#modalBox', close: '.modal-close', label: '#modalTitle' },
+    { overlay: '#profileOverlay', box: '#profilePanel', close: '.profile-close', label: '#profileName' }
+  ];
+  let lastFocus = null;
+  dialogs.forEach(d => {
+    const overlay = $(d.overlay), box = $(d.box);
+    if (!overlay || !box) return;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', d.label.slice(1));
+    $(d.close, box)?.setAttribute('aria-label', 'Close');
+    let wasOpen = false;
+    new MutationObserver(() => {
+      const open = overlay.classList.contains('open');
+      if (open && !wasOpen) {
+        if (!lastFocus || !overlay.contains(lastFocus)) lastFocus = document.activeElement;
+        setTimeout(() => $(d.close, box)?.focus(), 30);
+      } else if (!open && wasOpen) {
+        const anyOpen = dialogs.some(x => $(x.overlay)?.classList.contains('open'));
+        if (!anyOpen && lastFocus && document.contains(lastFocus)) lastFocus.focus();
       }
-      return btn;
-    }
+      wasOpen = open;
+    }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const open = dialogs.map(d => $(d.overlay)).find(o => o && o.classList.contains('open'));
+    if (!open) return;
+    const f = $$('a[href],button:not([disabled]),input,select,[tabindex]:not([tabindex="-1"])', open).filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  // Remember what opened a dialog (cards use click handlers, so capture on click)
+  document.addEventListener('click', e => { if (e.target.closest('.program-card,.institution-profile-btn,.profile-program-item,.card-institution')) lastFocus = e.target.closest('.program-card,.institution-profile-btn,.card-institution') || lastFocus; }, true);
+  $('#modalInstitution')?.setAttribute('role', 'link');
+  $('#modalInstitution')?.setAttribute('tabindex', '0');
 
-    paginationBar.appendChild(createPageButton('<i class="fa-solid fa-chevron-left"></i>', currentPage - 1, currentPage === 1));
-    for (let p = 1; p <= totalPages; p++) {
-      paginationBar.appendChild(createPageButton(p, p, false, p === currentPage));
-    }
-    paginationBar.appendChild(createPageButton('<i class="fa-solid fa-chevron-right"></i>', currentPage + 1, currentPage === totalPages));
-  }
-
-  /* ── CLEAR FILTERS ── */
-  function clearFilters() {
-    document.querySelectorAll("input[type=checkbox][data-filter]").forEach(cb => cb.checked = false);
-
-    const ids = ["searchInput", "typeSelect", "countrySelect", "countrySearch"];
-    ids.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
+  /* ---------- Nav: close mobile menu on outside click, aria ---------- */
+  const toggle = $('#navToggle'), links = $('#navLinks');
+  if (toggle && links) {
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', () => setTimeout(() => toggle.setAttribute('aria-expanded', String(links.classList.contains('open'))), 0));
+    document.addEventListener('click', e => {
+      if (links.classList.contains('open') && !e.target.closest('nav')) {
+        links.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+      }
     });
-
-    const sortSelect = document.getElementById("sortSelect");
-    if (sortSelect) sortSelect.value = "deadline";
-    currentSort = "deadline";
-
-    document.querySelectorAll("[data-country]").forEach(label => label.style.display = "");
-
-    applyFilters();
   }
 
-  /* ── MODAL ── */
-  function openProgramModal(programId) {
-    const program = allPrograms.find(p => Number(p.id) === Number(programId));
-    if (!program || !programModal) return;
+  /* ---------- Back to top ---------- */
+  const top = document.createElement('button');
+  top.type = 'button';
+  top.className = 'to-top';
+  top.setAttribute('aria-label', 'Back to top');
+  top.textContent = '↑';
+  top.onclick = () => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  document.body.appendChild(top);
+  window.addEventListener('scroll', () => top.classList.toggle('show', window.scrollY > 700), { passive: true });
 
-    const badgeColor = getColor(program.type);
-    modalProgramType.className = `card-type-badge ${badgeColor}`;
-    modalProgramType.innerHTML = `<i class="fa-solid ${getIcon(program.type)}"></i> ${escapeHtml(program.type || "Program")}`;
-
-    modalProgramTitle.textContent = program.title || "Untitled Program";
-    modalInstitution.innerHTML = `<i class="fa-solid fa-building-columns"></i> ${escapeHtml(program.institution || "Partner institution")}`;
-    modalDescription.textContent = program.description || "No description is available for this program.";
-    modalCountry.textContent = program.country || "Country TBA";
-    modalDuration.textContent = program.duration || "Duration TBA";
-    modalStartDate.textContent = formatDate(program.startDate || program.deadline);
-
-    const slotCount = Number(program.slots || 0);
-    modalSlots.textContent = `${slotCount} slot${slotCount === 1 ? "" : "s"}`;
-
-    // Prevent body scroll when modal is open
-    document.body.style.overflow = "hidden";
-    programModal.showModal();
-  }
-
-  function closeProgramModal() {
-    if (programModal?.open) programModal.close();
-    document.body.style.overflow = "";
-  }
-
-  /* ── EVENT LISTENERS ── */
-  programList.addEventListener("click", (event) => {
-    const detailsButton = event.target.closest(".details-button");
-    if (!detailsButton) return;
-    openProgramModal(detailsButton.dataset.programId);
-  });
-
-  modalClose?.addEventListener("click", closeProgramModal);
-  modalCancel?.addEventListener("click", closeProgramModal);
-
-  programModal?.addEventListener("click", (event) => {
-    if (event.target === programModal) closeProgramModal();
-  });
-
-  // Also handle the modal being closed via ESC key
-  programModal?.addEventListener("close", () => {
-    document.body.style.overflow = "";
-  });
-
-  document.getElementById("searchForm")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    applyFilters();
-    document.getElementById("programs")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
-
-  // Debounced search input
-  const debouncedFilter = debounce(applyFilters, 300);
-  document.getElementById("searchInput")?.addEventListener("input", debouncedFilter);
-
-  document.getElementById("typeSelect")?.addEventListener("change", applyFilters);
-  document.getElementById("countrySelect")?.addEventListener("change", applyFilters);
-
-  document.getElementById("sortSelect")?.addEventListener("change", function () {
-    currentSort = this.value;
-    currentPage = 1;
-    sortPrograms();
-  });
-
-  document.getElementById("clearButton")?.addEventListener("click", clearFilters);
-
-  document.getElementById("countrySearch")?.addEventListener("input", function () {
-    const q = normalize(this.value);
-    document.querySelectorAll("[data-country]").forEach(label => {
-      const country = normalize(label.dataset.country);
-      label.style.display = !q || country.includes(q) ? "" : "none";
+  /* ---------- Scroll reveal ---------- */
+  if ('IntersectionObserver' in window && !reduceMotion) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, { threshold: 0.12 });
+    $$('.about-card,.announce-section article,.institution-card,.audience-banner,.section-header').forEach(el => {
+      el.classList.add('reveal');
+      io.observe(el);
     });
-  });
-
-  document.querySelectorAll(".trending button").forEach(button => {
-    button.addEventListener("click", () => {
-      const searchInput = document.getElementById("searchInput");
-      if (searchInput) searchInput.value = button.dataset.search || "";
-      applyFilters();
-      document.getElementById("programs")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
-
-  // Debounced filter checkbox change (handles multi-select)
-  const debouncedCheckboxFilter = debounce(applyFilters, 150);
-  document.body.addEventListener("change", (event) => {
-    if (event.target.matches("input[data-filter]")) debouncedCheckboxFilter();
-  });
-
-  /* ── INITIAL RENDER ── */
-  applyFilters();
-});
+  }
+})();
