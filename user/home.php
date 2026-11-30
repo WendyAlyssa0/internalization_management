@@ -4,6 +4,12 @@ if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=home');
     exit;
 }
+require_once __DIR__ . '/../config/application_workflow.php';
+
+/*
+ * Applicant dashboard: only the logged-in user's own applications, mobility,
+ * requirements and notifications. No institution-wide statistics or admin charts.
+ */
 
 /* Approved application (if any) */
 $stmt = $pdo->prepare("
@@ -34,6 +40,8 @@ $stmt->execute([$userId]);
 $statusCounts = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 $pendingCount = (int)($statusCounts['pending'] ?? 0) + (int)($statusCounts['submitted'] ?? 0);
 $underReviewCount = (int)($statusCounts['under_review'] ?? 0);
+// Approved includes applications that have moved on to traveling.
+$approvedCount = (int)($statusCounts['approved'] ?? 0) + (int)($statusCounts['traveling'] ?? 0);
 
 /* =====================================================
    MY PROGRESS — the logged-in user's own data only
@@ -52,7 +60,9 @@ try {
             (SELECT COUNT(DISTINCT ud.requirement_id) FROM user_documents ud
               INNER JOIN program_requirements pr2 ON pr2.id = ud.requirement_id
               WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id
-                AND pr2.is_required = 1) AS req_done
+                AND pr2.is_required = 1
+                AND (ud.application_id = a.id OR ud.application_id IS NULL)
+                AND COALESCE(ud.status, 'pending') <> 'rejected') AS req_done
         FROM applications a
         LEFT JOIN programs p ON p.id = a.program_id
         LEFT JOIN countries c ON c.id = p.country_id
@@ -75,6 +85,88 @@ try {
     error_log('home progress query error: ' . $e->getMessage());
 }
 
+/* =====================================================
+   PENDING / INCOMPLETE REQUIREMENTS
+   Same rules as the Documents page: the checklist opens once an application
+   is approved; an upload counts for this application (or is unassigned), and
+   a rejected file has to be uploaded again.
+   ===================================================== */
+$pendingReqs = [];   // application id => ['app' => row, 'items' => [...]]
+try {
+    $reqStmt = $pdo->prepare("
+        SELECT r.requirement_name, ud.status AS review_status, ud.file_path
+        FROM program_requirements pr
+        INNER JOIN requirements r ON r.id = pr.requirement_id
+        LEFT JOIN user_documents ud ON ud.id = (
+            SELECT ud2.id FROM user_documents ud2
+            WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id
+              AND (ud2.application_id = ? OR ud2.application_id IS NULL)
+            ORDER BY (ud2.application_id IS NULL) ASC, ud2.uploaded_at DESC
+            LIMIT 1
+        )
+        WHERE pr.program_id = (SELECT program_id FROM applications WHERE id = ? AND applicant_id = ?)
+          AND pr.is_required = 1
+        ORDER BY r.requirement_name
+    ");
+    foreach ($progressApps as $pa) {
+        if (!wfDocumentsUnlocked($pa['status'] ?? '')) {
+            continue;
+        }
+        $reqStmt->execute([$userId, (int)$pa['id'], (int)$pa['id'], $userId]);
+        $items = [];
+        foreach ($reqStmt->fetchAll(PDO::FETCH_ASSOC) as $req) {
+            $state = empty($req['file_path']) ? 'missing' : (string)($req['review_status'] ?? 'pending');
+            if ($state !== 'approved') {
+                $items[] = ['name' => $req['requirement_name'], 'state' => $state];
+            }
+        }
+        if ($items) {
+            $pendingReqs[(int)$pa['id']] = ['app' => $pa, 'items' => $items];
+        }
+    }
+} catch (PDOException $e) {
+    error_log('home requirements query error: ' . $e->getMessage());
+}
+
+/** Requirement state -> [label, pill tone, icon] */
+function reqStateBadge(string $state): array {
+    return match ($state) {
+        'missing'  => ['Not uploaded',          'red',  'fa-circle-exclamation'],
+        'rejected' => ['Rejected — re-upload',  'red',  'fa-rotate-right'],
+        default    => ['Uploaded, for review',  'gold', 'fa-hourglass-half'],
+    };
+}
+
+/* =====================================================
+   IMPORTANT NOTIFICATIONS: the user's own unread notifications
+   ===================================================== */
+$recentAlerts = [];
+try {
+    $stmt = $pdo->prepare("
+        SELECT id, type, title, message, created_at
+        FROM notifications
+        WHERE user_id = ? AND is_read = 0
+        ORDER BY created_at DESC, id DESC
+        LIMIT 5
+    ");
+    $stmt->execute([$userId]);
+    $recentAlerts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('home notifications query error: ' . $e->getMessage());
+}
+
+/** Notification type -> [pill tone, icon] */
+function alertTypeStyle(string $type): array {
+    return match ($type) {
+        'approval'     => ['green', 'fa-circle-check'],
+        'rejected'     => ['red',   'fa-circle-xmark'],
+        'document'     => ['gold',  'fa-file-circle-exclamation'],
+        'reminder'     => ['gold',  'fa-bell'],
+        'announcement' => ['blue',  'fa-bullhorn'],
+        default        => ['navy',  'fa-circle-info'],
+    };
+}
+
 /* Simple status indicators (label, color tone, icon) */
 function appStatusBadge(string $status): array {
     return match ($status) {
@@ -82,6 +174,7 @@ function appStatusBadge(string $status): array {
         'under_review' => ['For Review', 'blue',  'fa-magnifying-glass'],
         'approved'     => ['Approved',   'green', 'fa-circle-check'],
         'rejected'     => ['Rejected',   'red',   'fa-circle-xmark'],
+        'traveling'    => ['Traveling',  'blue',  'fa-plane-departure'],
         'completed'    => ['Completed',  'navy',  'fa-flag-checkered'],
         default        => [ucwords(str_replace('_', ' ', $status ?: 'pending')), 'gray', 'fa-circle-info'],
     };
@@ -100,7 +193,7 @@ function appStepIndex(string $status): int {
     return match ($status) {
         'under_review'          => 1,
         'approved', 'rejected'  => 2,
-        'completed'             => 3,
+        'traveling', 'completed' => 3,
         default                 => 0,
     };
 }
@@ -113,13 +206,18 @@ function mobilityProgress(array $a): array {
     $end    = !empty($a['end_date'])   ? new DateTimeImmutable($a['end_date'])   : null;
 
     if ($status === 'rejected')  return ['label' => 'Not proceeding', 'pct' => 0,   'tone' => 'red',   'note' => 'This application was not approved.'];
-    if ($status !== 'approved' && $status !== 'completed')
+    if (!in_array($status, ['approved', 'traveling', 'completed'], true))
                                  return ['label' => 'Awaiting approval', 'pct' => 0, 'tone' => 'gold',  'note' => 'Mobility starts once your application is approved.'];
     if ($status === 'completed' || ($end && $today > $end))
                                  return ['label' => 'Completed', 'pct' => 100, 'tone' => 'green', 'note' => 'Your mobility period has ended.'];
-    if (!$start || !$end)        return ['label' => 'Approved — dates pending', 'pct' => 0, 'tone' => 'blue', 'note' => 'Program dates have not been set yet.'];
+    if (!$start || !$end)        return $status === 'traveling'
+                                     ? ['label' => 'Traveling', 'pct' => 0, 'tone' => 'green', 'note' => 'You are on your mobility. Program dates have not been set yet.']
+                                     : ['label' => 'Approved — dates pending', 'pct' => 0, 'tone' => 'blue', 'note' => 'Program dates have not been set yet.'];
     if ($today < $start) {
         $days = (int)$today->diff($start)->days;
+        if ($status === 'traveling') {
+            return ['label' => 'Traveling', 'pct' => 0, 'tone' => 'green', 'note' => "Program starts in {$days} day" . ($days === 1 ? '' : 's') . '.'];
+        }
         return ['label' => 'Upcoming', 'pct' => 0, 'tone' => 'blue', 'note' => "Departs in {$days} day" . ($days === 1 ? '' : 's') . '.'];
     }
     $total = max(1, (int)$start->diff($end)->days);
@@ -344,6 +442,25 @@ $unreadCount = (int)$stmt->fetchColumn();
     .pill i { margin-right: 4px; }
     .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .progress-empty { text-align: center; color: var(--text-muted); padding: 28px 16px; border: 2px dashed var(--border-light); border-radius: var(--radius); }
+
+    /* Action needed: pending requirements + notifications */
+    .action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+    .action-grid .progress-title i { color: var(--psu-gold-deep, #c9b800); margin-right: 6px; }
+    .action-empty { color: var(--text-muted); font-size: .9rem; margin: 0; }
+    .action-more { color: var(--text-muted); font-size: .82rem; margin: 12px 0 0; }
+    .req-group + .req-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-light); }
+    .req-group-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--psu-navy); font-size: .9rem; margin-bottom: 8px; }
+    .action-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .action-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: .88rem; }
+    .action-name { color: var(--text-main, #0f172a); }
+    .action-list.alerts li { justify-content: flex-start; align-items: flex-start; }
+    .alert-icon { flex-shrink: 0; padding: 6px 8px; }
+    .alert-icon i { margin: 0; }
+    .alert-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .alert-body strong { color: var(--psu-navy); font-size: .88rem; }
+    .alert-body span { color: var(--text-muted); font-size: .84rem; overflow-wrap: anywhere; }
+    .alert-body small { color: var(--text-light); font-size: .75rem; }
+    @media (max-width: 900px) { .action-grid { grid-template-columns: 1fr; } }
     @media (max-width: 600px) { .step { font-size: .68rem; } }
 
     @media (max-width: 600px) {
@@ -406,7 +523,7 @@ $unreadCount = (int)$stmt->fetchColumn();
         <div class="stat-card">
             <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
             <div class="stat-content">
-                <span class="stat-value"><?= (int)($statusCounts['approved'] ?? 0) ?></span>
+                <span class="stat-value"><?= $approvedCount ?></span>
                 <span class="stat-label">Approved</span>
             </div>
         </div>
@@ -417,6 +534,67 @@ $unreadCount = (int)$stmt->fetchColumn();
                 <span class="stat-label">Unread Alerts</span>
             </div>
         </div>
+    </div>
+
+    <!-- Action needed: pending requirements + important notifications (own data only) -->
+    <div class="action-grid" id="action-needed">
+        <section class="progress-card" aria-labelledby="reqs-title">
+            <div class="progress-head" style="margin-bottom: 14px;">
+                <div class="progress-title" id="reqs-title"><i class="fa-solid fa-list-check"></i> Pending Requirements</div>
+                <a class="progress-link" href="?page=documents">My documents &rarr;</a>
+            </div>
+            <?php if (!$pendingReqs): ?>
+                <p class="action-empty">
+                    <?php if (array_filter($progressApps, static fn($a) => wfDocumentsUnlocked($a['status'] ?? ''))): ?>
+                        <i class="fa-solid fa-circle-check" style="color:#16a34a"></i> All required documents are uploaded and approved.
+                    <?php else: ?>
+                        No requirements due yet. Document upload opens once an application is approved.
+                    <?php endif; ?>
+                </p>
+            <?php endif; ?>
+            <?php foreach ($pendingReqs as $appId => $group): ?>
+                <div class="req-group">
+                    <div class="req-group-head">
+                        <span><?= h($group['app']['program_name'] ?? 'Program') ?></span>
+                        <a class="progress-link" href="?page=documents&application=<?= (int)$appId ?>">Upload &rarr;</a>
+                    </div>
+                    <ul class="action-list">
+                        <?php foreach ($group['items'] as $item): [$rLabel, $rTone, $rIcon] = reqStateBadge($item['state']); ?>
+                            <li>
+                                <span class="action-name"><?= h($item['name']) ?></span>
+                                <span class="pill <?= h($rTone) ?>"><i class="fa-solid <?= h($rIcon) ?>"></i><?= h($rLabel) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endforeach; ?>
+        </section>
+
+        <section class="progress-card" aria-labelledby="alerts-title">
+            <div class="progress-head" style="margin-bottom: 14px;">
+                <div class="progress-title" id="alerts-title"><i class="fa-regular fa-bell"></i> Important Notifications</div>
+                <a class="progress-link" href="?page=notifications">View all &rarr;</a>
+            </div>
+            <?php if (!$recentAlerts): ?>
+                <p class="action-empty"><i class="fa-solid fa-circle-check" style="color:#16a34a"></i> You're all caught up. No unread notifications.</p>
+            <?php else: ?>
+                <ul class="action-list alerts">
+                    <?php foreach ($recentAlerts as $alert): [$aTone, $aIcon] = alertTypeStyle((string)$alert['type']); ?>
+                        <li>
+                            <span class="alert-icon pill <?= h($aTone) ?>"><i class="fa-solid <?= h($aIcon) ?>"></i></span>
+                            <span class="alert-body">
+                                <strong><?= h($alert['title']) ?></strong>
+                                <span><?= h(mb_strimwidth((string)$alert['message'], 0, 140, '…')) ?></span>
+                                <small><?= h(date('M j, Y g:i A', strtotime((string)$alert['created_at']))) ?></small>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php if ($unreadCount > count($recentAlerts)): ?>
+                    <p class="action-more"><?= $unreadCount - count($recentAlerts) ?> more unread in <a class="progress-link" href="?page=notifications">Notifications</a>.</p>
+                <?php endif; ?>
+            <?php endif; ?>
+        </section>
     </div>
 
     <!-- My Progress: application + mobility (own data only) -->
@@ -462,7 +640,8 @@ $unreadCount = (int)$stmt->fetchColumn();
                     $cls = '';
                     $text = $label;
                     $icon = '';
-                    if ($i === 2 && $status === 'rejected') { $cls = 'rejected'; $text = 'Rejected'; $icon = '<i class="fa-solid fa-xmark"></i>'; }
+                    if ($i === 3 && $status === 'traveling') { $cls = 'current'; $text = 'Traveling'; }
+                    elseif ($i === 2 && $status === 'rejected') { $cls = 'rejected'; $text = 'Rejected'; $icon = '<i class="fa-solid fa-xmark"></i>'; }
                     elseif ($i < $idx || ($i === $idx && in_array($status, ['approved', 'completed'], true))) {
                         $cls = 'done'; $icon = '<i class="fa-solid fa-check"></i>';
                         if ($i === 2 && $status !== 'rejected') $text = 'Approved';
@@ -473,8 +652,8 @@ $unreadCount = (int)$stmt->fetchColumn();
                 <?php endforeach; ?>
             </div>
 
-            <!-- Document progress -->
-            <?php if ($reqTot > 0): ?>
+            <!-- Document progress (the checklist opens once the application is approved) -->
+            <?php if ($reqTot > 0 && wfPassedApproval($status)): ?>
                 <div class="bar gold" aria-hidden="true"><span style="width: <?= $docPct ?>%"></span></div>
                 <div class="bar-label"><span>Required documents uploaded</span><span><?= $reqDone ?> / <?= $reqTot ?></span></div>
             <?php endif; ?>
