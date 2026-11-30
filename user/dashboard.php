@@ -179,6 +179,8 @@ $pageStyles = [
     <link rel="stylesheet" href="../asset/css/user_accessibility.css">
     <link rel="stylesheet" href="../asset/css/upload_docs.css">
     <link rel="stylesheet" href="../asset/css/notifications.css">
+    <link rel="stylesheet" href="../asset/css/user_dashboard.css">
+    <link rel="stylesheet" href="../asset/css/sidebar-theme.css">
     <?php foreach ($pageStyles[$page] ?? [] as $stylesheet): ?>
         <link rel="stylesheet" href="../asset/css/<?= h($stylesheet) ?>">
     <?php endforeach; ?>

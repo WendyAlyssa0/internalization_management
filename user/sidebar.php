@@ -11,6 +11,7 @@ $pageSections = [
     'program_detail'        => [['program-description', 'Description'], ['program-requirements', 'Requirements']],
     'my_application_detail' => [['application-details', 'Details'], ['application-requirements', 'Requirements']],
     'travel_information'    => [['mobility-progress', 'Progress'], ['mobility-info', 'Mobility Info'], ['travel-info', 'Travel'], ['passport', 'Passport'], ['travel-documents', 'Documents']],
+    'home'                  => [['action-needed', 'Needs attention'], ['my-progress', 'My progress']],
 ];
 
 /* aria-current: "page" on the exact page, "true" when a related sub-page is open. */
@@ -40,48 +41,55 @@ $gApps      = ['my_applications', 'application_status', 'my_application_detail']
 $gDocs      = ['documents', 'forms_requirements'];
 $gTravel    = ['travel_information'];
 ?>
-<aside class="sidebar" id="mainSidebar">
-    <div class="brand">
-        <div>
-            <strong>PSU</strong>
+<link rel="stylesheet" href="../asset/css/sidebar-theme.css">
+<aside class="sidebar" id="mainSidebar" aria-label="Applicant navigation">
+    <a class="brand" href="?page=home">
+        <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
+        <span class="brand-text">
             <b>Internationalization</b>
-            <small>Applicant Portal</small>
-        </div>
-    </div>
+            <small>Applicant portal</small>
+        </span>
+    </a>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Main">
         <div class="nav-section">Main</div>
         <a href="?page=home" class="nav-link <?= $currentPage === 'home' ? 'active' : '' ?>"<?= $ariaCurrent($gHome) ?>>
-            <i class="fa-solid fa-house"></i> <span>Dashboard</span>
+            <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Dashboard</span>
         </a>
+        <?php $renderSubnav($gHome); ?>
         <a href="?page=available_programs" class="nav-link <?= in_array($currentPage, $gPrograms) ? 'active' : '' ?>"<?= $ariaCurrent($gPrograms) ?>>
-            <i class="fa-solid fa-globe"></i> <span>Available Programs</span>
+            <i class="fa-solid fa-globe" aria-hidden="true"></i> <span>Available programs</span>
         </a>
+        
         <?php $renderSubnav($gPrograms); ?>
+        <div class="nav-section">My application</div>
         <a href="?page=my_applications" class="nav-link <?= in_array($currentPage, $gApps) ? 'active' : '' ?>"<?= $ariaCurrent($gApps) ?>>
-            <i class="fa-regular fa-file-lines"></i> <span>My Applications</span>
+            <i class="fa-regular fa-file-lines" aria-hidden="true"></i> <span>My applications</span>
         </a>
         <?php $renderSubnav($gApps); ?>
         <a href="?page=documents" class="nav-link <?= in_array($currentPage, $gDocs) ? 'active' : '' ?>"<?= $ariaCurrent($gDocs) ?>>
-            <i class="fa-solid fa-folder-open"></i> <span>Documents</span>
+            <i class="fa-solid fa-folder-open" aria-hidden="true"></i> <span>Documents</span>
         </a>
         <?php $renderSubnav($gDocs); ?>
-
         <a href="?page=mobility_schedule" class="nav-link <?= $currentPage === 'mobility_schedule' ? 'active' : '' ?>"<?= $ariaCurrent(['mobility_schedule']) ?>>
-            <i class="fa-regular fa-calendar-days"></i> <span>Mobility Schedule</span>
+            <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> <span>Mobility schedule</span>
         </a>
         <a href="?page=travel_information" class="nav-link <?= $currentPage === 'travel_information' ? 'active' : '' ?>"<?= $ariaCurrent($gTravel) ?>>
-            <i class="fa-solid fa-plane-departure"></i> <span>Mobility &amp; Travel</span>
+            <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
         </a>
         <?php $renderSubnav($gTravel); ?>
+
+        <div class="nav-section">Updates</div>
         <a href="?page=notifications" class="nav-link <?= $currentPage === 'notifications' ? 'active' : '' ?>"<?= $ariaCurrent(['notifications']) ?>>
-            <i class="fa-regular fa-bell"></i> <span>Notifications</span>
-            <?php if (!empty($unreadCount)): ?><em><?= (int)$unreadCount ?></em><?php endif; ?>
+            <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>Notifications</span>
+            <?php if (!empty($unreadCount)): ?><em aria-label="<?= (int)$unreadCount ?> unread"><?= (int)$unreadCount ?></em><?php endif; ?>
         </a>
 
         <div class="nav-section">Account</div>
         <a href="?page=profile" class="nav-link <?= $currentPage === 'profile' ? 'active' : '' ?>"<?= $ariaCurrent(['profile']) ?>>
-            <i class="fa-regular fa-user"></i> <span>My Profile</span>
+            <i class="fa-regular fa-user" aria-hidden="true"></i> <span>My profile</span>
         </a>
     </nav>
+
+    <div class="sidebar-foot">&copy; <?= date('Y') ?> Pangasinan State University<br>Internationalization Office</div>
 </aside>
