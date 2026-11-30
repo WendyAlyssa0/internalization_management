@@ -77,10 +77,13 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
     } elseif ($downloadType === 'template') {
         /* Template of one of the applicant's own applications. Templates for initial
            materials are open while the application is pending; the others after approval. */
+        require_once __DIR__ . '/../config/application_documents.php';
+        [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
         $stmt = $pdo->prepare("
-            SELECT COALESCE(NULLIF(pr.template_path, ''), pr.requirement_file)
+            SELECT $tplCols
             FROM program_requirements pr
             INNER JOIN applications a ON a.program_id = pr.program_id
+            $tplJoin
             WHERE pr.id = ? AND a.applicant_id = ?
               AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
                    OR (pr.submit_with_application = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
@@ -114,12 +117,15 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $down
         /* Template for an initial application material (e.g. a letter of intent):
            available before applying, only for a program the applicant may apply to. */
         require_once __DIR__ . '/../config/program_info.php';
+        require_once __DIR__ . '/../config/application_documents.php';
         $programId = (int)($_GET['program_id'] ?? 0);
         if (loadEligibleProgram($pdo, $programId, $userId)) {
+            [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
             $stmt = $pdo->prepare("
-                SELECT COALESCE(NULLIF(template_path, ''), requirement_file)
-                FROM program_requirements
-                WHERE id = ? AND program_id = ? AND submit_with_application = 1
+                SELECT $tplCols
+                FROM program_requirements pr
+                $tplJoin
+                WHERE pr.id = ? AND pr.program_id = ? AND pr.submit_with_application = 1
                 LIMIT 1
             ");
             $stmt->execute([$itemId, $programId]);

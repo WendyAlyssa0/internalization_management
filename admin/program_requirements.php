@@ -63,6 +63,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
 }
 
 /* ===================================================
+   Forms library: active downloadable forms that can be linked to a requirement.
+   Applicants download the linked form, complete/sign it and upload the signed PDF.
+   Needs program_requirements.form_id (config/migration_add_requirement_form_link.sql).
+   =================================================== */
+$formLinkReady = false;
+try {
+    $formLinkReady = (bool)$pdo->query("SHOW COLUMNS FROM program_requirements LIKE 'form_id'")->fetchColumn();
+} catch (Throwable $e) {
+    $formLinkReady = false;
+}
+$libraryForms = [];
+if ($formLinkReady) {
+    $libraryForms = $pdo->query("
+        SELECT id, form_name FROM forms
+        WHERE status = 'active' AND form_type = 'downloadable' AND file_path LIKE 'uploads/forms/%'
+        ORDER BY form_name
+    ")->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+/* ===================================================
+   AJAX ENDPOINT (link / unlink a form from the Forms library)
+   =================================================== */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'set_form') {
+    header('Content-Type: application/json');
+    checkCsrf();
+
+    $programRequirementId = (int)($_POST['program_requirement_id'] ?? 0);
+    $formId = (int)($_POST['form_id'] ?? 0);
+    if (!$formLinkReady) {
+        echo json_encode(['ok' => false, 'message' => 'Run config/migration_add_requirement_form_link.sql first.']);
+        exit();
+    }
+    if ($programRequirementId <= 0 || ($formId > 0 && !isset($libraryForms[$formId]))) {
+        echo json_encode(['ok' => false, 'message' => 'Choose a valid requirement and form.']);
+        exit();
+    }
+    try {
+        $stmt = $pdo->prepare("UPDATE program_requirements SET form_id = ? WHERE id = ?");
+        $stmt->execute([$formId ?: null, $programRequirementId]);
+        echo json_encode(['ok' => true, 'message' => $formId
+            ? 'Applicants will download "' . $libraryForms[$formId] . '" for this requirement.'
+            : 'Form unlinked from this requirement.']);
+    } catch (PDOException $e) {
+        error_log($e->getMessage());
+        echo json_encode(['ok' => false, 'message' => 'Database error. Please try again.']);
+    }
+    exit();
+}
+
+/* ===================================================
    AJAX ENDPOINT (upload requirement file)
    =================================================== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'upload_file') {
@@ -165,9 +215,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $applicantTypes    = $_POST['applicant_types'] ?? []; 
     $is_required       = isset($_POST['is_required']) ? 1 : 0;
     $withApplication   = isset($_POST['submit_with_application']) ? 1 : 0;
+    $formId            = (int)($_POST['form_id'] ?? 0);
 
     if (!$program_id || !$requirement_id || empty($applicantTypes) || !is_array($applicantTypes)) {
         echo json_encode(['ok' => false, 'message' => 'Program, requirement, and at least one applicant type are required.']);
+        exit();
+    }
+    if ($formId > 0 && !isset($libraryForms[$formId])) {
+        echo json_encode(['ok' => false, 'message' => 'The selected form is not available.']);
         exit();
     }
 
@@ -177,7 +232,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     try {
         $check = $pdo->prepare("SELECT id FROM program_requirements WHERE program_id = ? AND requirement_id = ? AND applicant_type = ?");
-        $insert = $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required, submit_with_application) VALUES (?, ?, ?, ?, ?)");
+        $insert = $formLinkReady
+            ? $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required, submit_with_application, form_id) VALUES (?, ?, ?, ?, ?, ?)")
+            : $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required, submit_with_application) VALUES (?, ?, ?, ?, ?)");
 
         foreach ($applicantTypes as $type) {
             $type = strtolower(trim((string)$type));
@@ -187,7 +244,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if ($check->fetch()) {
                 $skippedCount++;
             } else {
-                $insert->execute([$program_id, $requirement_id, $type, $is_required, $withApplication]);
+                $insert->execute($formLinkReady
+                    ? [$program_id, $requirement_id, $type, $is_required, $withApplication, $formId ?: null]
+                    : [$program_id, $requirement_id, $type, $is_required, $withApplication]);
                 $insertedCount++;
             }
         }
@@ -214,7 +273,8 @@ $totalCount = (int)$pdo->query("SELECT COUNT(*) FROM program_requirements")->fet
 $totalPages = max(1, ceil($totalCount / $limit));
 
 $stmt = $pdo->prepare("
-    SELECT pr.id, p.program_name, r.requirement_name, pr.applicant_type, pr.is_required, pr.submit_with_application, pr.template_path, pr.created_at
+    SELECT pr.id, p.program_name, r.requirement_name, pr.applicant_type, pr.is_required, pr.submit_with_application, pr.template_path, pr.created_at,
+           " . ($formLinkReady ? 'pr.form_id' : 'NULL AS form_id') . "
     FROM program_requirements pr
     INNER JOIN programs p ON pr.program_id = p.id
     INNER JOIN requirements r ON pr.requirement_id = r.id
@@ -391,6 +451,20 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                     </div>
                                     <span class="upload-hint">PDF, DOC, or DOCX (max 10 MB)</span>
                                 </form>
+                                <?php if ($formLinkReady): ?>
+                                    <div style="margin-top:8px;">
+                                        <label style="display:block; font-size:.72rem; font-weight:700; color:#475569; margin-bottom:3px;">Or use a form from the Forms library</label>
+                                        <select class="form-link-select" data-id="<?= (int)$row['id'] ?>" style="max-width:220px; font-size:.78rem; padding:4px 6px; border:1px solid #e2e8f0; border-radius:6px;">
+                                            <option value="0">No linked form</option>
+                                            <?php foreach ($libraryForms as $fid => $fname): ?>
+                                                <option value="<?= (int)$fid ?>" <?= (int)$row['form_id'] === (int)$fid ? 'selected' : '' ?>><?= h($fname) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <?php if (!empty($row['template_path']) && !empty($row['form_id'])): ?>
+                                            <span class="upload-hint">The uploaded template above is used first.</span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td><?= date('M d, Y', strtotime($row['created_at'])) ?></td>
                         </tr>
@@ -514,6 +588,22 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <span style="font-size:0.875rem;color:#475569;">With the application (e.g. letter of intent). Leave unchecked to collect it after approval.</span>
                         </label>
                     </div>
+
+                    <?php if ($formLinkReady): ?>
+                        <div class="form-group col-12">
+                            <label>Form / template (optional)</label>
+                            <select name="form_id">
+                                <option value="0">None (upload a template later, or none needed)</option>
+                                <?php foreach ($libraryForms as $fid => $fname): ?>
+                                    <option value="<?= (int)$fid ?>"><?= h($fname) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p class="form-instructions">
+                                Applicants download this form, complete and sign it, then upload the signed PDF.
+                                <a href="?page=forms" style="color:#2563eb;">Manage Forms library</a>
+                            </p>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="form-actions">
@@ -659,6 +749,27 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 })
                 .catch(function () { showToast('error', 'Server error. Please try again.'); })
                 .finally(function () { btn.disabled = false; });
+        });
+    });
+
+    /* ---------- Link a form from the Forms library ---------- */
+    document.querySelectorAll('.form-link-select').forEach(function (sel) {
+        sel.addEventListener('change', function () {
+            var fd = new FormData();
+            fd.append('action', 'set_form');
+            fd.append('csrf_token', <?= json_encode($csrfToken) ?>);
+            fd.append('program_requirement_id', sel.dataset.id);
+            fd.append('form_id', sel.value);
+            sel.disabled = true;
+            fetch('', { method: 'POST', body: fd })
+                .then(async function (res) {
+                    var text = await res.text();
+                    try { return JSON.parse(text); }
+                    catch (e) { throw new Error('Invalid server response'); }
+                })
+                .then(function (data) { showToast(data.ok ? 'success' : 'error', data.message); })
+                .catch(function () { showToast('error', 'Server error. Please try again.'); })
+                .finally(function () { sel.disabled = false; });
         });
     });
 

@@ -78,6 +78,36 @@ if (!function_exists('appDocTypeSql')) {
         if (is_file($full) && !@unlink($full)) error_log('Could not delete old upload: ' . $full);
     }
 
+    /** True when program_requirements.form_id exists (config/migration_add_requirement_form_link.sql). */
+    function appDocFormLinkReady(PDO $pdo): bool {
+        static $ready = null;
+        if ($ready === null) {
+            try {
+                $ready = (bool)$pdo->query("SHOW COLUMNS FROM program_requirements LIKE 'form_id'")->fetchColumn();
+            } catch (Throwable $e) {
+                $ready = false;
+            }
+        }
+        return $ready;
+    }
+
+    /**
+     * SQL pieces for a requirement's template: its own template file first, then the
+     * file of the linked downloadable form from the Forms library.
+     * Returns [select columns, LEFT JOIN] for the program_requirements alias $alias.
+     */
+    function appDocTemplateSql(PDO $pdo, string $alias = 'pr'): array {
+        $own = "NULLIF({$alias}.template_path, ''), NULLIF({$alias}.requirement_file, '')";
+        if (!appDocFormLinkReady($pdo)) {
+            return ["COALESCE($own) AS template_file, NULL AS form_id, NULL AS form_name", ''];
+        }
+        return [
+            "COALESCE($own, lf.file_path) AS template_file, lf.id AS form_id, lf.form_name AS form_name",
+            "LEFT JOIN forms lf ON lf.id = {$alias}.form_id AND lf.status = 'active'
+                 AND lf.form_type = 'downloadable' AND lf.file_path LIKE 'uploads/forms/%'",
+        ];
+    }
+
     /**
      * The checklist of one application: every requirement of its program for this
      * participant type, with the file uploaded for THIS application (or an older
@@ -85,14 +115,16 @@ if (!function_exists('appDocTypeSql')) {
      * Each row gets 'state': missing | pending | approved | rejected.
      */
     function applicationChecklist(PDO $pdo, int $userId, int $appId, int $programId, string $typeKey): array {
+        [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
         $st = $pdo->prepare("
             SELECT pr.id, pr.is_required, pr.submit_with_application,
-                   COALESCE(NULLIF(pr.template_path, ''), pr.requirement_file) AS template_file,
+                   $tplCols,
                    r.requirement_name, r.description,
                    ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
                    COALESCE(ud.status, 'pending') AS review_status
             FROM program_requirements pr
             INNER JOIN requirements r ON r.id = pr.requirement_id
+            $tplJoin
             LEFT JOIN user_documents ud ON ud.id = (
                 SELECT ud2.id FROM user_documents ud2
                 WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id
@@ -121,6 +153,28 @@ if (!function_exists('appDocTypeSql')) {
             return in_array($s, ['submitted', 'under_review', 'approved'], true);
         }
         return $s === 'approved';
+    }
+
+    /**
+     * What the applicant sees for one form/requirement: [key, label, icon].
+     *   approved   Approved
+     *   submitted  Submitted · pending review
+     *   attention  Needs attention (rejected, or required and still missing while it can be uploaded)
+     *   missing    Not submitted (optional, or not open yet)
+     * The key doubles as the CSS chip class.
+     */
+    function checklistStatus(array $row, string $appStatus): array {
+        $open = checklistCanUpload($row, $appStatus);
+        return match ($row['state']) {
+            'approved' => ['approved',  'Approved', 'fa-circle-check'],
+            'pending'  => ['submitted', 'Submitted · pending review', 'fa-clock'],
+            'rejected' => ['attention', 'Needs attention: rejected, upload a new copy', 'fa-triangle-exclamation'],
+            default    => !$open
+                ? ['missing', wfPassedApproval($appStatus) ? 'Not submitted · uploads closed' : 'Not submitted · opens after approval', 'fa-lock']
+                : (!empty($row['is_required'])
+                    ? ['attention', 'Needs attention: not submitted yet', 'fa-circle-exclamation']
+                    : ['missing', 'Not submitted (optional)', 'fa-circle']),
+        };
     }
 
     /**

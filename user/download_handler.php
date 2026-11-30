@@ -39,11 +39,14 @@ switch ($dlType) {
            materials are open while the application is pending; the others after approval. */
         $id    = (int)($_GET['id'] ?? 0);
         $appId = (int)($_GET['application'] ?? 0);
+        require_once __DIR__ . '/../config/application_documents.php';
+        [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
         $st = $pdo->prepare("
-            SELECT COALESCE(NULLIF(pr.template_path, ''), pr.requirement_file) AS template_file, r.requirement_name
+            SELECT $tplCols, r.requirement_name
             FROM program_requirements pr
             INNER JOIN requirements r ON r.id = pr.requirement_id
             INNER JOIN applications a ON a.program_id = pr.program_id
+            $tplJoin
             WHERE pr.id = ? AND a.applicant_id = ?
               AND (? = 0 OR a.id = ?)
               AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')

@@ -4,10 +4,11 @@ $currentPage = $page ?? 'home';
 /* In-page sections shown as sub-items under the active menu entry.
    asset/js/user_scrollspy.js highlights the one in view and hides any
    item whose target id is not present on the page. */
-$sectionsDocs = [['forms', 'Application Forms'], ['required-documents', 'Required Documents']];
+$sectionsDocs  = [['required-documents', 'Checklist'], ['passport', 'Passport']];
+$sectionsForms = [['program-forms', 'Program forms'], ['other-forms', 'Other forms']];
 $pageSections = [
     'documents'             => $sectionsDocs,
-    'forms_requirements'    => $sectionsDocs,
+    'forms_requirements'    => $sectionsForms,
     'program_detail'        => [['program-description', 'Description'], ['program-requirements', 'Requirements']],
     'my_application_detail' => [['application-details', 'Details'], ['application-requirements', 'Requirements']],
     'travel_information'    => [['mobility-progress', 'Progress'], ['mobility-info', 'Mobility Info'], ['travel-info', 'Travel'], ['passport', 'Passport'], ['travel-documents', 'Documents']],
@@ -38,7 +39,8 @@ $renderSubnav = static function (array $group) use ($currentPage, $pageSections)
 $gHome      = ['home'];
 $gPrograms  = ['available_programs', 'program_detail'];
 $gApps      = ['my_applications', 'application_status', 'my_application_detail'];
-$gDocs      = ['documents', 'forms_requirements'];
+$gDocs      = ['documents'];
+$gForms     = ['forms_requirements'];
 $gTravel    = ['travel_information'];
 ?>
 <link rel="stylesheet" href="../asset/css/sidebar-theme.css">
@@ -71,6 +73,10 @@ $gTravel    = ['travel_information'];
             <i class="fa-solid fa-folder-open" aria-hidden="true"></i> <span>Documents</span>
         </a>
         <?php $renderSubnav($gDocs); ?>
+        <a href="?page=forms_requirements" class="nav-link <?= in_array($currentPage, $gForms) ? 'active' : '' ?>"<?= $ariaCurrent($gForms) ?>>
+            <i class="fa-solid fa-file-signature" aria-hidden="true"></i> <span>Forms &amp; templates</span>
+        </a>
+        <?php $renderSubnav($gForms); ?>
         <a href="?page=mobility_schedule" class="nav-link <?= $currentPage === 'mobility_schedule' ? 'active' : '' ?>"<?= $ariaCurrent(['mobility_schedule']) ?>>
             <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> <span>Mobility schedule</span>
         </a>

@@ -262,17 +262,18 @@ $pf = static function (string $k, $fallback = '') {
 };
 $pfAvailability = $pf('availability', $passport['availability'] ?? '');
 
-/* Shared row renderer data */
-$stateChip = static function (string $state): array {
-    return match ($state) {
-        'approved' => ['Verified by admin', 'fa-circle-check'],
-        'rejected' => ['Rejected. Please upload again', 'fa-circle-xmark'],
-        'pending'  => ['Uploaded. Awaiting review', 'fa-clock'],
-        default    => ['Not uploaded', 'fa-circle'],
-    };
-};
+/* Forms & Templates view (?page=forms_requirements) */
+$isFormsView = $page === 'forms_requirements';
 
-/* Managed forms (downloadable and fill-online) */
+/* The program's forms: checklist items with a template (own file or a linked library form) */
+$programForms = array_values(array_filter($requirements, static fn($r) => !empty($r['template_file'])));
+$formsSummary = ['total' => count($programForms), 'approved' => 0, 'submitted' => 0, 'attention' => 0, 'missing' => 0];
+foreach ($programForms as $pfRow) {
+    $formsSummary[checklistStatus($pfRow, $applicationStatus)[0]]++;
+}
+
+/* Other forms from the office: active library forms not already linked to this program's checklist */
+$linkedFormIds = array_filter(array_map(static fn($r) => (int)($r['form_id'] ?? 0), $requirements));
 $formsStmt = $pdo->query("
     SELECT id, form_name, form_type, file_path, form_schema
     FROM forms
@@ -281,7 +282,10 @@ $formsStmt = $pdo->query("
        OR (form_type = 'online' AND form_schema IS NOT NULL))
     ORDER BY form_name
 ");
-$availableForms = $formsStmt->fetchAll(PDO::FETCH_ASSOC);
+$availableForms = array_values(array_filter(
+    $formsStmt->fetchAll(PDO::FETCH_ASSOC),
+    static fn($f) => !in_array((int)$f['id'], $linkedFormIds, true)
+));
 
 /* Handle online form submissions */
 $onlineFormId = (int)($_GET['fill_form'] ?? 0);
@@ -343,12 +347,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (int)($_POST['online_form_id'] ?? 0
     }
 }
 
+/* The applicant's online-form submissions: form id => status (after any submission above) */
+$formSubmissionStatus = [];
+$subStmt = $pdo->prepare("SELECT form_id, status FROM form_submissions WHERE user_id = ?");
+$subStmt->execute([$user_id]);
+foreach ($subStmt->fetchAll(PDO::FETCH_ASSOC) as $sub) {
+    $formSubmissionStatus[(int)$sub['form_id']] = (string)$sub['status'];
+}
+
 /* One checklist row (used for both groups) */
-$renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken, $applicationStatus, $stateChip): void {
+$renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken, $applicationStatus): void {
     $state     = $req['state'];
     $isUploaded = $state !== 'missing';
     $itemDone  = in_array($state, ['pending', 'approved'], true);
-    [$chipLabel, $chipIcon] = $stateChip($state);
+    [$chipKey, $chipLabel, $chipIcon] = checklistStatus($req, $applicationStatus);
     $canUp     = checklistCanUpload($req, $applicationStatus);
     $withApp   = !empty($req['submit_with_application']);
     $templateOpen = $withApp || wfPassedApproval($applicationStatus);
@@ -363,7 +375,10 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
             <?php if (trim((string)($req['description'] ?? '')) !== ''): ?>
                 <small><?= h($req['description']) ?></small>
             <?php endif; ?>
-            <span><span class="wf-chip <?= h($state) ?>"><i class="fa-solid <?= h($chipIcon) ?>"></i> <?= h($chipLabel) ?></span></span>
+            <?php if (!empty($req['form_name'])): ?>
+                <small><i class="fa-regular fa-file-lines"></i> Form: <?= h($req['form_name']) ?></small>
+            <?php endif; ?>
+            <span><span class="wf-chip <?= h($chipKey) ?>"><i class="fa-solid <?= h($chipIcon) ?>"></i> <?= h($chipLabel) ?></span></span>
 
             <div class="doc-links">
                 <?php if (!empty($req['template_file']) && $templateOpen): ?>
@@ -489,6 +504,22 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     .pp-field .hint { font-size: .76rem; color: var(--text-muted); margin-top: 4px; }
     .pp-warn { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; border-radius: var(--radius-sm); padding: 10px 14px; font-size: .85rem; margin-bottom: 14px; }
     .pp-save { width: max-content; }
+    /* Forms & Templates */
+    .wf-chip.submitted { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .wf-chip.attention { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .wf-chip.missing   { background: var(--bg-main); color: var(--text-muted); border-color: var(--border-light); }
+    .ft-steps { list-style: none; padding: 0; margin: 8px 0 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .ft-steps li { display: flex; gap: 12px; align-items: flex-start; background: var(--bg-main); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 14px 16px; }
+    .ft-steps li > span { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--psu-navy); color: #fff; font-weight: 800; font-size: .85rem; display: flex; align-items: center; justify-content: center; }
+    .ft-steps strong { display: block; color: var(--psu-navy); font-size: .92rem; }
+    .ft-steps small { color: var(--text-muted); font-size: .8rem; }
+    .ft-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .ft-head h3 { margin-bottom: 2px; }
+    .ft-head p { color: var(--text-muted); font-size: .88rem; margin: 0; }
+    .ft-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ft-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 28px; font-size: .9rem; }
+    .ft-link a { font-weight: 700; color: var(--psu-navy); }
+    @media (max-width: 760px) { .ft-steps { grid-template-columns: 1fr; } }
     [hidden] { display: none !important; }
     @media (max-width: 760px) {
         .doc-stats, .passport-facts { grid-template-columns: 1fr 1fr; }
@@ -503,8 +534,13 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 <div class="content-card">
     <div class="page-header">
         <div>
-            <h2><?= $page === 'forms_requirements' ? 'Forms & Requirements' : 'Requirements & Documents' ?></h2>
-            <p>Your document checklist for each application, based on the program and your participant type (<?= h($typeLabel) ?>). PDF files only.</p>
+            <?php if ($isFormsView): ?>
+                <h2>Forms &amp; Templates</h2>
+                <p>Forms and templates required for your program. Download, complete and sign them, then upload the signed PDF copy.</p>
+            <?php else: ?>
+                <h2>Requirements &amp; Documents</h2>
+                <p>Your document checklist for each application, based on the program and your participant type (<?= h($typeLabel) ?>). PDF files only.</p>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -515,81 +551,10 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
         </div>
     <?php endif; ?>
 
-    <section class="managed-forms" id="forms">
-        <!-- UI CHANGE: clearer section heading + helper line -->
-        <h3 class="section-title">Application Forms</h3>
-        <p class="section-sub">Download or fill in the forms your program asks for.</p>
-        <?php if ($availableForms): ?>
-            <ul class="form-download-list">
-                <?php foreach ($availableForms as $form): ?>
-                    <li class="form-download-item">
-                        <strong><?= h($form['form_name']) ?></strong>
-                        <?php if (($form['form_type'] ?? 'downloadable') === 'online'): ?>
-                            <a href="?page=<?= h($page) ?>&fill_form=<?= (int)$form['id'] ?>">
-                                <i class="fa-solid fa-pen-to-square"></i> Fill Online
-                            </a>
-                        <?php else: ?>
-                            <a href="dashboard.php?page=<?= h($page) ?>&download_type=managed_form&id=<?= (int)$form['id'] ?>">
-                                <i class="fa-solid fa-download"></i> Download
-                            </a>
-                        <?php endif; ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php else: ?>
-            <p class="muted-note"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> No application forms are available right now.</p>
-        <?php endif; ?>
-    </section>
+    <?php if ($isFormsView): ?>
+        <?php require __DIR__ . '/forms_templates_view.php'; ?>
+    <?php else: ?>
 
-    <?php if ($onlineFormId > 0): ?>
-        <?php
-        $onlineStmt = $pdo->prepare("SELECT id, form_name, form_schema FROM forms WHERE id = ? AND form_type = 'online' AND status = 'active'");
-        $onlineStmt->execute([$onlineFormId]);
-        $selectedOnlineForm = $onlineStmt->fetch(PDO::FETCH_ASSOC);
-        $existingAnswers = [];
-        if ($selectedOnlineForm) {
-            $submissionStmt = $pdo->prepare("SELECT answers FROM form_submissions WHERE form_id = ? AND user_id = ? LIMIT 1");
-            $submissionStmt->execute([$onlineFormId, $user_id]);
-            $answerJson = $submissionStmt->fetchColumn();
-            $decodedAnswers = is_string($answerJson) ? json_decode($answerJson, true) : null;
-            $existingAnswers = is_array($decodedAnswers) ? $decodedAnswers : [];
-        }
-        ?>
-        <?php if ($selectedOnlineForm): ?>
-            <section class="managed-forms">
-                <h3 class="section-title">Fill Online: <?= h($selectedOnlineForm['form_name']) ?></h3>
-                <form method="POST" class="wf-form">
-                    <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                    <input type="hidden" name="online_form_id" value="<?= (int)$selectedOnlineForm['id'] ?>">
-                    <?php foreach ((json_decode((string)$selectedOnlineForm['form_schema'], true) ?: []) as $field):
-                        $name = trim((string)($field['name'] ?? ''));
-                        if ($name === '') continue;
-                        $label = h($field['label'] ?? ucwords(str_replace('_', ' ', $name)));
-                        $required = !empty($field['required']) ? 'required' : '';
-                        $value = h($existingAnswers[$name] ?? '');
-                    ?>
-                        <div class="wf-field">
-                            <label><?= $label ?></label>
-                            <?php if (($field['type'] ?? 'text') === 'textarea'): ?>
-                                <textarea name="form_<?= h($name) ?>" <?= $required ?>><?= $value ?></textarea>
-                            <?php elseif (($field['type'] ?? 'text') === 'select'): ?>
-                                <select name="form_<?= h($name) ?>" <?= $required ?>>
-                                    <option value="">Select...</option>
-                                    <?php foreach ((array)($field['options'] ?? []) as $option): ?>
-                                        <option value="<?= h($option) ?>" <?= ($existingAnswers[$name] ?? '') === $option ? 'selected' : '' ?>><?= h($option) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            <?php else: ?>
-                                <input type="<?= h(in_array($field['type'] ?? 'text', ['text','email','date'], true) ? $field['type'] : 'text') ?>"
-                                       name="form_<?= h($name) ?>" value="<?= $value ?>" <?= $required ?>>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                    <button type="submit" class="upload-btn">Submit Form</button>
-                </form>
-            </section>
-        <?php endif; ?>
-    <?php endif; ?>
 
     <?php if (!$selectedApp): ?>
         <!-- No application yet -->
@@ -646,6 +611,14 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                 <p style="color:var(--text-muted); font-size:0.95rem; max-width:460px; margin:0 auto;">This application was not approved, so there is nothing to upload for it.</p>
             </div>
         <?php else: ?>
+
+            <?php if ($programForms): ?>
+                <div class="ft-link">
+                    <span><i class="fa-solid fa-file-signature"></i>
+                        <?= count($programForms) ?> form<?= count($programForms) === 1 ? '' : 's' ?> with a template for this program<?= $formsSummary['attention'] ? ' · <strong>' . (int)$formsSummary['attention'] . ' need attention</strong>' : '' ?>.</span>
+                    <a href="?page=forms_requirements&application=<?= $selectedAppId ?>">Open Forms &amp; Templates <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+            <?php endif; ?>
 
             <!-- Summary: progress, status counts and missing requirements -->
             <div class="requirements-summary" id="required-documents">
@@ -804,6 +777,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
             </section>
         <?php endif; ?>
     <?php endif; ?>
+    <?php endif; /* checklist view */ ?>
 </div>
 
 <script>
