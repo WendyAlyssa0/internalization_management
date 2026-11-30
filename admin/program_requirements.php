@@ -35,6 +35,34 @@ function checkCsrf(): void {
 }
 
 /* ===================================================
+   AJAX ENDPOINT (switch when a requirement is submitted)
+   submit_with_application = 1: uploaded with the application (e.g. letter of intent)
+   submit_with_application = 0: uploaded on the Documents page after approval
+   =================================================== */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_application_stage') {
+    header('Content-Type: application/json');
+    checkCsrf();
+
+    $programRequirementId = (int)($_POST['program_requirement_id'] ?? 0);
+    $withApplication = ($_POST['submit_with_application'] ?? '') === '1' ? 1 : 0;
+    if ($programRequirementId <= 0) {
+        echo json_encode(['ok' => false, 'message' => 'Requirement not found.']);
+        exit();
+    }
+    try {
+        $stmt = $pdo->prepare("UPDATE program_requirements SET submit_with_application = ? WHERE id = ?");
+        $stmt->execute([$withApplication, $programRequirementId]);
+        echo json_encode(['ok' => true, 'message' => $withApplication
+            ? 'Applicants will now submit this with their application.'
+            : 'Applicants will now submit this after approval.']);
+    } catch (PDOException $e) {
+        error_log($e->getMessage());
+        echo json_encode(['ok' => false, 'message' => 'Database error. Please try again.']);
+    }
+    exit();
+}
+
+/* ===================================================
    AJAX ENDPOINT (upload requirement file)
    =================================================== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'upload_file') {
@@ -136,6 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $requirement_id    = (int)($_POST['requirement_id'] ?? 0);
     $applicantTypes    = $_POST['applicant_types'] ?? []; 
     $is_required       = isset($_POST['is_required']) ? 1 : 0;
+    $withApplication   = isset($_POST['submit_with_application']) ? 1 : 0;
 
     if (!$program_id || !$requirement_id || empty($applicantTypes) || !is_array($applicantTypes)) {
         echo json_encode(['ok' => false, 'message' => 'Program, requirement, and at least one applicant type are required.']);
@@ -148,7 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     try {
         $check = $pdo->prepare("SELECT id FROM program_requirements WHERE program_id = ? AND requirement_id = ? AND applicant_type = ?");
-        $insert = $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required) VALUES (?, ?, ?, ?)");
+        $insert = $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required, submit_with_application) VALUES (?, ?, ?, ?, ?)");
 
         foreach ($applicantTypes as $type) {
             $type = strtolower(trim((string)$type));
@@ -158,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if ($check->fetch()) {
                 $skippedCount++;
             } else {
-                $insert->execute([$program_id, $requirement_id, $type, $is_required]);
+                $insert->execute([$program_id, $requirement_id, $type, $is_required, $withApplication]);
                 $insertedCount++;
             }
         }
@@ -185,7 +214,7 @@ $totalCount = (int)$pdo->query("SELECT COUNT(*) FROM program_requirements")->fet
 $totalPages = max(1, ceil($totalCount / $limit));
 
 $stmt = $pdo->prepare("
-    SELECT pr.id, p.program_name, r.requirement_name, pr.applicant_type, pr.is_required, pr.template_path, pr.created_at
+    SELECT pr.id, p.program_name, r.requirement_name, pr.applicant_type, pr.is_required, pr.submit_with_application, pr.template_path, pr.created_at
     FROM program_requirements pr
     INNER JOIN programs p ON pr.program_id = p.id
     INNER JOIN requirements r ON pr.requirement_id = r.id
@@ -335,6 +364,14 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <?php else: ?>
                                     <span class="status-badge status-inactive">Optional</span>
                                 <?php endif; ?>
+                                <?php $withApp = !empty($row['submit_with_application']); ?>
+                                <div style="margin-top:6px; font-size:.75rem; color:#475569;">
+                                    <?= $withApp ? '<i class="fa-solid fa-paper-plane"></i> With application' : '<i class="fa-solid fa-lock-open"></i> After approval' ?>
+                                    <button type="button" class="stage-toggle" style="margin-left:6px; font-size:.72rem; background:none; border:0; color:#2563eb; cursor:pointer; padding:0; text-decoration:underline;"
+                                            data-id="<?= (int)$row['id'] ?>" data-next="<?= $withApp ? '0' : '1' ?>">
+                                        <?= $withApp ? 'Move to after approval' : 'Ask with application' ?>
+                                    </button>
+                                </div>
                             </td>
                             <td>
                                 <?php if (!empty($row['template_path'])): ?>
@@ -469,6 +506,14 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <span style="font-size:0.875rem;color:#475569;">Yes, this requirement is mandatory</span>
                         </label>
                     </div>
+
+                    <div class="form-group col-12">
+                        <label>When is it submitted?</label>
+                        <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;background:#fff;">
+                            <input type="checkbox" name="submit_with_application" style="appearance: auto; width:16px;height:16px;">
+                            <span style="font-size:0.875rem;color:#475569;">With the application (e.g. letter of intent). Leave unchecked to collect it after approval.</span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="form-actions">
@@ -590,6 +635,30 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     button.disabled = false;
                     button.innerHTML = original;
                 });
+        });
+    });
+
+    /* ---------- With application / after approval ---------- */
+    document.querySelectorAll('.stage-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var fd = new FormData();
+            fd.append('action', 'toggle_application_stage');
+            fd.append('csrf_token', <?= json_encode($csrfToken) ?>);
+            fd.append('program_requirement_id', btn.dataset.id);
+            fd.append('submit_with_application', btn.dataset.next);
+            btn.disabled = true;
+            fetch('', { method: 'POST', body: fd })
+                .then(async function (res) {
+                    var text = await res.text();
+                    try { return JSON.parse(text); }
+                    catch (e) { throw new Error('Invalid server response'); }
+                })
+                .then(function (data) {
+                    showToast(data.ok ? 'success' : 'error', data.message);
+                    if (data.ok) setTimeout(function () { location.reload(); }, 900);
+                })
+                .catch(function () { showToast('error', 'Server error. Please try again.'); })
+                .finally(function () { btn.disabled = false; });
         });
     });
 

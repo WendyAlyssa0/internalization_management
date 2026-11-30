@@ -57,16 +57,34 @@
             }
 
             var data = result.data;
-            applyLink.href = '?page=apply&program_id=' + encodeURIComponent(data.id);
             modalTitle.textContent = data.program_name;
             modalLocation.innerHTML = '<i class="fa-solid fa-location-dot"></i> ' + escapeHtml(data.country_name || 'Location TBA');
+
+            var list = function (items, empty) {
+                return items && items.length ? escapeHtml(items.join(', ')) : empty;
+            };
+            var slotsText = 'Not limited';
+            if (data.slots) {
+                slotsText = data.slots.left + ' of ' + data.slots.total + ' remaining';
+            }
+            var period = 'Open now';
+            if (data.application_start || data.application_end) {
+                period = fmtDate(data.application_start) + ' – ' + fmtDate(data.application_end);
+            }
+            var scope = [];
+            if (data.eligible_campuses && data.eligible_campuses.length) scope.push('Campuses: ' + data.eligible_campuses.join(', '));
+            if (data.eligible_degrees && data.eligible_degrees.length) scope.push('Programs: ' + data.eligible_degrees.join(', '));
 
             var reqHtml;
             if (data.requirements && data.requirements.length > 0) {
                 reqHtml = data.requirements.map(function (r) {
+                    var when = r.submit_with_application
+                        ? '<span class="ap-req-tag ap-req-now">Submit with application</span>'
+                        : '<span class="ap-req-tag">After approval</span>';
+                    var need = r.is_required ? '' : ' <span class="ap-req-tag">Optional</span>';
                     return '<li class="ap-req">' +
-                        '<div class="ap-req-tick"><i class="fa-solid fa-check"></i></div>' +
-                        '<div class="ap-req-text"><strong>' + escapeHtml(r.requirement_name) + '</strong>' +
+                        '<div class="ap-req-tick"><i class="fa-solid ' + (r.submit_with_application ? 'fa-paper-plane' : 'fa-check') + '"></i></div>' +
+                        '<div class="ap-req-text"><strong>' + escapeHtml(r.requirement_name) + ' ' + when + need + '</strong>' +
                         '<small>' + escapeHtml(r.description || 'No additional details provided.') + '</small></div></li>';
                 }).join('');
             } else {
@@ -77,14 +95,33 @@
                 '<div class="ap-modal-title">Program Overview</div>' +
                 '<p class="ap-modal-desc">' + escapeHtml(data.description || 'No description provided.') + '</p>' +
                 '<div class="ap-info-grid">' +
-                    '<div class="ap-info"><small>Start Date</small><strong>' + fmtDate(data.start_date) + '</strong></div>' +
-                    '<div class="ap-info"><small>End Date</small><strong>' + fmtDate(data.end_date) + '</strong></div>' +
-                    '<div class="ap-info"><small>Duration</small><strong>' + durationText(data.start_date, data.end_date) + '</strong></div>' +
-                    '<div class="ap-info"><small>Partner Institution</small><strong>' + escapeHtml(data.partner_name || 'Not specified') + '</strong></div>' +
+                    '<div class="ap-info"><small>Eligible Participants</small><strong>' + list(data.participant_groups, 'All participants') + '</strong></div>' +
+                    '<div class="ap-info"><small>Program Type</small><strong>' + list(data.types, 'Not specified') + '</strong></div>' +
+                    '<div class="ap-info"><small>Nature of Partnership</small><strong>' + escapeHtml(data.nature || 'Not specified') + '</strong></div>' +
+                    '<div class="ap-info"><small>Partner Institution</small><strong>' + escapeHtml(data.partner_institution || 'Not specified') + '</strong></div>' +
+                    '<div class="ap-info"><small>Program Dates</small><strong>' + fmtDate(data.start_date) + ' – ' + fmtDate(data.end_date) + '</strong></div>' +
+                    '<div class="ap-info"><small>Duration</small><strong>' + escapeHtml(data.duration || 'TBA') + '</strong></div>' +
+                    '<div class="ap-info"><small>Application Period</small><strong>' + period + '</strong></div>' +
+                    '<div class="ap-info"><small>Available Slots</small><strong>' + escapeHtml(slotsText) + '</strong></div>' +
                 '</div>' +
+                (scope.length ? '<p class="ap-modal-desc"><i class="fa-solid fa-user-check"></i> Open to: ' + escapeHtml(scope.join(' · ')) + '</p>' : '') +
                 '<div class="ap-modal-title">Requirements Checklist</div>' +
                 '<ul class="ap-req-list">' + reqHtml + '</ul>';
 
+            if (data.application) {
+                applyLink.href = '?page=my_application_detail&id=' + encodeURIComponent(data.application.id);
+                applyLink.innerHTML = 'View My Application <i class="fa-solid fa-arrow-right"></i>';
+            } else if (data.slots_full) {
+                applyLink.removeAttribute('href');
+                applyLink.setAttribute('aria-disabled', 'true');
+                applyLink.classList.add('is-disabled');
+                applyLink.innerHTML = 'No slots left';
+            } else {
+                applyLink.href = '?page=apply&program_id=' + encodeURIComponent(data.id);
+                applyLink.removeAttribute('aria-disabled');
+                applyLink.classList.remove('is-disabled');
+                applyLink.innerHTML = 'Apply Now <i class="fa-solid fa-arrow-right"></i>';
+            }
             modalFooter.style.display = 'flex';
             applyLink.focus();
         } catch (error) {

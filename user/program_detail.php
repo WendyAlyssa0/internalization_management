@@ -1,132 +1,106 @@
 <?php
-require_once __DIR__ . '/../config/program_eligibility.php';
+require_once __DIR__ . '/../config/program_info.php';
 
-if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
+if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=available_programs');
     exit;
 }
 
 $programId = (int)($_GET['id'] ?? 0);
-if ($programId <= 0) {
-    header('Location: ?page=available_programs');
-    exit;
-}
-
-/* Schema-safe query: only select columns that exist */
-$stmt = $pdo->prepare("
-    SELECT
-        p.id,
-        p.program_name,
-        p.description,
-        p.start_date,
-        p.end_date,
-        p.status,
-        c.country_name,
-        partner.institution_name AS partner_institution
-    FROM programs p
-    INNER JOIN users applicant ON applicant.id = ?
-    LEFT JOIN degree_programs degree
-        ON degree.campus_id = applicant.campus_id
-       AND degree.program_name = applicant.program
-    LEFT JOIN countries c ON c.id = p.country_id
-    LEFT JOIN partners partner ON partner.id = p.partner_id
-    WHERE p.id = ?
-      AND p.status IN ('Active', 'Upcoming')
-      AND " . programApplicationWindowSql() . "
-      AND " . programEligibilitySql() . "
-");
-$stmt->execute([$userId, $programId]);
-$program = $stmt->fetch(PDO::FETCH_ASSOC);
-
+$program = $programId > 0 ? loadEligibleProgram($pdo, $programId, $userId) : null;
 if (!$program) {
     header('Location: ?page=available_programs');
     exit;
 }
 
-/* Check if user already applied */
+$info = programInfo($pdo, $program, applicantTypeKey($user));
+
+/* Already applied? */
 $stmt = $pdo->prepare("SELECT id, status FROM applications WHERE applicant_id = ? AND program_id = ? LIMIT 1");
 $stmt->execute([$userId, $programId]);
 $existingApplication = $stmt->fetch(PDO::FETCH_ASSOC);
 
-/* Fetch requirements for this program */
-$stmt = $pdo->prepare("
-    SELECT r.requirement_name, r.description
-    FROM program_requirements pr
-    INNER JOIN requirements r ON r.id = pr.requirement_id
-    WHERE pr.program_id = ?
-    ORDER BY r.requirement_name ASC
-");
-$stmt->execute([$programId]);
-$requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
+$slotsFull = $info['slots'] !== null && $info['slots']['left'] <= 0;
+$fmt = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
 ?>
+<style>
+    .pd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+    .pd-item { background: var(--bg-main, #f4f7fb); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-light, #e2e8f0); }
+    .pd-item small { display: block; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-light, #64748b); margin-bottom: 4px; }
+    .pd-item strong { color: var(--psu-navy, #00094f); }
+    .pd-section h3 { font-size: 1rem; color: var(--psu-navy, #00094f); margin: 0 0 12px; }
+    .pd-req { list-style: none; padding: 0; margin: 0 0 24px; display: flex; flex-direction: column; gap: 10px; }
+    .pd-req li { display: flex; gap: 10px; font-size: .9rem; background: var(--bg-main, #f4f7fb); padding: 12px; border-radius: 10px; }
+    .pd-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: .66rem; font-weight: 700; text-transform: uppercase; background: #fff; border: 1px solid #e2e8f0; color: #64748b; }
+    .pd-tag.now { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    @media (max-width: 640px) { .pd-grid { grid-template-columns: 1fr; } }
+</style>
 
 <div class="content-card" style="max-width: 900px; margin: 0 auto;">
     <div class="page-header">
         <div>
-            <a href="?page=available_programs" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--blue); font-weight: 600; margin-bottom: 12px;">
+            <a href="?page=available_programs" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; margin-bottom: 12px;">
                 <i class="fa-solid fa-arrow-left"></i> Back to Programs
             </a>
-            <h2><?= h($program['program_name']) ?></h2>
-            <?php if (!empty($program['country_name'])): ?>
-                <p><i class="fa-solid fa-location-dot"></i> <?= h($program['country_name']) ?></p>
-            <?php endif; ?>
+            <h2><?= h($info['program_name']) ?></h2>
+            <p><i class="fa-solid fa-location-dot"></i> <?= h($info['country_name'] ?? 'Location TBA') ?></p>
         </div>
     </div>
 
-    <?php if ($message): ?>
-        <div class="alert alert-<?= h($msgType) ?>" style="margin-bottom: 24px; padding: 16px; border-radius: 10px; background: <?= $msgType === 'success' ? '#f0fdf4' : ($msgType === 'warning' ? '#fffbeb' : '#fef2f2') ?>; color: <?= $msgType === 'success' ? '#166534' : ($msgType === 'warning' ? '#92400e' : '#991b1b') ?>; border: 1px solid <?= $msgType === 'success' ? '#bbf7d0' : ($msgType === 'warning' ? '#fde68a' : '#fecaca') ?>;">
-            <?= h($message) ?>
-        </div>
-    <?php endif; ?>
-
-    <div id="program-description" style="margin-bottom: 24px;">
-        <h3 style="font-size: 1rem; color: var(--navy-800); margin-bottom: 12px;">Description</h3>
-        <p style="color: var(--gray-600); line-height: 1.6;"><?= nl2br(h($program['description'] ?? 'No description provided.')) ?></p>
+    <div class="pd-section" style="margin-bottom: 24px;">
+        <h3>Description</h3>
+        <p style="line-height: 1.6;"><?= nl2br(h($info['description'] !== '' ? $info['description'] : 'No description provided.')) ?></p>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
-        <div style="background: var(--gray-50); padding: 16px; border-radius: 10px; border: 1px solid var(--gray-100);">
-            <small style="color: var(--gray-500); display: block; margin-bottom: 4px;">Start Date</small>
-            <strong><?= !empty($program['start_date']) ? h(date('M d, Y', strtotime($program['start_date']))) : 'TBA' ?></strong>
-        </div>
-        <div style="background: var(--gray-50); padding: 16px; border-radius: 10px; border: 1px solid var(--gray-100);">
-            <small style="color: var(--gray-500); display: block; margin-bottom: 4px;">End Date</small>
-            <strong><?= !empty($program['end_date']) ? h(date('M d, Y', strtotime($program['end_date']))) : 'TBA' ?></strong>
-        </div>
-        <div style="background: var(--gray-50); padding: 16px; border-radius: 10px; border: 1px solid var(--gray-100); grid-column: span 2;">
-            <small style="color: var(--gray-500); display: block; margin-bottom: 4px;">Partner Institution</small>
-            <strong><?= h($program['partner_institution'] ?? 'Not specified') ?></strong>
-        </div>
+    <div class="pd-grid">
+        <div class="pd-item"><small>Eligible Participants</small><strong><?= h($info['participant_groups'] ? implode(', ', $info['participant_groups']) : 'All participants') ?></strong></div>
+        <div class="pd-item"><small>Program Type</small><strong><?= h($info['types'] ? implode(', ', $info['types']) : 'Not specified') ?></strong></div>
+        <div class="pd-item"><small>Nature of Partnership</small><strong><?= h($info['nature'] ?? 'Not specified') ?></strong></div>
+        <div class="pd-item"><small>Partner Institution</small><strong><?= h($info['partner_institution'] ?? 'Not specified') ?></strong></div>
+        <div class="pd-item"><small>Program Dates</small><strong><?= h($fmt($info['start_date'])) ?> – <?= h($fmt($info['end_date'])) ?></strong></div>
+        <div class="pd-item"><small>Duration</small><strong><?= h($info['duration'] ?? 'TBA') ?></strong></div>
+        <div class="pd-item"><small>Application Period</small><strong><?= ($info['application_start'] || $info['application_end']) ? h($fmt($info['application_start']) . ' – ' . $fmt($info['application_end'])) : 'Open now' ?></strong></div>
+        <div class="pd-item"><small>Available Slots</small><strong><?= $info['slots'] ? (int)$info['slots']['left'] . ' of ' . (int)$info['slots']['total'] . ' remaining' : 'Not limited' ?></strong></div>
+        <?php if ($info['eligible_campuses'] || $info['eligible_degrees']): ?>
+            <div class="pd-item" style="grid-column: 1 / -1;"><small>Open To</small><strong>
+                <?= h(implode(' · ', array_filter([
+                    $info['eligible_campuses'] ? 'Campuses: ' . implode(', ', $info['eligible_campuses']) : '',
+                    $info['eligible_degrees'] ? 'Programs: ' . implode(', ', $info['eligible_degrees']) : '',
+                ]))) ?>
+            </strong></div>
+        <?php endif; ?>
     </div>
 
-    <div id="program-requirements" style="margin-bottom: 24px;">
-        <h3 style="font-size: 1rem; color: var(--navy-800); margin-bottom: 12px;">Requirements</h3>
-        <?php if ($requirements): ?>
-            <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px;">
-                <?php foreach ($requirements as $req): ?>
-                    <li style="display: flex; gap: 10px; font-size: 0.9rem; color: var(--gray-600); background: var(--gray-50); padding: 12px; border-radius: 10px;">
-                        <i class="fa-solid fa-check-circle" style="color: var(--blue); margin-top: 2px;"></i>
+    <div class="pd-section">
+        <h3>Requirements</h3>
+        <?php if ($info['requirements']): ?>
+            <ul class="pd-req">
+                <?php foreach ($info['requirements'] as $req): ?>
+                    <li>
+                        <i class="fa-solid <?= $req['submit_with_application'] ? 'fa-paper-plane' : 'fa-check-circle' ?>" style="margin-top: 2px;"></i>
                         <div>
-                            <strong style="color: var(--navy-800);"><?= h($req['requirement_name']) ?></strong>
-                            <?php if (!empty($req['description'])): ?>
-                                <p style="color: var(--gray-500); font-size: 0.85rem; margin: 4px 0 0;"><?= h($req['description']) ?></p>
+                            <strong><?= h($req['requirement_name']) ?></strong>
+                            <span class="pd-tag<?= $req['submit_with_application'] ? ' now' : '' ?>"><?= $req['submit_with_application'] ? 'Submit with application' : 'After approval' ?></span>
+                            <?php if (!$req['is_required']): ?><span class="pd-tag">Optional</span><?php endif; ?>
+                            <?php if ($req['description'] !== ''): ?>
+                                <p style="font-size: 0.85rem; margin: 4px 0 0;"><?= h($req['description']) ?></p>
                             <?php endif; ?>
                         </div>
                     </li>
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
-            <p style="color: var(--gray-500); font-style: italic;">No specific requirements listed.</p>
+            <p style="font-style: italic;">No specific requirements listed.</p>
         <?php endif; ?>
     </div>
 
-    <div style="padding-top: 24px; border-top: 1px solid var(--gray-200); display: flex; justify-content: flex-end; gap: 12px;">
+    <div style="padding-top: 24px; border-top: 1px solid var(--border-light, #e2e8f0); display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap;">
         <?php if ($existingApplication): ?>
-            <span class="badge-success" style="padding: 10px 16px; background: #f0fdf4; color: #166534; border-radius: 10px; font-weight: 700; font-size: 0.85rem;">Already applied</span>
-            <a href="?page=my_applications" class="btn-secondary" style="padding: 10px 20px; background: var(--gray-100); border-radius: 10px; color: var(--navy-800); font-weight: 600;">View Status</a>
+            <a href="?page=my_application_detail&id=<?= (int)$existingApplication['id'] ?>" class="btn-primary">View My Application <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i></a>
+        <?php elseif ($slotsFull): ?>
+            <span style="padding: 10px 16px; background: #fef2f2; color: #b91c1c; border-radius: 10px; font-weight: 700; font-size: 0.85rem;">All slots have been filled</span>
         <?php else: ?>
-            <a href="?page=apply&program_id=<?= (int)$program['id'] ?>" class="btn-primary">
+            <a href="?page=apply&program_id=<?= (int)$info['id'] ?>" class="btn-primary">
                 Apply Now <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
             </a>
         <?php endif; ?>

@@ -117,3 +117,11 @@
   .ap-modal-footer .ap-btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Program details: requirement timing tags, slots, disabled apply */
+.ap-req-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--bg-main);border:1px solid var(--border-light);font-size:.66rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--text-light);vertical-align:middle}
+.ap-req-tag.ap-req-now{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.ap-badge-full{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+.ap-btn.is-disabled{opacity:.55;pointer-events:none;cursor:not-allowed}
+.ap-modal-desc .fa-user-check{color:var(--psu-gold);margin-right:4px}
+.ap-card-tags{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.ap-modal-header h3{color:#fff}

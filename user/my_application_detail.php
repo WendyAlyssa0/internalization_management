@@ -25,6 +25,11 @@ try {
             a.program_id,
             a.status,
             a.created_at,
+            a.semester,
+            a.school_year,
+            a.reason,
+            a.reviewed_at,
+            a.approval_date,
             p.program_name,
             p.start_date,
             p.end_date,
@@ -90,6 +95,18 @@ try {
     ");
     $progStmt->execute([$userId, $appId, $app['program_id']]);
     $docProgress = $progStmt->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'done' => 0];
+
+    /* Initial application materials submitted with this application (e.g. letter of intent) */
+    $matStmt = $pdo->prepare("
+        SELECT pr.id AS program_requirement_id, r.requirement_name, ud.status, ud.uploaded_at
+        FROM user_documents ud
+        INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
+        INNER JOIN requirements r ON r.id = pr.requirement_id
+        WHERE ud.user_id = ? AND ud.application_id = ? AND pr.submit_with_application = 1
+        ORDER BY r.requirement_name
+    ");
+    $matStmt->execute([$userId, $appId]);
+    $initialMaterials = $matStmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (PDOException $e) {
 
@@ -429,6 +446,16 @@ $badgeClass = match ($status) {
     </div>
 
 
+    <?php if (isset($_GET['submitted'])): ?>
+        <div class="wf-panel wf-success" role="status" style="margin-bottom:16px;">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <div>
+                <h4>Application submitted</h4>
+                <p>Your pre-registration was received. You will be notified here and in Notifications once a decision is made.</p>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- WORKFLOW PROGRESS -->
     <?= wfRenderStepper($status, ['done' => (int)$docProgress['done'], 'total' => (int)$docProgress['total']]) ?>
     <?php [$bTone, $bIcon, $bHead, $bBody] = wfBanner($status); ?>
@@ -542,7 +569,57 @@ $badgeClass = match ($status) {
 
         </div>
 
+        <?php $decisionDate = $app['approval_date'] ?: $app['reviewed_at']; ?>
+        <div class="detail-item">
+            <label>Decision</label>
+            <strong>
+                <?php if (in_array($status, ['approved', 'rejected', 'traveling', 'completed'], true)): ?>
+                    <?= h($status === 'rejected' ? 'Not approved' : 'Approved') ?><?= $decisionDate ? ' · ' . h(date('M d, Y', strtotime($decisionDate))) : '' ?>
+                <?php else: ?>
+                    Awaiting decision
+                <?php endif; ?>
+            </strong>
+        </div>
+
     </div>
+
+    <!-- WHAT THE APPLICANT SUBMITTED -->
+    <?php if ($app['semester'] || $app['school_year'] || $app['reason'] || $initialMaterials): ?>
+        <h3 style="margin:28px 0 14px; font-size:1.05rem;"><i class="fa-solid fa-file-signature"></i> Your Pre-registration</h3>
+        <div class="detail-grid">
+            <div class="detail-item">
+                <label>Term</label>
+                <strong><?= h($app['semester'] ?: '—') ?></strong>
+            </div>
+            <div class="detail-item">
+                <label>School Year</label>
+                <strong><?= h($app['school_year'] ?: '—') ?></strong>
+            </div>
+            <?php if ($app['reason']): ?>
+                <div class="detail-item" style="grid-column:1 / -1;">
+                    <label>Statement of Purpose</label>
+                    <p style="margin:4px 0 0; line-height:1.6;"><?= nl2br(h($app['reason'])) ?></p>
+                </div>
+            <?php endif; ?>
+            <?php if ($initialMaterials): ?>
+                <div class="detail-item" style="grid-column:1 / -1;">
+                    <label>Initial Application Materials</label>
+                    <ul style="list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:8px;">
+                        <?php foreach ($initialMaterials as $mat):
+                            $mStatus = (string)($mat['status'] ?? 'pending');
+                            $mLabel = ['approved' => 'Accepted', 'rejected' => 'Not accepted'][$mStatus] ?? 'Submitted, for review'; ?>
+                            <li style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                                <a href="?page=documents&download_type=user_doc&id=<?= (int)$mat['program_requirement_id'] ?>&application=<?= (int)$app['id'] ?>" target="_blank" rel="noopener">
+                                    <i class="fa-solid fa-paperclip"></i> <?= h($mat['requirement_name']) ?>
+                                </a>
+                                <span><?= h($mLabel) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 
 </section>
 

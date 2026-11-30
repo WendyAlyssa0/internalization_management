@@ -1,152 +1,368 @@
 <?php
-// apply.php — handles ?page=apply&program_id=X
-require_once __DIR__ . '/../config/program_eligibility.php';
+// apply.php: pre-registration / application form for ?page=apply&program_id=X
+require_once __DIR__ . '/../config/program_info.php';
 
 if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=available_programs');
     exit;
 }
 
-$message = '';
-$msgType = '';
 $programId = (int)($_GET['program_id'] ?? $_POST['program_id'] ?? 0);
-
-if ($programId <= 0) {
-    header('Location: dashboard.php?page=available_programs');
-    exit;
-}
-
-// Verify program is eligible for this user
-$stmt = $pdo->prepare("
-    SELECT p.id, p.program_name, p.description, p.start_date, p.end_date, p.mobility_direction,
-           country.country_name
-    FROM programs p
-    INNER JOIN users applicant ON applicant.id = ?
-    LEFT JOIN degree_programs degree
-        ON degree.campus_id = applicant.campus_id
-       AND degree.program_name = applicant.program
-    LEFT JOIN countries country ON country.id = p.country_id
-    WHERE p.id = ?
-      AND p.status IN ('Active', 'Upcoming')
-      AND " . programApplicationWindowSql() . "
-      AND " . programEligibilitySql() . "
-");
-$stmt->execute([$userId, $programId]);
-$program = $stmt->fetch(PDO::FETCH_ASSOC);
-
+$program = $programId > 0 ? loadEligibleProgram($pdo, $programId, $userId) : null;
 if (!$program) {
     header('Location: dashboard.php?page=available_programs');
     exit;
 }
 
-// Check for an existing application
-$check = $pdo->prepare("SELECT id, status FROM applications WHERE applicant_id = ? AND program_id = ? LIMIT 1");
+/* One application per program: go straight to it if it exists. */
+$check = $pdo->prepare("SELECT id FROM applications WHERE applicant_id = ? AND program_id = ? LIMIT 1");
 $check->execute([$userId, $programId]);
-$existing = $check->fetch(PDO::FETCH_ASSOC);
+if ($existingId = (int)$check->fetchColumn()) {
+    header('Location: dashboard.php?page=my_application_detail&id=' . $existingId);
+    exit;
+}
+
+$typeKey   = applicantTypeKey($user);
+$info      = programInfo($pdo, $program, $typeKey);
+$materials = array_values(array_filter($info['requirements'], static fn($r) => $r['submit_with_application']));
+$slotsFull = $info['slots'] !== null && $info['slots']['left'] <= 0;
+
+/* Applicant details come from the profile (set at registration). */
+$participantType = participant_type_key($user['account_type'] ?? '') ?: 'Student';
+$isStudent     = $participantType === 'Student';
+$isFaculty     = $participantType === 'Faculty';
+$isNonTeaching = $participantType === 'Non-teaching';
+
+$campusName = '';
+if (!empty($user['campus_id'])) {
+    $st = $pdo->prepare('SELECT campus_name FROM campuses WHERE id = ?');
+    $st->execute([(int)$user['campus_id']]);
+    $campusName = (string)($st->fetchColumn() ?: '');
+}
+$programOrOffice = $isNonTeaching ? (string)($user['department'] ?? '') : (string)($user['program'] ?? '');
+
+/* What the profile must have before applying, per classification. */
+$missingProfile = [];
+if ($campusName === '')       $missingProfile[] = 'PSU campus';
+if ($programOrOffice === '')  $missingProfile[] = $isNonTeaching ? 'office / unit' : 'program';
+if ($isStudent) {
+    if (trim((string)($user['student_id_number'] ?? '')) === '') $missingProfile[] = 'student number';
+    if (trim((string)($user['year_level'] ?? '')) === '')        $missingProfile[] = 'year level';
+} else {
+    if (trim((string)($user['employee_id_number'] ?? '')) === '') $missingProfile[] = 'employee ID number';
+    if ($isFaculty && trim((string)($user['faculty_rank'] ?? '')) === '') $missingProfile[] = 'academic rank';
+    if ($isNonTeaching && trim((string)($user['designation'] ?? '')) === '') $missingProfile[] = 'position';
+}
+
+$termOptions  = ['1st Semester', '2nd Semester', 'Midyear / Summer', 'Full Academic Year'];
+$allowedMimes = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
+$maxFileSize  = 5 * 1024 * 1024;
+
+$errors   = [];
+$form = [
+    'contact'     => (string)($user['contact'] ?? ''),
+    'semester'    => '',
+    'school_year' => '',
+    'reason'      => '',
+];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])) {
-    if (!checkCsrf()) {
-        $message = 'Your session expired. Please refresh and try again.';
-        $msgType = 'error';
-    } elseif ($existing) {
-        $message = 'You have already applied to this program.';
-        $msgType = 'warning';
-    } else {
-        try {
-            // CRITICAL: program_id MUST be stored here so documents.php can find it
-            $ins = $pdo->prepare("
-                INSERT INTO applications (applicant_id, program_id, mobility_type, status, created_at, updated_at)
-                VALUES (?, ?, ?, 'submitted', NOW(), NOW())
-            ");
-            $mobilityType = 'Outbound'; // Inbound participants are entered by admins (admin/inbound_students.php), never via this form.
-            $ins->execute([$userId, $programId, $mobilityType]);
+    $str = static fn(string $k): string => is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
+    $form = [
+        'contact'     => $str('contact'),
+        'semester'    => $str('semester'),
+        'school_year' => $str('school_year'),
+        'reason'      => $str('reason'),
+    ];
 
-            $message = 'Application submitted successfully! You will be notified once it is reviewed.';
-            $msgType = 'success';
-            $existing = ['id' => (int)$pdo->lastInsertId(), 'status' => 'submitted'];
-        } catch (PDOException $e) {
-            error_log('Application insert failed: ' . $e->getMessage());
-            $message = 'Could not submit your application. Please try again.';
-            $msgType = 'error';
+    if (!checkCsrf()) {
+        $errors[] = 'Your session expired. Please refresh the page and try again.';
+    } else {
+        if ($missingProfile) {
+            $errors[] = 'Complete your profile first: ' . implode(', ', $missingProfile) . '.';
+        }
+        if ($slotsFull) {
+            $errors[] = 'All slots for this program have been filled.';
+        }
+        if ($form['contact'] === '' || !preg_match('/^[0-9+()\-\s]{7,20}$/', $form['contact'])) {
+            $errors[] = 'Enter a valid contact number (7–20 digits; +, spaces, dashes and brackets allowed).';
+        }
+        if (!in_array($form['semester'], $termOptions, true)) {
+            $errors[] = 'Select the term you are applying for.';
+        }
+        if (!preg_match('/^(\d{4})-(\d{4})$/', $form['school_year'], $sy) || (int)$sy[2] !== (int)$sy[1] + 1) {
+            $errors[] = 'Enter the school year as YYYY-YYYY, for example 2027-2028.';
+        }
+        $reasonLen = mb_strlen($form['reason']);
+        if ($reasonLen < 30 || $reasonLen > 500) {
+            $errors[] = 'Your statement of purpose must be 30 to 500 characters (currently ' . $reasonLen . ').';
+        }
+        if (!isset($_POST['certify'])) {
+            $errors[] = 'Please confirm that the information you provided is correct.';
+        }
+
+        /* Initial application materials (e.g. letter of intent). Validate every file before saving anything. */
+        $uploads = [];
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        foreach ($materials as $m) {
+            $file = $_FILES['material']['error'][$m['id']] ?? UPLOAD_ERR_NO_FILE;
+            if ($file === UPLOAD_ERR_NO_FILE) {
+                if ($m['is_required']) $errors[] = 'Upload your ' . $m['requirement_name'] . '.';
+                continue;
+            }
+            $tmp  = $_FILES['material']['tmp_name'][$m['id']] ?? '';
+            $size = (int)($_FILES['material']['size'][$m['id']] ?? 0);
+            if ($file !== UPLOAD_ERR_OK) {
+                $errors[] = $m['requirement_name'] . ': ' . (in_array($file, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'file is larger than 5 MB.' : 'upload failed, please try again.');
+            } elseif ($size <= 0 || $size > $maxFileSize) {
+                $errors[] = $m['requirement_name'] . ': file must be up to 5 MB.';
+            } elseif (!is_uploaded_file($tmp) || !isset($allowedMimes[$finfo->file($tmp)])) {
+                $errors[] = $m['requirement_name'] . ': only PDF, JPG and PNG files are allowed.';
+            } else {
+                $uploads[$m['id']] = ['tmp' => $tmp, 'ext' => $allowedMimes[$finfo->file($tmp)]];
+            }
+        }
+
+        if (!$errors) {
+            $uploadDir = __DIR__ . '/../uploads/user_docs/';
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+                $errors[] = 'Upload location unavailable. Please contact the office.';
+            }
+        }
+
+        if (!$errors) {
+            $saved = [];
+            try {
+                $pdo->beginTransaction();
+
+                $pdo->prepare('UPDATE users SET contact = ? WHERE id = ?')->execute([$form['contact'], $userId]);
+
+                $ins = $pdo->prepare("
+                    INSERT INTO applications
+                        (applicant_id, program_id, reason, department, mobility_type, semester, school_year,
+                         institution, country, status, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 'Outbound', ?, ?, ?, ?, 'submitted', NOW(), NOW())
+                ");
+                $ins->execute([
+                    $userId, $programId, $form['reason'], mb_substr($programOrOffice, 0, 100),
+                    $form['semester'], $form['school_year'],
+                    $info['partner_institution'] !== null ? mb_substr($info['partner_institution'], 0, 150) : null,
+                    $info['country_name'] !== null ? mb_substr($info['country_name'], 0, 100) : null,
+                ]);
+                $appId = (int)$pdo->lastInsertId();
+
+                $doc = $pdo->prepare("
+                    INSERT INTO user_documents (user_id, application_id, requirement_id, file_path, status, uploaded_at)
+                    VALUES (?, ?, ?, ?, 'pending', NOW())
+                ");
+                foreach ($uploads as $reqId => $u) {
+                    $name = bin2hex(random_bytes(16)) . '.' . $u['ext'];
+                    if (!move_uploaded_file($u['tmp'], $uploadDir . $name)) {
+                        throw new RuntimeException('Could not save an uploaded file.');
+                    }
+                    $saved[] = $uploadDir . $name;
+                    $doc->execute([$userId, $appId, (int)$reqId, 'uploads/user_docs/' . $name]);
+                }
+
+                $pdo->commit();
+                header('Location: dashboard.php?page=my_application_detail&id=' . $appId . '&submitted=1');
+                exit;
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                foreach ($saved as $path) {
+                    if (is_file($path)) @unlink($path);
+                }
+                error_log('apply: ' . $e->getMessage());
+                $errors[] = 'Could not submit your application. Please try again.';
+            }
         }
     }
 }
 
-// Fetch requirements for this program (for the preview checklist)
-$reqStmt = $pdo->prepare("
-    SELECT pr.id, pr.is_required, r.requirement_name, r.description
-    FROM program_requirements pr
-    INNER JOIN requirements r ON pr.requirement_id = r.id
-    WHERE pr.program_id = ?
-    ORDER BY r.requirement_name
-");
-$reqStmt->execute([$programId]);
-$requirements = $reqStmt->fetchAll(PDO::FETCH_ASSOC);
-
 $csrfToken = $_SESSION['csrf_token'] ?? '';
+$fmt = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
+$canSubmit = !$missingProfile && !$slotsFull;
+$defaultYear = (int)date('Y');
 ?>
 <style>
     .apply-page { padding: 32px; background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-    .apply-page h2 { font-family: var(--font-heading); color: var(--psu-navy); margin-bottom: 8px; }
-    .apply-page .lead { color: var(--text-muted); margin-bottom: 24px; }
-    .apply-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0; }
-    .apply-meta div { padding: 16px; background: var(--bg-main); border-radius: var(--radius-sm); }
-    .apply-meta small { display: block; text-transform: uppercase; font-size: 0.7rem; color: var(--text-light); font-weight: 700; margin-bottom: 4px; }
-    .apply-meta strong { color: var(--psu-navy); font-family: var(--font-heading); }
-    .req-list { list-style: none; padding: 0; margin: 16px 0 24px; }
-    .req-list li { padding: 12px 16px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); margin-bottom: 8px; }
-    .req-list li strong { color: var(--psu-navy); }
-    .req-list li small { color: var(--text-muted); display: block; margin-top: 2px; }
-    .apply-actions { display: flex; gap: 12px; margin-top: 24px; }
+    .apply-page h2 { font-family: var(--font-heading); color: var(--psu-navy); margin-bottom: 6px; }
+    .apply-page .lead { color: var(--text-muted); margin-bottom: 20px; }
+    .apply-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
+    .apply-summary div { padding: 12px 14px; background: var(--bg-main); border-radius: var(--radius-sm); }
+    .apply-summary small, .apply-field small.label { display: block; text-transform: uppercase; font-size: 0.68rem; color: var(--text-light); font-weight: 700; letter-spacing: .05em; margin-bottom: 4px; }
+    .apply-summary strong { color: var(--psu-navy); font-size: .9rem; }
+    .apply-section { border: 1px solid var(--border-light); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; }
+    .apply-section h3 { font-family: var(--font-heading); font-size: 1.02rem; color: var(--psu-navy); margin: 0 0 4px; }
+    .apply-section h3 span { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--psu-navy); color: #fff; font-size: .75rem; align-items: center; justify-content: center; margin-right: 8px; }
+    .apply-section > p { color: var(--text-muted); font-size: .86rem; margin: 0 0 16px; }
+    .apply-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .apply-field strong { color: var(--psu-navy); font-size: .92rem; overflow-wrap: anywhere; }
+    .apply-field.wide { grid-column: 1 / -1; }
+    .apply-input label { display: block; font-weight: 700; font-size: .85rem; color: var(--psu-navy); margin-bottom: 6px; }
+    .apply-input input[type=text], .apply-input select, .apply-input textarea {
+        width: 100%; padding: 11px 13px; border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+        font: inherit; font-size: .92rem; background: #fff; color: var(--text-main, #0f172a); box-sizing: border-box; }
+    .apply-input textarea { min-height: 130px; resize: vertical; }
+    .apply-input .hint { font-size: .78rem; color: var(--text-muted); margin-top: 4px; display: flex; justify-content: space-between; }
+    .apply-material { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--border-light); }
+    .apply-material:first-of-type { border-top: 0; padding-top: 0; }
+    .apply-material strong { color: var(--psu-navy); }
+    .apply-material small { display: block; color: var(--text-muted); }
+    .apply-material a { font-size: .82rem; font-weight: 700; }
+    .apply-certify { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; margin: 8px 0 4px; }
+    .apply-certify input { margin-top: 3px; width: 16px; height: 16px; }
+    .apply-actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
     .btn-apply { padding: 12px 24px; background: var(--psu-navy); color: #fff; border: 1px solid var(--psu-navy); border-radius: var(--radius-sm); font-weight: 700; cursor: pointer; }
     .btn-apply:hover { background: var(--psu-blue); border-color: var(--psu-blue); }
+    .btn-apply:disabled { opacity: .5; cursor: not-allowed; }
     .btn-back { padding: 12px 24px; background: var(--white); color: var(--psu-navy); border: 1px solid var(--border-light); border-radius: var(--radius-sm); text-decoration: none; font-weight: 600; }
-    .program-alert { padding: 16px 20px; border-radius: var(--radius-sm); margin-bottom: 24px; border: 1px solid; font-weight: 500; }
-    .program-alert.success { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+    .program-alert { padding: 14px 18px; border-radius: var(--radius-sm); margin-bottom: 20px; border: 1px solid; font-size: .9rem; }
+    .program-alert ul { margin: 6px 0 0; padding-left: 18px; }
     .program-alert.error { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
     .program-alert.warning { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+    @media (max-width: 800px) { .apply-summary, .apply-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .apply-summary, .apply-grid { grid-template-columns: 1fr; } .apply-page { padding: 20px; } }
 </style>
 
 <div class="apply-page">
-    <h2>Apply to <?= h($program['program_name']) ?></h2>
-    <p class="lead">Review the program details and requirements before submitting your application.</p>
+    <a href="?page=available_programs" style="display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; font-weight: 600; margin-bottom: 10px;"><i class="fa-solid fa-arrow-left"></i> Back to Programs</a>
+    <h2>Apply to <?= h($info['program_name']) ?></h2>
+    <p class="lead">Complete your pre-registration. The Internationalization Office reviews it and notifies you of the decision.</p>
 
-    <?php if ($message): ?>
-        <div class="program-alert <?= h($msgType) ?>"><?= h($message) ?></div>
-    <?php endif; ?>
-
-    <p><?= nl2br(h($program['description'] ?? '')) ?></p>
-
-    <div class="apply-meta">
-        <div><small>Location</small><strong><?= h($program['country_name'] ?? 'TBA') ?></strong></div>
-        <div><small>Duration</small><strong>
-            <?= h(date('M d, Y', strtotime($program['start_date']))) ?> – <?= h(date('M d, Y', strtotime($program['end_date']))) ?>
-        </strong></div>
+    <div class="apply-summary">
+        <div><small>Partner Institution</small><strong><?= h($info['partner_institution'] ?? 'Not specified') ?></strong></div>
+        <div><small>Location</small><strong><?= h($info['country_name'] ?? 'TBA') ?></strong></div>
+        <div><small>Program Dates</small><strong><?= h($fmt($info['start_date'])) ?> – <?= h($fmt($info['end_date'])) ?></strong></div>
+        <div><small>Available Slots</small><strong><?= $info['slots'] ? (int)$info['slots']['left'] . ' of ' . (int)$info['slots']['total'] : 'Not limited' ?></strong></div>
     </div>
 
-    <?php if ($requirements): ?>
-        <h3 style="font-family: var(--font-heading); color: var(--psu-navy);">Requirements Preview</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem;">You will upload these after your application is approved.</p>
-        <ul class="req-list">
-            <?php foreach ($requirements as $r): ?>
-                <li>
-                    <strong><?= h($r['requirement_name']) ?><?= !empty($r['is_required']) ? ' *' : '' ?></strong>
-                    <small><?= h($r['description'] ?? '') ?></small>
-                </li>
+    <?php if ($errors): ?>
+        <div class="program-alert error" role="alert"><strong>Please fix the following:</strong>
+            <ul><?php foreach ($errors as $err): ?><li><?= h($err) ?></li><?php endforeach; ?></ul>
+        </div>
+    <?php endif; ?>
+    <?php if ($missingProfile): ?>
+        <div class="program-alert warning" role="status">
+            Your profile is missing: <strong><?= h(implode(', ', $missingProfile)) ?></strong>.
+            <a href="?page=profile&tab=profile">Complete your profile</a> before applying.
+        </div>
+    <?php elseif ($slotsFull): ?>
+        <div class="program-alert warning" role="status">All slots for this program have been filled, so new applications are closed.</div>
+    <?php endif; ?>
+
+    <form method="POST" enctype="multipart/form-data" action="?page=apply&program_id=<?= (int)$programId ?>">
+        <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+        <input type="hidden" name="program_id" value="<?= (int)$programId ?>">
+
+        <section class="apply-section">
+            <h3><span>1</span>Personal Details</h3>
+            <p>From your profile. <a href="?page=profile&tab=profile">Edit in My Profile</a> if anything is wrong.</p>
+            <div class="apply-grid">
+                <div class="apply-field"><small class="label">Full Name</small><strong><?= h(trim(($user['first_name'] ?? '') . ' ' . ($user['middle_name'] ?? '') . ' ' . ($user['last_name'] ?? '') . ' ' . ($user['suffix'] ?? ''))) ?></strong></div>
+                <div class="apply-field"><small class="label">Institutional Email</small><strong><?= h($user['email'] ?? '') ?></strong></div>
+                <div class="apply-field"><small class="label">Personal Email</small><strong><?= h(($user['alternate_email'] ?? '') ?: '—') ?></strong></div>
+                <div class="apply-field"><small class="label">Sex</small><strong><?= h(($user['sex'] ?? '') ?: '—') ?></strong></div>
+                <div class="apply-field"><small class="label">Date of Birth</small><strong><?= !empty($user['birthdate']) ? h(date('M d, Y', strtotime($user['birthdate']))) : '—' ?></strong></div>
+                <div class="apply-input">
+                    <label for="contact">Contact Number *</label>
+                    <input type="text" id="contact" name="contact" maxlength="20" required value="<?= h($form['contact']) ?>" placeholder="e.g. 0917 123 4567">
+                </div>
+            </div>
+        </section>
+
+        <section class="apply-section">
+            <h3><span>2</span><?= $isStudent ? 'Student Information' : 'Employee Information' ?></h3>
+            <p>From your profile. <a href="?page=profile&tab=profile">Edit in My Profile</a>.</p>
+            <div class="apply-grid">
+                <div class="apply-field"><small class="label">Classification</small><strong><?= h(participant_types()[$participantType] ?? $participantType) ?></strong></div>
+                <div class="apply-field"><small class="label">Campus</small><strong><?= h($campusName ?: '—') ?></strong></div>
+                <div class="apply-field"><small class="label"><?= $isNonTeaching ? 'Office / Unit' : ($isFaculty ? 'Department / Program' : 'Program') ?></small><strong><?= h($programOrOffice ?: '—') ?></strong></div>
+                <?php if ($isStudent): ?>
+                    <div class="apply-field"><small class="label">Student Number</small><strong><?= h(($user['student_id_number'] ?? '') ?: '—') ?></strong></div>
+                    <div class="apply-field"><small class="label">Year Level</small><strong><?= h(($user['year_level'] ?? '') ?: '—') ?></strong></div>
+                <?php else: ?>
+                    <div class="apply-field"><small class="label">Employee ID Number</small><strong><?= h(($user['employee_id_number'] ?? '') ?: '—') ?></strong></div>
+                    <?php if ($isFaculty): ?>
+                        <div class="apply-field"><small class="label">Academic Rank</small><strong><?= h(($user['faculty_rank'] ?? '') ?: '—') ?></strong></div>
+                        <div class="apply-field"><small class="label">Designation</small><strong><?= h(($user['designation'] ?? '') ?: '—') ?></strong></div>
+                    <?php else: ?>
+                        <div class="apply-field"><small class="label">Position</small><strong><?= h(($user['designation'] ?? '') ?: '—') ?></strong></div>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+        </section>
+
+        <section class="apply-section">
+            <h3><span>3</span>Application Details</h3>
+            <p>Tell us when you plan to go and why you are applying.</p>
+            <div class="apply-grid">
+                <div class="apply-input">
+                    <label for="semester">Term *</label>
+                    <select id="semester" name="semester" required>
+                        <option value="">Select term</option>
+                        <?php foreach ($termOptions as $t): ?>
+                            <option value="<?= h($t) ?>" <?= $form['semester'] === $t ? 'selected' : '' ?>><?= h($t) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="apply-input">
+                    <label for="school_year">School Year *</label>
+                    <input type="text" id="school_year" name="school_year" required pattern="\d{4}-\d{4}" maxlength="9"
+                           placeholder="<?= $defaultYear ?>-<?= $defaultYear + 1 ?>" value="<?= h($form['school_year']) ?>">
+                </div>
+                <div class="apply-input apply-field wide">
+                    <label for="reason">Statement of Purpose *</label>
+                    <textarea id="reason" name="reason" required minlength="30" maxlength="500"
+                              placeholder="Why do you want to join this program, and what do you hope to gain?"><?= h($form['reason']) ?></textarea>
+                    <div class="hint"><span>30 to 500 characters.</span><span id="reasonCount"><?= mb_strlen($form['reason']) ?> / 500</span></div>
+                </div>
+            </div>
+        </section>
+
+        <?php if ($materials): ?>
+        <section class="apply-section">
+            <h3><span>4</span>Initial Application Materials</h3>
+            <p>This program asks for these with your application. PDF, JPG or PNG, up to 5 MB each.</p>
+            <?php foreach ($materials as $m): ?>
+                <div class="apply-material">
+                    <div>
+                        <strong><?= h($m['requirement_name']) ?><?= $m['is_required'] ? ' *' : ' (optional)' ?></strong>
+                        <?php if ($m['description'] !== ''): ?><small><?= h($m['description']) ?></small><?php endif; ?>
+                        <?php if (!empty($m['template_path'])): ?>
+                            <a href="?page=apply&program_id=<?= (int)$programId ?>&download_type=application_template&id=<?= (int)$m['id'] ?>"><i class="fa-solid fa-download"></i> Download template</a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="apply-input">
+                        <input type="file" name="material[<?= (int)$m['id'] ?>]" accept=".pdf,.jpg,.jpeg,.png" <?= $m['is_required'] ? 'required' : '' ?> aria-label="<?= h($m['requirement_name']) ?>">
+                    </div>
+                </div>
             <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-
-    <div class="apply-actions">
-        <a class="btn-back" href="?page=available_programs">Back</a>
-        <?php if (!$existing): ?>
-            <form method="POST" style="display:inline;">
-                <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                <input type="hidden" name="program_id" value="<?= (int)$programId ?>">
-                <button type="submit" name="submit_application" class="btn-apply">Submit Application</button>
-            </form>
-        <?php else: ?>
-            <a class="btn-back" href="?page=my_applications">View My Application</a>
+        </section>
         <?php endif; ?>
-    </div>
+
+        <?php $laterReqs = array_filter($info['requirements'], static fn($r) => !$r['submit_with_application']); ?>
+        <?php if ($laterReqs): ?>
+            <p style="color: var(--text-muted); font-size: .85rem;">
+                <i class="fa-solid fa-circle-info"></i> After approval you will also upload:
+                <?= h(implode(', ', array_map(static fn($r) => $r['requirement_name'], $laterReqs))) ?>.
+            </p>
+        <?php endif; ?>
+
+        <label class="apply-certify">
+            <input type="checkbox" name="certify" required>
+            <span>I certify that the information above is true and correct.</span>
+        </label>
+
+        <div class="apply-actions">
+            <a class="btn-back" href="?page=available_programs">Cancel</a>
+            <button type="submit" name="submit_application" class="btn-apply" <?= $canSubmit ? '' : 'disabled' ?>>Submit Application</button>
+        </div>
+    </form>
 </div>
+<script>
+    (function () {
+        var r = document.getElementById('reason'), c = document.getElementById('reasonCount');
+        if (r && c) r.addEventListener('input', function () { c.textContent = r.value.length + ' / 500'; });
+    })();
+</script>

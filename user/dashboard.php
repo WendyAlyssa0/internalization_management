@@ -64,7 +64,7 @@ function checkCsrf(): bool {
 
 /* Stream authorized document downloads */
 $downloadType = is_string($_GET['download_type'] ?? null) ? $_GET['download_type'] : '';
-if (in_array($page, ['documents', 'forms_requirements'], true) && $downloadType !== '') {
+if (in_array($page, ['documents', 'forms_requirements', 'apply'], true) && $downloadType !== '') {
     $itemId = (int)($_GET['id'] ?? $_GET['req'] ?? 0);
     $storedPath = false;
     $disposition = 'inline';
@@ -96,6 +96,22 @@ if (in_array($page, ['documents', 'forms_requirements'], true) && $downloadType 
         ");
         $stmt->execute([$itemId]);
         $storedPath = $stmt->fetchColumn();
+        $disposition = 'attachment';
+    } elseif ($downloadType === 'application_template' && $page === 'apply') {
+        /* Template for an initial application material (e.g. a letter of intent):
+           available before applying, only for a program the applicant may apply to. */
+        require_once __DIR__ . '/../config/program_info.php';
+        $programId = (int)($_GET['program_id'] ?? 0);
+        if (loadEligibleProgram($pdo, $programId, $userId)) {
+            $stmt = $pdo->prepare("
+                SELECT COALESCE(NULLIF(template_path, ''), requirement_file)
+                FROM program_requirements
+                WHERE id = ? AND program_id = ? AND submit_with_application = 1
+                LIMIT 1
+            ");
+            $stmt->execute([$itemId, $programId]);
+            $storedPath = $stmt->fetchColumn();
+        }
         $disposition = 'attachment';
     } else {
         http_response_code(400);

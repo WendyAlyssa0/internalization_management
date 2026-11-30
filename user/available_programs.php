@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../config/program_eligibility.php';
+require_once __DIR__ . '/../config/program_info.php';
 
 if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=available_programs');
@@ -13,11 +13,7 @@ $msgType = '';
 try {
     $stmt = $pdo->prepare("
         SELECT
-            p.id,
-            p.program_name,
-            p.description,
-            p.start_date,
-            p.end_date,
+            p.*,
             country.country_name,
             EXISTS(
                 SELECT 1
@@ -38,6 +34,14 @@ try {
 
     $stmt->execute([$userId, $userId]);
     $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Card facts: type, eligible groups, slots.
+    foreach ($programs as &$prog) {
+        $prog['types']  = programTypeList($prog);
+        $prog['groups'] = programParticipantGroups($prog);
+        $prog['slots_info'] = programSlots($pdo, $prog);
+    }
+    unset($prog);
 
 } catch (PDOException $e) {
     error_log('Error loading programs: ' . $e->getMessage());
@@ -105,14 +109,27 @@ try {
                 <?php else: ?>
                     <span class="ap-chip"><i class="fa-solid fa-location-dot"></i> Location TBA</span>
                 <?php endif; ?>
+                <?php $isFull = $p['slots_info'] !== null && $p['slots_info']['left'] <= 0; ?>
                 <?php if ($p['already_applied']): ?>
                     <span class="ap-badge ap-badge-success"><i class="fa-solid fa-check"></i> Applied</span>
+                <?php elseif ($isFull): ?>
+                    <span class="ap-badge ap-badge-full"><i class="fa-solid fa-ban"></i> Full</span>
                 <?php else: ?>
                     <span class="ap-badge ap-badge-open"><i class="fa-solid fa-door-open"></i> Open</span>
                 <?php endif; ?>
             </div>
 
             <h3 class="ap-card-title"><?= h($p['program_name']) ?></h3>
+            <?php if ($p['types'] || $p['groups']): ?>
+                <div class="ap-card-tags">
+                    <?php foreach ($p['types'] as $type): ?>
+                        <span class="ap-chip"><i class="fa-solid fa-tag"></i> <?= h($type) ?></span>
+                    <?php endforeach; ?>
+                    <?php if ($p['groups']): ?>
+                        <span class="ap-chip"><i class="fa-solid fa-users"></i> <?= h(implode(', ', $p['groups'])) ?></span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
             <p class="ap-card-desc"><?= h(mb_strimwidth((string)$p['description'], 0, 140, '…')) ?></p>
 
             <div class="ap-facts">
@@ -137,6 +154,15 @@ try {
                         <strong class="ap-duration">TBA</strong>
                     </div>
                 </div>
+                <?php if ($p['slots_info'] !== null): ?>
+                <div class="ap-fact">
+                    <i class="fa-solid fa-chair"></i>
+                    <div>
+                        <small>Available slots</small>
+                        <strong><?= (int)$p['slots_info']['left'] ?> of <?= (int)$p['slots_info']['total'] ?> remaining</strong>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="ap-card-actions">
