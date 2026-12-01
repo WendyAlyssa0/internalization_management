@@ -24,8 +24,24 @@ if (!function_exists('ppItems')) {
     define('PP_MAX_BYTES', 5 * 1024 * 1024);
     define('PP_MAX_DOCUMENTATION_FILES', 20);
 
-    /** The post-program items, in display order. */
-    function ppItems(): array {
+    /**
+     * The post-program items, in display order.
+     * Inbound participants submit a narrative report, an evaluation and other requested
+     * documentation; their certificate is issued by PSU, so it is not asked for.
+     */
+    function ppItems(bool $inbound = false): array {
+        $items = ppAllItems();
+        if ($inbound) {
+            unset($items['certificate']);
+            $items['narrative_report']['help'] = 'Describe your stay at PSU: your activities, what you learned, and your experience with the university.';
+            $items['evaluation']['help']       = 'Complete the evaluation of the program and your stay at PSU, sign it, and upload it.';
+            $items['documentation']['label']   = 'Photos and other requested documentation';
+            $items['documentation']['help']    = 'Photos of your activities and any other documentation the university asked you for. Add a short caption to each.';
+        }
+        return $items;
+    }
+
+    function ppAllItems(): array {
         return [
             'narrative_report' => [
                 'label'    => 'Narrative report',
@@ -88,17 +104,21 @@ if (!function_exists('ppItems')) {
         return [false, 'Post-program submissions open after your application is approved and the program starts.'];
     }
 
-    /** Submissions of one application, grouped by item (newest first). */
-    function ppSubmissions(PDO $pdo, int $appId, int $userId): array {
-        $out = array_fill_keys(array_keys(ppItems()), []);
+    /**
+     * Submissions of one application (or, with $inbound, of one inbound participant record),
+     * grouped by item (newest first).
+     */
+    function ppSubmissions(PDO $pdo, int $ownerId, int $userId, bool $inbound = false): array {
+        $out = array_fill_keys(array_keys(ppItems($inbound)), []);
         if (!ppReady($pdo)) return $out;
+        $col = $inbound ? 'inbound_id' : 'application_id';
         $st = $pdo->prepare("
             SELECT id, item, file_path, original_name, caption, status, uploaded_at
             FROM post_program_submissions
-            WHERE application_id = ? AND user_id = ?
+            WHERE $col = ? AND user_id = ?
             ORDER BY uploaded_at DESC, id DESC
         ");
-        $st->execute([$appId, $userId]);
+        $st->execute([$ownerId, $userId]);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
             if (isset($out[$row['item']])) $out[$row['item']][] = $row;
         }

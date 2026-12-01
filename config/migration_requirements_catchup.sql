@@ -1,4 +1,4 @@
--- Catch-up for the requirements, document uploads, passport, forms, post-program and notification features.
+-- Catch-up for the requirements, document uploads, passport, forms, post-program, notification and inbound features.
 --
 -- Run this ONE file on any database that shows errors such as
 --   "Unknown column 'pr.submit_with_application'"
@@ -13,6 +13,7 @@
 --   migration_add_requirement_form_link.sql
 --   migration_add_post_program.sql
 --   migration_add_notification_links.sql (notification links, reminders, status triggers)
+--   migration_inbound_portal.sql (inbound participant portal accounts)
 -- plus program_requirements.applicant_type / template_path and user_documents.application_id.
 
 -- program_requirements -------------------------------------------------------
@@ -170,3 +171,43 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+-- inbound participants: portal accounts and post-program submissions -------
+-- inbound_participants: columns used by admin/inbound_students.php ------------------
+CREATE TABLE IF NOT EXISTS inbound_participants (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    first_name VARCHAR(120) NULL,
+    last_name VARCHAR(120) NULL,
+    participant_type VARCHAR(20) NOT NULL DEFAULT 'student',
+    home_institution VARCHAR(255) NULL,
+    country_name VARCHAR(120) NULL,
+    program_id INT NULL,
+    arrival_date DATE NULL,
+    departure_date DATE NULL,
+    narrative_report_path VARCHAR(500) NULL,
+    evaluation_path VARCHAR(500) NULL,
+    notes TEXT NULL,
+    created_by INT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS first_name VARCHAR(120) NULL AFTER id;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS last_name VARCHAR(120) NULL AFTER first_name;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS home_institution VARCHAR(255) NULL;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS country_name VARCHAR(120) NULL;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS narrative_report_path VARCHAR(500) NULL;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS evaluation_path VARCHAR(500) NULL;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS notes TEXT NULL;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS created_by INT NULL;
+-- An older layout had a required full_name column; the admin page stores first/last name.
+ALTER TABLE inbound_participants MODIFY COLUMN IF EXISTS full_name VARCHAR(200) NULL;
+
+-- portal account link
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS email VARCHAR(150) NULL;
+ALTER TABLE inbound_participants ADD COLUMN IF NOT EXISTS user_id INT NULL;
+ALTER TABLE inbound_participants ADD KEY IF NOT EXISTS idx_inbound_participants_user (user_id);
+
+-- post-program submissions can belong to an inbound record ---------------------------
+ALTER TABLE post_program_submissions MODIFY COLUMN application_id INT NULL;
+ALTER TABLE post_program_submissions ADD COLUMN IF NOT EXISTS inbound_id INT NULL AFTER application_id;
+ALTER TABLE post_program_submissions ADD KEY IF NOT EXISTS idx_post_program_inbound (inbound_id, item);

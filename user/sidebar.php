@@ -49,7 +49,7 @@ $gTravel    = ['travel_information'];
         <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
         <span class="brand-text">
             <b>Internationalization</b>
-            <small>Applicant portal</small>
+            <small><?= !empty($isInbound) ? 'Inbound participant portal' : 'Applicant portal' ?></small>
         </span>
     </a>
 
@@ -59,6 +59,13 @@ $gTravel    = ['travel_information'];
             <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Dashboard</span>
         </a>
         <?php $renderSubnav($gHome); ?>
+        <?php if (!empty($isInbound)): ?>
+        <!-- Inbound participant: no pre-registration; the office assigned the PSU program -->
+        <div class="nav-section">My PSU stay</div>
+        <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
+            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
+        </a>
+        <?php else: ?>
         <a href="?page=available_programs" class="nav-link <?= in_array($currentPage, $gPrograms) ? 'active' : '' ?>"<?= $ariaCurrent($gPrograms) ?>>
             <i class="fa-solid fa-globe" aria-hidden="true"></i> <span>Available programs</span>
         </a>
@@ -88,6 +95,7 @@ $gTravel    = ['travel_information'];
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
 
+        <?php endif; ?>
         <div class="nav-section">Updates</div>
         <a href="?page=notifications" class="nav-link <?= $currentPage === 'notifications' ? 'active' : '' ?>"<?= $ariaCurrent(['notifications']) ?>>
             <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>Notifications</span>

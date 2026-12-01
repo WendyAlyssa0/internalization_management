@@ -49,7 +49,15 @@ $page  = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'home';
 if (!isset($routes[$page])) {
     $page = 'home';
 }
-$route = $routes[$page];
+
+/* Inbound participants do not pre-register: the admin added them and assigned the PSU program.
+   They get their own home page and only the pages that apply to them (config/inbound.php). */
+require_once __DIR__ . '/../config/inbound.php';
+$isInbound = isInboundUser($user);
+if ($isInbound && !in_array($page, inboundAllowedPages(), true)) {
+    $page = 'home';
+}
+$route = ($isInbound && $page === 'home') ? 'inbound_home.php' : $routes[$page];
 
 /* CSRF token */
 if (empty($_SESSION['csrf_token'])) {

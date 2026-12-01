@@ -300,8 +300,14 @@ if ($view !== 'new') {
     }
 
     try {
+        /* Inbound participants' files belong to their inbound record (config/migration_inbound_portal.sql) */
+        $hasInboundCol = (bool)$pdo->query("SHOW COLUMNS FROM post_program_submissions LIKE 'inbound_id'")->fetchColumn();
+        $inboundSel  = $hasInboundCol ? "COALESCE(p.program_name, ipp.program_name) AS program_name, (pp.inbound_id IS NOT NULL) AS is_inbound"
+                                      : "p.program_name, 0 AS is_inbound";
+        $inboundJoin = $hasInboundCol ? "LEFT JOIN inbound_participants ip ON ip.id = pp.inbound_id
+                                         LEFT JOIN programs ipp ON ipp.id = ip.program_id" : "";
         $stmtD = $pdo->prepare("
-            SELECT pp.id, pp.item, pp.caption, p.program_name,
+            SELECT pp.id, pp.item, pp.caption, $inboundSel,
                    $extExprD AS file_type,
                    pp.file_path,
                    pp.status,
@@ -310,6 +316,7 @@ if ($view !== 'new') {
             FROM post_program_submissions pp
             LEFT JOIN applications a ON a.id = pp.application_id
             LEFT JOIN programs p     ON p.id = a.program_id
+            $inboundJoin
             LEFT JOIN users u        ON u.id = pp.user_id
             $whereD
             ORDER BY pp.uploaded_at DESC
@@ -319,7 +326,8 @@ if ($view !== 'new') {
         foreach ($stmtD->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $label = $ppLabels[$row['item']] ?? 'Post-program file';
             $row['title'] = implode(' - ', array_filter([$label, $row['program_name']]))
-                          . (!empty($row['caption']) ? ' (' . $row['caption'] . ')' : '');
+                          . (!empty($row['caption']) ? ' (' . $row['caption'] . ')' : '')
+                          . (!empty($row['is_inbound']) ? ' · inbound' : '');
             $row['source'] = 'postprogram';
             $docsFromPostProgram[] = $row;
         }

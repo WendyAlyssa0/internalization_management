@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/role_helpers.php';
+require_once __DIR__ . '/../config/inbound.php';
+require_once __DIR__ . '/../config/notify.php';
 
 if (empty($_SESSION['user_id'])) {
     header('Location: ../public/login.php');
@@ -118,6 +120,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('Departure date cannot be before arrival date.');
                 }
 
+                /* Optional portal account (lets the participant submit post-program reports) */
+                $portalEmail = strtolower(trim((string)($_POST['email'] ?? '')));
+                if ($portalEmail !== '' && (!filter_var($portalEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($portalEmail) > 150)) {
+                    throw new RuntimeException('Enter a valid email for the portal account, or leave it blank.');
+                }
+                if ($portalEmail !== '' && !inboundPortalReady($pdo)) {
+                    throw new RuntimeException('Portal accounts need config/migration_inbound_portal.sql to be run first.');
+                }
+                $pdo->beginTransaction();
+
                 $existing = [];
                 if ($id > 0) {
                     $stmt = $pdo->prepare('SELECT narrative_report_path, evaluation_path FROM inbound_participants WHERE id = ?');
@@ -160,12 +172,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ");
                     $stmt->execute([...$saveValues, (int)$_SESSION['user_id']]);
                 }
+                $savedId = $id > 0 ? $id : (int)$pdo->lastInsertId();
 
-                $_SESSION['flash'] = $id > 0 ? 'Inbound participant updated.' : 'Inbound participant recorded.';
+                /* Link or create the portal account */
+                $accountNote = '';
+                $welcomeUserId = 0;
+                if (inboundPortalReady($pdo)) {
+                    if ($portalEmail === '') {
+                        $pdo->prepare('UPDATE inbound_participants SET email = NULL, user_id = NULL WHERE id = ?')->execute([$savedId]);
+                    } else {
+                        $acct = $pdo->prepare('SELECT id, account_type FROM users WHERE email = ? LIMIT 1');
+                        $acct->execute([$portalEmail]);
+                        $account = $acct->fetch(PDO::FETCH_ASSOC);
+                        if ($account) {
+                            if (!isInboundUser($account)) {
+                                throw new RuntimeException('That email already belongs to a PSU applicant or staff account. Use the participant\'s own email.');
+                            }
+                            $other = $pdo->prepare('SELECT id FROM inbound_participants WHERE user_id = ? AND id <> ? LIMIT 1');
+                            $other->execute([(int)$account['id'], $savedId]);
+                            if ($other->fetchColumn()) {
+                                throw new RuntimeException('That portal account is already linked to another inbound participant.');
+                            }
+                            $portalUserId = (int)$account['id'];
+                        } else {
+                            /* New account: temporary password shown once to the admin */
+                            $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+                            $tempPassword = '';
+                            for ($i = 0; $i < 12; $i++) $tempPassword .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+                            $pdo->prepare("
+                                INSERT INTO users (first_name, last_name, email, user_role, account_type, institution, status, password_hash)
+                                VALUES (?, ?, ?, 'applicant', ?, ?, 'active', ?)
+                            ")->execute([
+                                mb_substr($participant['first_name'], 0, 100), mb_substr($participant['last_name'], 0, 100),
+                                $portalEmail, INBOUND_ACCOUNT_TYPE, mb_substr($participant['home_institution'], 0, 150),
+                                password_hash($tempPassword, PASSWORD_DEFAULT),
+                            ]);
+                            $portalUserId = (int)$pdo->lastInsertId();
+                            $accountNote = ' Portal account created for ' . $portalEmail . '. Temporary password: ' . $tempPassword
+                                         . ' (shown only once). Share it securely; the participant can change it under My profile > Security.';
+                        }
+                        $wasLinked = $pdo->prepare('SELECT user_id FROM inbound_participants WHERE id = ?');
+                        $wasLinked->execute([$savedId]);
+                        if ((int)$wasLinked->fetchColumn() !== $portalUserId) {
+                            $welcomeUserId = $portalUserId;
+                            if ($accountNote === '') $accountNote = ' Linked to the portal account ' . $portalEmail . '.';
+                        }
+                        $pdo->prepare('UPDATE inbound_participants SET email = ?, user_id = ? WHERE id = ?')
+                            ->execute([$portalEmail, $portalUserId, $savedId]);
+                    }
+                }
+                $pdo->commit();
+
+                if ($welcomeUserId > 0) {
+                    $progName = null;
+                    if ($participant['program_id']) {
+                        $pn = $pdo->prepare('SELECT program_name FROM programs WHERE id = ?');
+                        $pn->execute([$participant['program_id']]);
+                        $progName = $pn->fetchColumn() ?: null;
+                    }
+                    notifyUser($pdo, $welcomeUserId, 'mobility', 'Welcome to Pangasinan State University',
+                        'You are registered as an inbound participant' . ($progName ? ' in ' . $progName : '')
+                        . ($participant['arrival_date'] ? ', arriving ' . date('M d, Y', strtotime($participant['arrival_date'])) : '')
+                        . '. You do not need to apply. During and after your stay, submit your narrative report, evaluation and requested documentation on the Post-program page.',
+                        '?page=post_program', 'inbound_welcome:' . $savedId);
+                }
+
+                $_SESSION['flash'] = ($id > 0 ? 'Inbound participant updated.' : 'Inbound participant recorded.') . $accountNote;
                 header('Location: dashboard.php?page=inbound_students');
                 exit;
             }
         } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
             error_log('inbound participant save failed: ' . $exception->getMessage());
             $_SESSION['inbound_error'] = $exception instanceof RuntimeException
                 ? $exception->getMessage()
@@ -176,8 +253,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$portalReady = inboundPortalReady($pdo);
 $participants = $pdo->query("
-    SELECT i.*, p.program_name
+    SELECT i.*, p.program_name" . ($portalReady ? ",
+           (SELECT COUNT(*) FROM post_program_submissions pp WHERE pp.inbound_id = i.id) AS pp_total,
+           (SELECT COUNT(*) FROM post_program_submissions pp WHERE pp.inbound_id = i.id AND pp.status = 'pending') AS pp_pending" : ",
+           0 AS pp_total, 0 AS pp_pending") . "
     FROM inbound_participants i
     LEFT JOIN programs p ON p.id = i.program_id
     ORDER BY i.created_at DESC, i.id DESC
@@ -210,7 +291,7 @@ $countries = $pdo->query("
 
     <div class="page-header">
         <h2>Inbound Participants</h2>
-        <p>Record visiting students, faculty, and non-teaching staff. These records do not create user accounts.</p>
+        <p>Record visiting students, faculty, and non-teaching staff and assign their PSU program. Inbound participants do not pre-register. Add an email to give them a portal account for post-program submissions (narrative report, evaluation, documentation).</p>
     </div>
 
     <div class="toolbar">
@@ -246,6 +327,7 @@ $countries = $pdo->query("
                     <th>Program</th>
                     <th>Dates</th>
                     <th>Reports</th>
+                    <th>Portal</th>
                     <th>Action</th>
                 </tr>
             </thead>
@@ -296,6 +378,20 @@ $countries = $pdo->query("
                             <?php endif; ?>
                         </td>
                         <td>
+                            <?php if (!empty($participant['user_id'])): ?>
+                                <div style="font-size:.8rem; color:#0f172a;"><i class="fa-regular fa-user"></i> <?= inboundEscape($participant['email'] ?? '') ?></div>
+                                <?php if ((int)$participant['pp_total'] > 0): ?>
+                                    <a href="dashboard.php?page=documents&amp;search=<?= rawurlencode($fullname) ?>" style="font-size:.75rem;">
+                                        <?= (int)$participant['pp_total'] ?> submitted<?= (int)$participant['pp_pending'] ? ' · ' . (int)$participant['pp_pending'] . ' to review' : '' ?>
+                                    </a>
+                                <?php else: ?>
+                                    <span style="font-size:.75rem; color:#94a3b8;">No submissions yet</span>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span style="color:#94a3b8;">No account</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
                             <div class="actions">
                                 <button type="button"
                                         class="action-btn edit-btn"
@@ -318,7 +414,7 @@ $countries = $pdo->query("
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="8">
+                    <td colspan="9">
                         <div class="empty-state">
                             <div class="empty-state-icon">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -345,7 +441,7 @@ $countries = $pdo->query("
         <div class="modal-header">
             <div>
                 <h3 id="participantModalTitle">Add Inbound Participant</h3>
-                <p>Inbound is a standalone record — no user account is created for the participant.</p>
+                <p>Inbound participants do not pre-register: you assign their PSU program here.</p>
             </div>
             <button class="modal-close" id="closeModalBtn" type="button" aria-label="Close modal">
                 <i class="fa fa-xmark"></i>
@@ -390,6 +486,20 @@ $countries = $pdo->query("
                         </select>
                     </div>
                 </div>
+
+                <?php if ($portalReady): ?>
+                    <div class="form-section-title">Portal Account (optional)</div>
+                    <div class="form-grid">
+                        <div class="form-group col-12">
+                            <label>Participant Email</label>
+                            <input type="email" name="email" maxlength="150" placeholder="e.g. participant@partner-university.edu">
+                            <p class="form-instructions">
+                                Creates a portal login so the participant can submit their narrative report, evaluation and
+                                requested documentation. A temporary password is shown once after saving. Leave blank for a record only.
+                            </p>
+                        </div>
+                    </div>
+                <?php endif; ?>
 
                 <div class="form-section-title">Program &amp; Schedule</div>
                 <div class="form-grid">

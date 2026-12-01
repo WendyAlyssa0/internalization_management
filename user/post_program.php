@@ -16,23 +16,38 @@ if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
     exit;
 }
 require_once __DIR__ . '/../config/post_program.php';
+require_once __DIR__ . '/../config/inbound.php';
 
-$items     = ppItems();
-$ready     = ppReady($pdo);
+/* Inbound participants submit against their inbound record (added by the admin), not an application */
+$isInbound = isInboundUser($user ?? []);
+$items     = ppItems($isInbound);
+$ready     = ppReady($pdo) && (!$isInbound || inboundPortalReady($pdo));
 $csrfToken = $_SESSION['csrf_token'] ?? '';
 $message   = '';
 $msgType   = '';
+$ownerCol  = $isInbound ? 'inbound_id' : 'application_id';
 
-/* ---------- Applications: approved / traveling / completed first ---------- */
-$st = $pdo->prepare("
-    SELECT a.id, a.status, p.program_name, p.start_date, p.end_date
-    FROM applications a
-    LEFT JOIN programs p ON p.id = a.program_id
-    WHERE a.applicant_id = ? AND a.program_id IS NOT NULL
-    ORDER BY (LOWER(TRIM(a.status)) IN ('traveling','completed','approved')) DESC, p.start_date ASC, a.created_at DESC
-");
-$st->execute([$userId]);
-$apps = $st->fetchAll(PDO::FETCH_ASSOC);
+if ($isInbound) {
+    $rec  = inboundRecordForUser($pdo, (int)$userId);
+    $apps = $rec ? [[
+        'id'           => (int)$rec['id'],
+        'status'       => $rec['portal_status'],
+        'program_name' => $rec['program_name'] ?: 'Your PSU program',
+        'start_date'   => $rec['arrival_date'],
+        'end_date'     => $rec['departure_date'],
+    ]] : [];
+} else {
+    /* Applications: approved / traveling / completed first */
+    $st = $pdo->prepare("
+        SELECT a.id, a.status, p.program_name, p.start_date, p.end_date
+        FROM applications a
+        LEFT JOIN programs p ON p.id = a.program_id
+        WHERE a.applicant_id = ? AND a.program_id IS NOT NULL
+        ORDER BY (LOWER(TRIM(a.status)) IN ('traveling','completed','approved')) DESC, p.start_date ASC, a.created_at DESC
+    ");
+    $st->execute([$userId]);
+    $apps = $st->fetchAll(PDO::FETCH_ASSOC);
+}
 
 $wantId = (int)($_POST['application_id'] ?? $_GET['application'] ?? 0);
 $app = null;
@@ -41,7 +56,12 @@ foreach ($apps as $a) {
 }
 $app ??= $apps[0] ?? null;
 $appId = (int)($app['id'] ?? 0);
-[$isOpen, $closedReason] = $app ? ppOpenState((string)$app['status'], $app['start_date'] ?? null) : [false, ''];
+if ($isInbound) {
+    $wantId = $appId; // one inbound record per participant
+    [$isOpen, $closedReason] = $rec ? inboundOpenState($rec) : [false, ''];
+} else {
+    [$isOpen, $closedReason] = $app ? ppOpenState((string)$app['status'], $app['start_date'] ?? null) : [false, ''];
+}
 
 /* ---------- Upload / remove ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
@@ -50,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CO
     $msgType = 'error';
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $ready && (isset($_POST['pp_upload']) || isset($_POST['pp_remove']))) {
     $item = (string)($_POST['item'] ?? '');
-    $submissions = $app ? ppSubmissions($pdo, $appId, $userId) : [];
+    $submissions = $app ? ppSubmissions($pdo, $appId, $userId, $isInbound) : [];
 
     if (!checkCsrf()) {
         $message = 'Your session expired. Please refresh and try again.';
@@ -133,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CO
                             ->execute([$rel, $name, (int)$existing[0]['id'], $userId]);
                     } else {
                         $pdo->prepare("INSERT INTO post_program_submissions
-                                       (application_id, user_id, item, file_path, original_name, caption, status)
+                                       ($ownerCol, user_id, item, file_path, original_name, caption, status)
                                        VALUES (?, ?, ?, ?, ?, ?, 'pending')")
                             ->execute([$appId, $userId, $item, $rel, $name, $caption !== '' ? $caption : null]);
                     }
@@ -144,7 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CO
                 /* Let the office know there is something to review */
                 try {
                     $who = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
-                    $msg = $who . ' submitted: ' . $def['label'] . (count($valid) > 1 ? ' (' . count($valid) . ' files)' : '')
+                    $msg = $who . ($isInbound ? ' (inbound participant)' : '') . ' submitted: ' . $def['label'] . (count($valid) > 1 ? ' (' . count($valid) . ' files)' : '')
                          . ' for ' . ($app['program_name'] ?? 'a program') . '. Review it on the Documents page.';
                     $staff = $pdo->query("SELECT id FROM users WHERE user_role IN ('admin','super admin') AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
                     $ins = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message) VALUES (?, 'system', 'Post-program submission', ?)");
@@ -166,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CO
     }
 }
 
-$submissions = ($app && $ready) ? ppSubmissions($pdo, $appId, $userId) : array_fill_keys(array_keys($items), []);
+$submissions = ($app && $ready) ? ppSubmissions($pdo, $appId, $userId, $isInbound) : array_fill_keys(array_keys($items), []);
 $templates   = ppTemplates($pdo);
 $doneCount   = 0;
 foreach ($items as $key => $def) {
@@ -217,7 +237,9 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
     <div class="page-header">
         <div>
             <h2>Post-program Submissions</h2>
-            <p>After your program, submit your narrative report, evaluation, certificate, and photos and documentation for the university.</p>
+            <p><?= $isInbound
+                ? 'Submit your narrative report, evaluation, and photos and other documentation requested by the university about your stay at PSU.'
+                : 'After your program, submit your narrative report, evaluation, certificate, and photos and documentation for the university.' ?></p>
         </div>
     </div>
 
@@ -237,9 +259,9 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
     <?php elseif (!$app): ?>
         <div class="empty-state">
             <div class="empty-icon"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i></div>
-            <h4>No application on file</h4>
-            <p>Once you join a program, its post-program submissions appear here.</p>
-            <a href="?page=available_programs" class="btn-gold"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a>
+            <h4><?= $isInbound ? 'Your participant record is not ready yet' : 'No application on file' ?></h4>
+            <p><?= $isInbound ? 'The Internationalization Office has not linked your portal account to your participant record yet. Please contact the office.' : 'Once you join a program, its post-program submissions appear here.' ?></p>
+            <?php if (!$isInbound): ?><a href="?page=available_programs" class="btn-gold"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a><?php endif; ?>
         </div>
     <?php else: ?>
 
@@ -260,7 +282,7 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
         <div class="pp-intro" id="pp-summary">
             <div>
                 <h3><?= h($app['program_name'] ?? 'Your program') ?></h3>
-                <p>Program dates: <?= h($fmtDate($app['start_date'] ?? null)) ?> – <?= h($fmtDate($app['end_date'] ?? null)) ?> · Application #<?= $appId ?> · <?= h(wfStatusLabel($app['status'])) ?></p>
+                <p><?php if ($isInbound): ?>Your stay at PSU: <?= h($fmtDate($app['start_date'] ?? null)) ?> – <?= h($fmtDate($app['end_date'] ?? null)) ?> · <?= h(ucfirst((string)$app['status'])) ?><?php else: ?>Program dates: <?= h($fmtDate($app['start_date'] ?? null)) ?> – <?= h($fmtDate($app['end_date'] ?? null)) ?> · Application #<?= $appId ?> · <?= h(wfStatusLabel($app['status'])) ?><?php endif; ?></p>
             </div>
             <div class="pp-progress">
                 <strong><?= $doneCount ?> of <?= count($items) ?> approved</strong>

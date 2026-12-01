@@ -113,11 +113,16 @@ if (!function_exists('notifyUser')) {
                     $what = 'passport copy';
                     break;
                 case 'postprogram':
+                    require_once __DIR__ . '/inbound.php';
+                    $inboundJoin = inboundPortalReady($pdo)
+                        ? "LEFT JOIN inbound_participants ip ON ip.id = pp.inbound_id LEFT JOIN programs ipp ON ipp.id = ip.program_id"
+                        : "LEFT JOIN (SELECT NULL AS program_name) ipp ON 1 = 0";
                     $st = $pdo->prepare("
-                        SELECT pp.user_id, pp.application_id, pp.item, p.program_name
+                        SELECT pp.user_id, pp.application_id, pp.item, COALESCE(p.program_name, ipp.program_name) AS program_name
                         FROM post_program_submissions pp
                         LEFT JOIN applications a ON a.id = pp.application_id
                         LEFT JOIN programs p ON p.id = a.program_id
+                        $inboundJoin
                         WHERE pp.id = ?
                     ");
                     $st->execute([$id]);
@@ -125,7 +130,7 @@ if (!function_exists('notifyUser')) {
                     if (!$row) return;
                     $labels = ['narrative_report' => 'narrative report', 'evaluation' => 'program evaluation',
                                'certificate' => 'certificate of participation/completion', 'documentation' => 'photo or documentation file'];
-                    $link = '?page=post_program&application=' . (int)$row['application_id'] . '#pp-' . $row['item'];
+                    $link = '?page=post_program' . (!empty($row['application_id']) ? '&application=' . (int)$row['application_id'] : '') . '#pp-' . $row['item'];
                     $what = ($labels[$row['item']] ?? 'post-program file') . ($row['program_name'] ? ' for ' . $row['program_name'] : '');
                     break;
                 case 'document':
@@ -193,16 +198,47 @@ if (!function_exists('notifyUser')) {
         $typeKey = applicantTypeKey($user);
         $fmt     = static fn($d) => date('M d, Y', strtotime((string)$d));
 
+        /* Inbound participants: no applications, invitations or deadlines (the office enrolled
+           them). They get announcements and a reminder for their post-program items. */
+        require_once __DIR__ . '/inbound.php';
+        $isInbound = isInboundUser($user);
+
         try {
+            if ($isInbound) {
+                $rec = inboundRecordForUser($pdo, $userId);
+                if ($rec && ppReady($pdo)) {
+                    $ended = !empty($rec['departure_date']) && $rec['departure_date'] <= date('Y-m-d', strtotime('+7 days'));
+                    if ($rec['portal_status'] === 'completed' || $ended) {
+                        $subs = ppSubmissions($pdo, (int)$rec['id'], $userId, true);
+                        $todo = [];
+                        foreach (ppItems(true) as $k => $def) {
+                            if (ppItemStatus($subs[$k], true)[0] === 'attention') $todo[] = strtolower($def['label']);
+                        }
+                        if ($todo) {
+                            notifyUser($pdo, $userId, 'reminder', 'Post-program Submissions Due',
+                                ($rec['portal_status'] === 'completed'
+                                    ? 'Your stay at PSU' . ($rec['program_name'] ? ' (' . $rec['program_name'] . ')' : '') . ' has ended.'
+                                    : 'Your stay at PSU ends on ' . $fmt($rec['departure_date']) . '.')
+                                . ' Please submit: ' . implode(', ', $todo) . '.',
+                                '?page=post_program',
+                                'inbound_post_program:' . (int)$rec['id'] . ':' . date('o-W'));
+                        }
+                    }
+                }
+            }
+
             /* ---- The applicant's applications ---- */
-            $st = $pdo->prepare("
-                SELECT a.id, a.status, a.program_id, p.program_name, p.start_date, p.end_date
-                FROM applications a
-                LEFT JOIN programs p ON p.id = a.program_id
-                WHERE a.applicant_id = ? AND a.program_id IS NOT NULL
-            ");
-            $st->execute([$userId]);
-            $apps = $st->fetchAll(PDO::FETCH_ASSOC);
+            $apps = [];
+            if (!$isInbound) {
+                $st = $pdo->prepare("
+                    SELECT a.id, a.status, a.program_id, p.program_name, p.start_date, p.end_date
+                    FROM applications a
+                    LEFT JOIN programs p ON p.id = a.program_id
+                    WHERE a.applicant_id = ? AND a.program_id IS NOT NULL
+                ");
+                $st->execute([$userId]);
+                $apps = $st->fetchAll(PDO::FETCH_ASSOC);
+            }
             $appliedPrograms = array_map(static fn($a) => (int)$a['program_id'], $apps);
             $passport = passportLoad($pdo, $userId);
 
@@ -282,7 +318,7 @@ if (!function_exists('notifyUser')) {
                   AND " . programEligibilitySql('p', 'applicant', 'degree') . "
             ");
             $st->execute([$userId]);
-            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            foreach ($isInbound ? [] : $st->fetchAll(PDO::FETCH_ASSOC) as $p) {
                 if (in_array((int)$p['id'], $appliedPrograms, true)) continue;
                 $closes = $p['application_end_date'] ?: $p['end_date'];
                 /* Invitation: a program opened in the last 14 days */
