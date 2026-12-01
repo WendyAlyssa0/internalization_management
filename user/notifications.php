@@ -55,45 +55,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 /* =========================
    FETCH NOTIFICATIONS
    ========================= */
+/* Applicant notifications only ('system' rows are staff messages). Newest first. */
 $stmt = $pdo->prepare("
-    SELECT id, type, title, message, is_read, created_at
+    SELECT *
     FROM notifications
     WHERE user_id = ?
-      AND type IN ('application', 'approval', 'rejected', 'document', 'reminder', 'announcement')
-    ORDER BY created_at DESC
-    LIMIT 50
+      AND type IN ('application', 'approval', 'rejected', 'document', 'reminder', 'announcement', 'mobility')
+    ORDER BY created_at DESC, id DESC
+    LIMIT 100
 ");
 $stmt->execute([$userId]);
 $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+/*
+ * Categories shown as filters:
+ *   decisions     application approval or rejection (and review updates)
+ *   requirements  missing or incomplete requirements, deadlines and reminders
+ *   reviews       document / form review results
+ *   announcements program announcements and invitations
+ *   mobility      traveling, completed, travel details
+ */
+$categoryOf = static function (array $n): string {
+    return match ($n['type']) {
+        'application', 'approval', 'rejected' => 'decisions',
+        'document'     => 'reviews',
+        'announcement' => 'announcements',
+        'mobility'     => 'mobility',
+        default        => 'requirements',
+    };
+};
+$tagLabels = [
+    'decisions'     => 'Application decisions',
+    'requirements'  => 'Requirements & deadlines',
+    'reviews'       => 'Document reviews',
+    'announcements' => 'Announcements & invitations',
+    'mobility'      => 'Mobility updates',
+];
+$filterIcons = [
+    'decisions'     => 'fa-file-circle-check',
+    'requirements'  => 'fa-list-check',
+    'reviews'       => 'fa-file-shield',
+    'announcements' => 'fa-bullhorn',
+    'mobility'      => 'fa-plane-departure',
+];
+
 /* Counts */
 $totalCount  = count($notifications);
 $unreadCount = 0;
-$typeCounts  = ['application' => 0, 'approval' => 0, 'rejected' => 0, 'document' => 0, 'reminder' => 0, 'announcement' => 0];
-
+$typeCounts  = array_fill_keys(array_keys($tagLabels), 0);
 foreach ($notifications as $n) {
     if (!$n['is_read']) $unreadCount++;
-    if (isset($typeCounts[$n['type']])) $typeCounts[$n['type']]++;
+    $typeCounts[$categoryOf($n)]++;
 }
 
-$typeMap = [
-    'application'  => ['fa-file-lines',      'Application Update',   ''],
-    'approval'     => ['fa-check-circle',    'Approved',             'approval'],
-    'rejected'     => ['fa-times-circle',    'Rejected',             'rejected'],
-    'document'     => ['fa-file-excel',      'Document Requirement', ''],
-    'reminder'     => ['fa-clock',           'Travel Reminder',      'reminder'],
-    'announcement' => ['fa-bullhorn',        'Announcement',         'announcement'],
-    'default'      => ['fa-bell',            'Notification',         ''],
-];
+/* Icon per notification: [icon, colour modifier] */
+$iconFor = static function (array $n): array {
+    $t = (string)$n['title'];
+    return match ($n['type']) {
+        'approval'     => ['fa-check-circle', 'approval'],
+        'rejected'     => ['fa-times-circle', 'rejected'],
+        'application'  => ['fa-file-lines', ''],
+        'document'     => str_contains($t, 'Approved') ? ['fa-file-circle-check', 'approval'] : ['fa-file-circle-exclamation', 'rejected'],
+        'announcement' => str_starts_with($t, 'Invitation') ? ['fa-envelope-open-text', 'announcement'] : ['fa-bullhorn', 'announcement'],
+        'mobility'     => ['fa-plane', 'mobility'],
+        default        => str_contains($t, 'Deadline') || str_contains($t, 'Soon') ? ['fa-calendar-day', 'reminder'] : ['fa-clock', 'reminder'],
+    };
+};
 
-$tagLabels = [
-    'application'  => 'Applications',
-    'approval'     => 'Approvals',
-    'rejected'     => 'Rejections',
-    'document'     => 'Documents',
-    'reminder'     => 'Reminders',
-    'announcement' => 'Announcements',
-];
+/* "Open" target for notifications without a stored link (e.g. older rows) */
+$fallbackLink = static function (array $n): ?string {
+    return match ($n['type']) {
+        'approval', 'rejected', 'application' => '?page=my_applications',
+        'document' => '?page=documents',
+        'mobility' => '?page=travel_information',
+        default    => null,
+    };
+};
 ?>
 
 <style>
@@ -257,6 +294,10 @@ $tagLabels = [
     .notif-icon.icon-rejected { background: #fef2f2; color: #b91c1c; }
     .notif-icon.icon-announcement { background: #eff6ff; color: #2563eb; }
     .notif-icon.icon-reminder { background: #fefce8; color: #ca8a04; }
+    .notif-icon.icon-mobility { background: #f0f9ff; color: #0369a1; }
+    .notif-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .notif-open { font-size: .8rem; font-weight: 700; color: var(--psu-navy); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .notif-open:hover { text-decoration: underline; }
 
     .notif-content { flex: 1; }
     .notif-title { 
@@ -353,7 +394,7 @@ $tagLabels = [
             <div class="notif-header-icon"><i class="fa-regular fa-bell"></i></div>
             <div>
                 <h3>Notifications</h3>
-                <p>Stay informed about important updates, alerts, and activities.</p>
+                <p>Application decisions, missing requirements, document reviews, announcements and deadlines, and mobility updates.</p>
             </div>
         </div>
         <button class="btn-mark-all" id="markAllBtn" onclick="markAllRead()" <?= $unreadCount === 0 ? 'disabled' : '' ?>>
@@ -369,8 +410,8 @@ $tagLabels = [
             <i class="fa-solid fa-envelope"></i> Unread <span class="filter-count"><?= $unreadCount ?></span>
         </button>
         <?php foreach ($tagLabels as $key => $label): ?>
-            <button class="notif-filter-btn" data-filter="<?= $key ?>" onclick="filter('<?= $key ?>', this)">
-                <?= $label ?> <span class="filter-count"><?= $typeCounts[$key] ?></span>
+            <button class="notif-filter-btn" data-filter="<?= h($key) ?>" onclick="filter('<?= h($key) ?>', this)">
+                <i class="fa-solid <?= h($filterIcons[$key]) ?>"></i> <?= h($label) ?> <span class="filter-count"><?= (int)$typeCounts[$key] ?></span>
             </button>
         <?php endforeach; ?>
     </div>
@@ -378,18 +419,19 @@ $tagLabels = [
     <div class="notif-list" id="notifList">
         <?php if (!empty($notifications)): ?>
             <?php foreach ($notifications as $n):
-                $map      = $typeMap[$n['type']] ?? $typeMap['default'];
-                $icon     = $map[0];
-                $mod      = $map[2];
-                $tagLabel = $tagLabels[$n['type']] ?? 'Notification';
+                [$icon, $mod] = $iconFor($n);
+                $cat      = $categoryOf($n);
+                $tagLabel = $tagLabels[$cat];
                 $isUnread = !$n['is_read'];
+                $hasLink  = !empty($n['link']) || $fallbackLink($n) !== null;
+                $openHref = !empty($n['link']) ? '?page=notifications&open=' . (int)$n['id'] : $fallbackLink($n);
             ?>
             <div class="notif-item <?= $isUnread ? 'unread' : '' ?>"
                  data-id="<?= (int)$n['id'] ?>"
-                 data-type="<?= h($n['type']) ?>"
+                 data-type="<?= h($cat) ?>"
                  data-read="<?= $isUnread ? 'unread' : 'read' ?>"
                  onclick="markRead(this)">
-                 
+
                 <div class="notif-icon <?= $mod ? 'icon-' . h($mod) : '' ?>">
                     <i class="fa-solid <?= h($icon) ?>"></i>
                 </div>
@@ -397,7 +439,14 @@ $tagLabels = [
                 <div class="notif-content">
                     <div class="notif-title"><?= h($n['title']) ?></div>
                     <div class="notif-message"><?= h($n['message']) ?></div>
-                    <div class="notif-tag"><?= h($tagLabel) ?></div>
+                    <div class="notif-foot">
+                        <span class="notif-tag"><?= h($tagLabel) ?></span>
+                        <?php if ($hasLink): ?>
+                            <a class="notif-open" href="<?= h($openHref) ?>" onclick="event.stopPropagation()">
+                                <?= $cat === 'announcements' && str_starts_with((string)$n['title'], 'Announcement') ? 'Read announcement' : 'Open' ?> <i class="fa-solid fa-arrow-right"></i>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
                 <div class="notif-meta">

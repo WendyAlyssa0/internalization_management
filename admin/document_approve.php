@@ -56,6 +56,10 @@ try {
     $stmt = $pdo->prepare("UPDATE $table SET status = 'approved' WHERE id = ?");
     $stmt->execute([$id]);
 
+    /* Tell the applicant the review result (config/notify.php) */
+    require_once __DIR__ . '/../config/notify.php';
+    notifyDocumentReview($pdo, $source, $id, 'approved');
+
     echo json_encode(['success' => true, 'message' => 'Document approved']);
 } catch (Throwable $e) {
     error_log('document_approve: ' . $e->getMessage());

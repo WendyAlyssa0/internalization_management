@@ -1,4 +1,4 @@
--- Catch-up for the requirements, document uploads, passport, forms and post-program features.
+-- Catch-up for the requirements, document uploads, passport, forms, post-program and notification features.
 --
 -- Run this ONE file on any database that shows errors such as
 --   "Unknown column 'pr.submit_with_application'"
@@ -12,6 +12,7 @@
 --   migration_add_applicant_passports.sql
 --   migration_add_requirement_form_link.sql
 --   migration_add_post_program.sql
+--   migration_add_notification_links.sql (notification links, reminders, status triggers)
 -- plus program_requirements.applicant_type / template_path and user_documents.application_id.
 
 -- program_requirements -------------------------------------------------------
@@ -82,3 +83,90 @@ CREATE TABLE IF NOT EXISTS post_program_submissions (
 
 ALTER TABLE forms
     ADD COLUMN IF NOT EXISTS post_program_item VARCHAR(30) NULL AFTER form_type;
+
+-- notifications: links, reminders, mobility type, status triggers ------------
+ALTER TABLE notifications
+    ADD COLUMN IF NOT EXISTS link VARCHAR(255) NULL AFTER message;
+ALTER TABLE notifications
+    ADD COLUMN IF NOT EXISTS dedupe_key VARCHAR(120) NULL AFTER link;
+ALTER TABLE notifications
+    ADD UNIQUE KEY IF NOT EXISTS uq_notifications_user_dedupe (user_id, dedupe_key);
+ALTER TABLE notifications
+    MODIFY COLUMN type ENUM('application','approval','rejected','document','reminder','announcement','mobility','system')
+        NOT NULL DEFAULT 'system';
+
+DROP TRIGGER IF EXISTS notify_user_status_change;
+DROP TRIGGER IF EXISTS notify_admin_new_application;
+
+DELIMITER $$
+
+CREATE TRIGGER notify_user_status_change
+AFTER UPDATE ON applications
+FOR EACH ROW
+BEGIN
+    DECLARE v_program_name VARCHAR(150);
+    DECLARE v_title VARCHAR(255);
+    DECLARE v_message TEXT;
+    DECLARE v_type VARCHAR(50);
+    DECLARE v_link VARCHAR(255);
+
+    IF NOT (OLD.status <=> NEW.status) THEN
+        SELECT program_name INTO v_program_name FROM programs WHERE id = NEW.program_id;
+        SET v_program_name = IFNULL(v_program_name, 'your selected program');
+
+        IF NEW.status = 'approved' THEN
+            SET v_type = 'approval';
+            SET v_title = 'Application Approved';
+            SET v_message = CONCAT('Congratulations! Your application for ', v_program_name,
+                ' has been approved. Your document checklist is now open: please upload your requirements.');
+            SET v_link = CONCAT('?page=documents&application=', NEW.id);
+        ELSEIF NEW.status = 'rejected' THEN
+            SET v_type = 'rejected';
+            SET v_title = 'Application Rejected';
+            SET v_message = CONCAT('We regret to inform you that your application for ', v_program_name,
+                ' was not approved. Please review the details provided by the Internationalization Office.');
+            SET v_link = CONCAT('?page=my_application_detail&id=', NEW.id);
+        ELSEIF NEW.status = 'under_review' THEN
+            SET v_type = 'application';
+            SET v_title = 'Application Under Review';
+            SET v_message = CONCAT('Your application for ', v_program_name, ' is currently being reviewed by the admin.');
+            SET v_link = CONCAT('?page=my_application_detail&id=', NEW.id);
+        ELSEIF NEW.status = 'traveling' THEN
+            SET v_type = 'mobility';
+            SET v_title = 'Mobility Update: Traveling';
+            SET v_message = CONCAT('Your mobility for ', v_program_name,
+                ' is now marked as traveling. Have a safe trip, and keep your passport and travel documents with you.');
+            SET v_link = CONCAT('?page=travel_information&id=', NEW.id);
+        ELSEIF NEW.status = 'completed' THEN
+            SET v_type = 'mobility';
+            SET v_title = 'Mobility Completed';
+            SET v_message = CONCAT('Your mobility for ', v_program_name,
+                ' is marked as completed. Please submit your post-program requirements: narrative report, evaluation, certificate, and photos.');
+            SET v_link = CONCAT('?page=post_program&application=', NEW.id);
+        END IF;
+
+        IF v_title IS NOT NULL THEN
+            INSERT INTO notifications (user_id, type, title, message, link)
+            VALUES (NEW.applicant_id, v_type, v_title, v_message, v_link);
+        END IF;
+    END IF;
+END$$
+
+CREATE TRIGGER notify_admin_new_application
+AFTER INSERT ON applications
+FOR EACH ROW
+BEGIN
+    DECLARE v_program_name VARCHAR(150);
+    DECLARE v_user_name VARCHAR(200);
+
+    SELECT program_name INTO v_program_name FROM programs WHERE id = NEW.program_id;
+    SELECT CONCAT(first_name, ' ', last_name) INTO v_user_name FROM users WHERE id = NEW.applicant_id;
+
+    INSERT INTO notifications (user_id, type, title, message)
+    SELECT id, 'application', 'New Application Received',
+           CONCAT(v_user_name, ' submitted an application for ', IFNULL(v_program_name, 'a program'), '.')
+    FROM users
+    WHERE user_role IN ('admin', 'super admin');
+END$$
+
+DELIMITER ;

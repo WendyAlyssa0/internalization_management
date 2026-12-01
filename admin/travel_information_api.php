@@ -243,6 +243,9 @@ try {
             $arrAirport ?: null, $id,
         ]);
 
+        require_once __DIR__ . '/../config/notify.php';
+        notifyTravelUpdate($pdo, (int)$id, 'updated');
+
         respond(200, true, 'Travel record updated.', ['id' => $id]);
 
     } else {
@@ -258,7 +261,11 @@ try {
             $arrAirport ?: null,
         ]);
 
-        respond(200, true, 'Travel record created.', ['id' => (int)$pdo->lastInsertId()]);
+        $newId = (int)$pdo->lastInsertId();
+        require_once __DIR__ . '/../config/notify.php';
+        notifyTravelUpdate($pdo, $newId, 'created');
+
+        respond(200, true, 'Travel record created.', ['id' => $newId]);
     }
 
 } catch (PDOException $e) {

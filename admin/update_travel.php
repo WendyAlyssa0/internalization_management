@@ -82,6 +82,9 @@ try {
     $stmt = $pdo->prepare("UPDATE travel_information SET travel_status = ? WHERE id = ?");
     $stmt->execute([$status, $id]);
 
+    require_once __DIR__ . '/../config/notify.php';
+    notifyTravelUpdate($pdo, (int)$id, 'status');
+
     echo json_encode(['success' => true, 'message' => 'Travel status updated successfully']);
 
 } catch (PDOException $e) {

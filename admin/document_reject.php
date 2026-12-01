@@ -56,6 +56,10 @@ try {
     $stmt = $pdo->prepare("UPDATE $table SET status = 'rejected' WHERE id = ?");
     $stmt->execute([$id]);
 
+    /* Tell the applicant the review result (config/notify.php) */
+    require_once __DIR__ . '/../config/notify.php';
+    notifyDocumentReview($pdo, $source, $id, 'rejected');
+
     echo json_encode(['success' => true, 'message' => 'Document rejected']);
 } catch (Throwable $e) {
     error_log('document_reject: ' . $e->getMessage());

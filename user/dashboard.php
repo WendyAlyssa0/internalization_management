@@ -182,8 +182,47 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply', 'post_program']
 
 $userName = trim((string)($user['first_name'] ?? 'Applicant'));
 
+/* Automatic reminders: missing requirements, deadlines, announcements, ... (config/notify.php) */
+require_once __DIR__ . '/../config/notify.php';
+syncApplicantNotifications($pdo, $user);
+
+/* Notifications page AJAX (mark one / all as read): answer with JSON before any page output */
+if ($page === 'notifications' && $_SERVER['REQUEST_METHOD'] === 'POST'
+    && in_array($_POST['action'] ?? '', ['mark_read', 'mark_all_read'], true)) {
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Content-Type: application/json');
+    if (!checkCsrf()) {
+        echo json_encode(['success' => false, 'message' => 'Invalid session token.']);
+        exit;
+    }
+    if ($_POST['action'] === 'mark_read') {
+        $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?")->execute([(int)($_POST['id'] ?? 0), $userId]);
+    } else {
+        $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?")->execute([$userId]);
+    }
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+/* Open a notification: mark it read, then go to the page it points to (portal links only) */
+if ($page === 'notifications' && isset($_GET['open'])) {
+    $openId = (int)$_GET['open'];
+    $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?")->execute([$openId, $userId]);
+    $target = '?page=notifications';
+    if (notifySchema($pdo)['link']) {
+        $st = $pdo->prepare("SELECT link FROM notifications WHERE id = ? AND user_id = ?");
+        $st->execute([$openId, $userId]);
+        $link = (string)$st->fetchColumn();
+        if (preg_match('~^(\?page=[a-z_]+[A-Za-z0-9_=&%.\-]*(#[A-Za-z0-9_\-]+)?|\.\./public/website\.php(#[A-Za-z0-9_\-]+)?)$~', $link)) {
+            $target = $link;
+        }
+    }
+    header('Location: ' . (str_starts_with($target, '?') ? 'dashboard.php' . $target : $target));
+    exit;
+}
+
 /* Fetch recent notifications + unread count */
-$stmt = $pdo->prepare("SELECT id, title, message, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 5");
+$stmt = $pdo->prepare("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 5");
 $stmt->execute([$userId]);
 $recentNotifs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -792,7 +831,7 @@ $pageStyles = [
                     <div class="notif-list">
                         <?php if (!empty($recentNotifs)): ?>
                             <?php foreach ($recentNotifs as $n): ?>
-                                <a href="?page=notifications" class="notif-item <?= empty($n['is_read']) ? 'unread' : '' ?>">
+                                <a href="?page=notifications<?= !empty($n['link']) ? '&open=' . (int)$n['id'] : '' ?>" class="notif-item <?= empty($n['is_read']) ? 'unread' : '' ?>">
                                     <div class="notif-icon <?= !empty($n['is_read']) ? 'blue' : 'gold' ?>">
                                         <i class="fa-regular fa-bell"></i>
                                     </div>
