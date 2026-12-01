@@ -271,6 +271,8 @@ $pageStyles = [
     <?php foreach ($pageStyles[$page] ?? [] as $stylesheet): ?>
         <link rel="stylesheet" href="../asset/css/<?= h($stylesheet) ?>">
     <?php endforeach; ?>
+    <!-- Applicant portal visual refresh (presentation only; loaded last so it styles the shell and home page) -->
+    <link rel="stylesheet" href="../asset/css/applicant_portal.css">
 
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -906,6 +908,7 @@ $pageStyles = [
 </main>
 
 <script src="../asset/js/sidebar.js"></script>
+<script src="../asset/js/applicant_portal.js"></script>
 <script src="../asset/js/user_scrollspy.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
