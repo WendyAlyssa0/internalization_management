@@ -1,4 +1,5 @@
 ﻿<?php
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/role_helpers.php';

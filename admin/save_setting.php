@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

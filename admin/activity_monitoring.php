@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 require_once __DIR__ . '/../config/db.php';
 
 if (session_status() === PHP_SESSION_NONE) {

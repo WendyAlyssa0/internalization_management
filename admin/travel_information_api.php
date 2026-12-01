@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 
 ini_set('display_errors', '0');
 error_reporting(E_ALL);

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 /**
  * Admin: delete an application.
  * All checks (POST, session, CSRF, role, campus scope, status guard) live in application_action.php.

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 
 /*
  * S35: Accreditation report downloads.

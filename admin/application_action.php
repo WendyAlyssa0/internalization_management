@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 /**
  * Shared logic for application_approve.php / application_reject.php / application_delete.php.
  * Every request: POST only, logged in, valid CSRF token, role allowed, campus allowed.

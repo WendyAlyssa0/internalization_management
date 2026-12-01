@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 
 header('Content-Type: application/json; charset=utf-8');
 
