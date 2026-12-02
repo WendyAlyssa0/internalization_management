@@ -173,7 +173,6 @@ $facultyRequirements = [
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/website.css">
-<link rel="stylesheet" href="../asset/css/website-ux.css">
 </head>
 <body>
 
@@ -1067,6 +1066,6 @@ $facultyRequirements = [
   bindSort('faculty');
   bindSort('non-teaching');
 </script>
-<script src="../asset/js/website-ux.js"></script>
+<script src="../asset/js/website.js"></script>
 </body>
 </html>
