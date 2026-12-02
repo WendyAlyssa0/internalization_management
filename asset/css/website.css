@@ -577,4 +577,4 @@ footer{margin-top:0}
 .how-icon{color:var(--psu-gold)}
 .how-icon svg{width:30px;height:30px}
 .how-step:hover .how-icon{background:linear-gradient(135deg,var(--psu-blue),var(--psu-navy));transform:scale(1.06)}
-.how-icon{transition:var(--transition)}
+.how-icon{transition:var(--transition)}.about-pending{color:var(--text-light,#64748b);font-style:italic}

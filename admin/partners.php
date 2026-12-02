@@ -26,6 +26,15 @@ $csrfToken = $_SESSION['csrf_token'];
 
 $pdo = db();
 
+/* logo_path / website_url come from config/migration_add_partner_logo_website.sql */
+$partnerColumns = [];
+try {
+    foreach ($pdo->query("SHOW COLUMNS FROM partners")->fetchAll(PDO::FETCH_ASSOC) as $c) $partnerColumns[strtolower((string)$c['Field'])] = true;
+} catch (Throwable $e) {
+    error_log('partners columns: ' . $e->getMessage());
+}
+$partnerHasPublicLinks = isset($partnerColumns['logo_path'], $partnerColumns['website_url']);
+
 if (!function_exists('h')) {
     function h($value): string {
         return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -174,6 +183,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             exit;
         }
 
+        $websiteUrl = trim((string)($_POST['website_url'] ?? ''));
+        if ($websiteUrl !== '' && !preg_match('#^https?://#i', $websiteUrl)) $websiteUrl = 'https://' . $websiteUrl;
+        if ($websiteUrl !== '' && (mb_strlen($websiteUrl) > 500 || !filter_var($websiteUrl, FILTER_VALIDATE_URL))) {
+            echo json_encode(['success' => false, 'message' => 'Enter a valid website address, e.g. https://www.example.edu.']);
+            exit;
+        }
+        $logoUploaded = isset($_FILES['logo']) && ($_FILES['logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        if (!$partnerHasPublicLinks && ($websiteUrl !== '' || $logoUploaded)) {
+            echo json_encode(['success' => false, 'message' => 'Logo and website need a database update first: run config/migration_add_partner_logo_website.sql.']);
+            exit;
+        }
+
         $status = (string)($_POST['status'] ?? 'Active');
         if (!in_array($status, ['Active', 'Inactive'], true)) {
             echo json_encode(['success' => false, 'message' => 'Invalid status.']);
@@ -200,7 +221,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $existingPartner = [];
         if ($id > 0) {
-            $existingStmt = $pdo->prepare('SELECT profile_photos, brochure_path, moa_path FROM partners WHERE id = ?');
+            $existingStmt = $pdo->prepare('SELECT profile_photos, brochure_path, moa_path' . ($partnerHasPublicLinks ? ', logo_path' : '') . ' FROM partners WHERE id = ?');
             $existingStmt->execute([$id]);
             $existingPartner = $existingStmt->fetch(PDO::FETCH_ASSOC) ?: [];
             if (!$existingPartner) {
@@ -279,6 +300,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 ], $existingPartner['moa_path'] ?? null),
                 'status'               => $status,
             ];
+            if ($partnerHasPublicLinks) {
+                $data['website_url'] = $websiteUrl !== '' ? $websiteUrl : null;
+                $data['logo_path'] = savePartnerUpload('logo', ['image/png' => 'png', 'image/jpeg' => 'jpg'], $existingPartner['logo_path'] ?? null);
+                if (!empty($existingPartner['logo_path']) && $data['logo_path'] !== $existingPartner['logo_path']) {
+                    $removedPhotos[] = (string)$existingPartner['logo_path']; // old logo file is deleted after commit
+                }
+            }
 
             $cols = array_keys($data);
             if ($id > 0) {
@@ -388,7 +416,7 @@ function expiryClass(?string $date): string {
 }
 
 /* Shared form body for Add and Edit so the two cannot drift apart. */
-$renderFields = function (string $p, bool $isEdit) use ($agreementTypes): void { ?>
+$renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partnerHasPublicLinks): void { ?>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label"><i class="fa fa-globe"></i> Country *</label>
@@ -464,6 +492,20 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes): void {
                         <textarea name="offerings" id="<?= $p ?>Offerings" class="form-input"></textarea>
                     </div>
                 </div>
+                <?php if ($partnerHasPublicLinks): ?>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><i class="fa fa-link"></i> Website</label>
+                        <input type="url" name="website_url" id="<?= $p ?>Website" class="form-input" maxlength="500" placeholder="https://www.example.edu">
+                    </div>
+                    <label class="form-group"><?= $isEdit ? 'Replace logo' : 'Logo' ?> (PNG or JPG, shown on the public website)
+                        <input type="file" name="logo" accept="image/png,image/jpeg" style="margin-top:5px;">
+                        <?php if ($isEdit): ?><small id="editCurrentLogo" style="display:block;margin-top:4px;color:#64748b;"></small><?php endif; ?>
+                    </label>
+                </div>
+                <?php else: ?>
+                <p style="font-size:.8rem;color:#64748b;margin:0 0 12px;">To add a logo and website link, run <code>config/migration_add_partner_logo_website.sql</code>.</p>
+                <?php endif; ?>
                 <div class="form-group">
                     <label class="form-label">Institution Background</label>
                     <textarea name="background" id="<?= $p ?>Background" class="form-input"></textarea>
@@ -675,6 +717,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes): void {
             </div>
             <hr style="border:0; border-top:1px solid #e2e8f0; margin: 20px 0;">
             <div><small style="color:#64748b;">Address</small><p id="viewAddress" style="margin-top:4px;"></p></div>
+            <div style="margin-top: 15px;"><small style="color:#64748b;">Website</small><p id="viewWebsite" style="margin-top:4px;"></p></div>
             <div style="margin-top: 15px;"><small style="color:#64748b;">Tagline</small><p id="viewTagline" style="margin-top:4px;"></p></div>
             <div style="margin-top: 15px;"><small style="color:#64748b;">Contact Person</small><p id="viewContactName" style="font-weight:600; margin-top:4px;"></p><p id="viewContactEmail" style="color:#64748b; font-size:0.9rem;"></p></div>
             <div style="margin-top: 15px;"><small style="color:#64748b;">Notes</small><p id="viewNotes" style="color:#334155; line-height:1.6; margin-top:4px; white-space:pre-line;"></p></div>
@@ -805,6 +848,14 @@ document.addEventListener('DOMContentLoaded', () => {
             set('viewCountry', data.country_name || 'N/A');
             set('viewAddress', [data.region, data.province, data.city, data.street_address, data.postal_code].filter(Boolean).join(', ')
                 || (/^Address:/.test(data.notes || '') ? 'See Notes' : 'N/A'));
+            const web = document.getElementById('viewWebsite');
+            web.replaceChildren();
+            if (data.website_url && /^https?:\/\//i.test(data.website_url)) {
+                const a = document.createElement('a');
+                a.href = data.website_url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.textContent = data.website_url;
+                web.append(a);
+            } else web.textContent = 'N/A';
             set('viewTagline', data.tagline || 'N/A');
             set('viewAgreement', data.agreement_name || 'N/A');
             set('viewStatus', data.status || 'N/A');
@@ -822,7 +873,7 @@ document.addEventListener('DOMContentLoaded', () => {
             set('viewCollaboration', areas.length ? areas.join(', ') : 'N/A');
             const fileContainer = document.getElementById('viewPartnerFiles');
             fileContainer.replaceChildren();
-            [['Brochure', data.brochure_path], ['MOA / MOU', data.moa_path],
+            [['Logo', data.logo_path], ['Brochure', data.brochure_path], ['MOA / MOU', data.moa_path],
              ...photos.map((path, i) => ['Photo ' + (i + 1), path])].forEach(([label, path]) => {
                 if (!path || !SAFE_PATH.test(path)) return;
                 const link = document.createElement('a');
@@ -847,6 +898,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 : { region: '', province: '', city: '', id: '' });
             val('editInstitution', data.institution_name);
             val('editTagline', data.tagline);
+            if (document.getElementById('editWebsite')) val('editWebsite', data.website_url);
+            const curLogo = document.getElementById('editCurrentLogo');
+            if (curLogo) curLogo.textContent = data.logo_path ? 'A logo is on file; choose a file only to replace it.' : 'No logo yet.';
             val('editBackground', data.background);
             val('editOfferings', data.offerings);
             val('editAgreement', data.agreement_name);

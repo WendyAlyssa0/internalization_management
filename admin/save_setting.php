@@ -45,6 +45,7 @@ $textKeys = [
     'system_name', 'organization', 'academic_year', 'semester',
     'maintenance_message',
     'smtp_host', 'smtp_port', 'smtp_email', 'smtp_sender',
+    'about_history', 'about_office_role', 'about_vision', 'about_mission',
 ];
 $intKeys = [
     'session_timeout' => [1, 1440],

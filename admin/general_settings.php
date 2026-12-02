@@ -54,7 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fields = [
             'system_name', 'organization', 'academic_year', 'semester',
             'session_timeout', 'password_length', 'login_attempts',
-            'maintenance_message', 'smtp_host', 'smtp_port', 'smtp_email', 'smtp_sender'
+            'maintenance_message', 'smtp_host', 'smtp_port', 'smtp_email', 'smtp_sender',
+            // Public website > About Us
+            'about_history', 'about_office_role', 'about_vision', 'about_mission'
         ];
 
         $updateStmt = $pdo->prepare("
@@ -64,8 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
 
         foreach ($fields as $key) {
-            if (isset($_POST[$key])) {
-                $updateStmt->execute([$key, trim($_POST[$key])]);
+            if (isset($_POST[$key]) && is_string($_POST[$key])) {
+                $updateStmt->execute([$key, mb_substr(trim($_POST[$key]), 0, 5000)]);
             }
         }
 
@@ -182,6 +184,28 @@ unset($_SESSION['settings_flash']);
                         <option value="Summer"          <?= $sem === 'Summer'          ? 'selected' : '' ?>>Summer</option>
                     </select>
                 </div>
+            </div>
+        </div>
+
+        <!-- Public website: About Us -->
+        <div class="settings-card">
+            <div class="settings-card-header">
+                <h3><i class="fa-solid fa-landmark"></i> Public Website: About Us</h3>
+                <p>Shown in the About Us section of the public website. Leave a field blank to show "to be posted soon".</p>
+            </div>
+
+            <div class="form-grid">
+                <?php foreach ([
+                    'about_history'     => 'Background and History of PSU Internationalization',
+                    'about_office_role' => 'Role of the Internationalization Office',
+                    'about_vision'      => 'Vision',
+                    'about_mission'     => 'Mission',
+                ] as $key => $label): ?>
+                <div class="form-group col-12">
+                    <label for="<?= h($key) ?>"><?= h($label) ?></label>
+                    <textarea id="<?= h($key) ?>" name="<?= h($key) ?>" rows="4" maxlength="5000"><?= h(setting($settings, $key)) ?></textarea>
+                </div>
+                <?php endforeach; ?>
             </div>
         </div>
 
