@@ -365,12 +365,12 @@ $countries = $pdo->query("
                         <td>
                             <?php if ($participant['narrative_report_path'] || $participant['evaluation_path']): ?>
                                 <?php if ($participant['narrative_report_path']): ?>
-                                    <a href="../<?= inboundEscape($participant['narrative_report_path']) ?>" target="_blank" rel="noopener" class="badge" style="text-decoration:none;">
+                                    <a href="file.php?path=<?= inboundEscape(rawurlencode((string)$participant['narrative_report_path'])) ?>" target="_blank" rel="noopener" class="badge" style="text-decoration:none;">
                                         <i class="fa-regular fa-file-lines"></i> Narrative
                                     </a>
                                 <?php endif; ?>
                                 <?php if ($participant['evaluation_path']): ?>
-                                    <a href="../<?= inboundEscape($participant['evaluation_path']) ?>" target="_blank" rel="noopener" class="badge" style="text-decoration:none;">
+                                    <a href="file.php?path=<?= inboundEscape(rawurlencode((string)$participant['evaluation_path'])) ?>" target="_blank" rel="noopener" class="badge" style="text-decoration:none;">
                                         <i class="fa-regular fa-clipboard"></i> Evaluation
                                     </a>
                                 <?php endif; ?>

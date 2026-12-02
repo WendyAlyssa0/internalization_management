@@ -877,7 +877,7 @@ document.addEventListener('DOMContentLoaded', () => {
              ...photos.map((path, i) => ['Photo ' + (i + 1), path])].forEach(([label, path]) => {
                 if (!path || !SAFE_PATH.test(path)) return;
                 const link = document.createElement('a');
-                link.href = '../' + path.replace(/^\/+/, '');
+                link.href = 'file.php?path=' + encodeURIComponent(path.replace(/^\/+/, ''));
                 link.target = '_blank';
                 link.rel = 'noopener';
                 link.textContent = label;
@@ -932,7 +932,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const cb = document.createElement('input');
                     cb.type = 'checkbox'; cb.name = 'remove_photos[]'; cb.value = path;
                     const a = document.createElement('a');
-                    a.href = '../' + path.replace(/^\/+/, ''); a.target = '_blank'; a.rel = 'noopener';
+                    a.href = 'file.php?path=' + encodeURIComponent(path.replace(/^\/+/, '')); a.target = '_blank'; a.rel = 'noopener';
                     a.textContent = ' Photo ' + (i + 1);
                     label.append(cb, a);
                     box.append(label);

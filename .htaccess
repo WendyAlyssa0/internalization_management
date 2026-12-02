@@ -1,0 +1,15 @@
+# Public website boundary.
+# Visitors may reach the public website (public/), the portals' own pages (which check
+# the login themselves), stylesheets/scripts/images (asset/) and public uploads.
+# Everything below is never served directly.
+
+# No directory listings anywhere (they would reveal uploaded file names).
+Options -Indexes
+
+# Database table files, SQL dumps and migrations, notes and build files.
+<FilesMatch "(?i)\.(frm|ibd|opt|sql|md|lock|log|bak)$|^(composer\.json|generate-locations\.js)$">
+    Require all denied
+</FilesMatch>
+
+# Server-side code and data that is only ever included by PHP, never requested by a browser.
+RedirectMatch 404 (?i)/internalization_management/(config|tests|vendor|includes)(/|$)

@@ -1,0 +1,16 @@
+# Uploaded files.
+#
+# Public (linked from the public website): partners/ (logos, photos, brochures),
+# announcements/ (attachments). Blank forms and templates (forms/, templates/,
+# requirement_templates/, requirements/) carry no personal data.
+#
+# Private applicant and participant files are never served directly. Staff open them
+# through admin/file.php and applicants through user/download_handler.php, both of
+# which check the login first.
+RedirectMatch 404 (?i)/uploads/(user_docs|documents|post_program|inbound|passports)(/|$)
+
+# Never run anything uploaded here as code.
+<FilesMatch "(?i)\.(php\d?|phtml|phar|cgi|pl|py|sh)$">
+    Require all denied
+</FilesMatch>
+Options -ExecCGI

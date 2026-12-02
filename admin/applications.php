@@ -230,7 +230,7 @@ if ($applications) {
         $materialsByApp[(int)$m['application_id']][] = [
             'name'   => (string)$m['requirement_name'],
             'status' => (string)($m['status'] ?? 'pending'),
-            'href'   => (str_starts_with($path, 'uploads/user_docs/') && !str_contains($path, '..')) ? '../' . $path : null,
+            'href'   => (str_starts_with($path, 'uploads/user_docs/') && !str_contains($path, '..')) ? 'file.php?path=' . rawurlencode($path) : null,
         ];
     }
     foreach ($applications as &$appRow) {

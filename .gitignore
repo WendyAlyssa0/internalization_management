@@ -1,0 +1,11 @@
+# MySQL table files: the database lives in xampp's mysql/data, never in the repository.
+/*.frm
+/*.ibd
+/*.opt
+
+# Private applicant and participant uploads (personal documents).
+/uploads/documents/
+/uploads/user_docs/
+/uploads/post_program/
+/uploads/inbound/
+/uploads/passports/

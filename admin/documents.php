@@ -598,7 +598,7 @@ $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
             $linkable = $uploadsRoot && $absolutePath &&
                 str_starts_with($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR) &&
                 is_file($absolutePath);
-            $href = '../' . $safePath;
+            $href = 'file.php?path=' . rawurlencode($safePath); // private uploads are not served directly
         ?>
 <tr>
     <td><?= h($d['uploader']) ?></td>

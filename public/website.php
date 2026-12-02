@@ -177,15 +177,13 @@ try {
 }
 
 /* ================= Summary figures (from system records) ================= */
+// Open programs = the programs listed below (each counted once, even if open to several groups).
+// Partner figures = Active partner records only, so they match the Partner Institutions section.
 $totalAll = count($distinctPrograms);
 $countrySet = [];
-foreach ($partnersForJs as $pt) if ($pt['country'] !== '') $countrySet[$pt['country']] = true;
-foreach ($distinctPrograms as $p) if ($p['country'] !== '') $countrySet[$p['country']] = true;
+foreach ($partnersForJs as $pt) if ($pt['country'] !== '') $countrySet[mb_strtolower($pt['country'])] = true;
 $totalCountries = count($countrySet);
-$institutionSet = [];
-foreach ($partnersForJs as $pt) $institutionSet[$pt['name']] = true;
-foreach ($distinctPrograms as $p) if ($p['institution'] !== '') $institutionSet[$p['institution']] = true;
-$totalInstitutions = count($institutionSet);
+$totalInstitutions = count($partnersForJs);
 
 /* ================= About Us (Admin > General Settings) =================
    Only these keys are read: the settings table also holds SMTP credentials. */
@@ -310,26 +308,11 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 
     <!-- Live counts -->
     <div class="stats-strip">
-      <div class="stat-item"><div class="stat-value"><?= (int)$totalAll ?></div><div class="stat-label">Active Programs</div><div class="stat-underline"></div></div>
+      <div class="stat-item"><div class="stat-value"><?= (int)$totalAll ?></div><div class="stat-label">Open Programs</div><div class="stat-underline"></div></div>
       <div class="stat-item"><div class="stat-value"><?= (int)$totalCountries ?></div><div class="stat-label">Partner Countries</div><div class="stat-underline"></div></div>
       <div class="stat-item"><div class="stat-value"><?= (int)$totalInstitutions ?></div><div class="stat-label">Partner Institutions</div><div class="stat-underline"></div></div>
     </div>
   </div>
-</section>
-
-<!-- HOW IT WORKS -->
-<section class="how-section" id="how">
-  <div class="section-header">
-    <div class="section-eyebrow">How it works</div>
-    <h2>Your path <em>abroad</em> in four steps</h2>
-    <p>From browsing to departure, the International Affairs office guides you through every stage.</p>
-  </div>
-  <ol class="how-steps">
-    <li class="how-step"><span class="how-num">1</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div><h3>Browse programs</h3><p>Explore exchanges, internships, research and training that fit your group.</p></li>
-    <li class="how-step"><span class="how-num">2</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><h3>Pre-register</h3><p>Create an account with your PSU email to start your application.</p></li>
-    <li class="how-step"><span class="how-num">3</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><h3>Get approved</h3><p>The International Affairs office reviews and approves your application.</p></li>
-    <li class="how-step"><span class="how-num">4</span><div class="how-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div><h3>Upload requirements</h3><p>Once approved, submit your documents from your portal.</p></li>
-  </ol>
 </section>
 
 <!-- ABOUT -->
@@ -461,6 +444,7 @@ foreach ($audienceSections as $i => $a):
         <div>
           <h2><?= $h($a['list']) ?></h2>
           <span id="resultCount<?= $a['suffix'] ?>">Showing <?= (int)$s['totalPrograms'] ?> of <?= (int)$s['totalPrograms'] ?> programs</span>
+          <p style="margin:4px 0 0;font-size:.85rem;color:var(--text-light)">Open a program to see who can apply, its requirements, and how to apply.</p>
         </div>
         <select class="sort-select" id="sortSelect<?= $a['suffix'] ?>">
           <option value="deadline">Sort: Deadline (Soonest)</option>
@@ -505,9 +489,10 @@ foreach ($audienceSections as $i => $a):
       <div class="modal-section">
         <h4>How to apply</h4>
         <ol class="requirements-list" style="counter-reset:s">
-          <li style="counter-increment:s">Create an account with your PSU email (pre-registration).</li>
-          <li style="counter-increment:s">The International Affairs office reviews and approves your application.</li>
-          <li style="counter-increment:s">Once approved, upload your requirements in your portal.</li>
+          <li style="counter-increment:s">Check that you are an eligible participant and note the application period above.</li>
+          <li style="counter-increment:s">Pre-register: create an account with your PSU email and choose this program.</li>
+          <li style="counter-increment:s">The International Affairs office reviews your application. You are notified of the decision in your portal.</li>
+          <li style="counter-increment:s">Once approved, upload the requirements listed above from your portal.</li>
         </ol>
       </div>
       <a href="register.php" id="applyLink" class="apply-btn">Pre-register for this Program</a>
@@ -586,7 +571,6 @@ foreach ($audienceSections as $i => $a):
         <h5>Explore</h5>
         <ul>
           <li><a href="#overview">Overview</a></li>
-          <li><a href="#how">How It Works</a></li>
           <li><a href="#about">About Us</a></li>
           <li><a href="#studentPrograms">Student Programs</a></li>
           <li><a href="#facultyPrograms">Faculty Programs</a></li>
