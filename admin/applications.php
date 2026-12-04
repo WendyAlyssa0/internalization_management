@@ -296,97 +296,161 @@ function docStatusClass(string $status): string {
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <style>
-/* Page-specific polish layered on top of users.css */
-.th-inner { display: inline-flex; align-items: center; gap: 6px; }
-.th-link { color: inherit; text-decoration: none; font-weight: 600; }
-.th-link:hover { color: #0f2044; }
-.sort-icon { font-size: 0.7rem; color: #cbd5e1; }
-.sort-icon--active { color: #2563eb; }
-
-/* Toolbar Layout Fix */
-.toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
-.search-wrap { flex: 1; min-width: 250px; max-width: 400px; }
-.tabs { display: flex; gap: 4px; background: #fff; border: 1px solid #e2e8f0; border-radius: 9999px; padding: 4px; }
-.tabs a { text-decoration: none; font-size: 0.875rem; font-weight: 500; color: #475569; padding: 6px 20px; border-radius: 9999px; transition: 0.2s; }
-.tabs a.active { background: #0f2044; color: #fff; }
-
-/* Filter Bar Layout Fix */
-.filter-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
-.filter-bar select { flex: 1; min-width: 160px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.875rem; color: #334155; background: #fff; }
-.filter-bar button { padding: 8px 16px; border-radius: 6px; border: none; background: #0f2044; color: #fff; font-weight: 500; font-size: 0.875rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; }
-.filter-bar button:hover { background: #1e3a8a; }
-
-.status-badge.status-submitted    { background: #e0f2fe; color: #0369a1; }
-.status-badge.status-under_review { background: #e0f2fe; color: #0369a1; }
-.status-badge.status-approved     { background: #dcfce7; color: #15803d; }
-.status-badge.status-rejected     { background: #fee2e2; color: #b91c1c; }
-
-/* Requirement review link */
-.review-link {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border-radius: 6px;
-    background: #eff6ff; color: #2563eb; font-size: 0.75rem;
-    font-weight: 600; text-decoration: none; border: 1px solid #bfdbfe;
+/* ============================================================
+   Applications — page styles on top of users.css / workflow_admin.css.
+   Same navy / blue / gold design as Partners, Agreement Types, etc.
+   Scoped to .apps-page (and the two modals) so users.css is untouched.
+   ============================================================ */
+.apps-page, #appModal, #confirmModal {
+    --brand-900: #0c1f4a; --brand-800: #17306b; --blue-700: #1d3f93;
+    --gold: #f0b429; --gold-deep: #b98512;
+    --gradient-primary: linear-gradient(135deg, #2f62c9, #1d3f93);
+    --gradient-primary-hover: linear-gradient(135deg, #2755b5, #17306b);
+    --tint: #eef3fc; --focus-ring: rgba(29, 63, 147, .22);
+    --line: #e2e8f0; --muted: #64748b; --soft: #475569;
 }
-.review-link:hover { background: #dbeafe; }
 
-/* Toast */
+/* .container (dashboard.css) already pads the page; .content adds none of its own. */
+.content.apps-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+
+/* ---------- Header ---------- */
+.pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 18px; }
+.pp-head-title { font-family: var(--font, 'Oswald', sans-serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--brand-900); margin: 0; }
+.pp-head-title::after { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+.pp-head-sub { margin: 0; max-width: 720px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- Review-flow strip ---------- */
+.apps-page .review-hint {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    margin: 0 0 18px; padding: 12px 16px;
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold);
+    border-radius: 12px; box-shadow: 0 1px 2px rgba(12,31,74,.06);
+    font-size: .82rem; color: var(--soft);
+}
+.apps-page .review-hint .rh-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; background: var(--tint); color: var(--blue-700); font-weight: 500; }
+.apps-page .review-hint .rh-sep { font-size: .65rem; color: #cbd5e1; }
+
+/* ---------- Toolbar: search + tabs ---------- */
+.apps-page .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.apps-page .search-wrap { flex: 1; min-width: 250px; max-width: 460px; }
+.apps-page .search-wrap:focus-within { border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.apps-page .tabs { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 9999px; padding: 4px; box-shadow: 0 1px 2px rgba(12,31,74,.06); }
+.apps-page .tabs a { text-decoration: none; font-size: .875rem; font-weight: 500; color: var(--soft); padding: 6px 20px; border-radius: 9999px; transition: background .2s, color .2s; }
+.apps-page .tabs a:hover:not(.active) { background: var(--tint); color: var(--blue-700); }
+.apps-page .tabs a.active { background: var(--gradient-primary); color: #fff; box-shadow: 0 4px 10px -4px rgba(29,63,147,.5); }
+
+/* ---------- Filter bar ---------- */
+.apps-page .filter-bar {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 12px; align-items: center;
+    margin-bottom: 20px; padding: 14px 16px;
+    background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold);
+    border-radius: 16px; box-shadow: 0 1px 2px rgba(12,31,74,.06);
+}
+.apps-page .filter-bar select {
+    width: 100%; min-width: 0; padding: 9px 34px 9px 12px; font-size: .875rem; font-family: inherit; color: #0f172a;
+    border: 1px solid var(--line); border-radius: 12px; background-color: #f7f9fc; cursor: pointer;
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+.apps-page .filter-bar select:focus { outline: none; background-color: #fff; border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.apps-page .filter-bar button {
+    height: 40px; padding: 0 18px; border-radius: 12px; border: none; background: var(--gradient-primary); color: #fff;
+    font-weight: 600; font-size: .875rem; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    box-shadow: 0 6px 14px -6px rgba(29,63,147,.45); transition: background .2s, transform .2s;
+}
+.apps-page .filter-bar button:hover { background: var(--gradient-primary-hover); transform: translateY(-1px); }
+
+/* ---------- Table ---------- */
+.apps-page .table-card thead { border-bottom: 2px solid var(--gold); }
+.apps-page .table-card thead th { color: var(--brand-800); }
+.apps-page .table-card tbody tr:hover { background: var(--tint); }
+.apps-page .th-inner { display: inline-flex; align-items: center; gap: 6px; }
+.apps-page .th-link { color: inherit; text-decoration: none; font-weight: 600; }
+.apps-page .th-link:hover { color: var(--blue-700); }
+.apps-page .sort-icon { font-size: .7rem; color: #cbd5e1; }
+.apps-page .sort-icon--active { color: var(--gold-deep); }
+.apps-page .cell-person { font-weight: 600; color: var(--brand-900); }
+.apps-page .user-avatar { background: linear-gradient(135deg, var(--blue-700), var(--brand-900)); color: #fff; border: 2px solid var(--gold); }
+
+/* ---------- Status badges ---------- */
+.status-badge.status-submitted,
+.status-badge.status-under_review { background: var(--tint, #eef3fc); color: var(--blue-700, #1d3f93); }
+.status-badge.status-approved,
+.status-badge.status-complete,
+.status-badge.status-completed    { background: #dcfce7; color: #15803d; }
+.status-badge.status-rejected,
+.status-badge.status-incomplete   { background: #fef2f2; color: #b91c1c; }
+.apps-page .docs-locked { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); }
+.apps-page .docs-locked i { color: var(--gold-deep); }
+
+/* ---------- Actions ---------- */
+.apps-page .actions-cell { width: 1%; white-space: nowrap; }
+.apps-page .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.apps-page .action-btn {
+    width: 34px; height: 34px; padding: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid var(--line); background: #fff;
+    color: var(--muted); font-size: .85rem; line-height: 1; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.apps-page .action-btn i { pointer-events: none; }
+.apps-page .action-btn:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.apps-page .view-btn:hover    { background: var(--tint); color: var(--blue-700); border-color: #c7d6f3; }
+.apps-page .approve-btn:hover { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+.apps-page .reject-btn:hover,
+.apps-page .delete-btn:hover  { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+/* Review documents: a labelled pill so it stands out from the icon buttons */
+.apps-page .review-link {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+    border-radius: 8px; background: #fdf6e3; color: var(--gold-deep); border: 1px solid #f6dd9f;
+    font-size: .78rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s;
+}
+.apps-page .review-link:hover { background: #fbe7b0; }
+
+/* ---------- Pagination ---------- */
+.apps-page .pages a.active { background: var(--gradient-primary); color: #fff; border-color: var(--blue-700); }
+
+/* ---------- Modals ---------- */
+#appModal .modal-header h3, #confirmModal .modal-header h3 { color: var(--brand-900); }
+#appModal .form-section-title { color: var(--brand-800); border-bottom: 2px solid var(--gold); padding-bottom: 6px; }
+#appModal #m-materials a { color: var(--blue-700); }
+#confirmModal .btn-submit.is-success { background: #15803d; }
+#confirmModal .btn-submit.is-danger  { background: #b91c1c; }
+#confirmModal .btn-submit.is-success:hover { background: #166534; }
+#confirmModal .btn-submit.is-danger:hover  { background: #991b1b; }
+
+/* ---------- Toast ---------- */
 .toast {
     position: fixed; bottom: 28px; right: 28px; z-index: 2000;
-    display: flex; align-items: center; gap: 10px;
-    padding: 14px 20px; border-radius: 8px; font-size: 0.875rem;
-    font-weight: 500; color: white; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1);
-    transform: translateY(12px); opacity: 0;
-    transition: opacity 0.25s ease, transform 0.25s ease; pointer-events: none;
+    display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px;
+    padding: 14px 20px; border-radius: 12px; border-left: 4px solid #f0b429;
+    font-size: .875rem; font-weight: 500; color: #fff;
+    box-shadow: 0 10px 15px -3px rgba(12,31,74,.12), 0 4px 6px -2px rgba(12,31,74,.06);
+    transform: translateY(12px); opacity: 0; pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease;
 }
 .toast--show { opacity: 1; transform: translateY(0); }
-.toast--success { background: #0f2044; }
-.toast--error   { background: #dc2626; }
+.toast--success { background: #0c1f4a; }
+.toast--error   { background: #b91c1c; border-left-color: #fecaca; }
 
-/* Page-specific polish layered on top of users.css */
-.th-inner { display: inline-flex; align-items: center; gap: 6px; }
-.th-link { color: inherit; text-decoration: none; font-weight: 600; }
-.th-link:hover { color: #0f2044; }
-.sort-icon { font-size: 0.7rem; color: #cbd5e1; }
-.sort-icon--active { color: #2563eb; }
-
-.tabs { display: flex; gap: 4px; background: #fff; border: 1px solid #e2e8f0; border-radius: 9999px; padding: 4px; }
-.tabs a { text-decoration: none; font-size: 0.875rem; font-weight: 500; color: #475569; padding: 6px 20px; border-radius: 9999px; }
-.tabs a.active { background: #0f2044; color: #fff; }
-
-.status-badge.status-submitted    { background: #e0f2fe; color: #0369a1; }
-.status-badge.status-under_review { background: #e0f2fe; color: #0369a1; }
-.status-badge.status-approved     { background: #dcfce7; color: #15803d; }
-.status-badge.status-rejected     { background: #fee2e2; color: #b91c1c; }
-
-/* Requirement review link */
-.review-link {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border-radius: 6px;
-    background: #eff6ff; color: #2563eb; font-size: 0.75rem;
-    font-weight: 600; text-decoration: none; border: 1px solid #bfdbfe;
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) { .apps-page .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .apps-page .filter-bar button { grid-column: 1 / -1; justify-content: center; } }
+@media (max-width: 640px)  {
+    .apps-page .filter-bar { grid-template-columns: 1fr; }
+    .apps-page .toolbar { flex-direction: column; align-items: stretch; }
+    .apps-page .search-wrap { max-width: none; }
+    .apps-page .tabs { justify-content: center; }
 }
-.review-link:hover { background: #dbeafe; }
-
-/* Toast */
-.toast {
-    position: fixed; bottom: 28px; right: 28px; z-index: 2000;
-    display: flex; align-items: center; gap: 10px;
-    padding: 14px 20px; border-radius: 8px; font-size: 0.875rem;
-    font-weight: 500; color: white; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1);
-    transform: translateY(12px); opacity: 0;
-    transition: opacity 0.25s ease, transform 0.25s ease; pointer-events: none;
-}
-.toast--show { opacity: 1; transform: translateY(0); }
-.toast--success { background: #0f2044; }
-.toast--error   { background: #dc2626; }
 </style>
 
-<div class="content">
-    <div class="page-header">
-        <h2>Applications Management</h2>
-        <p>Handles all submitted mobility applications.</p>
-    </div>
+<div class="content apps-page">
+    <header class="pp-head">
+        <h2 class="pp-head-title">Applications Management</h2>
+        <p class="pp-head-sub">Handles all submitted mobility applications.</p>
+    </header>
 
     <!-- UI CHANGE: static reminder of the review flow. Visual only, no logic. -->
     <div class="review-hint" role="note">
@@ -462,7 +526,7 @@ function docStatusClass(string $status): string {
                     <th>Documents</th>
                     <th><?= sortHeader('Country',         'country',        $sort, $order) ?></th>
                     <th><?= sortHeader('Date',            'created_at',     $sort, $order) ?></th>
-                    <th>Actions</th>
+                    <th class="actions-cell">Actions</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -513,30 +577,31 @@ function docStatusClass(string $status): string {
                     </td>
                     <td><?= h($a['country']) ?></td>
                     <td><?= date('M d, Y', strtotime($a['created_at'])) ?></td>
-                    <td>
+                    <td class="actions-cell">
+                        <?php $who = trim((string)($a['applicant_name'] ?? '')) ?: 'applicant'; ?>
                         <div class="actions">
-                            <button class="action-btn edit-btn" title="View" aria-label="View application" onclick='openModal(<?= htmlspecialchars(json_encode($a), ENT_QUOTES) ?>)'>
+                            <button type="button" class="action-btn view-btn" title="View details" aria-label="View application of <?= h($who) ?>" onclick='openModal(<?= htmlspecialchars(json_encode($a), ENT_QUOTES) ?>)'>
                                 <i class="fa fa-eye"></i>
                             </button>
 
                             <!-- S17/S22: Document review entry point (requirements checklist) -->
                             <?php if ($docsOpen): ?>
-                            <a class="review-link" href="?page=documents&application_id=<?= (int)$a['id'] ?>">
+                            <a class="review-link" href="?page=documents&application_id=<?= (int)$a['id'] ?>" title="Review documents" aria-label="Review documents of <?= h($who) ?>">
                                 <i class="fa-solid fa-clipboard-check"></i> Review
                             </a>
                             <?php endif; ?>
 
                             <?php if ($isPending && (isApprover() || isSuperAdmin())): ?>
-                                <button class="action-btn edit-btn" title="Approve" aria-label="Approve application" onclick="confirmAction('approve', <?= (int)$a['id'] ?>)">
+                                <button type="button" class="action-btn approve-btn" title="Approve" aria-label="Approve application of <?= h($who) ?>" onclick="confirmAction('approve', <?= (int)$a['id'] ?>)">
                                     <i class="fa fa-check"></i>
                                 </button>
-                                <button class="action-btn delete-btn" title="Reject" aria-label="Reject application" onclick="confirmAction('reject', <?= (int)$a['id'] ?>)">
-                                    <i class="fa fa-close"></i>
+                                <button type="button" class="action-btn reject-btn" title="Reject" aria-label="Reject application of <?= h($who) ?>" onclick="confirmAction('reject', <?= (int)$a['id'] ?>)">
+                                    <i class="fa fa-xmark"></i>
                                 </button>
                             <?php endif; ?>
 
                             <?php if (canManageSystem()): ?>
-                                <button class="action-btn delete-btn" title="Delete" aria-label="Delete application" onclick="confirmAction('delete', <?= (int)$a['id'] ?>)">
+                                <button type="button" class="action-btn delete-btn" title="Delete" aria-label="Delete application of <?= h($who) ?>" onclick="confirmAction('delete', <?= (int)$a['id'] ?>)">
                                     <i class="fa fa-trash"></i>
                                 </button>
                             <?php endif; ?>
@@ -751,9 +816,9 @@ function docStatusClass(string $status): string {
     var pendingId = null;
 
     var actionConfig = {
-        approve: { title: 'Approve Application', message: 'Approve this application? The applicant is notified right away and their document checklist opens.', icon: '<i class="fa fa-check-circle" style="color:#16a34a;font-size:2.2rem;"></i>', btnLabel: 'Yes, Approve', btnClass: 'btn-submit' },
-        reject:  { title: 'Reject Application',  message: 'Reject this application? The applicant is notified and document submission stays closed.',  icon: '<i class="fa fa-times-circle" style="color:#dc2626;font-size:2.2rem;"></i>', btnLabel: 'Yes, Reject',  btnClass: 'btn-submit' },
-        delete:  { title: 'Delete Application',  message: 'This action cannot be undone.',                     icon: '<i class="fa fa-trash" style="color:#d97706;font-size:2.2rem;"></i>',        btnLabel: 'Yes, Delete',  btnClass: 'btn-submit' }
+        approve: { title: 'Approve Application', message: 'Approve this application? The applicant is notified right away and their document checklist opens.', icon: '<i class="fa fa-check-circle" style="color:#15803d;font-size:2.2rem;"></i>', btnLabel: 'Yes, Approve', btnClass: 'btn-submit is-success' },
+        reject:  { title: 'Reject Application',  message: 'Reject this application? The applicant is notified and document submission stays closed.',  icon: '<i class="fa fa-times-circle" style="color:#b91c1c;font-size:2.2rem;"></i>', btnLabel: 'Yes, Reject',  btnClass: 'btn-submit is-danger' },
+        delete:  { title: 'Delete Application',  message: 'This application will be deleted permanently. This cannot be undone.', icon: '<i class="fa fa-trash" style="color:#b91c1c;font-size:2.2rem;"></i>', btnLabel: 'Yes, Delete',  btnClass: 'btn-submit is-danger' }
     };
 
     window.confirmAction = function (action, id) {
@@ -764,6 +829,7 @@ function docStatusClass(string $status): string {
         document.getElementById('confirm-icon').innerHTML = cfg.icon;
         var btn = document.getElementById('confirm-btn');
         btn.textContent = cfg.btnLabel;
+        btn.className = cfg.btnClass;
         btn.disabled = false;
         document.getElementById('confirmModal').classList.add('open');
         document.body.style.overflow = 'hidden';

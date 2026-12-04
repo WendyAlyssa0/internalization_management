@@ -233,6 +233,7 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 <link rel="stylesheet" href="../asset/css/website.css">
 </head>
 <body>
+<a class="skip-link" href="#studentPrograms">Skip to programs</a>
 
 <!-- NAV: Overview | Programs (Student / Faculty) | Partner Institutions -->
 <div class="nav-wrapper" id="navWrapper">
@@ -276,9 +277,56 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 </div>
 
 <!-- HERO / OVERVIEW -->
-<section class="hero" id="overview">
+<?php
+if (!function_exists('ui_icon')) {
+  function ui_icon(string $name): string {
+    static $icons = [
+      'cap' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>',
+      'teacher' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18"/><path d="M4 4v10h16V4"/><path d="M12 14v4"/><path d="m8 21 4-3 4 3"/></svg>',
+      'staff' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17a4 4 0 0 1 7 0"/><path d="M15 10h3M15 14h3"/></svg>',
+      'briefcase' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>',
+      'exchange' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 23-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+      'flask' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/><path d="M7 15h10"/></svg>',
+      'book' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+      'alert' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg>',
+      'inbox' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>',
+      'clip' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>',
+      'pin' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+      'globe' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg>',
+      'file' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>',
+      'calendar' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+      'search' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+      'building' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7"/><path d="M2 10 12 4l10 6z"/></svg>',
+      'users' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></svg>',
+      'clipboard' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>'
+    ];
+    return $icons[$name] ?? '';
+  }
+}
+?>
+<?php
+  // Animated lion: drop a short looping clip at asset/video/psu-lion.mp4 (and optionally .webm).
+  // If no clip is there, the still lion image (asset/img/psu-lion.png) is shown instead.
+  $lionVideoMp4  = __DIR__ . '/../asset/video/psu-lion.mp4';
+  $lionVideoWebm = __DIR__ . '/../asset/video/psu-lion.webm';
+  $hasLionVideo  = is_file($lionVideoMp4) || is_file($lionVideoWebm);
+  $hasLionPhoto  = !$hasLionVideo && is_file(__DIR__ . '/../asset/img/psu-lion-hero.jpg');
+?>
+<section class="hero<?= $hasLionVideo ? ' has-lion-video' : '' ?><?= $hasLionPhoto ? ' has-lion-photo' : '' ?>" id="overview">
   <div class="hero-bg-dots"></div>
   <div class="hero-globe"></div>
+  <?php if ($hasLionVideo): ?>
+  <video class="hero-lion-video" autoplay muted loop playsinline preload="metadata"
+         poster="../asset/img/psu-lion.png" aria-hidden="true" tabindex="-1">
+    <?php if (is_file($lionVideoWebm)): ?><source src="../asset/video/psu-lion.webm" type="video/webm"><?php endif; ?>
+    <?php if (is_file($lionVideoMp4)): ?><source src="../asset/video/psu-lion.mp4" type="video/mp4"><?php endif; ?>
+  </video>
+  <?php elseif (is_file(__DIR__ . '/../asset/img/psu-lion-hero.jpg')): ?>
+  <!-- Lion illustration (static) -->
+  <div class="hero-lion" aria-hidden="true">
+    <div class="hl-img hl-base"></div>
+  </div>
+  <?php endif; ?>
   <div class="hero-content">
     <div class="hero-eyebrow"><span>Student, Faculty &amp; Staff Mobility Portal</span></div>
     <h1>Find your next program, <em>abroad.</em></h1>
@@ -345,33 +393,54 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 
 <!-- ANNOUNCEMENTS -->
 <section id="announcements" class="announce-section">
-  <div style="margin-bottom:20px;">
-    <p style="color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.08em;">Latest updates</p>
-    <h2 style="font-size:2rem;color:#0b1a30;font-family:var(--font-heading);">Announcements &amp; Invitations</h2>
+  <div class="section-header">
+    <div class="section-eyebrow">Latest updates</div>
+    <h2>Announcements &amp; <em>Invitations</em></h2>
+    <p>News, calls for participants and invitations from the Office of International Affairs.</p>
   </div>
   <?php if ($announcementLoadError): ?>
-    <p role="status"><?= htmlspecialchars($announcementLoadError, ENT_QUOTES, 'UTF-8') ?></p>
+    <div class="announce-empty" role="status"><?= ui_icon('alert') ?><p><?= $h($announcementLoadError) ?></p></div>
   <?php elseif (!$announcements): ?>
-    <p style="color:#64748b;">There are no current announcements.</p>
+    <div class="announce-empty"><?= ui_icon('inbox') ?><p>There are no current announcements. Check back soon.</p></div>
   <?php else: ?>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">
-      <?php foreach ($announcements as $announcement): ?>
-        <article style="padding:20px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 4px 12px rgba(15,23,42,.04);">
-          <h3 style="margin:0 0 8px;color:#0b1a30;"><?= htmlspecialchars($announcement['title'], ENT_QUOTES, 'UTF-8') ?></h3>
-          <p style="margin:0 0 12px;color:#64748b;font-size:.875rem;">
-            <span style="display:inline-block;padding:2px 8px;margin-right:6px;border-radius:999px;background:#ecfdf5;color:#047857;font-size:.75rem;font-weight:700;">Ongoing</span>
-            Posted <time datetime="<?= $h($announcement['publish_date']) ?>"><?= $h(date('M d, Y', strtotime($announcement['publish_date']))) ?></time>
-            <?php if (!empty($announcement['expiry_date'])): ?>
-              · Displayed until <time datetime="<?= $h($announcement['expiry_date']) ?>"><?= $h(date('M d, Y', strtotime($announcement['expiry_date']))) ?></time>
-            <?php endif; ?>
-          </p>
-          <p style="white-space:pre-line;color:#334155;"><?= htmlspecialchars($announcement['announcement'], ENT_QUOTES, 'UTF-8') ?></p>
-          <?php
-            $attachmentPath = ltrim((string)($announcement['attachment_path'] ?? ''), '/\\');
-            if (strpos($attachmentPath, 'uploads/announcements/') === 0 && strpos($attachmentPath, '..') === false):
-          ?>
-            <a href="../<?= htmlspecialchars($attachmentPath, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:12px;color:#1c3d6e;font-weight:600;">View attachment</a>
-          <?php endif; ?>
+    <div class="announce-grid">
+      <?php foreach ($announcements as $ai => $announcement):
+          $pubTs   = strtotime((string)$announcement['publish_date']);
+          $isNew   = $pubTs && (time() - $pubTs) < 7 * 86400;
+          $status  = strtolower((string)$announcement['status']) === 'published' ? 'Published' : 'Ongoing';
+          $body    = (string)$announcement['announcement'];
+          $isLong  = mb_strlen($body) > 260;
+          $attachmentPath = ltrim((string)($announcement['attachment_path'] ?? ''), '/\\');
+          $hasAttachment  = strpos($attachmentPath, 'uploads/announcements/') === 0 && strpos($attachmentPath, '..') === false;
+      ?>
+        <article class="announce-card<?= $ai === 0 ? ' is-featured' : '' ?>">
+          <div class="announce-date" aria-hidden="true">
+            <strong><?= $pubTs ? date('d', $pubTs) : '' ?></strong>
+            <span><?= $pubTs ? date('M', $pubTs) : '' ?></span>
+            <small><?= $pubTs ? date('Y', $pubTs) : '' ?></small>
+          </div>
+          <div class="announce-body">
+            <div class="announce-pills">
+              <span class="announce-pill is-status"><?= $h($status) ?></span>
+              <?php if ($isNew): ?><span class="announce-pill is-new">New</span><?php endif; ?>
+            </div>
+            <h3><?= $h($announcement['title']) ?></h3>
+            <p class="announce-meta">
+              Posted <time datetime="<?= $h($announcement['publish_date']) ?>"><?= $h(date('M d, Y', $pubTs ?: time())) ?></time>
+              <?php if (!empty($announcement['expiry_date'])): ?>
+                · Until <time datetime="<?= $h($announcement['expiry_date']) ?>"><?= $h(date('M d, Y', strtotime((string)$announcement['expiry_date']))) ?></time>
+              <?php endif; ?>
+            </p>
+            <p class="announce-text<?= $isLong ? ' is-clamped' : '' ?>" id="announce-text-<?= (int)$ai ?>"><?= $h($body) ?></p>
+            <div class="announce-actions">
+              <?php if ($isLong): ?>
+                <button type="button" class="announce-more" aria-expanded="false" aria-controls="announce-text-<?= (int)$ai ?>">Read more</button>
+              <?php endif; ?>
+              <?php if ($hasAttachment): ?>
+                <a class="announce-attach" href="../<?= $h($attachmentPath) ?>" target="_blank" rel="noopener noreferrer"><?= ui_icon('clip') ?> View attachment</a>
+              <?php endif; ?>
+            </div>
+          </div>
         </article>
       <?php endforeach; ?>
     </div>
@@ -383,13 +452,13 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 <?php else: ?>
 <?php
 $audienceSections = [
-    ['key' => 'student', 'id' => 'studentPrograms', 'suffix' => 'Student', 'banner' => 'students', 'icon' => '🎓',
+    ['key' => 'student', 'id' => 'studentPrograms', 'suffix' => 'Student', 'banner' => 'students', 'icon' => 'cap',
      'title' => 'Programs for Students', 'list' => 'Available Student Programs', 'stats' => $studentStats,
      'text' => 'Internships, exchanges, research, and training opportunities open to currently enrolled PSU students.'],
-    ['key' => 'faculty', 'id' => 'facultyPrograms', 'suffix' => 'Faculty', 'banner' => 'faculty', 'icon' => '👩‍🏫',
+    ['key' => 'faculty', 'id' => 'facultyPrograms', 'suffix' => 'Faculty', 'banner' => 'faculty', 'icon' => 'teacher',
      'title' => 'Programs for Faculty', 'list' => 'Available Faculty Programs', 'stats' => $facultyStats,
      'text' => 'Teaching exchanges, research collaborations, and faculty development opportunities with our partner institutions.'],
-    ['key' => 'non-teaching', 'id' => 'nonTeachingPrograms', 'suffix' => 'NonTeaching', 'banner' => 'nonteaching', 'icon' => '🧑‍💼',
+    ['key' => 'non-teaching', 'id' => 'nonTeachingPrograms', 'suffix' => 'NonTeaching', 'banner' => 'nonteaching', 'icon' => 'staff',
      'title' => 'Programs for Non-teaching Personnel', 'list' => 'Available Non-teaching Programs', 'stats' => $nonTeachingStats,
      'text' => 'Training, exchanges, internships, and development opportunities open to PSU non-teaching personnel and staff.'],
 ];
@@ -400,7 +469,7 @@ foreach ($audienceSections as $i => $a):
 <!-- <?= $h(strtoupper($a['title'])) ?> -->
 <section class="audience-section<?= $k === 'faculty' ? ' faculty-section' : '' ?>" id="<?= $a['id'] ?>">
   <div class="audience-banner <?= $a['banner'] ?>">
-    <div class="audience-banner-icon"><?= $a['icon'] ?></div>
+    <div class="audience-banner-icon"><?= ui_icon($a['icon']) ?></div>
     <div class="audience-banner-text">
       <h2><?= $h($a['title']) ?></h2>
       <p><?= $h($a['text']) ?></p>
@@ -444,7 +513,7 @@ foreach ($audienceSections as $i => $a):
         <div>
           <h2><?= $h($a['list']) ?></h2>
           <span id="resultCount<?= $a['suffix'] ?>">Showing <?= (int)$s['totalPrograms'] ?> of <?= (int)$s['totalPrograms'] ?> programs</span>
-          <p style="margin:4px 0 0;font-size:.85rem;color:var(--text-light)">Open a program to see who can apply, its requirements, and how to apply.</p>
+          <p class="listings-hint">Open a program to see who can apply, its requirements, and how to apply.</p>
         </div>
         <select class="sort-select" id="sortSelect<?= $a['suffix'] ?>">
           <option value="deadline">Sort: Deadline (Soonest)</option>
@@ -472,7 +541,7 @@ foreach ($audienceSections as $i => $a):
 
 <!-- PROGRAM DETAIL MODAL -->
 <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
-  <div class="modal" id="modalBox">
+  <div class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
       <div class="modal-logo" id="modalLogo"></div>
       <div>
@@ -480,7 +549,7 @@ foreach ($audienceSections as $i => $a):
         <a class="modal-institution" id="modalInstitution" onclick="openInstitutionFromModal(event)"></a>
         <div class="card-tags" id="modalTags"></div>
       </div>
-      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+      <button class="modal-close" onclick="closeModalDirect()" aria-label="Close">✕</button>
     </div>
     <div class="modal-body">
       <div class="modal-section"><h4>About this Program</h4><p id="modalDesc"></p></div>
@@ -488,24 +557,24 @@ foreach ($audienceSections as $i => $a):
       <div class="modal-section"><h4>Requirements</h4><ul class="requirements-list" id="modalReqs"></ul></div>
       <div class="modal-section">
         <h4>How to apply</h4>
-        <ol class="requirements-list" style="counter-reset:s">
-          <li style="counter-increment:s">Check that you are an eligible participant and note the application period above.</li>
-          <li style="counter-increment:s">Pre-register: create an account with your PSU email and choose this program.</li>
-          <li style="counter-increment:s">The International Affairs office reviews your application. You are notified of the decision in your portal.</li>
-          <li style="counter-increment:s">Once approved, upload the requirements listed above from your portal.</li>
+        <ol class="apply-steps">
+          <li><strong>Check eligibility</strong><span>Make sure you are an eligible participant and note the application period above.</span></li>
+          <li><strong>Pre-register</strong><span>Create an account with your PSU email and choose this program.</span></li>
+          <li><strong>Wait for review</strong><span>The International Affairs office reviews your application. You are notified in your portal.</span></li>
+          <li><strong>Upload requirements</strong><span>Once approved, upload the requirements listed above from your portal.</span></li>
         </ol>
       </div>
       <a href="register.php" id="applyLink" class="apply-btn">Pre-register for this Program</a>
-      <p style="margin-top:12px;font-size:.8rem;color:var(--text-light);text-align:center">Creating an account is pre-registration only. The International Affairs office reviews and approves your application before you can upload requirements. Use your PSU email address.</p>
+      <p class="apply-note">Creating an account is pre-registration only. The International Affairs office reviews and approves your application before you can upload requirements. Use your PSU email address.</p>
     </div>
   </div>
 </div>
 
 <!-- PARTNER PROFILE PANEL -->
 <div class="profile-overlay" id="profileOverlay" onclick="closeProfile(event)">
-  <div class="profile-panel" id="profilePanel">
+  <div class="profile-panel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="profileName">
     <div class="profile-banner">
-      <button class="profile-close" onclick="closeProfileDirect()" style="position:absolute;top:20px;right:20px">✕</button>
+      <button class="profile-close" onclick="closeProfileDirect()" aria-label="Close">✕</button>
       <div class="profile-banner-inner">
         <div class="profile-big-logo" id="profileLogo"></div>
         <div>
@@ -521,7 +590,7 @@ foreach ($audienceSections as $i => $a):
     </div>
     <div class="profile-body">
       <div class="profile-about"><h4>About this Institution</h4><p id="profileAbout"></p></div>
-      <div id="profileDetails" style="margin-bottom:32px"></div>
+      <div id="profileDetails" class="profile-details"></div>
       <div class="profile-programs-header"><h4>Programs at this Institution</h4><span id="profileProgramCount"></span></div>
       <div id="profileProgramsList"></div>
     </div>
@@ -605,16 +674,20 @@ foreach ($audienceSections as $i => $a):
   ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
   const rawPartners = J.partners;
 
+  // Line icons (no emoji)
+  const ICONS = {"cap": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 10 12 5 2 10l10 5 10-5z\"/><path d=\"M6 12v5c3 2 9 2 12 0v-5\"/></svg>", "teacher": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 4h18\"/><path d=\"M4 4v10h16V4\"/><path d=\"M12 14v4\"/><path d=\"m8 21 4-3 4 3\"/></svg>", "staff": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><circle cx=\"9\" cy=\"11\" r=\"2.5\"/><path d=\"M5.5 17a4 4 0 0 1 7 0\"/><path d=\"M15 10h3M15 14h3\"/></svg>", "briefcase": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2\"/></svg>", "exchange": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m17 1 4 4-4 4\"/><path d=\"M3 11V9a4 4 0 0 1 4-4h14\"/><path d=\"m7 23-4-4 4-4\"/><path d=\"M21 13v2a4 4 0 0 1-4 4H3\"/></svg>", "flask": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 3h6\"/><path d=\"M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3\"/><path d=\"M7 15h10\"/></svg>", "book": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"/></svg>", "alert": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3 2 21h20L12 3z\"/><path d=\"M12 10v5M12 18h.01\"/></svg>", "inbox": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 12h-6l-2 3h-4l-2-3H2\"/><path d=\"M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z\"/></svg>", "clip": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8\"/></svg>", "pin": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>", "globe": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M2 12h20\"/><path d=\"M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20\"/></svg>", "file": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><path d=\"M14 2v6h6M8 13h8M8 17h8\"/></svg>", "calendar": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg>", "search": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m21 21-4.3-4.3\"/></svg>", "building": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7\"/><path d=\"M2 10 12 4l10 6z\"/></svg>", "users": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"4\"/><path d=\"M2 21v-1a6 6 0 0 1 12 0v1\"/><path d=\"M16 4a4 4 0 0 1 0 8\"/><path d=\"M22 21v-1a6 6 0 0 0-4-5.6\"/></svg>", "clock": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2.5 2\"/><path d=\"M9 2h6\"/></svg>", "clipboard": "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M9 12h6M9 16h6\"/></svg>"};
+  const ic = (name) => ICONS[name] || '';
+
   // Program types are admin-defined categories; pick an icon/colour by keyword
   const TYPE_STYLE = [
-    [/exchange|mobility/i, '🔄', 'exchange'],
-    [/intern|immersion|practicum|ojt/i, '💼', 'internship'],
-    [/research|conference|publication/i, '🔬', 'research'],
-    [/train|seminar|workshop|course|development/i, '📚', 'training'],
+    [/exchange|mobility/i, ic('exchange'), 'exchange'],
+    [/intern|immersion|practicum|ojt/i, ic('briefcase'), 'internship'],
+    [/research|conference|publication/i, ic('flask'), 'research'],
+    [/train|seminar|workshop|course|development/i, ic('book'), 'training'],
   ];
   function typeStyle(types) {
     for (const t of types) for (const [re, emoji, cls] of TYPE_STYLE) if (re.test(t)) return { emoji, cls };
-    return { emoji: '🎓', cls: '' };
+    return { emoji: ic('cap'), cls: '' };
   }
 
   function esc(s) {
@@ -703,7 +776,7 @@ foreach ($audienceSections as $i => $a):
   const facultyPrograms = J.faculty.map(p => normalizeProgram(p, 'faculty'));
   const nonTeachingPrograms = J['non-teaching'].map(p => normalizeProgram(p, 'non-teaching'));
   const COUNTRY_FILTER = { student: 'countryFilterStudent', faculty: 'countryFilterFaculty', 'non-teaching': 'countryFilterNonTeaching' };
-  const AUD_LABEL = { student: '🎓 Student', faculty: '👩‍🏫 Faculty', 'non-teaching': '🧑‍💼 Non-teaching' };
+  const AUD_LABEL = { student: 'Student', faculty: 'Faculty', 'non-teaching': 'Non-teaching' };
 
   // Institutions: every partner from the database, with their programs attached
   const institutions = {};
@@ -784,7 +857,7 @@ foreach ($audienceSections as $i => $a):
     } else logoEl.textContent = initials(inst.name);
 
     document.getElementById('profileName').textContent = inst.name;
-    document.getElementById('profileLocation').textContent = '📍 ' + inst.country;
+    document.getElementById('profileLocation').innerHTML = ic('pin') + ' ' + esc(inst.country);
     document.getElementById('profileStatPrograms').textContent = inst.programs.length;
     document.getElementById('profileStatTypes').textContent = inst.types.size;
     document.getElementById('profileStatCountry').textContent = inst.country;
@@ -807,12 +880,12 @@ foreach ($audienceSections as $i => $a):
       ['Areas of collaboration', (inst.areas || []).join(', ')],
       ['What the institution offers', inst.offerings],
     ].filter(x => x[1]);
-    let html = rows.length ? '<div class="modal-meta">' + rows.map(([k, v]) => `<div class="meta-item"><div class="label">${esc(k)}</div><div class="value" style="font-weight:500;white-space:pre-line">${esc(v)}</div></div>`).join('') + '</div>' : '';
+    let html = rows.length ? '<div class="modal-meta">' + rows.map(([k, v]) => `<div class="meta-item"><div class="label">${esc(k)}</div><div class="value is-text">${esc(v)}</div></div>`).join('') + '</div>' : '';
     const links = [];
-    if (inst.website) links.push(`<a href="${esc(inst.website)}" target="_blank" rel="noopener noreferrer" class="institution-profile-btn" style="text-decoration:none;display:inline-block">Visit website ↗</a>`);
-    if (inst.brochure) links.push(`<a href="../${esc(inst.brochure)}" target="_blank" rel="noopener noreferrer" class="institution-profile-btn" style="text-decoration:none;display:inline-block">Download brochure</a>`);
-    if (links.length) html += `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">${links.join('')}</div>`;
-    if (inst.photos && inst.photos.length) html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:16px">' + inst.photos.map(p => `<img src="../${esc(p)}" alt="${esc(inst.name)} photo" loading="lazy" style="width:100%;height:110px;object-fit:cover;border-radius:var(--radius-sm)" onerror="this.remove()">`).join('') + '</div>';
+    if (inst.website) links.push(`<a href="${esc(inst.website)}" target="_blank" rel="noopener noreferrer" class="profile-link is-primary">${ic('globe')} Visit website ↗</a>`);
+    if (inst.brochure) links.push(`<a href="../${esc(inst.brochure)}" target="_blank" rel="noopener noreferrer" class="profile-link">${ic('file')} Download brochure</a>`);
+    if (links.length) html += `<div class="profile-links">${links.join('')}</div>`;
+    if (inst.photos && inst.photos.length) html += '<div class="profile-photos">' + inst.photos.map(p => `<a href="../${esc(p)}" target="_blank" rel="noopener noreferrer"><img src="../${esc(p)}" alt="${esc(inst.name)} photo" loading="lazy" onerror="this.parentNode.remove()"></a>`).join('') + '</div>';
     det.innerHTML = html;
 
     const list = document.getElementById('profileProgramsList');
@@ -820,13 +893,16 @@ foreach ($audienceSections as $i => $a):
     inst.programs.forEach(p => {
       const item = document.createElement('div');
       item.className = 'profile-program-item';
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
       item.onclick = () => { closeProfileDirect(); openModal(p); };
+      item.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.onclick(); } };
       const aud = [...p.audiences].map(a => AUD_LABEL[a]).join(' + ');
       item.innerHTML = `
         <div class="profile-program-emoji">${p.emoji}</div>
         <div>
           <div class="profile-program-title">${esc(p.title)}</div>
-          <div class="profile-program-meta">${[aud, esc(p.typeLabel), p.duration ? '⏱ ' + esc(p.duration) : '', p.deadline ? 'Deadline: ' + esc(p.deadline) : ''].filter(Boolean).join(' · ')}</div>
+          <div class="profile-program-meta">${[aud, esc(p.typeLabel), p.duration ? ic('clock') + ' ' + esc(p.duration) : '', p.deadline ? 'Deadline: ' + esc(p.deadline) : ''].filter(Boolean).join(' · ')}</div>
         </div>`;
       list.appendChild(item);
     });
@@ -851,9 +927,14 @@ foreach ($audienceSections as $i => $a):
     container.innerHTML = '';
 
     if (total === 0) {
-      container.innerHTML = '<div class="programs-empty"><p>No programs match your filters. Try adjusting your search or clearing filters.</p></div>';
+      const noneAtAll = s.all.length === 0;
+      container.innerHTML = noneAtAll
+        ? `<div class="programs-empty"><span class="empty-emoji" aria-hidden="true">${ic('calendar')}</span><h3>No open programs right now</h3><p>There are no programs open to ${esc(GROUP_LABEL[audience].toLowerCase())} at the moment. New calls are posted under Announcements.</p></div>`
+        : `<div class="programs-empty"><span class="empty-emoji" aria-hidden="true">${ic('search')}</span><h3>No programs match your filters</h3><p>Try a different search or clear the filters.</p><button type="button" class="empty-clear">Clear filters</button></div>`;
+      const clr = container.querySelector('.empty-clear');
+      if (clr) clr.onclick = () => clearFilters(audience);
       renderPagination(audience, 0, 1);
-      document.getElementById(s.resultCount).textContent = 'No programs found';
+      document.getElementById(s.resultCount).textContent = noneAtAll ? 'No open programs' : 'No programs found';
       return;
     }
 
@@ -862,26 +943,38 @@ foreach ($audienceSections as $i => $a):
       const isFaculty = p.audience === 'faculty';
       const card = document.createElement('div');
       card.className = 'program-card';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `${p.title}, ${p.institution}. Open details`);
       card.onclick = () => openModal(p);
+      card.onkeydown = e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openModal(p); } };
       card.innerHTML = `
         <div class="card-logo${isFaculty ? ' faculty' : ''}">${p.emoji}</div>
         <div class="card-body">
           <div class="card-top">
             <div>
               <div class="card-title">${esc(p.title)}</div>
-              <a class="card-institution" data-inst="${esc(p.institution)}">🏛 ${esc(p.institution)}${p.country ? ' · ' + esc(p.country) : ''}</a>
+              <a class="card-institution" data-inst="${esc(p.institution)}">${ic('building')} ${esc(p.institution)}${p.country ? ' · ' + esc(p.country) : ''}</a>
             </div>
             ${p.deadline ? `<span class="card-deadline${p.urgent ? ' urgent' : ''}">Deadline: ${esc(p.deadline)}</span>` : ''}
           </div>
           ${desc ? `<div class="card-desc">${esc(desc)}</div>` : ''}
           <div class="card-tags">
             ${p.types.map((t, i) => `<span class="tag${i === 0 && p.typeClass ? ' type-' + p.typeClass : ''}">${esc(t)}</span>`).join('')}
-            ${p.duration ? `<span class="tag">⏱ ${esc(p.duration)}</span>` : ''}
-            <span class="tag"${p.multiGroup ? ' style="font-weight:700"' : ''}>👥 ${p.multiGroup ? 'Open to: ' : ''}${esc(p.eligible)}</span>
-            <span class="tag">📅 ${esc(p.availability)}</span>
+            ${p.duration ? `<span class="tag">${ic('clock')} ${esc(p.duration)}</span>` : ''}
+            <span class="tag"${p.multiGroup ? ' style="font-weight:700"' : ''}>${ic('users')} ${p.multiGroup ? 'Open to: ' : ''}${esc(p.eligible)}</span>
+            <span class="tag">${ic('calendar')} ${esc(p.availability)}</span>
+          </div>
+          <div class="card-foot">
+            <span class="card-reqs">${ic('clipboard')} ${p.requirements.length ? p.requirements.length + ' requirement' + (p.requirements.length !== 1 ? 's' : '') : 'Requirements to follow'}</span>
+            <span class="card-cta">View details →</span>
           </div>
         </div>`;
-      card.querySelector('.card-institution').onclick = ev => { ev.stopPropagation(); openProfile(p.institution); };
+      const instLink = card.querySelector('.card-institution');
+      instLink.tabIndex = 0;
+      instLink.setAttribute('role', 'link');
+      instLink.onclick = ev => { ev.stopPropagation(); openProfile(p.institution); };
+      instLink.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); openProfile(p.institution); } };
       container.appendChild(card);
     });
 
@@ -929,14 +1022,14 @@ foreach ($audienceSections as $i => $a):
     activeProgramForModal = p;
     const isFaculty = p.audience === 'faculty';
     const logoEl = document.getElementById('modalLogo');
-    logoEl.textContent = p.emoji;
+    logoEl.innerHTML = p.emoji;
     logoEl.className = 'modal-logo' + (isFaculty ? ' faculty' : '');
     document.getElementById('modalTitle').textContent = p.title;
-    document.getElementById('modalInstitution').textContent = `🏛 ${p.institution}${p.country ? ' · ' + p.country : ''} ↗`;
+    document.getElementById('modalInstitution').innerHTML = `${ic('building')} ${esc(p.institution)}${p.country ? ' · ' + esc(p.country) : ''} ↗`;
     document.getElementById('modalTags').innerHTML =
       p.types.map((t, i) => `<span class="tag${i === 0 && p.typeClass ? ' type-' + p.typeClass : ''}">${esc(t)}</span>`).join('') +
-      (p.duration ? `<span class="tag">⏱ ${esc(p.duration)}</span>` : '') +
-      `<span class="tag">👥 ${esc(p.eligible)}</span>`;
+      (p.duration ? `<span class="tag">${ic('clock')} ${esc(p.duration)}</span>` : '') +
+      `<span class="tag">${ic('users')} ${esc(p.eligible)}</span>`;
     document.getElementById('modalDesc').textContent = p.desc || 'No description has been posted for this program yet.';
     // Only the details the administrator supplied
     const others = p.groups.filter(g => g !== p.audience).map(g => GROUP_LABEL[g]);
@@ -1047,6 +1140,15 @@ foreach ($audienceSections as $i => $a):
   document.getElementById('typeFilter').addEventListener('change', applySearch);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModalDirect(); closeProfileDirect(); } });
 
+  document.querySelectorAll('.announce-more').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const text = document.getElementById(btn.getAttribute('aria-controls'));
+      const open = text.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Show less' : 'Read more';
+    });
+  });
+
   renderInstitutions();
   renderPrograms('student', 1);
   renderPrograms('faculty', 1);
@@ -1056,5 +1158,34 @@ foreach ($audienceSections as $i => $a):
   bindSort('non-teaching');
 </script>
 <script src="../asset/js/website.js"></script>
+<script>
+  /* The "I am a..." audience buttons are built by website.js. Swap any emoji
+     in them for the matching line icon (graduation cap / board / ID badge). */
+  (function () {
+    const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
+    function iconFor(chip) {
+      const t = (chip.dataset.audience || chip.getAttribute('href') || chip.textContent || '').toLowerCase();
+      if (/non.?teach|staff|personnel/.test(t)) return 'staff';
+      if (/faculty|teacher/.test(t)) return 'teacher';
+      return 'cap';
+    }
+    function fixChip(chip) {
+      if (chip.dataset.icon === '1') return;
+      // drop elements that hold only an emoji, and strip emoji from text
+      chip.querySelectorAll('*').forEach(el => {
+        if (!el.children.length && el.textContent.trim() && el.textContent.replace(EMOJI, '').trim() === '') el.remove();
+      });
+      const walker = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT);
+      const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
+      texts.forEach(n => { if (EMOJI.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(EMOJI, '').replace(/^\s+/, ''); EMOJI.lastIndex = 0; });
+      chip.insertAdjacentHTML('afterbegin', ic(iconFor(chip)));
+      chip.dataset.icon = '1';
+    }
+    function run() { document.querySelectorAll('.audience-chip').forEach(fixChip); }
+    run();
+    document.addEventListener('DOMContentLoaded', run);
+    new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
+  })();
+</script>
 </body>
 </html>

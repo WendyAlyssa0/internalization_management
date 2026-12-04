@@ -73,35 +73,55 @@
 /* -------------------------
    PAGE LAYOUT
 ------------------------- */
+/* .container (dashboard.css) already pads the page and offsets the topbar,
+   so .content adds no spacing of its own — otherwise the header sits too low. */
 .content {
-    padding: 32px 36px;
-    min-height: 100%;
+    padding: 0;
+    margin: 0;
     font-family: var(--font-sans);
     color: var(--color-text-primary);
 }
 
 /* -------------------------
    PAGE HEADER
+   Title, short gold bar, then the description underneath.
 ------------------------- */
 .page-header {
-    margin-bottom: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0 0 22px;
+    padding: 0;
 }
 
 .page-header h2 {
     font-family: var(--font-heading);
-    font-size: 1.85rem;
+    font-size: 26px;
     font-weight: 600;
+    line-height: 1.15;
     color: var(--brand-900);
-    margin: 0 0 8px;
+    margin: 0;
+}
+
+.page-header h2::after {
+    content: '';
+    display: block;
+    width: 44px;
+    height: 4px;
+    border-radius: 4px;
+    margin-top: 10px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-deep));
 }
 
 .page-header p {
-    font-size: 0.9rem;
-    color: var(--color-text-secondary);
-    margin: 0;
-    padding-left: 12px;
-    border-left: 3px solid var(--gold);
+    font-size: 13.5px;
     line-height: 1.5;
+    color: var(--color-text-muted);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: 720px;
 }
 
 /* -------------------------
@@ -400,27 +420,48 @@
 }
 
 /* -------------------------
-   ACTION BUTTONS (ghost)
+   ACTION BUTTONS
+   One row, same-size bordered buttons, coloured on hover.
 ------------------------- */
 .actions {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
+}
+
+/* Size the Actions column to its buttons */
+.actions-cell,
+.table-card thead th:last-child,
+.table-card tbody td:last-child {
+    width: 1%;
+    white-space: nowrap;
 }
 
 .action-btn {
     width: 34px;
     height: 34px;
-    border: 1px solid transparent;
+    padding: 0;
+    flex-shrink: 0;
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 0.85rem;
+    line-height: 1;
     text-decoration: none;
-    background: transparent;
-    transition: all var(--transition);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.action-btn i { pointer-events: none; }
+
+.action-btn:disabled {
+    opacity: 0.5;
+    cursor: wait;
 }
 
 /* View = brand blue */
@@ -929,10 +970,6 @@ textarea.form-input,
    RESPONSIVE
 ------------------------- */
 @media (max-width: 900px) {
-    .content {
-        padding: 20px 16px;
-    }
-
     .table-card {
         overflow-x: auto;
     }

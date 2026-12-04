@@ -33,9 +33,19 @@ $csrfToken = $_SESSION['csrf_token'];
 /* =========================
    HELPERS
 ========================= */
-function h($value): string {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+if (!function_exists('h')) {
+    function h($value): string {
+        return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    }
 }
+
+/* Number settings and their allowed range (same as the form) */
+const SETTINGS_NUMBERS = [
+    'session_timeout' => [1, 1440],
+    'password_length' => [6, 64],
+    'login_attempts'  => [1, 20],
+    'smtp_port'       => [1, 65535],
+];
 
 /* =========================
    SAVE SETTINGS (POST HANDLER)
@@ -65,9 +75,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)
         ");
 
+        /* Check numbers and the sender email before saving anything */
+        $errors = [];
+        foreach (SETTINGS_NUMBERS as $key => [$min, $max]) {
+            $raw = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
+            if ($raw === '' && $key === 'smtp_port') continue; // optional
+            if (!preg_match('/^\d+$/', $raw) || (int)$raw < $min || (int)$raw > $max) {
+                $errors[] = ucfirst(str_replace('_', ' ', $key)) . " must be a whole number from $min to $max.";
+            }
+        }
+        $smtpEmail = is_string($_POST['smtp_email'] ?? null) ? trim($_POST['smtp_email']) : '';
+        if ($smtpEmail !== '' && !filter_var($smtpEmail, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = 'SMTP email must be a valid email address.';
+        }
+        if ($errors) {
+            $_SESSION['settings_flash'] = ['type' => 'error', 'message' => implode(' ', $errors) . ' Nothing was saved.'];
+            header('Location: dashboard.php?page=settings');
+            exit;
+        }
+
         foreach ($fields as $key) {
             if (isset($_POST[$key]) && is_string($_POST[$key])) {
-                $updateStmt->execute([$key, mb_substr(trim($_POST[$key]), 0, 5000)]);
+                $value = mb_substr(trim($_POST[$key]), 0, 5000);
+                if (isset(SETTINGS_NUMBERS[$key]) && $value !== '') $value = (string)(int)$value;
+                $updateStmt->execute([$key, $value]);
             }
         }
 
@@ -79,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Handle Password (Only update if not blank)
-        if (!empty($_POST['smtp_password'])) {
+        if (!empty($_POST['smtp_password']) && is_string($_POST['smtp_password'])) {
             // Note: If your system encrypts/hashes passwords, do it here.
             $updateStmt->execute(['smtp_password', trim($_POST['smtp_password'])]);
         }
@@ -126,6 +157,32 @@ unset($_SESSION['settings_flash']);
 <link rel="stylesheet" href="../asset/css/general_settings.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
+<?php
+/* One card header: icon tile, title, short description */
+$cardHead = static function (string $icon, string $title, string $desc): void { ?>
+            <div class="settings-card-header">
+                <div class="card-icon"><i class="fa-solid <?= h($icon) ?>"></i></div>
+                <div>
+                    <h3><?= h($title) ?></h3>
+                    <p><?= h($desc) ?></p>
+                </div>
+                <span class="card-dirty" aria-hidden="true"><i class="fa-solid fa-circle"></i> Unsaved</span>
+            </div>
+<?php };
+
+/* One toggle row: switch, label, description, On/Off pill */
+$toggle = static function (string $name, string $label, string $desc, bool $checked): void { ?>
+                <label class="toggle-switch">
+                    <input type="checkbox" name="<?= h($name) ?>" value="1" <?= $checked ? 'checked' : '' ?>>
+                    <span class="toggle-slider" aria-hidden="true"></span>
+                    <span class="toggle-text">
+                        <span class="toggle-label"><?= h($label) ?></span>
+                        <span class="toggle-desc"><?= h($desc) ?></span>
+                    </span>
+                    <span class="toggle-state" aria-hidden="true"></span>
+                </label>
+<?php };
+?>
 <div class="content">
 
     <div class="page-header">
@@ -134,213 +191,321 @@ unset($_SESSION['settings_flash']);
     </div>
 
     <?php if ($flash): ?>
-        <div class="flash flash--<?= h($flash['type'] ?? 'info') ?>">
-            <i class="fa-solid fa-circle-info"></i>
+        <?php $ftype = in_array($flash['type'] ?? '', ['success', 'error'], true) ? $flash['type'] : 'info'; ?>
+        <div class="flash flash--<?= h($ftype) ?>" role="<?= $ftype === 'error' ? 'alert' : 'status' ?>">
+            <i class="fa-solid <?= $ftype === 'success' ? 'fa-circle-check' : ($ftype === 'error' ? 'fa-triangle-exclamation' : 'fa-circle-info') ?>"></i>
             <?= h($flash['message'] ?? '') ?>
         </div>
     <?php endif; ?>
 
-    <!-- Remove action so it POSTs to the current URL (dashboard.php?page=settings) -->
-    <form method="POST" class="settings-form">
+    <?php
+        $ovRegistration = settingBool($settings, 'allow_registration', true);
+        $ovMaintenance  = settingBool($settings, 'maintenance_mode', false);
+        $ovEmailReady   = setting($settings, 'smtp_host') !== '' && setting($settings, 'smtp_email') !== '';
+        $ovAboutFilled  = count(array_filter(['about_history', 'about_office_role', 'about_vision', 'about_mission'],
+                                static fn($k) => trim(setting($settings, $k)) !== ''));
+    ?>
+    <div class="settings-overview">
+        <a class="ov-card" href="#set-system">
+            <span class="ov-icon"><i class="fa-solid fa-calendar-days"></i></span>
+            <span><small>Academic period</small><strong><?= h(setting($settings, 'academic_year', '2026-2027')) ?></strong><em><?= h(setting($settings, 'semester', 'First Semester')) ?></em></span>
+        </a>
+        <a class="ov-card <?= $ovRegistration ? 'is-ok' : 'is-off' ?>" href="#set-registration">
+            <span class="ov-icon"><i class="fa-solid fa-user-plus"></i></span>
+            <span><small>Registration</small><strong><?= $ovRegistration ? 'Open' : 'Closed' ?></strong><em><?= settingBool($settings, 'email_verification', true) ? 'Email verification on' : 'No email verification' ?></em></span>
+        </a>
+        <a class="ov-card <?= $ovMaintenance ? 'is-warn' : 'is-ok' ?>" href="#set-maintenance">
+            <span class="ov-icon"><i class="fa-solid <?= $ovMaintenance ? 'fa-triangle-exclamation' : 'fa-circle-check' ?>"></i></span>
+            <span><small>Applicant portal</small><strong><?= $ovMaintenance ? 'Maintenance' : 'Online' ?></strong><em><?= $ovMaintenance ? 'Applicants are locked out' : 'Open to applicants' ?></em></span>
+        </a>
+        <a class="ov-card <?= $ovEmailReady ? 'is-ok' : 'is-warn' ?>" href="#set-email">
+            <span class="ov-icon"><i class="fa-solid fa-envelope"></i></span>
+            <span><small>Email (SMTP)</small><strong><?= $ovEmailReady ? 'Configured' : 'Not set up' ?></strong><em><?= $ovAboutFilled ?>/4 About Us sections filled</em></span>
+        </a>
+    </div>
+
+    <div class="settings-layout">
+    <nav class="settings-nav" id="settingsNav" aria-label="Settings sections">
+        <span class="settings-nav-title">Sections</span>
+        <a href="#set-system"><i class="fa-solid fa-server"></i> System</a>
+        <a href="#set-about"><i class="fa-solid fa-landmark"></i> About Us</a>
+        <a href="#set-security"><i class="fa-solid fa-shield-halved"></i> Security</a>
+        <a href="#set-registration"><i class="fa-solid fa-user-plus"></i> Registration</a>
+        <a href="#set-maintenance"><i class="fa-solid fa-triangle-exclamation"></i> Maintenance</a>
+        <a href="#set-email"><i class="fa-solid fa-envelope"></i> Email</a>
+    </nav>
+
+    <!-- No action: POSTs back to dashboard.php?page=settings -->
+    <form method="POST" class="settings-form" id="settingsForm">
         <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
 
         <!-- System Information -->
-        <div class="settings-card">
-            <div class="settings-card-header">
-                <h3><i class="fa-solid fa-server"></i> System Information</h3>
-                <p>Basic system identity and academic period settings.</p>
-            </div>
-
-            <div class="form-grid">
-                <div class="form-group col-6">
-                    <label for="system_name">System Name</label>
-                    <input type="text" id="system_name" name="system_name"
-                           value="<?= h(setting($settings, 'system_name', 'PSU Internationalization Management System')) ?>"
-                           maxlength="150">
-                </div>
-
-                <div class="form-group col-6">
-                    <label for="organization">Organization</label>
-                    <input type="text" id="organization" name="organization"
-                           value="<?= h(setting($settings, 'organization', 'Pangasinan State University')) ?>"
-                           maxlength="150">
-                </div>
-
-                <div class="form-group col-6">
-                    <label for="academic_year">Academic Year</label>
-                    <input type="text" id="academic_year" name="academic_year"
-                           value="<?= h(setting($settings, 'academic_year', '2026-2027')) ?>"
-                           maxlength="20"
-                           pattern="\d{4}\s*[-–]\s*\d{4}"
-                           title="Format: 2026-2027">
-                </div>
-
-                <div class="form-group col-6">
-                    <label for="semester">Semester</label>
-                    <?php $sem = setting($settings, 'semester', 'First Semester'); ?>
-                    <select id="semester" name="semester">
-                        <option value="First Semester"  <?= $sem === 'First Semester'  ? 'selected' : '' ?>>First Semester</option>
-                        <option value="Second Semester" <?= $sem === 'Second Semester' ? 'selected' : '' ?>>Second Semester</option>
-                        <option value="Summer"          <?= $sem === 'Summer'          ? 'selected' : '' ?>>Summer</option>
-                    </select>
+        <section class="settings-card" id="set-system">
+            <?php $cardHead('fa-server', 'System Information', 'Basic system identity and academic period settings.'); ?>
+            <div class="settings-card-body">
+                <div class="form-grid">
+                    <div class="form-group col-6">
+                        <label for="system_name">System Name</label>
+                        <input type="text" id="system_name" name="system_name"
+                               value="<?= h(setting($settings, 'system_name', 'PSU Internationalization Management System')) ?>"
+                               maxlength="150">
+                    </div>
+                    <div class="form-group col-6">
+                        <label for="organization">Organization</label>
+                        <input type="text" id="organization" name="organization"
+                               value="<?= h(setting($settings, 'organization', 'Pangasinan State University')) ?>"
+                               maxlength="150">
+                    </div>
+                    <div class="form-group col-6">
+                        <label for="academic_year">Academic Year</label>
+                        <input type="text" id="academic_year" name="academic_year"
+                               value="<?= h(setting($settings, 'academic_year', '2026-2027')) ?>"
+                               maxlength="20" placeholder="2026-2027"
+                               pattern="\d{4}\s*[\-–]\s*\d{4}"
+                               title="Format: 2026-2027">
+                        <p class="form-hint">Format: 2026-2027</p>
+                    </div>
+                    <div class="form-group col-6">
+                        <label for="semester">Semester</label>
+                        <?php $sem = setting($settings, 'semester', 'First Semester'); ?>
+                        <select id="semester" name="semester">
+                            <?php foreach (['First Semester', 'Second Semester', 'Summer'] as $opt): ?>
+                                <option value="<?= h($opt) ?>" <?= $sem === $opt ? 'selected' : '' ?>><?= h($opt) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- Public website: About Us -->
-        <div class="settings-card">
-            <div class="settings-card-header">
-                <h3><i class="fa-solid fa-landmark"></i> Public Website: About Us</h3>
-                <p>Shown in the About Us section of the public website. Leave a field blank to show "to be posted soon".</p>
-            </div>
-
-            <div class="form-grid">
-                <?php foreach ([
-                    'about_history'     => 'Background and History of PSU Internationalization',
-                    'about_office_role' => 'Role of the Internationalization Office',
-                    'about_vision'      => 'Vision',
-                    'about_mission'     => 'Mission',
-                ] as $key => $label): ?>
-                <div class="form-group col-12">
-                    <label for="<?= h($key) ?>"><?= h($label) ?></label>
-                    <textarea id="<?= h($key) ?>" name="<?= h($key) ?>" rows="4" maxlength="5000"><?= h(setting($settings, $key)) ?></textarea>
+        <section class="settings-card" id="set-about">
+            <?php $cardHead('fa-landmark', 'Public Website: About Us', 'Shown in the About Us section of the public website. Leave a field blank to show "to be posted soon".'); ?>
+            <div class="settings-card-body">
+                <div class="form-grid">
+                    <?php foreach ([
+                        'about_history'     => 'Background and History of PSU Internationalization',
+                        'about_office_role' => 'Role of the Internationalization Office',
+                        'about_vision'      => 'Vision',
+                        'about_mission'     => 'Mission',
+                    ] as $key => $label): ?>
+                    <div class="form-group col-12">
+                        <label for="<?= h($key) ?>"><?= h($label) ?> <small class="char-count" data-for="<?= h($key) ?>"></small></label>
+                        <textarea id="<?= h($key) ?>" name="<?= h($key) ?>" rows="4" maxlength="5000"><?= h(setting($settings, $key)) ?></textarea>
+                    </div>
+                    <?php endforeach; ?>
                 </div>
-                <?php endforeach; ?>
             </div>
-        </div>
+        </section>
 
         <!-- Security -->
-        <div class="settings-card">
-            <div class="settings-card-header">
-                <h3><i class="fa-solid fa-shield-halved"></i> Security</h3>
-                <p>Configure session timeouts and password policies.</p>
-            </div>
-
-            <div class="form-grid">
-                <div class="form-group col-4">
-                    <label for="session_timeout">Session Timeout (mins)</label>
-                    <input type="number" id="session_timeout" name="session_timeout"
-                           value="<?= h(setting($settings, 'session_timeout', '30')) ?>"
-                           min="1" max="1440">
-                </div>
-
-                <div class="form-group col-4">
-                    <label for="password_length">Password Min Length</label>
-                    <input type="number" id="password_length" name="password_length"
-                           value="<?= h(setting($settings, 'password_length', '8')) ?>"
-                           min="6" max="64">
-                </div>
-
-                <div class="form-group col-4">
-                    <label for="login_attempts">Max Login Attempts</label>
-                    <input type="number" id="login_attempts" name="login_attempts"
-                           value="<?= h(setting($settings, 'login_attempts', '5')) ?>"
-                           min="1" max="20">
+        <section class="settings-card" id="set-security">
+            <?php $cardHead('fa-shield-halved', 'Security', 'Configure session timeouts and password policies.'); ?>
+            <div class="settings-card-body">
+                <div class="form-grid">
+                    <div class="form-group col-4">
+                        <label for="session_timeout">Session Timeout <small>minutes</small></label>
+                        <input type="number" id="session_timeout" name="session_timeout" required
+                               value="<?= h(setting($settings, 'session_timeout', '30')) ?>" min="1" max="1440" step="1">
+                        <p class="form-hint">1 to 1440</p>
+                    </div>
+                    <div class="form-group col-4">
+                        <label for="password_length">Password Min Length</label>
+                        <input type="number" id="password_length" name="password_length" required
+                               value="<?= h(setting($settings, 'password_length', '8')) ?>" min="6" max="64" step="1">
+                        <p class="form-hint">6 to 64 characters</p>
+                    </div>
+                    <div class="form-group col-4">
+                        <label for="login_attempts">Max Login Attempts</label>
+                        <input type="number" id="login_attempts" name="login_attempts" required
+                               value="<?= h(setting($settings, 'login_attempts', '5')) ?>" min="1" max="20" step="1">
+                        <p class="form-hint">1 to 20</p>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- Registration -->
-        <div class="settings-card">
-            <div class="settings-card-header">
-                <h3><i class="fa-solid fa-user-plus"></i> Registration</h3>
-                <p>Control who can register and how they verify their accounts.</p>
+        <section class="settings-card" id="set-registration">
+            <?php $cardHead('fa-user-plus', 'Registration', 'Control who can register and how they verify their accounts.'); ?>
+            <div class="settings-card-body">
+                <div class="toggle-group">
+                    <?php $toggle('allow_registration', 'Allow Applicant Registration', 'Applicants can create their own accounts from the public site.', settingBool($settings, 'allow_registration', true)); ?>
+                    <?php $toggle('email_verification', 'Require Email Verification', 'New accounts must confirm their email address before logging in.', settingBool($settings, 'email_verification', true)); ?>
+                </div>
             </div>
-
-            <div class="toggle-group">
-                <label class="toggle-switch">
-                    <input type="checkbox" name="allow_registration" value="1" <?= settingBool($settings, 'allow_registration', true) ? 'checked' : '' ?>>
-                    <span class="toggle-slider"></span>
-                    <span class="toggle-label">Allow Applicant Registration</span>
-                </label>
-
-                <label class="toggle-switch">
-                    <input type="checkbox" name="email_verification" value="1" <?= settingBool($settings, 'email_verification', true) ? 'checked' : '' ?>>
-                    <span class="toggle-slider"></span>
-                    <span class="toggle-label">Require Email Verification</span>
-                </label>
-            </div>
-        </div>
+        </section>
 
         <!-- Maintenance -->
-        <div class="settings-card">
-            <div class="settings-card-header">
-                <h3><i class="fa-solid fa-triangle-exclamation"></i> Maintenance</h3>
-                <p>Enable this to temporarily lock the system for applicants.</p>
+        <section class="settings-card is-maintenance" id="set-maintenance">
+            <?php $cardHead('fa-triangle-exclamation', 'Maintenance', 'Temporarily lock the system for applicants. Staff can still sign in.'); ?>
+            <div class="settings-card-body">
+                <div class="toggle-group" style="margin-bottom:16px;">
+                    <?php $toggle('maintenance_mode', 'Enable Maintenance Mode', 'Applicants see the message below instead of the portal.', settingBool($settings, 'maintenance_mode', false)); ?>
+                </div>
+                <div class="form-group">
+                    <label for="maintenance_message">Maintenance Message <small class="char-count" data-for="maintenance_message"></small></label>
+                    <textarea id="maintenance_message" name="maintenance_message" rows="3"
+                              placeholder="E.g., The system is currently undergoing scheduled maintenance. Please check back later."
+                              maxlength="1000"><?= h(setting($settings, 'maintenance_message')) ?></textarea>
+                </div>
             </div>
-
-            <div class="toggle-group" style="margin-bottom: 16px;">
-                <label class="toggle-switch">
-                    <input type="checkbox" name="maintenance_mode" value="1" <?= settingBool($settings, 'maintenance_mode', false) ? 'checked' : '' ?>>
-                    <span class="toggle-slider"></span>
-                    <span class="toggle-label">Enable Maintenance Mode</span>
-                </label>
-            </div>
-
-            <div class="form-group">
-                <label for="maintenance_message">Maintenance Message</label>
-                <textarea id="maintenance_message" name="maintenance_message" rows="3"
-                          placeholder="E.g., The system is currently undergoing scheduled maintenance. Please check back later."
-                          maxlength="1000"><?= h(setting($settings, 'maintenance_message')) ?></textarea>
-            </div>
-        </div>
+        </section>
 
         <!-- Email -->
-        <div class="settings-card">
-            <div class="settings-card-header">
-                <h3><i class="fa-solid fa-envelope"></i> Email (SMTP)</h3>
-                <p>Configure the mail server used for system notifications.</p>
-            </div>
-
-            <div class="form-grid">
-                <div class="form-group col-8">
-                    <label for="smtp_host">SMTP Host</label>
-                    <input type="text" id="smtp_host" name="smtp_host"
-                           placeholder="smtp.gmail.com"
-                           value="<?= h(setting($settings, 'smtp_host')) ?>"
-                           maxlength="150">
-                </div>
-
-                <div class="form-group col-4">
-                    <label for="smtp_port">SMTP Port</label>
-                    <input type="number" id="smtp_port" name="smtp_port"
-                           placeholder="587"
-                           value="<?= h(setting($settings, 'smtp_port')) ?>"
-                           min="1" max="65535">
-                </div>
-
-                <div class="form-group col-6">
-                    <label for="smtp_email">SMTP Email</label>
-                    <input type="email" id="smtp_email" name="smtp_email"
-                           placeholder="noreply@psu.edu.ph"
-                           value="<?= h(setting($settings, 'smtp_email')) ?>"
-                           maxlength="150">
-                </div>
-
-                <div class="form-group col-6">
-                    <label for="smtp_sender">Sender Name</label>
-                    <input type="text" id="smtp_sender" name="smtp_sender"
-                           placeholder="PSU Internationalization"
-                           value="<?= h(setting($settings, 'smtp_sender')) ?>"
-                           maxlength="150">
-                </div>
-
-                <div class="form-group col-12">
-                    <label for="smtp_password">
-                        SMTP Password
-                        <small>(leave blank to keep current)</small>
-                    </label>
-                    <input type="password" id="smtp_password" name="smtp_password"
-                           placeholder="••••••••"
-                           autocomplete="new-password">
+        <section class="settings-card" id="set-email">
+            <?php $cardHead('fa-envelope', 'Email (SMTP)', 'Configure the mail server used for system notifications.'); ?>
+            <div class="settings-card-body">
+                <div class="form-grid">
+                    <div class="form-group col-8">
+                        <label for="smtp_host">SMTP Host</label>
+                        <input type="text" id="smtp_host" name="smtp_host" placeholder="smtp.gmail.com"
+                               value="<?= h(setting($settings, 'smtp_host')) ?>" maxlength="150">
+                    </div>
+                    <div class="form-group col-4">
+                        <label for="smtp_port">SMTP Port</label>
+                        <input type="number" id="smtp_port" name="smtp_port" placeholder="587"
+                               value="<?= h(setting($settings, 'smtp_port')) ?>" min="1" max="65535" step="1">
+                    </div>
+                    <div class="form-group col-6">
+                        <label for="smtp_email">SMTP Email</label>
+                        <input type="email" id="smtp_email" name="smtp_email" placeholder="noreply@psu.edu.ph"
+                               value="<?= h(setting($settings, 'smtp_email')) ?>" maxlength="150">
+                    </div>
+                    <div class="form-group col-6">
+                        <label for="smtp_sender">Sender Name</label>
+                        <input type="text" id="smtp_sender" name="smtp_sender" placeholder="PSU Internationalization"
+                               value="<?= h(setting($settings, 'smtp_sender')) ?>" maxlength="150">
+                    </div>
+                    <div class="form-group col-12">
+                        <label for="smtp_password">SMTP Password <small><?= setting($settings, 'smtp_password') !== '' ? 'A password is saved. Leave blank to keep it.' : 'No password saved yet.' ?></small></label>
+                        <div class="input-with-btn">
+                            <input type="password" id="smtp_password" name="smtp_password" placeholder="••••••••" autocomplete="new-password">
+                            <button type="button" class="input-btn" id="togglePassword" aria-label="Show password" aria-pressed="false">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
 
         <div class="settings-actions">
-            <button type="submit" class="btn-confirm">
-                <i class="fa-solid fa-floppy-disk"></i> Save Changes
-            </button>
+            <span class="save-note" id="saveNote"><i class="fa-solid fa-circle-check"></i> Everything is saved.</span>
+            <div class="save-buttons">
+                <button type="button" class="btn-ghost" id="discardBtn" disabled>
+                    <i class="fa-solid fa-rotate-left"></i> Discard
+                </button>
+                <button type="submit" class="btn-confirm" id="saveBtn">
+                    <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                </button>
+            </div>
         </div>
     </form>
+    </div><!-- /.settings-layout -->
 </div>
+
+<script>
+(function () {
+    var form    = document.getElementById('settingsForm');
+    var note    = document.getElementById('saveNote');
+    var discard = document.getElementById('discardBtn');
+    var saveBtn = document.getElementById('saveBtn');
+    if (!form) return;
+
+    /* Character counters on the long text fields */
+    var counters = [];
+    document.querySelectorAll('.char-count').forEach(function (counter) {
+        var field = document.getElementById(counter.dataset.for);
+        if (!field) return;
+        var max = Number(field.getAttribute('maxlength'));
+        var update = function () {
+            counter.textContent = field.value.length + ' / ' + max;
+            counter.classList.toggle('is-near', field.value.length > max * 0.9);
+        };
+        field.addEventListener('input', update);
+        update();
+        counters.push(update);
+    });
+
+    /* Remember the starting value of every field, so we know what changed */
+    var fields = Array.from(form.elements).filter(function (el) {
+        return el.name && el.type !== 'hidden' && el.type !== 'submit' && el.type !== 'button';
+    });
+    var valueOf = function (el) { return el.type === 'checkbox' ? String(el.checked) : el.value; };
+    var start = new Map(fields.map(function (el) { return [el, valueOf(el)]; }));
+    var dirty = false;
+
+    function refresh() {
+        var changedCards = new Set();
+        fields.forEach(function (el) {
+            if (valueOf(el) !== start.get(el)) {
+                var card = el.closest('.settings-card');
+                if (card) changedCards.add(card);
+            }
+        });
+        document.querySelectorAll('.settings-card').forEach(function (card) {
+            card.classList.toggle('is-dirty', changedCards.has(card));
+        });
+        document.querySelectorAll('#settingsNav a').forEach(function (a) {
+            var card = document.querySelector(a.getAttribute('href'));
+            a.classList.toggle('is-dirty', !!card && changedCards.has(card));
+        });
+        dirty = changedCards.size > 0;
+        discard.disabled = !dirty;
+        note.classList.toggle('is-dirty', dirty);
+        note.innerHTML = dirty
+            ? '<i class="fa-solid fa-pen"></i> Unsaved changes in ' + changedCards.size + ' section' + (changedCards.size === 1 ? '' : 's') + '.'
+            : '<i class="fa-solid fa-circle-check"></i> Everything is saved.';
+    }
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', refresh);
+
+    /* Discard: put every field back to how the page loaded */
+    discard.addEventListener('click', function () {
+        if (!confirm('Discard all unsaved changes?')) return;
+        fields.forEach(function (el) {
+            var v = start.get(el);
+            if (el.type === 'checkbox') el.checked = v === 'true'; else el.value = v;
+        });
+        counters.forEach(function (fn) { fn(); });
+        refresh();
+    });
+
+    /* Saving: spinner, and no "leave page?" warning */
+    form.addEventListener('submit', function () {
+        dirty = false;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+    });
+    window.addEventListener('beforeunload', function (e) {
+        if (!dirty) return;
+        e.preventDefault();
+        e.returnValue = '';
+    });
+
+    /* Show / hide the SMTP password */
+    var pw = document.getElementById('smtp_password');
+    var pwBtn = document.getElementById('togglePassword');
+    if (pw && pwBtn) pwBtn.addEventListener('click', function () {
+        var show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        pwBtn.setAttribute('aria-pressed', String(show));
+        pwBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        pwBtn.querySelector('i').className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye');
+    });
+
+    /* Side menu: highlight the section currently on screen */
+    var links = Array.from(document.querySelectorAll('#settingsNav a'));
+    if ('IntersectionObserver' in window && links.length) {
+        var visible = new Map();
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) { visible.set(en.target.id, en.isIntersecting ? en.intersectionRatio : 0); });
+            var best = null, bestRatio = 0;
+            visible.forEach(function (r, id) { if (r > bestRatio) { bestRatio = r; best = id; } });
+            if (best) links.forEach(function (a) { a.classList.toggle('is-active', a.getAttribute('href') === '#' + best); });
+        }, { rootMargin: '-90px 0px -40% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] });
+        document.querySelectorAll('.settings-card[id]').forEach(function (c) { io.observe(c); });
+    }
+})();
+</script>

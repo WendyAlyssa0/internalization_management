@@ -102,8 +102,47 @@ if (!function_exists('h')) {
 <link rel="stylesheet" href="../asset/css/users.css">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+/* Page-scoped so the shared users.css is left as it is. */
 
-<div class="content">
+/* .container (dashboard.css) already pads the page; this page adds none of its own. */
+.content.dp-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+
+/* Header: title, short gold bar, description underneath (same as Partners) */
+.pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 22px; }
+.pp-head-title {
+    font-family: var(--font, 'Oswald', sans-serif);
+    font-size: 26px; font-weight: 600; line-height: 1.15;
+    color: var(--ink, #0c1f4a); margin: 0;
+}
+.pp-head-title::after {
+    content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px;
+    background: linear-gradient(90deg, var(--gold, #f0b429), var(--gold-deep, #b98512));
+}
+.pp-head-sub { margin: 0; max-width: 720px; font-size: 13.5px; line-height: 1.5; color: var(--text-soft, #64748b); }
+
+/* Actions: one row of same-size bordered buttons, coloured on hover */
+.dp-page .actions-cell { width: 1%; white-space: nowrap; }
+.dp-page .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.dp-page .actions form { display: contents; }
+.dp-page .action-btn {
+    width: 34px; height: 34px; padding: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid #e2e8f0; background: #fff;
+    color: #64748b; font-size: .85rem; line-height: 1; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.dp-page .action-btn i { pointer-events: none; }
+.dp-page .action-btn:focus-visible { outline: 3px solid rgba(29, 63, 147, .25); outline-offset: 2px; }
+.dp-page .action-btn:disabled { opacity: .5; cursor: wait; }
+.dp-page .edit-btn:hover       { background: #fdf6e3; color: #b98512; border-color: #f6dd9f; }
+.dp-page .deactivate-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.dp-page .activate-btn:hover   { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+
+.dp-page .program-name-text { font-weight: 600; color: #0f172a; }
+</style>
+
+<div class="content dp-page">
 
     <?php if ($error !== ''): ?>
         <div class="error-box" style="margin-bottom:20px;">
@@ -111,10 +150,10 @@ if (!function_exists('h')) {
         </div>
     <?php endif; ?>
 
-    <div class="page-header">
-        <h2>Degree Program Lists</h2>
-        <p>Maintain the campus-specific degree programs used for eligibility and applicant accounts.</p>
-    </div>
+    <header class="pp-head">
+        <h2 class="pp-head-title">Degree Program Lists</h2>
+        <p class="pp-head-sub">Maintain the campus-specific degree programs used for eligibility and applicant accounts.</p>
+    </header>
 
     <div class="toolbar">
         <div class="search-wrap">
@@ -144,7 +183,7 @@ if (!function_exists('h')) {
                     <th>Campus</th>
                     <th>Degree Program</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th class="actions-cell">Action</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -160,30 +199,35 @@ if (!function_exists('h')) {
                         data-status="<?= h($status) ?>">
                         <td><?= h($campusName) ?></td>
                         <td>
-                            <span style="font-weight:600; color:#0f172a;"><?= h($programName) ?></span>
+                            <span class="program-name-text"><?= h($programName) ?></span>
                         </td>
                         <td>
                             <span class="status-badge status-<?= h($status) ?>">
                                 <?= h(ucfirst($program['status'])) ?>
                             </span>
                         </td>
-                        <td>
+                        <td class="actions-cell">
+                            <?php $isActive = $status === 'active'; ?>
                             <div class="actions">
-                                <button type="button" class="action-btn edit-degree-btn"
-                                        title="Edit degree program"
+                                <button type="button" class="action-btn edit-btn edit-degree-btn"
+                                        title="Edit" aria-label="Edit <?= h($programName) ?>"
                                         data-id="<?= (int)$program['id'] ?>"
                                         data-campus-id="<?= (int)$program['campus_id'] ?>"
                                         data-program-name="<?= h($programName) ?>">
                                     <i class="fa fa-pen"></i>
                                 </button>
-                                <form method="post" data-ajax style="display:inline;">
+                                <form method="post" data-ajax
+                                      data-confirm="<?= $isActive
+                                          ? h('Deactivate ' . $programName . ' (' . $campusName . ')? It will no longer be offered to applicants.')
+                                          : h('Reactivate ' . $programName . ' (' . $campusName . ')?') ?>">
                                     <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
                                     <input type="hidden" name="action" value="toggle">
                                     <input type="hidden" name="id" value="<?= (int)$program['id'] ?>">
                                     <button type="submit"
-                                            class="action-btn <?= $status === 'active' ? 'delete-btn' : 'edit-btn' ?>"
-                                            title="<?= $status === 'active' ? 'Deactivate' : 'Activate' ?>">
-                                        <i class="fa <?= $status === 'active' ? 'fa-toggle-off' : 'fa-toggle-on' ?>"></i>
+                                            class="action-btn <?= $isActive ? 'deactivate-btn' : 'activate-btn' ?>"
+                                            title="<?= $isActive ? 'Deactivate' : 'Reactivate' ?>"
+                                            aria-label="<?= ($isActive ? 'Deactivate ' : 'Reactivate ') . h($programName) ?>">
+                                        <i class="fa <?= $isActive ? 'fa-ban' : 'fa-rotate-left' ?>"></i>
                                     </button>
                                 </form>
                             </div>
@@ -336,6 +380,7 @@ if (!function_exists('h')) {
     document.querySelectorAll('form[data-ajax]').forEach(function (form) {
         form.addEventListener('submit', async function (event) {
             event.preventDefault();
+            if (form.dataset.confirm && !confirm(form.dataset.confirm)) return;
             var button = form.querySelector('button[type="submit"], button:not([type])');
             if (button) button.disabled = true;
             try {

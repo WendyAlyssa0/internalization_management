@@ -41,6 +41,23 @@ if (!function_exists('logAudit')) {
     }
 }
 
+/* Contact number: an 11-digit Philippine mobile number, 09XXXXXXXXX.
+   Spaces/dashes are dropped and +63 / 63 is turned into 0. */
+const CONTACT_DIGITS = 11;
+if (!function_exists('normalizeContact')) {
+    function normalizeContact(string $raw): string {
+        $digits = preg_replace('/\D+/', '', trim($raw));
+        if ($digits === '') return '';
+        if (str_starts_with($digits, '63') && strlen($digits) === 12) $digits = '0' . substr($digits, 2);
+        return $digits;
+    }
+}
+if (!function_exists('isValidContact')) {
+    function isValidContact(string $normalized): bool {
+        return $normalized === '' || (bool)preg_match('/^09\d{9}$/', $normalized);
+    }
+}
+
 if (!function_exists('generateEmail')) {
     function generateEmail(string $firstName, string $lastName, string $role): string {
         $prefix = match (strtolower($role)) {
@@ -171,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
     $accountType   = strtolower(trim($_POST['account_type'] ?? ''));
     $campusId      = $isCampusCoordinator ? $currentCampusId : (int)($_POST['campus_id'] ?? 0);
     $program       = trim($_POST['program']        ?? '');
-    $contact       = trim($_POST['contact']        ?? '');
+    $contact       = normalizeContact((string)($_POST['contact'] ?? ''));
     $password      = $_POST['password']            ?? '';
 
     if ($firstName === '' || $lastName === '' || $role === '') {
@@ -226,6 +243,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
         if ($coordinatorCheck->fetchColumn()) {
             $createErrors[] = 'A campus coordinator account already exists for that campus.';
         }
+    }
+    if (!isValidContact($contact)) {
+        $createErrors[] = 'Enter an 11-digit mobile number starting with 09 (e.g. 09171234567).';
     }
     if (strlen($password) < 8) {
         $createErrors[] = 'Password must be at least 8 characters long.';
@@ -293,6 +313,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     $campusId      = $isCampusCoordinator ? $currentCampusId : (int)($_POST['edit_campus_id'] ?? 0);
     $program       = trim($_POST['edit_program'] ?? '');
     $status        = strtolower(trim($_POST['edit_status'] ?? ''));
+    $contact       = normalizeContact((string)($_POST['edit_contact'] ?? ''));
     $password      = $_POST['edit_password'] ?? '';
 
     if ($firstName === '') $editErrors[] = 'First name is required.';
@@ -304,6 +325,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     ], true)) $editErrors[] = 'Invalid role.';
     if (!in_array($status, ['active', 'inactive'], true)) $editErrors[] = 'Invalid status.';
     if ($password !== '' && strlen($password) < 8) $editErrors[] = 'Password must be at least 8 characters.';
+    if (!isValidContact($contact)) $editErrors[] = 'Enter an 11-digit mobile number starting with 09 (e.g. 09171234567).';
     if ($isCampusCoordinator && $role !== 'applicant') $editErrors[] = 'Campus coordinators can only manage applicant accounts.';
     if ($role === 'applicant' && !in_array($accountType, ['student', 'faculty', 'non-teaching'], true)) {
         $editErrors[] = 'Choose Student, Faculty, or Non-teaching as the applicant type.';
@@ -381,6 +403,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
             ':account_type'   => $role === 'applicant' ? $accountType : 'Student',
             ':campus_id'      => $role === 'applicant' ? $campusId : ($campusId ?: null),
             ':status'         => $status,
+            ':contact'        => $contact !== '' ? $contact : null,
             ':id'             => $editId,
         ];
 
@@ -389,12 +412,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
             $sql = "UPDATE users SET first_name=:first_name, middle_name=:middle_name, last_name=:last_name,
                         extension_name=:extension_name, email=:email, user_role=:user_role,
                         program=:program, account_type=:account_type, campus_id=:campus_id,
-                        status=:status, password_hash=:password_hash WHERE id=:id";
+                        status=:status, contact=:contact, password_hash=:password_hash WHERE id=:id";
         } else {
             $sql = "UPDATE users SET first_name=:first_name, middle_name=:middle_name, last_name=:last_name,
                         extension_name=:extension_name, email=:email, user_role=:user_role,
                         program=:program, account_type=:account_type, campus_id=:campus_id,
-                        status=:status WHERE id=:id";
+                        status=:status, contact=:contact WHERE id=:id";
         }
 
         $pdo->prepare($sql)->execute($params);
@@ -479,6 +502,16 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Contact number field: phone icon inside the input */
+.contact-input { position: relative; width: 100%; }
+.contact-input > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: #94a3b8; pointer-events: none; }
+.contact-input > input.contact-field { width: 100%; padding-left: 34px !important; }
+.contact-input > input.contact-field:focus + i, .contact-input:focus-within > i { color: #1d3f93; }
+.contact-input > input.contact-field:not(:placeholder-shown):invalid { border-color: #fca5a5; }
+.contact-count { float: right; font-weight: 600; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.contact-count.is-done { color: #15803d; }
+</style>
 
 <div class="content">
 
@@ -762,18 +795,27 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         </select>
                         <p class="form-instructions">Required for applicant accounts; options follow the selected campus.</p>
                     </div>
-                    <div class="form-group col-6">
-                        <label>Contact Number</label>
-                        <input type="text" name="contact" value="<?= h($_POST['contact'] ?? '') ?>">
-                    </div>
                 </div>
 
-                <div class="form-section-title">Account Security</div>
+                <div class="form-section-title">Contact &amp; Account</div>
                 <div class="form-grid">
-                    <div class="form-group col-12">
+                    <div class="form-group col-6">
+                        <label for="createContact">Contact Number</label>
+                        <div class="contact-input">
+                            <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                            <input type="tel" id="createContact" name="contact" class="contact-field"
+                                   inputmode="numeric" autocomplete="tel" maxlength="11" minlength="11"
+                                   placeholder="09XXXXXXXXX"
+                                   pattern="09[0-9]{9}"
+                                   title="11-digit mobile number starting with 09, e.g. 09171234567"
+                                   value="<?= h($_POST['contact'] ?? '') ?>">
+                        </div>
+                        <p class="form-instructions">Optional. 11 digits, starting with 09 (e.g. 09171234567). <span class="contact-count" data-for="createContact">0/11</span></p>
+                    </div>
+                    <div class="form-group col-6">
                         <label>Generated Email Preview</label>
                         <input type="text" id="emailPreview" readonly placeholder="Fill in name and role to preview">
-                        <p class="form-instructions">The email is generated automatically from the role and name and cannot be edited.</p>
+                        <p class="form-instructions">Generated from the role and name; cannot be edited.</p>
                     </div>
                     <div class="form-group col-12">
                         <label>Initial Password <span class="required">*</span></label>
@@ -944,15 +986,28 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
                 </div>
 
-                <div class="form-section-title">Security &amp; Credentials</div>
+                <div class="form-section-title">Contact &amp; Credentials</div>
                 <div class="form-grid">
                     <div class="form-group col-6">
                         <label>Email Address <span class="required">*</span></label>
                         <input type="email" name="edit_email" required value="<?= $ev('edit_email', 'email') ?>">
                     </div>
                     <div class="form-group col-6">
+                        <label for="editContact">Contact Number</label>
+                        <div class="contact-input">
+                            <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                            <input type="tel" id="editContact" name="edit_contact" class="contact-field"
+                                   inputmode="numeric" autocomplete="tel" maxlength="11" minlength="11"
+                                   placeholder="09XXXXXXXXX"
+                                   pattern="09[0-9]{9}"
+                                   title="11-digit mobile number starting with 09, e.g. 09171234567"
+                                   value="<?= $ev('edit_contact', 'contact') ?>">
+                        </div>
+                        <p class="form-instructions">11 digits, starting with 09. <span class="contact-count" data-for="editContact">0/11</span></p>
+                    </div>
+                    <div class="form-group col-12">
                         <label>New Password</label>
-                        <input type="password" name="edit_password" placeholder="Leave blank to keep existing">
+                        <input type="password" name="edit_password" placeholder="Leave blank to keep existing" minlength="8">
                     </div>
                     <div class="form-group col-12">
                         <p class="form-instructions">
@@ -1235,6 +1290,24 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
     var editCampusSelect = document.getElementById('editCampusSelect');
     if (editCampusSelect) editCampusSelect.addEventListener('change', function () {
         filterDegrees(editCampusSelect, document.getElementById('editProgramSelect'));
+    });
+
+    /* Contact number: digits only, at most 11, with a live counter.
+       A pasted +63 / 63 number is turned into 09... */
+    document.querySelectorAll('.contact-field').forEach(function (input) {
+        var counter = document.querySelector('.contact-count[data-for="' + input.id + '"]');
+        function update() {
+            var digits = input.value.replace(/\D/g, '');
+            if (digits.length === 12 && digits.indexOf('63') === 0) digits = '0' + digits.slice(2);
+            digits = digits.slice(0, 11);
+            if (digits !== input.value) input.value = digits;
+            if (counter) {
+                counter.textContent = digits.length + '/11';
+                counter.classList.toggle('is-done', digits.length === 11);
+            }
+        }
+        input.addEventListener('input', update);
+        update();
     });
 
     generateEmailPreview();

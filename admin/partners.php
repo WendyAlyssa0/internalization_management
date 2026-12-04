@@ -33,7 +33,12 @@ try {
 } catch (Throwable $e) {
     error_log('partners columns: ' . $e->getMessage());
 }
-$partnerHasPublicLinks = isset($partnerColumns['logo_path'], $partnerColumns['website_url']);
+$partnerHasLogo    = isset($partnerColumns['logo_path']);
+$partnerHasWebsite = isset($partnerColumns['website_url']);
+
+/* Logo rules (shared by server check and the form hint). */
+const PARTNER_LOGO_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
+const PARTNER_LOGO_MIMES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
 
 if (!function_exists('h')) {
     function h($value): string {
@@ -60,15 +65,16 @@ function partnerUploadRoot(): string {
     return dirname(__DIR__);
 }
 
-function savePartnerUpload(string $field, array $allowedMimes, ?string $existing = null): ?string
+function savePartnerUpload(string $field, array $allowedMimes, ?string $existing = null, int $maxBytes = 10 * 1024 * 1024): ?string
 {
     if (!isset($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
         return $existing;
     }
 
     $file = $_FILES[$field];
-    if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 10 * 1024 * 1024) {
-        throw new RuntimeException('Each attachment must be no larger than 10 MB.');
+    if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > $maxBytes) {
+        $label = $field === 'logo' ? 'The logo' : 'Each attachment';
+        throw new RuntimeException($label . ' must be no larger than ' . round($maxBytes / 1048576, 1) . ' MB.');
     }
 
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
@@ -111,15 +117,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     $action = $_POST['action'];
 
-    /* Soft delete: partner records are kept for accreditation / linked programs. */
-    if ($action === 'deactivate') {
+    /* Soft delete / restore: partner records are kept for accreditation / linked programs. */
+    if ($action === 'deactivate' || $action === 'activate') {
         $id = (int)($_POST['id'] ?? 0);
+        $newStatus = $action === 'activate' ? 'Active' : 'Inactive';
+        if ($id <= 0) {
+            echo json_encode(['success' => false, 'message' => 'Partner institution not found.']);
+            exit;
+        }
         try {
-            $pdo->prepare("UPDATE partners SET status = 'Inactive' WHERE id = ?")->execute([$id]);
-            echo json_encode(['success' => true]);
+            $pdo->prepare("UPDATE partners SET status = ? WHERE id = ?")->execute([$newStatus, $id]);
+            echo json_encode(['success' => true, 'status' => $newStatus]);
         } catch (PDOException $e) {
-            error_log('partner deactivate: ' . $e->getMessage());
-            echo json_encode(['success' => false, 'message' => 'Unable to deactivate partner.']);
+            error_log("partner $action: " . $e->getMessage());
+            echo json_encode(['success' => false, 'message' => 'Unable to ' . $action . ' partner.']);
         }
         exit;
     }
@@ -190,8 +201,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             exit;
         }
         $logoUploaded = isset($_FILES['logo']) && ($_FILES['logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-        if (!$partnerHasPublicLinks && ($websiteUrl !== '' || $logoUploaded)) {
-            echo json_encode(['success' => false, 'message' => 'Logo and website need a database update first: run config/migration_add_partner_logo_website.sql.']);
+        $removeLogo   = !empty($_POST['remove_logo']) && !$logoUploaded; // a new upload wins over "remove"
+        if (!$partnerHasWebsite && $websiteUrl !== '') {
+            echo json_encode(['success' => false, 'message' => 'The website field needs a database update first: run config/migration_add_partner_logo_website.sql.']);
+            exit;
+        }
+        if (!$partnerHasLogo && $logoUploaded) {
+            echo json_encode(['success' => false, 'message' => 'Logo upload needs a database update first: run config/migration_add_partner_logo_website.sql.']);
             exit;
         }
 
@@ -221,7 +237,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $existingPartner = [];
         if ($id > 0) {
-            $existingStmt = $pdo->prepare('SELECT profile_photos, brochure_path, moa_path' . ($partnerHasPublicLinks ? ', logo_path' : '') . ' FROM partners WHERE id = ?');
+            $existingStmt = $pdo->prepare('SELECT profile_photos, brochure_path, moa_path' . ($partnerHasLogo ? ', logo_path' : '') . ' FROM partners WHERE id = ?');
             $existingStmt->execute([$id]);
             $existingPartner = $existingStmt->fetch(PDO::FETCH_ASSOC) ?: [];
             if (!$existingPartner) {
@@ -300,11 +316,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 ], $existingPartner['moa_path'] ?? null),
                 'status'               => $status,
             ];
-            if ($partnerHasPublicLinks) {
+            if ($partnerHasWebsite) {
                 $data['website_url'] = $websiteUrl !== '' ? $websiteUrl : null;
-                $data['logo_path'] = savePartnerUpload('logo', ['image/png' => 'png', 'image/jpeg' => 'jpg'], $existingPartner['logo_path'] ?? null);
-                if (!empty($existingPartner['logo_path']) && $data['logo_path'] !== $existingPartner['logo_path']) {
-                    $removedPhotos[] = (string)$existingPartner['logo_path']; // old logo file is deleted after commit
+            }
+            if ($partnerHasLogo) {
+                $oldLogo = $existingPartner['logo_path'] ?? null;
+                $data['logo_path'] = $removeLogo
+                    ? null
+                    : savePartnerUpload('logo', PARTNER_LOGO_MIMES, $oldLogo, PARTNER_LOGO_MAX_BYTES);
+                if (!empty($oldLogo) && $data['logo_path'] !== $oldLogo) {
+                    $removedPhotos[] = (string)$oldLogo; // old logo file is deleted after commit
                 }
             }
 
@@ -405,6 +426,21 @@ $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
 $partners = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+function partnerInitials(string $name): string {
+    $skip = ['of', 'the', 'and', 'de', 'for', '&'];
+    $letters = '';
+    foreach (preg_split('/\s+/u', trim($name)) ?: [] as $w) {
+        if ($w === '' || in_array(mb_strtolower($w), $skip, true)) continue;
+        $letters .= mb_strtoupper(mb_substr($w, 0, 1));
+        if (mb_strlen($letters) === 2) break;
+    }
+    return $letters !== '' ? $letters : '?';
+}
+
+function partnerLogoValid(?string $path): bool {
+    return (bool)preg_match('#^uploads/partners/[a-f0-9]{32}\.[a-z]{3,4}$#', (string)$path);
+}
+
 function expiryClass(?string $date): string {
     if (empty($date)) return '';
     $timestamp = strtotime($date);
@@ -416,7 +452,31 @@ function expiryClass(?string $date): string {
 }
 
 /* Shared form body for Add and Edit so the two cannot drift apart. */
-$renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partnerHasPublicLinks): void { ?>
+$renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partnerHasLogo, $partnerHasWebsite): void { ?>
+                <?php if ($partnerHasLogo): ?>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa fa-image"></i> Institution Logo</label>
+                    <div class="logo-field" data-prefix="<?= $p ?>">
+                        <div class="logo-drop" id="<?= $p ?>LogoPreview" title="Drop an image here">
+                            <i class="fa fa-cloud-arrow-up"></i>
+                        </div>
+                        <div class="logo-meta">
+                            <div class="logo-title" id="<?= $p ?>LogoTitle">No logo yet</div>
+                            <div class="logo-hint">PNG, JPG or WEBP · up to 2 MB · square images look best</div>
+                            <div class="logo-actions">
+                                <label class="logo-btn">
+                                    <i class="fa fa-upload"></i> <span id="<?= $p ?>LogoBtnText">Upload logo</span>
+                                    <input type="file" name="logo" id="<?= $p ?>Logo" accept="image/png,image/jpeg,image/webp" hidden>
+                                </label>
+                                <button type="button" class="logo-btn logo-btn-ghost" id="<?= $p ?>LogoRemove" hidden>
+                                    <i class="fa fa-trash-can"></i> Remove
+                                </button>
+                            </div>
+                        </div>
+                        <input type="hidden" name="remove_logo" id="<?= $p ?>RemoveLogo" value="0">
+                    </div>
+                </div>
+                <?php endif; ?>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label"><i class="fa fa-globe"></i> Country *</label>
@@ -492,19 +552,14 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                         <textarea name="offerings" id="<?= $p ?>Offerings" class="form-input"></textarea>
                     </div>
                 </div>
-                <?php if ($partnerHasPublicLinks): ?>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label"><i class="fa fa-link"></i> Website</label>
-                        <input type="url" name="website_url" id="<?= $p ?>Website" class="form-input" maxlength="500" placeholder="https://www.example.edu">
-                    </div>
-                    <label class="form-group"><?= $isEdit ? 'Replace logo' : 'Logo' ?> (PNG or JPG, shown on the public website)
-                        <input type="file" name="logo" accept="image/png,image/jpeg" style="margin-top:5px;">
-                        <?php if ($isEdit): ?><small id="editCurrentLogo" style="display:block;margin-top:4px;color:#64748b;"></small><?php endif; ?>
-                    </label>
+                <?php if ($partnerHasWebsite): ?>
+                <div class="form-group">
+                    <label class="form-label"><i class="fa fa-link"></i> Website</label>
+                    <input type="url" name="website_url" id="<?= $p ?>Website" class="form-input" maxlength="500" placeholder="https://www.example.edu">
                 </div>
-                <?php else: ?>
-                <p style="font-size:.8rem;color:#64748b;margin:0 0 12px;">To add a logo and website link, run <code>config/migration_add_partner_logo_website.sql</code>.</p>
+                <?php endif; ?>
+                <?php if (!$partnerHasLogo || !$partnerHasWebsite): ?>
+                <p style="font-size:.8rem;color:#64748b;margin:0 0 12px;">To enable the <?= !$partnerHasLogo ? 'logo upload' : '' ?><?= (!$partnerHasLogo && !$partnerHasWebsite) ? ' and ' : '' ?><?= !$partnerHasWebsite ? 'website link' : '' ?>, run <code>config/migration_add_partner_logo_website.sql</code>.</p>
                 <?php endif; ?>
                 <div class="form-group">
                     <label class="form-label">Institution Background</label>
@@ -533,16 +588,114 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
 
 <link rel="stylesheet" href="../asset/css/programs.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+/* ---- Page wrapper: .container in dashboard.css already gives 28px top padding,
+        so this page adds none of its own, whatever other stylesheets set on .content. ---- */
+.content.partners-page {
+    margin: 0 !important; padding: 0 !important;
+    position: static !important; top: auto !important; transform: none !important;
+    min-height: 0 !important; height: auto !important;
+    display: block !important;
+}
+.content.partners-page::before, .content.partners-page::after { content: none !important; display: none !important; }
+
+/* ---- Page header: own class names so no shared .page-header rule can reach it ---- */
+.pp-head {
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 12px; margin: 0 0 22px;
+}
+.pp-head-title {
+    font-family: var(--font, 'Oswald', sans-serif);
+    font-size: 26px; font-weight: 600; line-height: 1.15;
+    color: var(--ink, #0c1f4a); margin: 0;
+}
+.pp-head-title::after {
+    content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px;
+    background: linear-gradient(90deg, var(--gold, #f0b429), var(--gold-deep, #b98512));
+}
+.pp-head-sub {
+    margin: 0; max-width: 720px;
+    font-size: 13.5px; line-height: 1.5; color: var(--text-soft, #64748b);
+}
+
+/* ---- Actions column ---- */
+.partners-page .actions-cell { width: 1%; white-space: nowrap; }
+.partners-page .actions { display: flex; align-items: center; gap: 6px; }
+.partners-page .action-btn {
+    width: 34px; height: 34px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid #e2e8f0; background: #fff;
+    color: #64748b; font-size: .85rem; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.partners-page .action-btn:focus-visible { outline: 3px solid rgba(29, 63, 147, .25); outline-offset: 2px; }
+.partners-page .action-btn:disabled { opacity: .5; cursor: wait; }
+.partners-page .view-btn:hover       { background: #eef3fc; color: #1d3f93; border-color: #c7d6f3; }
+.partners-page .edit-btn:hover       { background: #fdf6e3; color: #b98512; border-color: #f6dd9f; }
+.partners-page .deactivate-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.partners-page .activate-btn:hover   { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+
+/* ---- Logo in the table ---- */
+.partner-logo {
+    position: relative; flex-shrink: 0;
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--navy, #1d3f93), var(--ink, #0c1f4a));
+    border: 2px solid var(--gold, #f0b429);
+    color: #fff; font-weight: 700; font-size: .85rem; letter-spacing: .5px;
+    overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.partner-logo.has-img { background: #fff; border: 1px solid #e2e8f0; }
+.partner-logo.has-img .partner-logo-initials { visibility: hidden; }
+.partner-logo img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; padding: 4px; background: #fff;
+}
+.program-name { display: flex; align-items: center; gap: 12px; }
+
+/* ---- Logo field in the Add / Edit forms ---- */
+.logo-field {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc;
+}
+.logo-drop {
+    width: 88px; height: 88px; flex-shrink: 0; border-radius: 14px;
+    border: 2px dashed #cbd5e1; background: #fff; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    color: #94a3b8; font-size: 1.6rem; cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+.logo-drop:hover, .logo-drop.dragover { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+.logo-drop.has-img { border-style: solid; border-color: #e2e8f0; }
+.logo-drop img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.logo-meta { flex: 1; min-width: 0; }
+.logo-title { font-weight: 600; color: #0f172a; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.logo-hint { font-size: .78rem; color: #64748b; margin-top: 2px; }
+.logo-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.logo-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 8px; border: 1px solid #2563eb;
+    background: #2563eb; color: #fff; font-size: .82rem; font-weight: 600;
+    cursor: pointer; line-height: 1.2;
+}
+.logo-btn:hover { background: #1d4ed8; }
+.logo-btn-ghost { background: #fff; color: #dc2626; border-color: #fecaca; }
+.logo-btn-ghost:hover { background: #fef2f2; }
+.logo-btn[hidden] { display: none; }
+
+/* ---- Logo in the details view ---- */
+#viewLogo { max-width: 140px; max-height: 140px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; background: #fff; }
+</style>
 
 <datalist id="countryList">
     <?php foreach ($countryChoices as $name): ?><option value="<?= h($name) ?>"></option><?php endforeach; ?>
 </datalist>
 
-<div class="content">
-    <div class="page-header">
-        <h2>Partner Institution Management</h2>
-        <p>Manage international partner database, MOA/MOU agreements, collaboration records, and institutional profiles.</p>
-    </div>
+<div class="content partners-page">
+    <header class="pp-head">
+        <h2 class="pp-head-title">Partner Institution Management</h2>
+        <p class="pp-head-sub">Manage international partner database, MOA/MOU agreements, collaboration records, and institutional profiles.</p>
+    </header>
 
     <div class="toolbar">
         <form class="search-wrap" method="get" action="">
@@ -579,10 +732,17 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                     $expClass = expiryClass($partner['expiry_date'] ?? null);
                     $jsonData = htmlspecialchars(json_encode($partner), ENT_QUOTES, 'UTF-8');
                 ?>
-                <tr data-id="<?= (int)$partner['id'] ?>">
+                <tr data-id="<?= (int)$partner['id'] ?>" data-partner="<?= $jsonData ?>">
                     <td>
                         <div class="program-name">
-                            <div class="program-icon" style="background:#eff6ff; color:#2563eb;"><i class="fa fa-handshake"></i></div>
+                            <?php $logo = (string)($partner['logo_path'] ?? ''); ?>
+                            <div class="partner-logo<?= partnerLogoValid($logo) ? ' has-img' : '' ?>">
+                                <span class="partner-logo-initials"><?= h(partnerInitials((string)$partner['institution_name'])) ?></span>
+                                <?php if (partnerLogoValid($logo)): ?>
+                                    <img src="file.php?path=<?= h(rawurlencode($logo)) ?>" alt="<?= h($partner['institution_name']) ?> logo"
+                                         loading="lazy" onerror="this.parentNode.classList.remove('has-img'); this.remove();">
+                                <?php endif; ?>
+                            </div>
                             <div class="program-info"><strong><?= h($partner['institution_name']) ?></strong></div>
                         </div>
                     </td>
@@ -602,12 +762,19 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                         </span>
                     </td>
                     <td><span class="status-badge status-<?= h($status) ?>"><?= h(ucfirst($status)) ?></span></td>
-                    <td>
+                    <td class="actions-cell">
+                        <?php $iname = h($partner['institution_name']); ?>
                         <div class="actions">
-                            <button type="button" class="action-btn view-btn" title="View" data-partner='<?= $jsonData ?>'><i class="fa fa-eye"></i></button>
-                            <button type="button" class="action-btn edit-btn" title="Edit" data-partner='<?= $jsonData ?>'><i class="fa fa-pen"></i></button>
-                            <?php if ($status !== 'inactive'): ?>
-                            <button type="button" class="action-btn deactivate-btn" title="Deactivate" data-id="<?= (int)$partner['id'] ?>"><i class="fa fa-ban"></i></button>
+                            <button type="button" class="action-btn view-btn" data-act="view"
+                                    title="View details" aria-label="View <?= $iname ?>"><i class="fa fa-eye"></i></button>
+                            <button type="button" class="action-btn edit-btn" data-act="edit"
+                                    title="Edit" aria-label="Edit <?= $iname ?>"><i class="fa fa-pen"></i></button>
+                            <?php if ($status === 'inactive'): ?>
+                                <button type="button" class="action-btn activate-btn" data-act="activate"
+                                        title="Reactivate" aria-label="Reactivate <?= $iname ?>"><i class="fa fa-rotate-left"></i></button>
+                            <?php else: ?>
+                                <button type="button" class="action-btn deactivate-btn" data-act="deactivate"
+                                        title="Deactivate" aria-label="Deactivate <?= $iname ?>"><i class="fa fa-ban"></i></button>
                             <?php endif; ?>
                         </div>
                     </td>
@@ -708,6 +875,9 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
             <button class="modal-close" data-close="viewModal"><i class="fa fa-times"></i></button>
         </div>
         <div class="modal-body" style="padding: 24px;">
+            <div id="viewLogoWrap" style="display:none; text-align:center; margin-bottom:20px;">
+                <img id="viewLogo" alt="Institution logo">
+            </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
                 <div><small style="color:#64748b;">Institution</small><p id="viewInstitution" style="font-weight:600; margin-top:4px;"></p></div>
                 <div><small style="color:#64748b;">Country</small><p id="viewCountry" style="font-weight:600; margin-top:4px;"></p></div>
@@ -797,10 +967,99 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     document.querySelectorAll('#addForm, #editForm').forEach(initCascade);
 
+    /* ---- Logo upload: preview + client-side check (server re-checks) ---- */
+    const LOGO_MAX = <?= (int)PARTNER_LOGO_MAX_BYTES ?>;
+    const LOGO_TYPES = <?= json_encode(array_keys(PARTNER_LOGO_MIMES)) ?>;
+    const fileUrl = path => 'file.php?path=' + encodeURIComponent(String(path).replace(/^\/+/, ''));
+
+    /* One state per form: a newly picked file, else the saved logo (unless removed), else empty. */
+    const logoUI = {};
+    ['add', 'edit'].forEach(prefix => {
+        const input = document.getElementById(prefix + 'Logo');
+        if (!input) return;
+        const ui = logoUI[prefix] = {
+            input,
+            drop:    document.getElementById(prefix + 'LogoPreview'),
+            title:   document.getElementById(prefix + 'LogoTitle'),
+            btnText: document.getElementById(prefix + 'LogoBtnText'),
+            remove:  document.getElementById(prefix + 'LogoRemove'),
+            removed: document.getElementById(prefix + 'RemoveLogo'),
+            current: '', objectUrl: '',
+        };
+
+        ui.render = () => {
+            const file = input.files && input.files[0];
+            if (ui.objectUrl) { URL.revokeObjectURL(ui.objectUrl); ui.objectUrl = ''; }
+            let src = '', title = 'No logo yet';
+            if (file) { src = ui.objectUrl = URL.createObjectURL(file); title = file.name; }
+            else if (ui.current && ui.removed.value !== '1') { src = ui.current; title = 'Current logo'; }
+            else if (ui.current) { title = 'Logo will be removed when you save'; }
+
+            ui.drop.replaceChildren();
+            ui.drop.classList.toggle('has-img', !!src);
+            if (src) {
+                const img = document.createElement('img');
+                img.src = src; img.alt = 'Logo preview';
+                ui.drop.append(img);
+            } else {
+                const i = document.createElement('i');
+                i.className = 'fa fa-cloud-arrow-up';
+                ui.drop.append(i);
+            }
+            ui.title.textContent = title;
+            ui.btnText.textContent = src ? 'Change logo' : 'Upload logo';
+            ui.remove.hidden = !src;
+        };
+
+        ui.reset = (currentUrl) => {
+            input.value = '';
+            ui.current = currentUrl || '';
+            ui.removed.value = '0';
+            ui.render();
+        };
+
+        const accept = (file) => {
+            if (!LOGO_TYPES.includes(file.type)) { alert('The logo must be a PNG, JPG or WEBP image.'); return false; }
+            if (file.size > LOGO_MAX) { alert('The logo must be no larger than ' + (LOGO_MAX / 1048576) + ' MB.'); return false; }
+            return true;
+        };
+
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            if (file && !accept(file)) input.value = '';
+            if (input.files && input.files[0]) ui.removed.value = '0'; // a new file replaces, not removes
+            ui.render();
+        });
+
+        ui.remove.addEventListener('click', () => {
+            if (input.files && input.files[0]) input.value = '';   // drop the picked file first
+            else if (ui.current) ui.removed.value = '1';           // then the saved one
+            ui.render();
+        });
+
+        // click or drop an image on the preview box
+        ui.drop.addEventListener('click', () => input.click());
+        ['dragenter', 'dragover'].forEach(ev => ui.drop.addEventListener(ev, e => { e.preventDefault(); ui.drop.classList.add('dragover'); }));
+        ['dragleave', 'drop'].forEach(ev => ui.drop.addEventListener(ev, () => ui.drop.classList.remove('dragover')));
+        ui.drop.addEventListener('drop', e => {
+            e.preventDefault();
+            const file = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (!file || !accept(file)) return;
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+            ui.removed.value = '0';
+            ui.render();
+        });
+
+        ui.render();
+    });
+
     document.getElementById('btnAddPartner').addEventListener('click', () => {
         const f = document.getElementById('addForm');
         f.reset();
         f.updateAddress({ region: '', province: '', city: '', id: '' });
+        if (logoUI.add) logoUI.add.reset('');
         openModal('addModal');
     });
 
@@ -837,14 +1096,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Table actions
     document.getElementById('tableBody').addEventListener('click', (e) => {
-        const viewBtn = e.target.closest('.view-btn');
-        const editBtn = e.target.closest('.edit-btn');
-        const deactivateBtn = e.target.closest('.deactivate-btn');
+        const btn = e.target.closest('.action-btn[data-act]');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        const act = btn.dataset.act;
+        let data = {};
+        try { data = JSON.parse(tr.dataset.partner || '{}'); } catch (error) { return; }
 
-        if (viewBtn) {
-            const data = JSON.parse(viewBtn.dataset.partner);
+        if (act === 'view') {
             const set = (id, v) => { document.getElementById(id).textContent = v; };
             set('viewInstitution', data.institution_name);
+            const logoWrap = document.getElementById('viewLogoWrap');
+            if (data.logo_path && SAFE_PATH.test(data.logo_path)) {
+                document.getElementById('viewLogo').src = fileUrl(data.logo_path);
+                logoWrap.style.display = '';
+            } else {
+                document.getElementById('viewLogo').removeAttribute('src');
+                logoWrap.style.display = 'none';
+            }
             set('viewCountry', data.country_name || 'N/A');
             set('viewAddress', [data.region, data.province, data.city, data.street_address, data.postal_code].filter(Boolean).join(', ')
                 || (/^Address:/.test(data.notes || '') ? 'See Notes' : 'N/A'));
@@ -886,8 +1155,7 @@ document.addEventListener('DOMContentLoaded', () => {
             openModal('viewModal');
         }
 
-        if (editBtn) {
-            const data = JSON.parse(editBtn.dataset.partner);
+        if (act === 'edit') {
             const form = document.getElementById('editForm');
             const val = (id, v) => { document.getElementById(id).value = v || ''; };
             val('editId', data.id);
@@ -899,8 +1167,9 @@ document.addEventListener('DOMContentLoaded', () => {
             val('editInstitution', data.institution_name);
             val('editTagline', data.tagline);
             if (document.getElementById('editWebsite')) val('editWebsite', data.website_url);
-            const curLogo = document.getElementById('editCurrentLogo');
-            if (curLogo) curLogo.textContent = data.logo_path ? 'A logo is on file; choose a file only to replace it.' : 'No logo yet.';
+            if (logoUI.edit) {
+                logoUI.edit.reset(data.logo_path && SAFE_PATH.test(data.logo_path) ? fileUrl(data.logo_path) : '');
+            }
             val('editBackground', data.background);
             val('editOfferings', data.offerings);
             val('editAgreement', data.agreement_name);
@@ -941,16 +1210,24 @@ document.addEventListener('DOMContentLoaded', () => {
             openModal('editModal');
         }
 
-        if (deactivateBtn) {
-            if (!confirm('Deactivate this partner? The record and its history are kept; you can reactivate it by editing it.')) return;
+        if (act === 'deactivate' || act === 'activate') {
+            const name = data.institution_name || 'this partner';
+            const question = act === 'deactivate'
+                ? `Deactivate ${name}? The record and its history are kept, and you can reactivate it at any time.`
+                : `Reactivate ${name}?`;
+            if (!confirm(question)) return;
             const formData = new FormData();
-            formData.append('action', 'deactivate');
-            formData.append('id', deactivateBtn.dataset.id);
+            formData.append('action', act);
+            formData.append('id', tr.dataset.id);
             formData.append('csrf_token', CSRF);
+            btn.disabled = true;
             fetch('', { method: 'POST', body: formData })
                 .then(res => res.json())
-                .then(data => { data.success ? location.reload() : alert(data.message || 'Unable to deactivate partner.'); })
-                .catch(() => alert('Server error.'));
+                .then(res => {
+                    if (res.success) location.reload();
+                    else { alert(res.message || 'Unable to update partner status.'); btn.disabled = false; }
+                })
+                .catch(() => { alert('Server error.'); btn.disabled = false; });
         }
     });
 });

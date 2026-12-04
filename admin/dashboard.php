@@ -37,7 +37,7 @@ $validPages = [
     'inbound_students', 'outbound_students', 'student_management', 'approved_students', 'travel_information', 'activity_reports',
 
     // Communication
-    'notifications', 'announcements',
+    'notifications', 'announcements', 'office_role',
 
     // Administration
     'users', 'audit_trail', 'settings',
@@ -161,6 +161,7 @@ switch ($page) {
     case 'approved_students':    require __DIR__ . '/approved_students.php'; break;
     case 'notifications':        require __DIR__ . '/notifications.php'; break;
     case 'announcements':        require __DIR__ . '/announcements.php'; break;
+    case 'office_role':          require __DIR__ . '/office_role.php'; break;
     case 'users':                require __DIR__ . '/users.php'; break;
     case 'audit_trail':          require __DIR__ . '/audit_trail.php'; break;
     case 'settings':             require __DIR__ . '/general_settings.php'; break;
