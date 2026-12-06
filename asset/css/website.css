@@ -783,3 +783,114 @@ footer{margin-top:0}
 .announce-empty > .ic,.empty-emoji .ic{width:44px;height:44px;opacity:.55;margin-bottom:10px}
 .empty-emoji{display:block;line-height:1}
 .audience-chip .ic{width:1.1em;height:1.1em;opacity:.9}
+
+/* ==========================================================================
+   OFFICE PAGE IN ABOUT US (like the OVPLIA page):
+   Contact Information + Functional Organization.
+   Content is managed on Admin > Public Website > Role of the Office.
+   ========================================================================== */
+.office-block-title{
+  display:flex;align-items:center;justify-content:center;gap:14px;
+  font:800 1.05rem var(--font-heading);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--psu-navy);text-align:center;margin:0 0 22px
+}
+.office-block-title::before,.office-block-title::after{content:'';flex:0 1 64px;height:3px;border-radius:3px;background:var(--psu-gold)}
+
+/* Contact Information */
+.office-contact{margin-top:44px;background:#fff;border-radius:var(--radius-lg);border-top:4px solid var(--psu-gold);box-shadow:var(--shadow-md);padding:30px 32px}
+.office-contact-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px 26px}
+.office-contact-list li{display:flex;gap:14px;align-items:flex-start;min-width:0}
+.office-contact-ic{
+  flex-shrink:0;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--psu-navy),var(--psu-blue));color:var(--psu-gold);
+  box-shadow:0 8px 18px -10px rgba(12,31,74,.6)
+}
+.office-contact-ic .ic{width:19px;height:19px}
+.office-contact-list li > span:last-child{min-width:0;color:var(--text-muted);font-size:.93rem;line-height:1.55;overflow-wrap:anywhere}
+.office-contact-list strong{display:block;font:700 .74rem var(--font-heading);letter-spacing:.08em;text-transform:uppercase;color:var(--psu-navy);margin-bottom:3px}
+.office-contact-list a{display:block;color:var(--psu-blue);font-weight:600;text-decoration:none}
+.office-contact-list a:hover{text-decoration:underline}
+
+/* Functional Organization */
+.office-org{margin-top:48px}
+.office-org-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:20px}
+.office-org-grid .office-person{flex:0 1 220px;min-width:0}
+.office-person{
+  margin:0;background:#fff;border-radius:var(--radius-lg);padding:26px 18px 22px;text-align:center;
+  border:1px solid var(--border-light);box-shadow:var(--shadow-sm);transition:var(--transition)
+}
+.office-person:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:var(--psu-gold)}
+.office-person-photo{
+  position:relative;width:116px;height:116px;margin:0 auto 16px;border-radius:50%;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--psu-blue),var(--psu-navy));color:#fff;
+  font:800 1.7rem var(--font-heading);letter-spacing:.02em;
+  box-shadow:0 0 0 4px #fff,0 0 0 7px var(--psu-gold),0 14px 26px -14px rgba(12,31,74,.6)
+}
+.office-person-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.office-person figcaption strong{display:block;font:700 1rem/1.3 var(--font-heading);color:var(--psu-navy)}
+.office-person figcaption span{display:block;margin-top:5px;font-size:.86rem;line-height:1.45;color:var(--text-muted)}
+
+@media (max-width:640px){
+  .office-contact{padding:24px 20px}
+  .office-org-grid{gap:14px}
+  .office-org-grid .office-person{flex:0 1 calc(50% - 7px)}
+  .office-person{padding:20px 12px 18px}
+  .office-person-photo{width:88px;height:88px;font-size:1.35rem}
+}
+@media (prefers-reduced-motion:reduce){.office-person{transition:none}.office-person:hover{transform:none}}
+
+/* ---- Clickable staff cards + profile window ---- */
+.office-person{font:inherit;color:inherit;cursor:pointer;appearance:none;-webkit-appearance:none;display:block}
+.office-person:focus-visible{outline:3px solid var(--psu-blue);outline-offset:3px}
+.office-person-text{display:block}
+.office-person-text strong{display:block;font:700 1rem/1.3 var(--font-heading);color:var(--psu-navy)}
+.office-person-text > span{display:block;margin-top:5px;font-size:.86rem;line-height:1.45;color:var(--text-muted)}
+.office-person-more{display:inline-block;margin-top:12px;font-style:normal;font-size:.8rem;font-weight:700;color:var(--psu-blue);opacity:.75;transition:var(--transition)}
+.office-person:hover .office-person-more,.office-person:focus-visible .office-person-more{opacity:1;transform:translateX(2px)}
+
+.person-overlay{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(8,20,52,.62);backdrop-filter:blur(4px);opacity:0;transition:opacity .2s ease}
+.person-overlay[hidden]{display:none}
+.person-overlay.open{opacity:1}
+.person-modal{position:relative;width:min(520px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:22px;
+  box-shadow:0 30px 70px -20px rgba(8,20,52,.6);transform:translateY(12px) scale(.98);transition:transform .2s ease}
+.person-overlay.open .person-modal{transform:none}
+.person-close{position:absolute;top:14px;right:14px;z-index:2;width:38px;height:38px;border-radius:50%;border:none;cursor:pointer;
+  background:rgba(255,255,255,.16);color:#fff;font-size:1rem;transition:var(--transition)}
+.person-close:hover{background:rgba(255,255,255,.3)}
+.person-close:focus-visible{outline:3px solid var(--psu-gold);outline-offset:2px}
+.person-hero{text-align:center;padding:40px 28px 26px;color:#fff;border-radius:22px 22px 0 0;
+  background:radial-gradient(420px 220px at 85% 0%,rgba(240,180,41,.28),transparent 60%),linear-gradient(160deg,var(--psu-navy),var(--psu-blue));
+  border-bottom:4px solid var(--psu-gold)}
+.person-photo{position:relative;width:150px;height:150px;margin:0 auto 18px;border-radius:50%;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--psu-blue),var(--psu-navy));
+  font:800 2.2rem var(--font-heading);color:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.95),0 0 0 9px var(--psu-gold),0 18px 34px -14px rgba(0,0,0,.6)}
+.person-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.person-hero h3{font:800 1.4rem/1.25 var(--font-heading);margin:0}
+.person-hero p{margin:6px 0 0;color:rgba(255,255,255,.85);font-size:.95rem;line-height:1.45}
+.person-body{padding:24px 28px 30px}
+.person-email{display:inline-flex;align-items:center;gap:8px;margin-bottom:18px;padding:9px 16px;border-radius:999px;
+  background:#eef3fc;color:var(--psu-blue);font-weight:700;font-size:.9rem;text-decoration:none;overflow-wrap:anywhere}
+.person-email::before{content:'';width:16px;height:16px;flex-shrink:0;background:currentColor;
+  -webkit-mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>') center/contain no-repeat;
+          mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>') center/contain no-repeat}
+.person-email:hover{background:var(--psu-blue);color:#fff}
+.person-email[hidden]{display:none}
+.person-body h4{font:800 .78rem var(--font-heading);letter-spacing:.12em;text-transform:uppercase;color:var(--psu-gold-deep,#b98512);margin:0 0 8px}
+.person-details{margin:0;color:var(--text-muted);font-size:.95rem;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.person-details.is-pending{font-style:italic;color:var(--text-light)}
+@media (max-width:480px){.person-photo{width:120px;height:120px}.person-body{padding:20px}}
+@media (prefers-reduced-motion:reduce){.person-overlay,.person-modal{transition:none}}
+/* ---- Partner Institutions: logos only ---- */
+.institutions-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}
+.institutions-grid > .institution-card{flex:0 1 190px}
+.institutions-grid > .programs-empty{flex:1 1 100%}
+.institution-card.is-logo-only{padding:0;gap:0;height:auto;aspect-ratio:4/3;overflow:hidden}
+.institution-card.is-logo-only::before{height:3px}
+.institution-card.is-logo-only .institution-logo-link{display:flex;width:100%;height:100%;padding:18px;background:none;border:none;cursor:pointer;font:inherit;align-items:center;justify-content:center}
+.institution-card.is-logo-only .institution-logo-lg{width:100%;height:100%;background:none;padding:0;border-radius:0}
+.institution-card.is-logo-only .institution-logo-lg img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .25s ease}
+.institution-card.is-logo-only:hover .institution-logo-lg img{transform:scale(1.06)}
+.institution-card.is-logo-only .institution-logo-link:focus-visible{outline:3px solid var(--psu-blue);outline-offset:-3px;border-radius:var(--radius-lg)}
+@media (max-width:560px){.institutions-grid{gap:12px}.institutions-grid > .institution-card{flex:0 1 calc(50% - 6px)}.institution-card.is-logo-only .institution-logo-link{padding:12px}}

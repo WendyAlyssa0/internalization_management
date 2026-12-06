@@ -187,9 +187,11 @@ $totalInstitutions = count($partnersForJs);
 
 /* ================= About Us (Admin > General Settings) =================
    Only these keys are read: the settings table also holds SMTP credentials. */
-$about = ['about_history' => '', 'about_office_role' => '', 'about_vision' => '', 'about_mission' => ''];
+$about = ['about_history' => '', 'about_office_role' => '', 'about_vision' => '', 'about_mission' => '',
+          'about_contact_address' => '', 'about_contact_email' => '', 'about_contact_hours' => '',
+          'about_contact_phone' => '', 'about_contact_facebook' => '', 'about_org_staff' => ''];
 try {
-    $st = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('about_history', 'about_office_role', 'about_vision', 'about_mission')");
+    $st = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('about_history', 'about_office_role', 'about_vision', 'about_mission', 'about_contact_address', 'about_contact_email', 'about_contact_hours', 'about_contact_phone', 'about_contact_facebook', 'about_org_staff')");
     $st->execute();
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) $about[$row['setting_key']] = trim((string)$row['setting_value']);
 } catch (Throwable $ex) {
@@ -219,6 +221,41 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $aboutText = static fn(string $key): string => $about[$key] !== ''
     ? nl2br(htmlspecialchars($about[$key], ENT_QUOTES, 'UTF-8'))
     : '<span class="about-pending">To be posted soon by the Office of International Affairs.</span>';
+
+/* Office page, laid out like the OVPLIA page: contact information + functional organization
+   (managed on Admin > Public Website > Role of the Office). */
+$officeContact = [];
+foreach ([
+    'about_contact_address'  => ['Address', 'pin'],
+    'about_contact_email'    => ['Email', 'mail'],
+    'about_contact_hours'    => ['Office Hours', 'clock'],
+    'about_contact_phone'    => ['Phone Number/s', 'phone'],
+    'about_contact_facebook' => ['Facebook', 'facebook'],
+] as $key => [$label, $icon]) {
+    if ($about[$key] !== '') $officeContact[$key] = ['label' => $label, 'icon' => $icon, 'value' => $about[$key]];
+}
+if (isset($officeContact['about_contact_facebook']) && !preg_match('#^https?://#i', $officeContact['about_contact_facebook']['value'])) {
+    unset($officeContact['about_contact_facebook']);
+}
+$officeStaff = [];
+foreach ((array)json_decode($about['about_org_staff'] ?: '[]', true) as $person) {
+    if (!is_array($person) || trim((string)($person['name'] ?? '')) === '') continue;
+    $officeStaff[] = [
+        'name'     => trim((string)$person['name']),
+        'position' => trim((string)($person['position'] ?? '')),
+        'photo'    => publicUploadPath($person['photo'] ?? ''),
+        'email'    => filter_var(trim((string)($person['email'] ?? '')), FILTER_VALIDATE_EMAIL) ?: '',
+        'details'  => trim((string)($person['details'] ?? '')),
+    ];
+}
+$personInitials = static function (string $name): string {
+    $out = '';
+    foreach (preg_split('/\s+/', $name) as $w) {
+        if ($w !== '' && ctype_alpha(substr($w, 0, 1))) $out .= strtoupper(substr($w, 0, 1));
+        if (strlen($out) === 2) break;
+    }
+    return $out !== '' ? $out : '?';
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -298,6 +335,10 @@ if (!function_exists('ui_icon')) {
       'search' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
       'building' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7"/><path d="M2 10 12 4l10 6z"/></svg>',
       'users' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></svg>',
+      'mail' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+      'phone' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+      'clock' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+      'facebook' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>',
       'clipboard' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>'
     ];
     return $icons[$name] ?? '';
@@ -389,6 +430,133 @@ if (!function_exists('ui_icon')) {
       <p><?= $aboutText('about_mission') ?></p>
     </article>
   </div>
+
+  <?php if ($officeContact): ?>
+  <!-- Contact Information (like the OVPLIA page) -->
+  <div class="office-contact" aria-labelledby="officeContactTitle">
+    <h3 class="office-block-title" id="officeContactTitle">Contact Information</h3>
+    <ul class="office-contact-list">
+      <?php foreach ($officeContact as $key => $c): ?>
+        <li>
+          <span class="office-contact-ic"><?= ui_icon($c['icon']) ?></span>
+          <span>
+            <strong><?= $h($c['label']) ?></strong>
+            <?php if ($key === 'about_contact_facebook'): ?>
+              <a href="<?= $h($c['value']) ?>" target="_blank" rel="noopener noreferrer">Visit our Facebook page ↗</a>
+            <?php elseif ($key === 'about_contact_email'): ?>
+              <?php foreach (preg_split('/[\s,;]+/', $c['value'], -1, PREG_SPLIT_NO_EMPTY) as $em): ?>
+                <a href="mailto:<?= $h($em) ?>"><?= $h($em) ?></a>
+              <?php endforeach; ?>
+            <?php else: ?>
+              <?= nl2br($h($c['value'])) ?>
+            <?php endif; ?>
+          </span>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  </div>
+  <?php endif; ?>
+
+  <?php if ($officeStaff): ?>
+  <!-- Functional Organization (like the OVPLIA page) -->
+  <div class="office-org" aria-labelledby="officeOrgTitle">
+    <h3 class="office-block-title" id="officeOrgTitle">Functional Organization</h3>
+    <div class="office-org-grid">
+      <?php foreach ($officeStaff as $pi => $person): ?>
+        <button type="button" class="office-person" data-person="<?= (int)$pi ?>" aria-haspopup="dialog"
+                aria-label="<?= $h($person['name']) ?><?= $person['position'] !== '' ? ', ' . $h($person['position']) : '' ?>. View profile">
+          <div class="office-person-photo">
+            <?php if ($person['photo'] !== ''): ?>
+              <img src="../<?= $h($person['photo']) ?>" alt="<?= $h($person['name']) ?>" loading="lazy"
+                   onerror="this.remove()">
+            <?php endif; ?>
+            <span aria-hidden="true"><?= $h($personInitials($person['name'])) ?></span>
+          </div>
+          <span class="office-person-text">
+            <strong><?= $h($person['name']) ?></strong>
+            <?php if ($person['position'] !== ''): ?><span><?= $h($person['position']) ?></span><?php endif; ?>
+            <em class="office-person-more">View profile →</em>
+          </span>
+        </button>
+      <?php endforeach; ?>
+    </div>
+  </div>
+
+  <!-- Person profile window (opens when a photo card is clicked) -->
+  <div class="person-overlay" id="personOverlay" hidden>
+    <div class="person-modal" role="dialog" aria-modal="true" aria-labelledby="personName">
+      <button type="button" class="person-close" id="personClose" aria-label="Close">✕</button>
+      <div class="person-hero">
+        <div class="person-photo" id="personPhoto"></div>
+        <h3 id="personName"></h3>
+        <p id="personPos"></p>
+      </div>
+      <div class="person-body">
+        <a class="person-email" id="personEmail" hidden></a>
+        <h4 id="personAboutTitle">Profile</h4>
+        <p class="person-details" id="personDetails"></p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const STAFF = <?= json_encode($officeStaff, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+      const overlay = document.getElementById('personOverlay');
+      document.body.appendChild(overlay); // the About section clips its children, so the window lives at page level
+      const $ = id => document.getElementById(id);
+      let opener = null;
+      const initials = n => n.trim().split(/\s+/).filter(w => /[A-Za-z]/.test(w[0])).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+
+      function open(i, btn) {
+        const p = STAFF[i];
+        if (!p) return;
+        opener = btn;
+        const photo = $('personPhoto');
+        photo.textContent = initials(p.name);
+        if (p.photo) {
+          const img = new Image();
+          img.alt = p.name;
+          img.src = '../' + p.photo;
+          img.onerror = () => img.remove();
+          photo.appendChild(img);
+        }
+        $('personName').textContent = p.name;
+        $('personPos').textContent = p.position;
+        $('personPos').hidden = !p.position;
+        const mail = $('personEmail');
+        mail.hidden = !p.email;
+        if (p.email) { mail.href = 'mailto:' + p.email; mail.textContent = p.email; }
+        $('personDetails').textContent = p.details || 'More information about ' + p.name + ' will be posted soon.';
+        $('personDetails').classList.toggle('is-pending', !p.details);
+        overlay.hidden = false;
+        requestAnimationFrame(() => overlay.classList.add('open'));
+        document.body.style.overflow = 'hidden';
+        $('personClose').focus();
+      }
+      function close() {
+        if (overlay.hidden) return;
+        overlay.classList.remove('open');
+        overlay.hidden = true;
+        document.body.style.overflow = '';
+        if (opener) opener.focus();
+      }
+      document.querySelectorAll('.office-person[data-person]').forEach(btn =>
+        btn.addEventListener('click', () => open(+btn.dataset.person, btn)));
+      $('personClose').addEventListener('click', close);
+      overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+      document.addEventListener('keydown', e => {
+        if (overlay.hidden) return;
+        if (e.key === 'Escape') close();
+        if (e.key === 'Tab') { // keep focus inside the window
+          const f = [...overlay.querySelectorAll('button, a[href]:not([hidden])')];
+          const first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      });
+    })();
+  </script>
+  <?php endif; ?>
 </section>
 
 <!-- ANNOUNCEMENTS -->
@@ -534,7 +702,7 @@ foreach ($audienceSections as $i => $a):
   <div class="section-header">
     <div class="section-eyebrow">Our Partners</div>
     <h2>Partner <em>Institutions</em></h2>
-    <p>Click a logo to visit the partner's website, or open a profile to see the programs we run together.</p>
+    <p>Our partner universities and institutions around the world. Click a logo to visit the partner's website.</p>
   </div>
   <div class="institutions-grid" id="institutionsGridContainer"></div>
 </section>
@@ -814,12 +982,15 @@ foreach ($audienceSections as $i => $a):
       return;
     }
     institutionList.forEach(inst => {
+      // Logo only: the name shows on hover. With a website the logo links to it, otherwise it opens the partner profile.
       const card = document.createElement('div');
-      card.className = 'institution-card';
-      const logoLink = document.createElement(inst.website ? 'a' : 'div');
+      card.className = 'institution-card is-logo-only';
+      const logoLink = document.createElement(inst.website ? 'a' : 'button');
       logoLink.className = 'institution-logo-link';
-      logoLink.title = inst.name;
+      logoLink.title = inst.name + (inst.country && inst.country !== '—' ? ' · ' + inst.country : '');
+      logoLink.setAttribute('aria-label', inst.name + (inst.website ? ' (opens the partner website)' : ' (view profile)'));
       if (inst.website) { logoLink.href = inst.website; logoLink.target = '_blank'; logoLink.rel = 'noopener noreferrer'; }
+      else { logoLink.type = 'button'; logoLink.onclick = () => openProfile(inst.name); }
       const logo = document.createElement('div');
       logo.className = 'institution-logo-lg';
       if (inst.logo) {
@@ -830,15 +1001,7 @@ foreach ($audienceSections as $i => $a):
         logo.appendChild(img);
       } else logo.textContent = initials(inst.name);
       logoLink.appendChild(logo);
-      const meta = document.createElement('div');
-      meta.className = 'institution-name';
-      meta.textContent = inst.name;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'institution-profile-btn';
-      btn.textContent = inst.programs.length ? `View profile · ${inst.programs.length} program${inst.programs.length !== 1 ? 's' : ''}` : 'View profile';
-      btn.onclick = () => openProfile(inst.name);
-      card.append(logoLink, meta, btn);
+      card.append(logoLink);
       grid.appendChild(card);
     });
   }
