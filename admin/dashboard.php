@@ -158,7 +158,6 @@ switch ($page) {
     case 'student_management':   require __DIR__ . '/student_management.php'; break;
     case 'travel_information':   require __DIR__ . '/travel_information.php'; break;
     case 'activity_reports':     require __DIR__ . '/activity_reports.php'; break;
-    case 'approved_students':    require __DIR__ . '/approved_students.php'; break;
     case 'notifications':        require __DIR__ . '/notifications.php'; break;
     case 'announcements':        require __DIR__ . '/announcements.php'; break;
     case 'office_role':          require __DIR__ . '/office_role.php'; break;
