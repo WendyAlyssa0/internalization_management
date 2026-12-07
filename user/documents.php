@@ -112,11 +112,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $relativePath = null;
             try {
+                $udHasRemark = (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'remark'")->fetchColumn();
                 $relativePath = appDocStorePdf((string)$file['tmp_name']);
 
                 if (!empty($reqRow['doc_id'])) {
                     // A replaced file goes back to "pending" for the admin to re-check
-                    $pdo->prepare("UPDATE user_documents SET file_path = ?, application_id = ?, status = 'pending', uploaded_at = NOW() WHERE id = ? AND user_id = ?")
+                    $pdo->prepare("UPDATE user_documents SET file_path = ?, application_id = ?, status = 'pending', uploaded_at = NOW()" . ($udHasRemark ? ', remark = NULL' : '') . " WHERE id = ? AND user_id = ?")
                         ->execute([$relativePath, $selectedAppId, (int)$reqRow['doc_id'], $user_id]);
                 } else {
                     $pdo->prepare("INSERT INTO user_documents (user_id, application_id, requirement_id, file_path, status, uploaded_at) VALUES (?, ?, ?, ?, 'pending', NOW())")
@@ -379,6 +380,9 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                 <small><i class="fa-regular fa-file-lines"></i> Form: <?= h($req['form_name']) ?></small>
             <?php endif; ?>
             <span><span class="wf-chip <?= h($chipKey) ?>"><i class="fa-solid <?= h($chipIcon) ?>"></i> <?= h($chipLabel) ?></span></span>
+            <?php if ($state === 'rejected'): ?>
+                <small class="admin-feedback" role="note"><i class="fa-solid fa-comment-dots"></i> <strong>Feedback from the office:</strong> <?= h(trim((string)($req['remark'] ?? '')) !== '' ? $req['remark'] : 'Incomplete – please comply. Upload a corrected copy.') ?></small>
+            <?php endif; ?>
 
             <div class="doc-links">
                 <?php if (!empty($req['template_file']) && $templateOpen): ?>
@@ -460,6 +464,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     .checklist-item:hover { border-color: var(--psu-gold); box-shadow: var(--shadow-sm); }
     .checklist-item.completed { border-color: #a7f3d0; background: #fcfdfd; }
     .checklist-item.state-rejected { border-color: #fecaca; }
+    .admin-feedback { display: block; margin-top: 6px; color: #b91c1c !important; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 6px 10px; }
     .checklist-item::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--border-light); }
     .checklist-item.completed::before { background: #047857; }
     .checklist-item.state-pending::before { background: var(--psu-gold); }
@@ -645,8 +650,8 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                     if (empty($r['is_required']) || !in_array($r['state'], ['missing', 'rejected'], true)) continue;
                     $missingItems[] = [
                         'name' => $r['requirement_name'],
-                        'note' => $r['state'] === 'rejected' ? 'rejected, upload a new copy'
-                                : (checklistCanUpload($r, $applicationStatus) ? 'not uploaded yet' : 'opens after approval'),
+                        'note' => $r['state'] === 'rejected' ? 'incomplete – please comply' . (trim((string)($r['remark'] ?? '')) !== '' ? ': ' . $r['remark'] : '')
+                                : (checklistCanUpload($r, $applicationStatus) ? 'please upload this' : 'opens after approval'),
                     ];
                 }
                 $passportMissing = in_array($passportKey, ['none', 'no_copy', 'rejected'], true);

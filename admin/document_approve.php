@@ -54,12 +54,22 @@ if ($check->fetchColumn() === false) {
 
 /* UPDATE */
 try {
-    $stmt = $pdo->prepare("UPDATE $table SET status = 'approved' WHERE id = ?");
+    $hasRemark = $table !== 'documents' && (bool)$pdo->query("SHOW COLUMNS FROM $table LIKE 'remark'")->fetchColumn();
+    $stmt = $pdo->prepare("UPDATE $table SET status = 'approved'" . ($hasRemark ? ', remark = NULL' : '') . " WHERE id = ?");
     $stmt->execute([$id]);
+    if ($table === 'user_documents' && (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'reviewed_at'")->fetchColumn()) {
+        $pdo->prepare('UPDATE user_documents SET reviewed_at = NOW() WHERE id = ?')->execute([$id]);
+    }
 
     /* Tell the applicant the review result (config/notify.php) */
     require_once __DIR__ . '/../config/notify.php';
     notifyDocumentReview($pdo, $source, $id, 'approved');
+
+    /* All post-program requirements approved -> the program is completed */
+    if ($source === 'postprogram') {
+        require_once __DIR__ . '/../config/post_program.php';
+        ppSyncCompletion($pdo, $id);
+    }
 
     echo json_encode(['success' => true, 'message' => 'Document approved']);
 } catch (Throwable $e) {

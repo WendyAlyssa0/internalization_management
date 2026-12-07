@@ -83,7 +83,7 @@ if (!function_exists('notifyUser')) {
      * Tells the owner that a document was approved or rejected.
      * $source: applicant (requirement upload) | passport | postprogram | document
      */
-    function notifyDocumentReview(PDO $pdo, string $source, int $id, string $status): void {
+    function notifyDocumentReview(PDO $pdo, string $source, int $id, string $status, string $remark = ''): void {
         $status = strtolower($status);
         if (!in_array($status, ['approved', 'rejected'], true)) return;
         $ok = $status === 'approved';
@@ -145,9 +145,9 @@ if (!function_exists('notifyUser')) {
                     return;
             }
             notifyUser($pdo, (int)$row['user_id'], 'document',
-                $ok ? 'Document Approved' : 'Document Needs Attention',
+                $ok ? 'Document Approved' : 'Incomplete – Please Comply',
                 $ok ? 'Your ' . $what . ' was approved by the Internationalization Office.'
-                    : 'Your ' . $what . ' was not accepted. Please check it and upload a new copy.',
+                    : 'Your ' . $what . ' is incomplete. ' . ($remark !== '' ? 'Feedback: ' . $remark . ' ' : '') . 'Please comply and upload a corrected copy.',
                 $link);
         } catch (Throwable $e) {
             error_log('notifyDocumentReview: ' . $e->getMessage());
@@ -175,7 +175,7 @@ if (!function_exists('notifyUser')) {
             } else {
                 $when = !empty($t['departure_date']) ? date('M d, Y', strtotime((string)$t['departure_date'])) : 'a date to be confirmed';
                 notifyUser($pdo, (int)$t['user_id'], 'mobility', $what === 'created' ? 'Travel Details Added' : 'Travel Details Updated',
-                    'Flight ' . $t['flight_number'] . ' departing ' . $when
+                    (!empty($t['flight_number']) ? 'Flight ' . $t['flight_number'] . ' departing ' : 'Departing ') . $when
                     . (!empty($t['departure_airport']) ? ' from ' . $t['departure_airport'] : '') . '. Check your itinerary.',
                     $link);
             }

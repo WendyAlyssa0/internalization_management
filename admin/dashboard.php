@@ -40,7 +40,7 @@ $validPages = [
     'notifications', 'announcements',
 
     // Administration
-    'users', 'audit_trail', 'settings',
+    'users', 'audit_trail', 'settings', 'website_content',
 ];
 
 // Enforce whitelist ONCE, before any require.
@@ -164,6 +164,7 @@ switch ($page) {
     case 'users':                require __DIR__ . '/users.php'; break;
     case 'audit_trail':          require __DIR__ . '/audit_trail.php'; break;
     case 'settings':             require __DIR__ . '/general_settings.php'; break;
+    case 'website_content':      require __DIR__ . '/website_content.php'; break;
     default:                     require __DIR__ . '/reports.php'; break;
 }
 ?>

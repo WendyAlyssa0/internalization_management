@@ -138,9 +138,8 @@ $errors = [];
 if ($userId === false || $userId < 1) {
     $errors[] = 'Valid user is required.';
 }
-if ($flight === '') {
-    $errors[] = 'Flight number is required.';
-} elseif (mb_strlen($flight, 'UTF-8') > 50) {
+// Flight number is optional (it may not be known yet).
+if (mb_strlen($flight, 'UTF-8') > 50) {
     $errors[] = 'Flight number is too long (max 50).';
 }
 if ($depDate === '') {
@@ -240,7 +239,7 @@ try {
         ");
         $stmt->execute([
             $userId, $applicantName, $depDateValid, $depTimeValid ?: null,
-            $depAirport ?: null, $flight, $arrDateValid, $arrTimeValid ?: null,
+            $depAirport ?: null, $flight !== '' ? $flight : null, $arrDateValid, $arrTimeValid ?: null,
             $arrAirport ?: null, $id,
         ]);
 
@@ -258,7 +257,7 @@ try {
         ");
         $stmt->execute([
             $userId, $applicantName, $depDateValid, $depTimeValid ?: null,
-            $depAirport ?: null, $flight, $arrDateValid, $arrTimeValid ?: null,
+            $depAirport ?: null, $flight !== '' ? $flight : null, $arrDateValid, $arrTimeValid ?: null,
             $arrAirport ?: null,
         ]);
 

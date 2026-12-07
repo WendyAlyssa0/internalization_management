@@ -17,9 +17,39 @@ if (!function_exists('participant_types')) {
     function participant_types(): array {
         return [
             'Student'      => 'Student',
-            'Faculty'      => 'Faculty',
+            'Faculty'      => 'Teaching (Faculty)',
             'Non-teaching' => 'Non-teaching Staff',
         ];
+    }
+
+    /**
+     * Office / unit typed by the applicant. Accounts created before users.office_unit
+     * existed kept a non-teaching office in users.department.
+     */
+    function psu_user_office(array $user): string {
+        $office = trim((string)($user['office_unit'] ?? ''));
+        if ($office === '' && participant_type_key($user['account_type'] ?? '') === 'Non-teaching') {
+            $office = trim((string)($user['department'] ?? ''));
+        }
+        return $office;
+    }
+
+    /** True when the users table has the office_unit column (config/migration_client_feedback_dec2026.sql). */
+    function psu_has_office_column(PDO $pdo): bool {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = (bool)$pdo->query("SHOW COLUMNS FROM users LIKE 'office_unit'")->fetchColumn();
+            } catch (Throwable $e) {
+                $has = false;
+            }
+        }
+        return $has;
+    }
+
+    /** ID number label for a classification. */
+    function psu_id_label(string $type): string {
+        return $type === 'Student' ? 'Student ID Number' : 'Employee ID Number';
     }
 
     /** Maps any stored spelling ('non-teaching', 'Non-Teaching', ...) to the canonical value, or '' if unknown. */

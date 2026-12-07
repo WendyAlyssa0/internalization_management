@@ -640,7 +640,7 @@ $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
                     onclick="confirmAction('approve', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
                 <i class="fa fa-check"></i>
             </button>
-            <button type="button" class="btn-reject" title="Reject document"
+            <button type="button" class="btn-reject" title="Mark incomplete (send feedback)"
                     onclick="confirmAction('reject', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
                 <i class="fa fa-close"></i>
             </button>
@@ -717,6 +717,18 @@ $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
             </div>
             <p class="confirm-title" id="confirm-heading"></p>
             <p class="confirm-message" id="confirm-message"></p>
+            <!-- Feedback shown to the applicant when a document is marked incomplete -->
+            <div id="remark-wrap" style="display:none;text-align:left;margin-top:12px">
+                <label for="remark-input" style="display:block;font-weight:700;font-size:.85rem;margin-bottom:6px">Feedback for the applicant</label>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+                    <?php foreach (['Incomplete – please comply.', 'Please upload this document.', 'File is unreadable. Please upload a clearer copy.', 'Missing signature. Please sign and upload again.', 'Wrong document uploaded.'] as $chip): ?>
+                        <button type="button" class="remark-chip" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:4px 10px;font-size:.75rem;cursor:pointer"
+                                onclick="document.getElementById('remark-input').value = this.textContent"><?= h($chip) ?></button>
+                    <?php endforeach; ?>
+                </div>
+                <textarea id="remark-input" maxlength="500" rows="3" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"
+                          placeholder="Tell the applicant exactly what to fix"></textarea>
+            </div>
         </div>
 
         <div class="modal-footer">
@@ -765,15 +777,15 @@ const ACTION_CONFIG = {
         endpoint:  './document_approve.php'
     },
     reject: {
-        title:     'Reject Document',
-        heading:   'Reject this document?',
-        message:   'This will mark the document as rejected. The uploader will be informed.',
+        title:     'Mark as Incomplete',
+        heading:   'Return this document to the applicant?',
+        message:   'The applicant sees it as "Incomplete – please comply" together with your feedback below.',
         icon:      'ti ti-circle-x',
         iconColor: '#ef4444',
         wrapClass: 'confirm-icon-wrap--reject',
         btnClass:  'btn-action--reject',
         btnIcon:   'ti ti-x',
-        btnLabel:  'Reject',
+        btnLabel:  'Mark incomplete',
         endpoint:  './document_reject.php'
     },
     delete: {
@@ -818,8 +830,12 @@ function confirmAction(action, id, source = 'document', href = null) {
     document.getElementById('confirm-btn-icon').className = c.btnIcon;
     document.getElementById('confirm-btn-label').textContent = c.btnLabel;
 
+    const remarkWrap = document.getElementById('remark-wrap');
+    remarkWrap.style.display = action === 'reject' ? '' : 'none';
+    document.getElementById('remark-input').value = action === 'reject' ? 'Incomplete – please comply.' : '';
+
     document.getElementById('confirmModal').classList.add('open');
-    btn.focus();
+    (action === 'reject' ? document.getElementById('remark-input') : btn).focus();
 }
 
 function closeConfirm() {
@@ -864,6 +880,7 @@ function executeAction() {
     formData.append('id', pendingId);
     formData.append('csrf_token', DOCS_CSRF);
     formData.append('source', pendingSource);
+    if (pendingAction === 'reject') formData.append('remark', document.getElementById('remark-input').value.trim());
 
     fetch(cfg.endpoint, {
         method: 'POST',

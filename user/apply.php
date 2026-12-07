@@ -40,38 +40,58 @@ if (!empty($user['campus_id'])) {
     $st->execute([(int)$user['campus_id']]);
     $campusName = (string)($st->fetchColumn() ?: '');
 }
-$programOrOffice = $isNonTeaching ? (string)($user['department'] ?? '') : (string)($user['program'] ?? '');
+$userOffice      = psu_user_office($user);
+$programOrOffice = $isNonTeaching ? $userOffice : (string)($user['program'] ?? '');
 
 /* What the profile must have before applying, per classification. */
 $missingProfile = [];
 if ($campusName === '')       $missingProfile[] = 'PSU campus';
 if ($programOrOffice === '')  $missingProfile[] = $isNonTeaching ? 'office / unit' : 'program';
 if ($isStudent) {
-    if (trim((string)($user['student_id_number'] ?? '')) === '') $missingProfile[] = 'student number';
     if (trim((string)($user['year_level'] ?? '')) === '')        $missingProfile[] = 'year level';
-} else {
-    if (trim((string)($user['employee_id_number'] ?? '')) === '') $missingProfile[] = 'employee ID number';
-    if ($isFaculty && trim((string)($user['faculty_rank'] ?? '')) === '') $missingProfile[] = 'academic rank';
-    if ($isNonTeaching && trim((string)($user['designation'] ?? '')) === '') $missingProfile[] = 'position';
+} elseif ($isFaculty && trim((string)($user['faculty_rank'] ?? '')) === '') {
+    $missingProfile[] = 'academic rank';
 }
+
+/* The applicant takes part as a participant / representative of one group: student, teaching or non-teaching.
+   Only the groups this program accepts can be chosen; the profile classification is preselected. */
+$groupKeys   = ['student' => 'Student', 'faculty' => 'Faculty', 'non-teaching' => 'Non-teaching'];
+$groupLabels = ['Student' => 'Student', 'Faculty' => 'Teaching (Faculty)', 'Non-teaching' => 'Non-teaching Staff'];
+$openGroups  = [];
+foreach (programParticipantGroups($program) as $label) {
+    $k = ['Students' => 'Student', 'Faculty' => 'Faculty', 'Non-teaching staff' => 'Non-teaching'][$label] ?? null;
+    if ($k) $openGroups[$k] = $groupLabels[$k];
+}
+if (!$openGroups) $openGroups = $groupLabels;           // program open to everyone
+if (!isset($openGroups[$participantType])) $openGroups = [$participantType => $groupLabels[$participantType]] + $openGroups;
 
 $termOptions  = ['1st Semester', '2nd Semester', 'Midyear / Summer', 'Full Academic Year'];
 
 $errors   = [];
 $form = [
-    'contact'     => (string)($user['contact'] ?? ''),
-    'semester'    => '',
-    'school_year' => '',
-    'reason'      => '',
+    'contact'          => (string)($user['contact'] ?? ''),
+    'semester'         => '',
+    'school_year'      => '',
+    'reason'           => '',
+    'participant_type' => $participantType,
+    'id_number'        => (string)($isStudent ? ($user['student_id_number'] ?? '') : ($user['employee_id_number'] ?? '')),
+    'department'       => (string)($user['department'] ?? ''),
+    'office'           => $userOffice,
+    'position'         => (string)($user['designation'] ?? ''),
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])) {
     $str = static fn(string $k): string => is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
     $form = [
-        'contact'     => $str('contact'),
-        'semester'    => $str('semester'),
-        'school_year' => $str('school_year'),
-        'reason'      => $str('reason'),
+        'contact'          => $str('contact'),
+        'semester'         => $str('semester'),
+        'school_year'      => $str('school_year'),
+        'reason'           => $str('reason'),
+        'participant_type' => participant_type_key($str('participant_type')),
+        'id_number'        => $str('id_number'),
+        'department'       => $str('department'),
+        'office'           => $str('office'),
+        'position'         => $str('position'),
     ];
 
     if (!checkCsrf()) {
@@ -80,6 +100,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
         if ($missingProfile) {
             $errors[] = 'Complete your profile first: ' . implode(', ', $missingProfile) . '.';
         }
+        $pType = $form['participant_type'];
+        if ($pType === '' || !isset($openGroups[$pType])) {
+            $errors[] = 'Choose whether you are participating as a student, teaching, or non-teaching representative.';
+            $pType = $participantType;
+        }
+        if ($form['id_number'] === '' || mb_strlen($form['id_number']) > 30) {
+            $errors[] = 'Enter your ' . strtolower(psu_id_label($pType)) . ' (30 characters max).';
+        }
+        if (mb_strlen($form['department']) > 150 || mb_strlen($form['office']) > 150 || mb_strlen($form['position']) > 150) {
+            $errors[] = 'Department, office/unit and position/role must be 150 characters or fewer.';
+        }
+        if ($pType !== 'Non-teaching' && $form['department'] === '') $errors[] = 'Type your department.';
+        if ($pType === 'Non-teaching' && $form['office'] === '')     $errors[] = 'Type your office/unit.';
+        if ($pType !== 'Student' && $form['position'] === '')        $errors[] = 'Type your position/role.';
         if ($slotsFull) {
             $errors[] = 'All slots for this program have been filled.';
         }
@@ -123,20 +157,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
             try {
                 $pdo->beginTransaction();
 
-                $pdo->prepare('UPDATE users SET contact = ? WHERE id = ?')->execute([$form['contact'], $userId]);
+                /* The details typed here keep the profile current (the participant type chosen
+                   here becomes the profile classification, so requirements follow it). */
+                $hasOffice = psu_has_office_column($pdo);
+                $pdo->prepare('UPDATE users SET contact = ?, account_type = ?, department = ?, designation = ?,
+                                      student_id_number = ?, employee_id_number = ?' . ($hasOffice ? ', office_unit = ?' : '') . '
+                               WHERE id = ?')
+                    ->execute(array_merge([
+                        $form['contact'], $pType,
+                        $hasOffice ? ($form['department'] !== '' ? $form['department'] : null)
+                                   : ($pType === 'Non-teaching' ? $form['office'] : $form['department']),
+                        $form['position'] !== '' ? $form['position'] : null,
+                        $pType === 'Student' ? $form['id_number'] : ($user['student_id_number'] ?? null),
+                        $pType === 'Student' ? ($user['employee_id_number'] ?? null) : $form['id_number'],
+                    ], $hasOffice ? [$form['office'] !== '' ? $form['office'] : null] : [], [$userId]));
 
+                $unitForApp = $pType === 'Non-teaching' ? $form['office'] : ($form['department'] !== '' ? $form['department'] : $programOrOffice);
+                $hasPType = (bool)$pdo->query("SHOW COLUMNS FROM applications LIKE 'participant_type'")->fetchColumn();
                 $ins = $pdo->prepare("
                     INSERT INTO applications
-                        (applicant_id, program_id, reason, department, mobility_type, semester, school_year,
+                        (applicant_id, program_id, reason, department, mobility_type, " . ($hasPType ? 'participant_type, ' : '') . "semester, school_year,
                          institution, country, status, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, 'Outbound', ?, ?, ?, ?, 'submitted', NOW(), NOW())
+                    VALUES (?, ?, ?, ?, 'Outbound', " . ($hasPType ? '?, ' : '') . "?, ?, ?, ?, 'submitted', NOW(), NOW())
                 ");
-                $ins->execute([
-                    $userId, $programId, $form['reason'], mb_substr($programOrOffice, 0, 100),
-                    $form['semester'], $form['school_year'],
-                    $info['partner_institution'] !== null ? mb_substr($info['partner_institution'], 0, 150) : null,
-                    $info['country_name'] !== null ? mb_substr($info['country_name'], 0, 100) : null,
-                ]);
+                $ins->execute(array_merge(
+                    [$userId, $programId, $form['reason'], mb_substr($unitForApp, 0, 100)],
+                    $hasPType ? [strtolower($pType)] : [],
+                    [
+                        $form['semester'], $form['school_year'],
+                        $info['partner_institution'] !== null ? mb_substr($info['partner_institution'], 0, 150) : null,
+                        $info['country_name'] !== null ? mb_substr($info['country_name'], 0, 100) : null,
+                    ]
+                ));
                 $appId = (int)$pdo->lastInsertId();
 
                 $doc = $pdo->prepare("
@@ -204,6 +256,13 @@ $defaultYear = (int)date('Y');
     .program-alert ul { margin: 6px 0 0; padding-left: 18px; }
     .program-alert.error { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
     .program-alert.warning { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+    .apply-ptype { border: 0; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+    .apply-ptype legend { font-weight: 700; font-size: .85rem; color: var(--psu-navy); margin-bottom: 8px; padding: 0; }
+    .apply-ptype-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--border-light); border-radius: var(--radius-sm); cursor: pointer; background: #fff; }
+    .apply-ptype-opt:has(input:checked) { border-color: var(--psu-navy); background: #f5f7ff; box-shadow: inset 4px 0 0 var(--psu-gold); }
+    .apply-ptype-opt input { margin-top: 3px; }
+    .apply-ptype-opt strong { display: block; color: var(--psu-navy); font-size: .9rem; }
+    .apply-ptype-opt small { color: var(--text-muted); font-size: .78rem; }
     @media (max-width: 800px) { .apply-summary, .apply-grid { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 520px) { .apply-summary, .apply-grid { grid-template-columns: 1fr; } .apply-page { padding: 20px; } }
 </style>
@@ -255,24 +314,46 @@ $defaultYear = (int)date('Y');
         </section>
 
         <section class="apply-section">
-            <h3><span>2</span><?= $isStudent ? 'Student Information' : 'Employee Information' ?></h3>
-            <p>From your profile. <a href="?page=profile&tab=profile">Edit in My Profile</a>.</p>
+            <h3><span>2</span>Participant / Representative Information</h3>
+            <p>Choose what you are participating as, then check your details. Changes here also update <a href="?page=profile&tab=profile">My Profile</a>.</p>
+
+            <fieldset class="apply-ptype">
+                <legend>I am participating as *</legend>
+                <?php foreach ($openGroups as $gKey => $gLabel): ?>
+                    <label class="apply-ptype-opt">
+                        <input type="radio" name="participant_type" value="<?= h($gKey) ?>" required <?= $form['participant_type'] === $gKey ? 'checked' : '' ?>>
+                        <span><strong><?= h($gLabel) ?></strong>
+                            <small><?= $gKey === 'Student' ? 'Student participant or representative' : ($gKey === 'Faculty' ? 'Teaching personnel participant or representative' : 'Non-teaching personnel participant or representative') ?></small></span>
+                    </label>
+                <?php endforeach; ?>
+            </fieldset>
+
             <div class="apply-grid">
-                <div class="apply-field"><small class="label">Classification</small><strong><?= h(participant_types()[$participantType] ?? $participantType) ?></strong></div>
                 <div class="apply-field"><small class="label">Campus</small><strong><?= h($campusName ?: '—') ?></strong></div>
-                <div class="apply-field"><small class="label"><?= $isNonTeaching ? 'Office / Unit' : ($isFaculty ? 'Department / Program' : 'Program') ?></small><strong><?= h($programOrOffice ?: '—') ?></strong></div>
-                <?php if ($isStudent): ?>
-                    <div class="apply-field"><small class="label">Student Number</small><strong><?= h(($user['student_id_number'] ?? '') ?: '—') ?></strong></div>
-                    <div class="apply-field"><small class="label">Year Level</small><strong><?= h(($user['year_level'] ?? '') ?: '—') ?></strong></div>
-                <?php else: ?>
-                    <div class="apply-field"><small class="label">Employee ID Number</small><strong><?= h(($user['employee_id_number'] ?? '') ?: '—') ?></strong></div>
-                    <?php if ($isFaculty): ?>
-                        <div class="apply-field"><small class="label">Academic Rank</small><strong><?= h(($user['faculty_rank'] ?? '') ?: '—') ?></strong></div>
-                        <div class="apply-field"><small class="label">Designation</small><strong><?= h(($user['designation'] ?? '') ?: '—') ?></strong></div>
-                    <?php else: ?>
-                        <div class="apply-field"><small class="label">Position</small><strong><?= h(($user['designation'] ?? '') ?: '—') ?></strong></div>
-                    <?php endif; ?>
+                <?php if (!empty($user['program'])): ?>
+                    <div class="apply-field"><small class="label">Program</small><strong><?= h($user['program']) ?></strong></div>
                 <?php endif; ?>
+                <?php if ($isStudent && !empty($user['year_level'])): ?>
+                    <div class="apply-field"><small class="label">Year Level</small><strong><?= h($user['year_level']) ?></strong></div>
+                <?php elseif ($isFaculty && !empty($user['faculty_rank'])): ?>
+                    <div class="apply-field"><small class="label">Academic Rank</small><strong><?= h($user['faculty_rank']) ?></strong></div>
+                <?php endif; ?>
+                <div class="apply-input">
+                    <label for="id_number" id="idNumberLabel">ID Number *</label>
+                    <input type="text" id="id_number" name="id_number" maxlength="30" required value="<?= h($form['id_number']) ?>">
+                </div>
+                <div class="apply-input">
+                    <label for="department">Department</label>
+                    <input type="text" id="department" name="department" maxlength="150" value="<?= h($form['department']) ?>" placeholder="e.g. College of Engineering">
+                </div>
+                <div class="apply-input">
+                    <label for="office">Office / Unit</label>
+                    <input type="text" id="office" name="office" maxlength="150" value="<?= h($form['office']) ?>" placeholder="e.g. Registrar's Office">
+                </div>
+                <div class="apply-input">
+                    <label for="position">Position / Role</label>
+                    <input type="text" id="position" name="position" maxlength="150" value="<?= h($form['position']) ?>" placeholder="e.g. Instructor I, Class President">
+                </div>
             </div>
         </section>
 
@@ -347,5 +428,21 @@ $defaultYear = (int)date('Y');
     (function () {
         var r = document.getElementById('reason'), c = document.getElementById('reasonCount');
         if (r && c) r.addEventListener('input', function () { c.textContent = r.value.length + ' / 500'; });
+
+        // Which typed details are required depends on what the applicant participates as.
+        function req(id, label, on) {
+            var el = document.getElementById(id);
+            el.required = on;
+            el.labels[0].textContent = label + (on ? ' *' : ' (optional)');
+        }
+        function syncType() {
+            var t = (document.querySelector('input[name=participant_type]:checked') || {}).value || '';
+            req('id_number', t === 'Student' ? 'Student ID Number' : 'Employee ID Number', true);
+            req('department', 'Department', t !== 'Non-teaching');
+            req('office', 'Office / Unit', t === 'Non-teaching');
+            req('position', 'Position / Role', t !== 'Student');
+        }
+        document.querySelectorAll('input[name=participant_type]').forEach(function (r) { r.addEventListener('change', syncType); });
+        syncType();
     })();
 </script>

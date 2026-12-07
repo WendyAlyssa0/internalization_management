@@ -110,6 +110,108 @@ if ($app) {
     }
 }
 
+/* ---------- travel requirements: applicant submits, the office approves or marks incomplete ---------- */
+require_once __DIR__ . '/../config/travel.php';
+$travelReviewOn = travelReviewReady($pdo);
+$travelForm = [
+    'flight_number'     => (string)($travel['flight_number'] ?? ''),
+    'departure_date'    => (string)($travel['departure_date'] ?? ''),
+    'departure_time'    => $travel && !empty($travel['departure_time']) ? substr((string)$travel['departure_time'], 0, 5) : '',
+    'departure_airport' => (string)($travel['departure_airport'] ?? ''),
+    'arrival_date'      => (string)($travel['arrival_date'] ?? ''),
+    'arrival_time'      => $travel && !empty($travel['arrival_time']) ? substr((string)$travel['arrival_time'], 0, 5) : '',
+    'arrival_airport'   => (string)($travel['arrival_airport'] ?? ''),
+];
+$travelErrors = [];
+if ($app && $travelReviewOn && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['travel_submit'])) {
+    foreach (array_keys($travelForm) as $k) {
+        $travelForm[$k] = is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
+    }
+    $validDate = static function (string $v): bool {
+        $d = DateTime::createFromFormat('!Y-m-d', $v);
+        return $d && $d->format('Y-m-d') === $v;
+    };
+    $validTime = static fn(string $v): bool => $v === '' || (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v);
+
+    if (!checkCsrf()) {
+        $travelErrors[] = 'Your session expired. Please reload the page and try again.';
+    } elseif (!in_array(strtolower((string)$app['status']), $liveStatuses, true)) {
+        $travelErrors[] = 'Travel details can be submitted once your application is approved.';
+    } elseif ($travel && strtolower((string)($travel['review_status'] ?? '')) === 'approved') {
+        $travelErrors[] = 'Your travel details are already approved. Send a request below if something changed.';
+    } else {
+        if (!$validDate($travelForm['departure_date'])) $travelErrors[] = 'Enter your departure date.';
+        if (!$validDate($travelForm['arrival_date']))   $travelErrors[] = 'Enter your arrival date.';
+        if (!$travelErrors && $travelForm['arrival_date'] < $travelForm['departure_date']) {
+            $travelErrors[] = 'The arrival date cannot be before the departure date.';
+        }
+        if (!$validTime($travelForm['departure_time']) || !$validTime($travelForm['arrival_time'])) {
+            $travelErrors[] = 'Enter times as HH:MM.';
+        }
+        if (mb_strlen($travelForm['flight_number']) > 50) $travelErrors[] = 'The flight number is too long (50 characters max).';
+        if (mb_strlen($travelForm['departure_airport']) > 150 || mb_strlen($travelForm['arrival_airport']) > 150) {
+            $travelErrors[] = 'Airport names must be 150 characters or fewer.';
+        }
+
+        // The travel document is required on the first submission; later it may be replaced.
+        $fErr = (int)($_FILES['travel_document']['error'] ?? UPLOAD_ERR_NO_FILE);
+        $newExt = '';
+        if ($fErr !== UPLOAD_ERR_NO_FILE || empty($travel['itinerary_path'])) {
+            [$uErr, $newExt] = travelValidateUpload($fErr, (string)($_FILES['travel_document']['tmp_name'] ?? ''), (int)($_FILES['travel_document']['size'] ?? 0));
+            if ($uErr) $travelErrors[] = $uErr;
+        }
+
+        if (!$travelErrors) {
+            $newPath = null;
+            try {
+                if ($newExt !== '') $newPath = travelStoreUpload((string)$_FILES['travel_document']['tmp_name'], $newExt);
+                $name = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+                $vals = [
+                    $travelForm['flight_number'] !== '' ? $travelForm['flight_number'] : null,
+                    $travelForm['departure_date'], $travelForm['departure_time'] !== '' ? $travelForm['departure_time'] : null,
+                    $travelForm['departure_airport'] !== '' ? $travelForm['departure_airport'] : null,
+                    $travelForm['arrival_date'], $travelForm['arrival_time'] !== '' ? $travelForm['arrival_time'] : null,
+                    $travelForm['arrival_airport'] !== '' ? $travelForm['arrival_airport'] : null,
+                ];
+                if ($travel) {
+                    $pdo->prepare("UPDATE travel_information
+                                   SET flight_number = ?, departure_date = ?, departure_time = ?, departure_airport = ?,
+                                       arrival_date = ?, arrival_time = ?, arrival_airport = ?,
+                                       itinerary_path = COALESCE(?, itinerary_path), application_id = COALESCE(application_id, ?),
+                                       review_status = 'pending', review_remark = NULL, reviewed_at = NULL, submitted_by_applicant = 1
+                                   WHERE id = ? AND user_id = ?")
+                        ->execute(array_merge($vals, [$newPath, (int)$app['id'], (int)$travel['id'], $userId]));
+                    if ($newPath && !empty($travel['itinerary_path'])) travelDeleteFile($travel['itinerary_path']);
+                } else {
+                    $pdo->prepare("INSERT INTO travel_information
+                                   (user_id, application_id, applicant_name, flight_number, departure_date, departure_time, departure_airport,
+                                    arrival_date, arrival_time, arrival_airport, itinerary_path, review_status, submitted_by_applicant)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1)")
+                        ->execute(array_merge([$userId, (int)$app['id'], $name], $vals, [$newPath]));
+                }
+
+                // Let the office know there is something to review
+                $staff = $pdo->query("SELECT id FROM users WHERE user_role IN ('admin','super admin') AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
+                $ins = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message) VALUES (?, 'system', 'Travel requirements submitted', ?)");
+                foreach ($staff as $sid) {
+                    $ins->execute([(int)$sid, $name . ' submitted travel details for ' . ($app['program_name'] ?? 'a program') . '. Review them on the Travel Information page.']);
+                }
+
+                $flash = ['success', 'Travel details submitted. The Internationalization Office will review them.'];
+                $st = $pdo->prepare("SELECT * FROM travel_information WHERE user_id = ? AND (application_id = ? OR application_id IS NULL)
+                                     ORDER BY (application_id IS NULL), departure_date DESC, id DESC LIMIT 1");
+                $st->execute([$userId, (int)$app['id']]);
+                $travel = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+            } catch (Throwable $e) {
+                if ($newPath) travelDeleteFile($newPath);
+                error_log('travel_information (submit): ' . $e->getMessage());
+                $travelErrors[] = 'Your travel details could not be saved. Please try again.';
+            }
+        }
+    }
+}
+[$trKey, $trLabel, $trIcon] = travelReviewState($travel);
+
 /* ---------- participant request -> notify staff ---------- */
 $requestTypes = [
     'travel'   => 'Travel / flight information',
@@ -172,7 +274,7 @@ if ($app) {
         ['Under review',       'fa-magnifying-glass',   $isApproved || $isRejected || $appStatus === 'under_review'],
         ['Approved',           'fa-circle-check',       $isApproved],
         ['Documents verified', 'fa-file-circle-check',  $isApproved && $docsComplete],
-        ['Travel details',     'fa-plane-departure',    $isApproved && (bool)$travel],
+        ['Travel approved',    'fa-plane-departure',    $isApproved && $travel && (!$travelReviewOn || $trKey === 'approved')],
         ['Traveling',          'fa-plane',              $isApproved && $isTraveling],
         ['Completed',          'fa-flag-checkered',     $isApproved && $isCompleted],
     ];
@@ -258,7 +360,14 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
     .mt-picker { margin-top:16px; }
     .mt-picker select { padding:8px 12px; border:1px solid var(--border-light); border-radius:var(--radius-sm); font:inherit; }
 
+    .mt-travel-form { margin-top:16px; border-top:1px dashed var(--border-light); padding-top:14px; }
+    .mt-travel-form summary { cursor:pointer; font-weight:700; color:var(--psu-navy); margin-bottom:12px; }
+    .mt-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; margin-bottom:12px; }
+    .mt-form-grid .wide { grid-column:1 / -1; }
+    .mt-form input[type=date], .mt-form input[type=time], .mt-form input[type=text], .mt-form input[type=file] { width:100%; padding:9px 11px; border:1px solid var(--border-light); border-radius:var(--radius-sm); font:inherit; background:var(--white); margin-bottom:10px; }
+    .mt-form small { display:block; margin-top:-6px; margin-bottom:8px; font-size:.78rem; }
     @media (max-width: 768px) {
+        .mt-form-grid { grid-template-columns:1fr; }
         .mt-steps { grid-template-columns:1fr; gap:14px; }
         .mt-step { display:flex; align-items:center; gap:14px; text-align:left; }
         .mt-step .dot { margin:0; flex:0 0 40px; }
@@ -360,10 +469,26 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
 
             <!-- Travel information -->
             <div class="mt-card" id="travel-info">
-                <h3><i class="fa-solid fa-plane-departure"></i> Travel information</h3>
+                <h3><i class="fa-solid fa-plane-departure"></i> Travel requirements
+                    <?php if ($travelReviewOn): ?>
+                        <span class="mt-badge <?= $trKey === 'approved' ? 'approved' : ($trKey === 'incomplete' ? 'rejected' : 'pending') ?>" style="margin-left:auto"><i class="fa-solid <?= h($trIcon) ?>"></i> <?= h($trLabel) ?></span>
+                    <?php endif; ?>
+                </h3>
+                <?php if ($travelReviewOn && $trKey === 'incomplete'): ?>
+                    <div class="mt-alert rejected" role="alert" style="margin:0 0 14px">
+                        <strong>Feedback from the office:</strong>
+                        <?= h(($travel['review_remark'] ?? '') !== '' ? $travel['review_remark'] : 'Incomplete – please comply.') ?>
+                        Correct the details below and submit again.
+                    </div>
+                <?php elseif ($travelReviewOn && $trKey === 'pending'): ?>
+                    <p class="mt-muted" style="margin-bottom:12px">Submitted. The Internationalization Office is reviewing your travel details.</p>
+                <?php endif; ?>
+                <?php foreach ($travelErrors as $te): ?>
+                    <div class="mt-alert error" role="alert" style="margin:0 0 10px"><?= h($te) ?></div>
+                <?php endforeach; ?>
                 <?php if ($travel): ?>
                     <dl class="mt-dl">
-                        <dt>Flight number</dt><dd><?= h($travel['flight_number'] ?: '—') ?></dd>
+                        <dt>Flight number</dt><dd><?= h(($travel['flight_number'] ?? '') ?: 'Not provided (optional)') ?></dd>
                         <dt>Departure</dt>
                         <dd><?= h(trim(($fmtDate($travel['departure_date']) ?? '—') . ' ' . ($fmtTime($travel['departure_time']) ?? ''))) ?><br>
                             <span class="mt-muted"><?= h($travel['departure_airport'] ?: 'Airport not specified') ?></span></dd>
@@ -375,9 +500,35 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
                             <dd><span class="mt-badge <?= $docTone((string)$travel['travel_status'] === 'rejected' ? 'rejected' : ($travel['travel_status'] === 'pending' ? 'pending' : 'approved')) ?>">
                                 <?= h(ucfirst((string)$travel['travel_status'])) ?></span></dd>
                         <?php endif; ?>
+                        <?php if (!empty($travel['itinerary_path'])): ?>
+                            <dt>Travel document</dt>
+                            <dd><a class="mt-link" href="dashboard.php?page=travel_information&amp;download_type=travel_doc&amp;id=<?= (int)$travel['id'] ?>" target="_blank" rel="noopener"><i class="fa-solid fa-eye"></i> View</a></dd>
+                        <?php endif; ?>
                     </dl>
-                <?php else: ?>
+                <?php elseif (!$travelReviewOn): ?>
                     <p class="mt-muted">Your flight details have not been filed yet. Staff will add them once travel is arranged — you can ask for them below.</p>
+                <?php endif; ?>
+
+                <?php if ($travelReviewOn && $trKey !== 'approved'): ?>
+                    <details class="mt-travel-form" <?= (!$travel || $trKey === 'incomplete' || $travelErrors) ? 'open' : '' ?>>
+                        <summary><?= $travel ? 'Update and resubmit travel details' : 'Submit your travel details' ?></summary>
+                        <form class="mt-form" method="post" enctype="multipart/form-data" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#travel-info">
+                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
+                            <div class="mt-form-grid">
+                                <div><label for="tf_dep_date">Departure date *</label><input type="date" id="tf_dep_date" name="departure_date" required value="<?= h($travelForm['departure_date']) ?>"></div>
+                                <div><label for="tf_dep_time">Departure time</label><input type="time" id="tf_dep_time" name="departure_time" value="<?= h($travelForm['departure_time']) ?>"></div>
+                                <div class="wide"><label for="tf_dep_air">Departure airport</label><input type="text" id="tf_dep_air" name="departure_airport" maxlength="150" value="<?= h($travelForm['departure_airport']) ?>" placeholder="e.g. Clark International Airport (CRK)"></div>
+                                <div><label for="tf_arr_date">Arrival date *</label><input type="date" id="tf_arr_date" name="arrival_date" required value="<?= h($travelForm['arrival_date']) ?>"></div>
+                                <div><label for="tf_arr_time">Arrival time</label><input type="time" id="tf_arr_time" name="arrival_time" value="<?= h($travelForm['arrival_time']) ?>"></div>
+                                <div class="wide"><label for="tf_arr_air">Arrival airport</label><input type="text" id="tf_arr_air" name="arrival_airport" maxlength="150" value="<?= h($travelForm['arrival_airport']) ?>" placeholder="e.g. Narita International Airport (NRT)"></div>
+                                <div class="wide"><label for="tf_flight">Flight number <span class="mt-muted" style="font-weight:500">(optional)</span></label><input type="text" id="tf_flight" name="flight_number" maxlength="50" value="<?= h($travelForm['flight_number']) ?>" placeholder="e.g. PR 432 — leave blank if not yet known"></div>
+                                <div class="wide"><label for="tf_doc">Travel document <?= empty($travel['itinerary_path']) ? '*' : '<span class="mt-muted" style="font-weight:500">(upload only to replace)</span>' ?></label>
+                                    <input type="file" id="tf_doc" name="travel_document" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png" <?= empty($travel['itinerary_path']) ? 'required' : '' ?>>
+                                    <small class="mt-muted">E-ticket, flight itinerary or travel authority. PDF, JPG or PNG, up to 5 MB.</small></div>
+                            </div>
+                            <button type="submit" name="travel_submit" value="1" class="mt-btn"><i class="fa-solid fa-paper-plane"></i> Submit for review</button>
+                        </form>
+                    </details>
                 <?php endif; ?>
             </div>
 

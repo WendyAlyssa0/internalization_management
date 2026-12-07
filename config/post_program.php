@@ -112,8 +112,10 @@ if (!function_exists('ppItems')) {
         $out = array_fill_keys(array_keys(ppItems($inbound)), []);
         if (!ppReady($pdo)) return $out;
         $col = $inbound ? 'inbound_id' : 'application_id';
+        static $hasRemark = null;
+        $hasRemark ??= (bool)$pdo->query("SHOW COLUMNS FROM post_program_submissions LIKE 'remark'")->fetchColumn();
         $st = $pdo->prepare("
-            SELECT id, item, file_path, original_name, caption, status, uploaded_at
+            SELECT id, item, file_path, original_name, caption, status, uploaded_at, " . ($hasRemark ? 'remark' : 'NULL AS remark') . "
             FROM post_program_submissions
             WHERE $col = ? AND user_id = ?
             ORDER BY uploaded_at DESC, id DESC
@@ -199,6 +201,69 @@ if (!function_exists('ppItems')) {
             throw new RuntimeException('Could not move the uploaded file.');
         }
         return 'uploads/post_program/' . $name;
+    }
+
+    /**
+     * The narrative report is posted once, at the end of the program (not daily):
+     * it opens when the program end date is reached, the travel is completed, or the
+     * application is Completed. Returns [open, reason when closed].
+     */
+    function ppNarrativeOpenState(string $appStatus, ?string $endDate, bool $travelCompleted = false): array {
+        $s = wfNormalize($appStatus);
+        if ($s === 'completed' || $travelCompleted) return [true, ''];
+        if (in_array($s, ['approved', 'traveling'], true)) {
+            if ($endDate && strtotime($endDate) <= strtotime('today')) return [true, ''];
+            return [false, 'The narrative report is submitted once, at the end of your program'
+                . ($endDate ? ' (on or after ' . date('M d, Y', strtotime($endDate)) . ').' : '.')];
+        }
+        return [false, 'The narrative report opens at the end of your approved program.'];
+    }
+
+    /** Saves a narrative report typed in the portal as a UTF-8 text file. Returns the relative path. */
+    function ppStoreText(string $text): string {
+        $dir = __DIR__ . '/../uploads/post_program/';
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            throw new RuntimeException('Upload folder unavailable: ' . $dir);
+        }
+        $name = bin2hex(random_bytes(16)) . '.txt';
+        if (file_put_contents($dir . $name, "\xEF\xBB\xBF" . str_replace(["\r\n", "\r"], "\n", $text)) === false) {
+            throw new RuntimeException('Could not save the narrative report.');
+        }
+        return 'uploads/post_program/' . $name;
+    }
+
+    /**
+     * After a post-program file is approved: when every post-program item of that application
+     * is approved, the program is completed (application status Completed) and the participant is told.
+     */
+    function ppSyncCompletion(PDO $pdo, int $submissionId): void {
+        try {
+            $st = $pdo->prepare("SELECT application_id FROM post_program_submissions WHERE id = ?");
+            $st->execute([$submissionId]);
+            $appId = (int)$st->fetchColumn();
+            if ($appId <= 0) return;
+            $st = $pdo->prepare("SELECT item, status FROM post_program_submissions WHERE application_id = ?");
+            $st->execute([$appId]);
+            $byItem = [];
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $byItem[$r['item']][] = strtolower((string)$r['status']);
+            foreach (array_keys(ppItems()) as $item) {
+                $states = $byItem[$item] ?? [];
+                if (!$states || array_diff($states, ['approved'])) return; // missing, pending or incomplete
+            }
+            $up = $pdo->prepare("UPDATE applications SET status = 'completed', updated_at = NOW()
+                                 WHERE id = ? AND status IN ('approved', 'traveling')");
+            $up->execute([$appId]);
+            if ($up->rowCount() > 0) {
+                require_once __DIR__ . '/notify.php';
+                $u = $pdo->prepare("SELECT applicant_id FROM applications WHERE id = ?");
+                $u->execute([$appId]);
+                notifyUser($pdo, (int)$u->fetchColumn(), 'approval', 'Program Completed',
+                    'All your post-program requirements were approved. Your program is now marked Completed. Congratulations!',
+                    '?page=home#my-progress');
+            }
+        } catch (Throwable $e) {
+            error_log('ppSyncCompletion: ' . $e->getMessage());
+        }
     }
 
     /** Deletes a stored post-program file, only inside uploads/post_program/. */

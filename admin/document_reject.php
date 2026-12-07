@@ -54,12 +54,19 @@ if ($check->fetchColumn() === false) {
 
 /* UPDATE */
 try {
-    $stmt = $pdo->prepare("UPDATE $table SET status = 'rejected' WHERE id = ?");
-    $stmt->execute([$id]);
+    /* Feedback for the applicant, e.g. "Incomplete – please comply" or "Please upload this: ..." */
+    $remark = mb_substr(trim((string)($_POST['remark'] ?? '')), 0, 500);
+    if ($remark === '') $remark = 'Incomplete – please comply.';
+    $hasRemark = $table !== 'documents' && (bool)$pdo->query("SHOW COLUMNS FROM $table LIKE 'remark'")->fetchColumn();
+    $stmt = $pdo->prepare("UPDATE $table SET status = 'rejected'" . ($hasRemark ? ', remark = ?' : '') . " WHERE id = ?");
+    $stmt->execute($hasRemark ? [$remark, $id] : [$id]);
+    if ($table === 'user_documents' && (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'reviewed_at'")->fetchColumn()) {
+        $pdo->prepare('UPDATE user_documents SET reviewed_at = NOW() WHERE id = ?')->execute([$id]);
+    }
 
     /* Tell the applicant the review result (config/notify.php) */
     require_once __DIR__ . '/../config/notify.php';
-    notifyDocumentReview($pdo, $source, $id, 'rejected');
+    notifyDocumentReview($pdo, $source, $id, 'rejected', $remark);
 
     echo json_encode(['success' => true, 'message' => 'Document rejected']);
 } catch (Throwable $e) {

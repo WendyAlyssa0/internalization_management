@@ -1,0 +1,35 @@
+/* PSU lion mascot: golden with black stripes, raised in the foreground ("the PSU roar").
+ *
+ * Markup comes from psu_lion() in config/brand.php:
+ *   <div class="psu-lion"><div class="psu-lion-body"></div></div>
+ * The silhouette is asset/img/psu-lion.png used as a mask; the fill is a gold gradient
+ * with the black stripes of asset/img/lion-stripes.svg on top.
+ * When the office supplies a realistic artwork at asset/img/psu-lion-hero.png,
+ * psu_lion() shows that image instead (class psu-lion--photo).
+ */
+.psu-lion{
+    --lion-size:min(560px,46vw);
+    position:relative;width:var(--lion-size);aspect-ratio:942/701;
+    filter:drop-shadow(0 28px 30px rgba(0,9,79,.38)) drop-shadow(0 0 22px rgba(255,214,64,.35));
+    pointer-events:none;user-select:none;
+    animation:psuLionRise 1.1s cubic-bezier(.2,.8,.2,1) both, psuLionBreathe 6s ease-in-out 1.1s infinite;
+    transform-origin:50% 100%;
+}
+.psu-lion-body{
+    position:absolute;inset:0;
+    background:
+        url('../img/lion-stripes.svg') center/100% 100% no-repeat,
+        radial-gradient(ellipse 60% 55% at 28% 30%,rgba(255,250,205,.95) 0%,rgba(255,250,205,0) 60%),
+        linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(90,50,0,.45) 100%),
+        linear-gradient(115deg,#ffe27a 0%,#f6c431 35%,#e0a21b 62%,#b97710 100%);
+    -webkit-mask:url('../img/psu-lion.png') center/contain no-repeat;
+            mask:url('../img/psu-lion.png') center/contain no-repeat;
+}
+/* eye glint so the face reads at a glance */
+.psu-lion-body::after{content:'';position:absolute;left:12.2%;top:25.4%;width:2.4%;height:1.6%;border-radius:50%;background:#1a1200;box-shadow:0 0 0 2px rgba(255,255,255,.65)}
+.psu-lion img{width:100%;height:100%;object-fit:contain;display:block}
+.psu-lion--photo{aspect-ratio:auto}
+
+@keyframes psuLionRise{from{opacity:0;transform:translateY(40px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes psuLionBreathe{0%,100%{transform:none}50%{transform:translateY(-6px) scale(1.012)}}
+@media (prefers-reduced-motion:reduce){.psu-lion{animation:none}}

@@ -57,6 +57,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     try {
         $stmt = $pdo->prepare("UPDATE travel_information SET travel_status = ? WHERE id = ?");
         $stmt->execute([$status, $id]);
+
+        // Keep the application status current: an approved participant who departs is now ongoing (Traveling).
+        // The program is completed only after the post-program requirements are approved.
+        if ($status === 'traveling') {
+            $pdo->prepare("UPDATE applications a INNER JOIN travel_information t ON t.application_id = a.id
+                           SET a.status = 'traveling', a.updated_at = NOW()
+                           WHERE t.id = ? AND a.status = 'approved'")->execute([$id]);
+        }
+        require_once __DIR__ . '/../config/notify.php';
+        notifyTravelUpdate($pdo, $id, 'status');
         echo json_encode(['success' => true]);
     } catch (PDOException $e) {
         error_log('travel update failed: ' . $e->getMessage());
@@ -64,6 +74,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
     exit;
 }
+
+/* =========================================================
+   AJAX HANDLER (Review travel requirements: approve / incomplete)
+========================================================= */
+require_once __DIR__ . '/../config/travel.php';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'review') {
+    header('Content-Type: application/json');
+    if (!hash_equals($csrfToken, (string)($_POST['csrf_token'] ?? ''))) {
+        echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
+        exit;
+    }
+    $id       = (int)($_POST['id'] ?? 0);
+    $decision = (string)($_POST['decision'] ?? '');
+    $remark   = mb_substr(trim((string)($_POST['remark'] ?? '')), 0, 500);
+    if ($id <= 0 || !in_array($decision, ['approved', 'incomplete'], true) || !travelReviewReady($pdo)) {
+        echo json_encode(['success' => false, 'message' => 'Invalid data']);
+        exit;
+    }
+    if ($decision === 'incomplete' && $remark === '') $remark = 'Incomplete – please comply.';
+    try {
+        $pdo->prepare("UPDATE travel_information SET review_status = ?, review_remark = ?, reviewed_at = NOW() WHERE id = ?")
+            ->execute([$decision, $decision === 'incomplete' ? $remark : null, $id]);
+        $st = $pdo->prepare("SELECT user_id, application_id FROM travel_information WHERE id = ?");
+        $st->execute([$id]);
+        if (($t = $st->fetch(PDO::FETCH_ASSOC)) && !empty($t['user_id'])) {
+            require_once __DIR__ . '/../config/notify.php';
+            $link = '?page=travel_information' . (!empty($t['application_id']) ? '&id=' . (int)$t['application_id'] : '') . '#travel-info';
+            notifyUser($pdo, (int)$t['user_id'], 'mobility',
+                $decision === 'approved' ? 'Travel Requirements Approved' : 'Travel Requirements Incomplete',
+                $decision === 'approved' ? 'Your travel details and travel document were approved.' : 'Your travel requirements need changes: ' . $remark,
+                $link);
+        }
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) {
+        error_log('travel review failed: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'Database error']);
+    }
+    exit;
+}
+$reviewOn = travelReviewReady($pdo);
 
 /* =========================================================
    FETCH DATA
@@ -105,7 +155,7 @@ $travel = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <div class="content">
     <div class="page-header">
         <h2>Travel Information</h2>
-        <p>Manage flight logistics and travel statuses for approved students.</p>
+        <p>Review travel requirements submitted by approved applicants (approve, or mark incomplete with feedback) and track travel status.</p>
     </div>
 
     <div class="toolbar">
@@ -134,7 +184,8 @@ $travel = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <th>Flight No.</th>
                     <th>Departure</th>
                     <th>Arrival</th>
-                    <th>Status</th>
+                    <th>Review</th>
+                    <th>Travel status</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -151,7 +202,8 @@ $travel = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     ?>
                 <tr>
                     <td><?= h($t['student_name'] ?? 'Unknown') ?></td>
-                    <td><?= h($t['flight_number'] ?? '—') ?></td>
+                    <td><?= h(($t['flight_number'] ?? '') !== '' ? $t['flight_number'] : '— (optional)') ?>
+                        <?php if (!empty($t['itinerary_path'])): ?><br><a href="file.php?path=<?= rawurlencode((string)$t['itinerary_path']) ?>" target="_blank" rel="noopener"><i class="fa fa-file"></i> Travel document</a><?php endif; ?></td>
                     <td>
                         <?= h($t['departure_airport'] ?? '—') ?><br>
                         <small><?= h($t['departure_date'] ?? '') ?> <?= h($t['departure_time'] ?? '') ?></small>
@@ -161,12 +213,26 @@ $travel = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <small><?= h($t['arrival_date'] ?? '') ?> <?= h($t['arrival_time'] ?? '') ?></small>
                     </td>
                     <td>
+                        <?php if ($reviewOn): $rv = strtolower((string)($t['review_status'] ?? 'pending')); ?>
+                            <span class="status-badge <?= $rv === 'approved' ? 'status-approved' : ($rv === 'incomplete' ? 'status-rejected' : 'status-pending') ?>"><?= h($rv === 'incomplete' ? 'Incomplete' : ucfirst($rv)) ?></span>
+                            <?php if ($rv === 'incomplete' && !empty($t['review_remark'])): ?><br><small><?= h($t['review_remark']) ?></small><?php endif; ?>
+                        <?php else: ?>—<?php endif; ?>
+                    </td>
+                    <td>
                         <span class="status-badge <?= $badgeClass ?>">
                             <?= ucfirst($status) ?>
                         </span>
                     </td>
                     <td>
                         <div class="actions">
+                            <?php if ($reviewOn && strtolower((string)($t['review_status'] ?? 'pending')) !== 'approved'): ?>
+                            <button class="action-btn approve-btn" title="Approve travel requirements" onclick="reviewTravel(<?= (int)$t['id'] ?>, 'approved')">
+                                <i class="fa fa-thumbs-up"></i>
+                            </button>
+                            <button class="action-btn reject-btn" title="Mark incomplete (with feedback)" onclick="reviewTravel(<?= (int)$t['id'] ?>, 'incomplete')">
+                                <i class="fa fa-triangle-exclamation"></i>
+                            </button>
+                            <?php endif; ?>
                             <button class="action-btn evaluate-btn" title="Mark Traveling" onclick="updateStatus(<?= $t['id'] ?>, 'traveling')">
                                 <i class="fa fa-plane-departure"></i>
                             </button>
@@ -181,7 +247,7 @@ $travel = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 </tr>
                 <?php endforeach; ?>
             <?php else: ?>
-                <tr><td colspan="6" class="empty-row">No travel records found.</td></tr>
+                <tr><td colspan="7" class="empty-row">No travel records found.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>
@@ -198,7 +264,7 @@ function updateStatus(id, status) {
     formData.append('status', status);
     formData.append('csrf_token', '<?= $csrfToken ?>');
 
-    fetch('', { method: 'POST', body: formData })
+    fetch('travel_information.php', { method: 'POST', body: formData })
         .then(res => res.json())
         .then(data => {
             if (data.success) {
@@ -207,6 +273,26 @@ function updateStatus(id, status) {
                 alert(data.message || 'Failed to update status.');
             }
         })
+        .catch(() => alert('Server error.'));
+}
+
+function reviewTravel(id, decision) {
+    let remark = '';
+    if (decision === 'incomplete') {
+        remark = prompt('Tell the applicant what to fix:', 'Incomplete – please comply. Please upload this: ');
+        if (remark === null) return;
+    } else if (!confirm('Approve these travel requirements?')) {
+        return;
+    }
+    const fd = new FormData();
+    fd.append('action', 'review');
+    fd.append('id', id);
+    fd.append('decision', decision);
+    fd.append('remark', remark);
+    fd.append('csrf_token', '<?= $csrfToken ?>');
+    fetch('travel_information.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => d.success ? location.reload() : alert(d.message || 'Failed.'))
         .catch(() => alert('Server error.'));
 }
 </script>

@@ -150,6 +150,15 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply', 'post_program']
         } catch (PDOException $e) {
             $storedPath = false;
         }
+    } elseif ($downloadType === 'travel_doc' && $page === 'travel_information') {
+        /* The applicant's own travel document (e-ticket / itinerary / travel authority) */
+        try {
+            $stmt = $pdo->prepare('SELECT itinerary_path FROM travel_information WHERE id = ? AND user_id = ? LIMIT 1');
+            $stmt->execute([$itemId, $userId]);
+            $storedPath = $stmt->fetchColumn();
+        } catch (PDOException $e) {
+            $storedPath = false;
+        }
     } elseif ($downloadType === 'pp_template' && $page === 'post_program') {
         /* Template from the Forms library for a post-program item */
         require_once __DIR__ . '/../config/post_program.php';

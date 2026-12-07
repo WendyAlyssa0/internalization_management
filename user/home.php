@@ -5,6 +5,9 @@ if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     exit;
 }
 require_once __DIR__ . '/../config/application_documents.php';
+require_once __DIR__ . '/../config/journey.php';
+require_once __DIR__ . '/../config/post_program.php';
+require_once __DIR__ . '/../config/travel.php';
 /* Requirements apply per participant type (student / faculty / non-teaching) */
 $docTypeKey = applicantTypeKey($user ?? []);
 $docTypePr  = appDocTypeSql('pr', $docTypeKey);
@@ -66,7 +69,13 @@ try {
               WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id
                 AND pr2.is_required = 1 AND $docTypePr2
                 AND (ud.application_id = a.id OR ud.application_id IS NULL)
-                AND COALESCE(ud.status, 'pending') <> 'rejected') AS req_done
+                AND COALESCE(ud.status, 'pending') <> 'rejected') AS req_done,
+            (SELECT COUNT(DISTINCT ud.requirement_id) FROM user_documents ud
+              INNER JOIN program_requirements pr2 ON pr2.id = ud.requirement_id
+              WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id
+                AND pr2.is_required = 1 AND $docTypePr2
+                AND (ud.application_id = a.id OR ud.application_id IS NULL)
+                AND ud.status = 'approved') AS req_approved
         FROM applications a
         LEFT JOIN programs p ON p.id = a.program_id
         LEFT JOIN countries c ON c.id = p.country_id
@@ -75,6 +84,20 @@ try {
     ");
     $stmt->execute([$userId]);
     $progressApps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    /* Travel record of each application (review + travel status) for the journey tracker */
+    $travelReviewOn = travelReviewReady($pdo);
+    $trSt = $pdo->prepare("SELECT id, travel_status, " . ($travelReviewOn ? 'review_status, review_remark' : 'NULL AS review_status, NULL AS review_remark') . "
+                           FROM travel_information WHERE user_id = ? AND (application_id = ? OR application_id IS NULL)
+                           ORDER BY (application_id IS NULL), id DESC LIMIT 1");
+    foreach ($progressApps as &$pa) {
+        $trSt->execute([$userId, (int)$pa['id']]);
+        $tr = $trSt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $pa['travel_review'] = $tr ? (string)($tr['review_status'] ?? ($travelReviewOn ? 'pending' : 'approved')) : '';
+        $pa['travel_remark'] = (string)($tr['review_remark'] ?? '');
+        $pa['travel_status'] = (string)($tr['travel_status'] ?? '');
+    }
+    unset($pa);
 
     $stmt = $pdo->prepare("
         SELECT arrival_airport AS destination, departure_date, arrival_date
@@ -96,9 +119,11 @@ try {
    a rejected file has to be uploaded again.
    ===================================================== */
 $pendingReqs = [];   // application id => ['app' => row, 'items' => [...]]
+// Every item says what to do: "Please upload this", or the office's feedback ("Incomplete – please comply ...").
 try {
+    $udRemark = (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'remark'")->fetchColumn() ? 'ud.remark' : 'NULL';
     $reqStmt = $pdo->prepare("
-        SELECT r.requirement_name, ud.status AS review_status, ud.file_path
+        SELECT r.requirement_name, ud.status AS review_status, ud.file_path, $udRemark AS remark
         FROM program_requirements pr
         INNER JOIN requirements r ON r.id = pr.requirement_id
         LEFT JOIN user_documents ud ON ud.id = (
@@ -110,34 +135,64 @@ try {
         )
         WHERE pr.program_id = (SELECT program_id FROM applications WHERE id = ? AND applicant_id = ?)
           AND pr.is_required = 1 AND $docTypePr
-        ORDER BY r.requirement_name
+        ORDER BY (ud.status = 'rejected') DESC, (ud.file_path IS NULL) DESC, r.requirement_name
     ");
+    $ppReady = ppReady($pdo);
     foreach ($progressApps as $pa) {
-        if (!wfDocumentsUnlocked($pa['status'] ?? '')) {
-            continue;
-        }
-        $reqStmt->execute([$userId, (int)$pa['id'], (int)$pa['id'], $userId]);
+        $appId = (int)$pa['id'];
         $items = [];
-        foreach ($reqStmt->fetchAll(PDO::FETCH_ASSOC) as $req) {
-            $state = empty($req['file_path']) ? 'missing' : (string)($req['review_status'] ?? 'pending');
-            if ($state !== 'approved') {
-                $items[] = ['name' => $req['requirement_name'], 'state' => $state];
+
+        /* 1. Documents (open once the application is approved) */
+        if (wfDocumentsUnlocked($pa['status'] ?? '')) {
+            $reqStmt->execute([$userId, $appId, $appId, $userId]);
+            foreach ($reqStmt->fetchAll(PDO::FETCH_ASSOC) as $req) {
+                $state = empty($req['file_path']) ? 'missing' : (string)($req['review_status'] ?? 'pending');
+                if ($state !== 'approved') {
+                    $items[] = ['name' => $req['requirement_name'], 'state' => $state, 'remark' => (string)($req['remark'] ?? ''),
+                                'link' => '?page=documents&application=' . $appId];
+                }
             }
         }
+
+        /* 2. Travel requirements (after approval) */
+        if (wfPassedApproval($pa['status'] ?? '') && ($travelReviewOn ?? false) && wfNormalize($pa['status']) !== 'completed') {
+            $tr = strtolower((string)$pa['travel_review']);
+            if ($tr === '' || $tr === 'incomplete' || $tr === 'pending') {
+                $items[] = ['name' => 'Travel details and travel document', 'state' => $tr === '' ? 'missing' : ($tr === 'incomplete' ? 'rejected' : 'pending'),
+                            'remark' => $pa['travel_remark'] ?? '', 'link' => '?page=travel_information&id=' . $appId . '#travel-info'];
+            }
+        }
+
+        /* 3. Post-program requirements (once the program is under way) */
+        if ($ppReady && ppOpenState((string)$pa['status'], $pa['start_date'] ?? null)[0] && wfNormalize($pa['status']) !== 'completed') {
+            $subs = ppSubmissions($pdo, $appId, $userId);
+            [$narrOpenH] = ppNarrativeOpenState((string)$pa['status'], $pa['end_date'] ?? null, strtolower((string)$pa['travel_status']) === 'completed');
+            foreach (ppItems() as $key => $def) {
+                if ($key === 'narrative_report' && !$narrOpenH && !$subs[$key]) continue; // due at the end of the program
+                $files = $subs[$key];
+                $rej = array_values(array_filter($files, static fn($f) => strtolower((string)$f['status']) === 'rejected'));
+                $state = !$files ? 'missing' : ($rej ? 'rejected' : (array_filter($files, static fn($f) => strtolower((string)$f['status']) === 'pending') ? 'pending' : 'approved'));
+                if ($state !== 'approved') {
+                    $items[] = ['name' => $def['label'] . ' (post-program)', 'state' => $state, 'remark' => (string)($rej[0]['remark'] ?? ''),
+                                'link' => '?page=post_program&application=' . $appId . '#pp-' . $key];
+                }
+            }
+        }
+
         if ($items) {
-            $pendingReqs[(int)$pa['id']] = ['app' => $pa, 'items' => $items];
+            $pendingReqs[$appId] = ['app' => $pa, 'items' => $items];
         }
     }
-} catch (PDOException $e) {
+} catch (Throwable $e) {
     error_log('home requirements query error: ' . $e->getMessage());
 }
 
 /** Requirement state -> [label, pill tone, icon] */
 function reqStateBadge(string $state): array {
     return match ($state) {
-        'missing'  => ['Not uploaded',          'red',  'fa-circle-exclamation'],
-        'rejected' => ['Rejected — re-upload',  'red',  'fa-rotate-right'],
-        default    => ['Uploaded, for review',  'gold', 'fa-hourglass-half'],
+        'missing'  => ['Please upload this',         'red',  'fa-circle-exclamation'],
+        'rejected' => ['Incomplete – please comply', 'red',  'fa-rotate-right'],
+        default    => ['Submitted, for review',      'gold', 'fa-hourglass-half'],
     };
 }
 
@@ -410,6 +465,28 @@ $unreadCount = (int)$stmt->fetchColumn();
     .progress-link { font-size: .85rem; font-weight: 700; color: var(--psu-blue); }
     .progress-link:hover { color: var(--psu-gold); }
 
+    /* Journey tracker (config/journey.php) */
+    .journey { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .journey-step { position: relative; text-align: center; font-size: .76rem; color: var(--text-light); }
+    .journey-step::before { content: ''; position: absolute; top: 17px; left: -50%; width: 100%; height: 3px; background: var(--border-light); z-index: 0; }
+    .journey-step:first-child::before { display: none; }
+    .journey-dot { position: relative; z-index: 1; width: 36px; height: 36px; margin: 0 auto 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                   background: var(--white); border: 3px solid var(--border-light); font-size: .85rem; }
+    .journey-text strong { display: block; color: inherit; font-size: .8rem; }
+    .journey-text small { display: block; font-size: .7rem; color: var(--text-muted); margin-top: 2px; }
+    .journey-step.j-done { color: var(--psu-navy); }
+    .journey-step.j-done::before, .journey-step.j-current::before { background: #16a34a; }
+    .journey-step.j-done .journey-dot { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .journey-step.j-current { color: var(--psu-navy); }
+    .journey-step.j-current .journey-dot { border-color: var(--psu-gold); background: #fffbeb; color: #92400e; box-shadow: 0 0 0 4px rgba(255, 214, 64, .25); }
+    .journey-step.j-error { color: #b91c1c; }
+    .journey-step.j-error .journey-dot { background: #dc2626; border-color: #dc2626; color: #fff; }
+    @media (max-width: 760px) {
+        .journey { grid-template-columns: 1fr; gap: 10px; }
+        .journey-step { display: flex; align-items: center; gap: 12px; text-align: left; }
+        .journey-step::before { display: none; }
+        .journey-dot { margin: 0; flex: 0 0 36px; }
+    }
     .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 20px; }
     .step { text-align: center; position: relative; font-size: .78rem; font-weight: 600; color: var(--text-light); }
     .step::before { content: ''; position: absolute; top: 11px; left: -50%; width: 100%; height: 3px; background: var(--border-light); z-index: 0; }
@@ -452,6 +529,15 @@ $unreadCount = (int)$stmt->fetchColumn();
     .action-grid .progress-title i { color: var(--psu-gold-deep, #c9b800); margin-right: 6px; }
     .action-empty { color: var(--text-muted); font-size: .9rem; margin: 0; }
     .action-more { color: var(--text-muted); font-size: .82rem; margin: 12px 0 0; }
+    .req-item { flex-direction: column; align-items: stretch !important; gap: 6px !important; padding: 10px 12px; border-radius: 10px; background: var(--bg-main, #f7f9fc); border-left: 4px solid var(--border-light); }
+    .req-item.req-rejected { border-left-color: #dc2626; background: #fef6f6; }
+    .req-item.req-missing { border-left-color: #f59e0b; }
+    .req-item.req-pending { border-left-color: var(--psu-gold); }
+    .req-main { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .req-main .action-name { font-weight: 600; color: var(--psu-navy); }
+    .req-feedback { font-size: .82rem; color: #b91c1c; }
+    .req-feedback.todo { color: #92400e; }
+    .req-feedback a { font-weight: 700; }
     .req-group + .req-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-light); }
     .req-group-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--psu-navy); font-size: .9rem; margin-bottom: 8px; }
     .action-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -550,7 +636,7 @@ $unreadCount = (int)$stmt->fetchColumn();
             <?php if (!$pendingReqs): ?>
                 <p class="action-empty">
                     <?php if (array_filter($progressApps, static fn($a) => wfDocumentsUnlocked($a['status'] ?? ''))): ?>
-                        <i class="fa-solid fa-circle-check" style="color:#16a34a"></i> All required documents are uploaded and approved.
+                        <i class="fa-solid fa-circle-check" style="color:#16a34a"></i> Nothing pending. All your requirements are submitted and approved.
                     <?php else: ?>
                         No requirements due yet. Document upload opens once an application is approved.
                     <?php endif; ?>
@@ -560,13 +646,20 @@ $unreadCount = (int)$stmt->fetchColumn();
                 <div class="req-group">
                     <div class="req-group-head">
                         <span><?= h($group['app']['program_name'] ?? 'Program') ?></span>
-                        <a class="progress-link" href="?page=documents&application=<?= (int)$appId ?>">Upload &rarr;</a>
+                        <a class="progress-link" href="?page=my_application_detail&id=<?= (int)$appId ?>">Details &rarr;</a>
                     </div>
                     <ul class="action-list">
                         <?php foreach ($group['items'] as $item): [$rLabel, $rTone, $rIcon] = reqStateBadge($item['state']); ?>
-                            <li>
-                                <span class="action-name"><?= h($item['name']) ?></span>
-                                <span class="pill <?= h($rTone) ?>"><i class="fa-solid <?= h($rIcon) ?>"></i><?= h($rLabel) ?></span>
+                            <li class="req-item req-<?= h($item['state']) ?>">
+                                <span class="req-main">
+                                    <a class="action-name" href="<?= h($item['link']) ?>"><?= h($item['name']) ?></a>
+                                    <span class="pill <?= h($rTone) ?>"><i class="fa-solid <?= h($rIcon) ?>"></i><?= h($rLabel) ?></span>
+                                </span>
+                                <?php if ($item['state'] === 'rejected'): ?>
+                                    <span class="req-feedback"><i class="fa-solid fa-comment-dots"></i> <strong>Admin feedback:</strong> <?= h(trim($item['remark']) !== '' ? $item['remark'] : 'Incomplete – please comply. Upload a corrected copy.') ?></span>
+                                <?php elseif ($item['state'] === 'missing'): ?>
+                                    <span class="req-feedback todo"><i class="fa-solid fa-arrow-up-from-bracket"></i> Please upload this. <a href="<?= h($item['link']) ?>">Go &rarr;</a></span>
+                                <?php endif; ?>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -620,6 +713,7 @@ $unreadCount = (int)$stmt->fetchColumn();
             $reqDone = min((int)$pa['req_done'], $reqTot);
             $docPct  = $reqTot > 0 ? (int)round($reqDone / $reqTot * 100) : 0;
             [$stLabel, $stTone, $stIcon] = appStatusBadge($status);
+            [$jLabel, $jTone] = journeyStatusLabel($pa);
             [$dcLabel, $dcTone, $dcIcon] = docStatusBadge((string)($pa['documents_status'] ?? 'pending'));
         ?>
         <div class="progress-card">
@@ -632,29 +726,15 @@ $unreadCount = (int)$stmt->fetchColumn();
                     </div>
                     <div class="badge-row">
                         <span class="pill <?= h($stTone) ?>"><i class="fa-solid <?= h($stIcon) ?>"></i><?= h($stLabel) ?></span>
+                        <?php if ($jLabel !== $stLabel): ?><span class="pill <?= h($jTone) ?>"><i class="fa-solid fa-route"></i><?= h($jLabel) ?></span><?php endif; ?>
                         <span class="pill <?= h($dcTone) ?>"><i class="fa-solid <?= h($dcIcon) ?>"></i><?= h($dcLabel) ?></span>
                     </div>
                 </div>
                 <a class="progress-link" href="?page=my_application_detail&id=<?= (int)$pa['id'] ?>">View details &rarr;</a>
             </div>
 
-            <!-- Application progress -->
-            <div class="stepper" role="list" aria-label="Application progress">
-                <?php foreach ($appSteps as $i => $label):
-                    $cls = '';
-                    $text = $label;
-                    $icon = '';
-                    if ($i === 3 && $status === 'traveling') { $cls = 'current'; $text = 'Traveling'; }
-                    elseif ($i === 2 && $status === 'rejected') { $cls = 'rejected'; $text = 'Rejected'; $icon = '<i class="fa-solid fa-xmark"></i>'; }
-                    elseif ($i < $idx || ($i === $idx && in_array($status, ['approved', 'completed'], true))) {
-                        $cls = 'done'; $icon = '<i class="fa-solid fa-check"></i>';
-                        if ($i === 2 && $status !== 'rejected') $text = 'Approved';
-                    }
-                    elseif ($i === $idx) { $cls = 'current'; }
-                ?>
-                <div class="step <?= $cls ?>" role="listitem"><div class="step-dot"><?= $icon ?></div><?= h($text) ?></div>
-                <?php endforeach; ?>
-            </div>
+            <!-- Whole journey: documents -> travel -> ongoing -> travel completed -> program completed -->
+            <?= journeyRender($pa) ?>
 
             <!-- Document progress (the checklist opens once the application is approved) -->
             <?php if ($reqTot > 0 && wfPassedApproval($status)): ?>

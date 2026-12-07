@@ -55,11 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $campusId      = (int)$field('campus_id');
             $program       = $field('program');
             $office        = $field('office');
-            $studentNumber = $field('student_number');
+            $department    = $field('department');
+            $idNumber      = $field('id_number');
             $yearLevel     = $field('year_level');
-            $employeeId    = $field('employee_id_number');
             $facultyRank   = $field('faculty_rank');
-            $designation   = $field('designation');
             $position      = $field('position');
 
             if ($first === '') $errors[] = 'First name is required.';
@@ -79,71 +78,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Optional personal email; the institutional email stays the login address.
+            // The other email on the account is optional (the login email itself cannot change here).
             if ($altEmail !== '') {
                 if (!filter_var($altEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($altEmail) > 150) {
-                    $errors[] = 'Enter a valid personal email address.';
+                    $errors[] = 'Enter a valid email address.';
                 } elseif (strcasecmp($altEmail, (string)($user['email'] ?? '')) === 0) {
-                    $errors[] = 'Your personal email must be different from your institutional email.';
+                    $errors[] = 'The second email must be different from your login email.';
+                } else {
+                    $dupe = $pdo->prepare('SELECT 1 FROM users WHERE (email = ? OR alternate_email = ?) AND id <> ? LIMIT 1');
+                    $dupe->execute([$altEmail, $altEmail, $userId]);
+                    if ($dupe->fetchColumn()) $errors[] = 'That email already belongs to another account.';
                 }
             }
 
-            // Campus first, then a program offered on that campus (or an office for non-teaching staff).
+            // Campus first; students and teaching staff pick a program offered on that campus.
             if (!isset($campuses[$campusId])) {
                 $errors[] = 'Select your PSU campus.';
-            } elseif ($isNonTeaching) {
-                if ($office === '' || mb_strlen($office) > 150) {
-                    $errors[] = 'Enter your office/unit (150 characters max).';
-                }
-            } elseif (!psu_campus_offers($programsByCampus, $campusId, $program)) {
+            } elseif (!$isNonTeaching && !psu_campus_offers($programsByCampus, $campusId, $program)) {
                 $errors[] = 'Select a program offered at ' . $campuses[$campusId] . '.';
             }
 
-            if ($isStudent) {
-                if ($studentNumber === '' || mb_strlen($studentNumber) > 30) {
-                    $errors[] = 'Enter your student number (30 characters max).';
-                }
-                if (!in_array($yearLevel, $yearLevels, true)) {
-                    $errors[] = 'Select your year level.';
-                }
-            } elseif ($employeeId === '' || mb_strlen($employeeId) > 30) {
-                $errors[] = 'Enter your employee ID number (30 characters max).';
+            // Department, office/unit and position/role are typed in.
+            if (mb_strlen($department) > 150 || mb_strlen($office) > 150 || mb_strlen($position) > 150) {
+                $errors[] = 'Department, office/unit and position/role must be 150 characters or fewer.';
             }
-            if ($isFaculty) {
-                if (!in_array($facultyRank, $facultyRanks, true)) {
-                    $errors[] = 'Select your academic rank.';
-                }
-                if (mb_strlen($designation) > 150) {
-                    $errors[] = 'Designation must be 150 characters or fewer.';
-                }
+            if (!$isNonTeaching && $department === '') $errors[] = 'Type your department.';
+            if ($isNonTeaching && $office === '')      $errors[] = 'Type your office/unit.';
+            if (!$isStudent && $position === '')       $errors[] = 'Type your position/role.';
+            if ($idNumber === '' || mb_strlen($idNumber) > 30) {
+                $errors[] = 'Enter your ' . strtolower(psu_id_label($participantType)) . ' (30 characters max).';
             }
-            if ($isNonTeaching && ($position === '' || mb_strlen($position) > 150)) {
-                $errors[] = 'Enter your position (150 characters max).';
+            if ($isStudent && !in_array($yearLevel, $yearLevels, true)) {
+                $errors[] = 'Select your year level.';
+            }
+            if ($isFaculty && !in_array($facultyRank, $facultyRanks, true)) {
+                $errors[] = 'Select your academic rank.';
             }
 
             if (!$errors) {
+                $hasOffice = psu_has_office_column($pdo);
                 $stmt = $pdo->prepare("
                     UPDATE users
                     SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?,
                         contact = ?, birthdate = ?, sex = ?, alternate_email = ?,
                         campus_id = ?, department = ?, program = ?, year_level = ?,
-                        faculty_rank = ?, designation = ?, student_id_number = ?, employee_id_number = ?
+                        faculty_rank = ?, designation = ?, student_id_number = ?, employee_id_number = ?"
+                        . ($hasOffice ? ', office_unit = ?' : '') . "
                     WHERE id = ?
                 ");
-                $stmt->execute([
+                $values = [
                     $first, $middle !== '' ? $middle : null, $last, $suffix !== '' ? $suffix : null,
                     $contact !== '' ? $contact : null, $birthdate !== '' ? $birthdate : null,
                     $sex !== '' ? $sex : null, $altEmail !== '' ? $altEmail : null,
                     $campusId,
-                    $isNonTeaching ? $office : $program,
+                    // Without the office_unit column, a non-teaching office stays in department (older schema).
+                    $hasOffice ? ($department !== '' ? $department : null) : ($isNonTeaching ? $office : $department),
                     $isNonTeaching ? null : $program,
                     $isStudent ? $yearLevel : null,
                     $isFaculty ? $facultyRank : null,
-                    $isNonTeaching ? $position : (($isFaculty && $designation !== '') ? $designation : null),
-                    $isStudent ? $studentNumber : null,
-                    $isStudent ? null : $employeeId,
-                    $userId,
-                ]);
+                    $position !== '' ? $position : null,
+                    $isStudent ? $idNumber : null,
+                    $isStudent ? null : $idNumber,
+                ];
+                if ($hasOffice) $values[] = $office !== '' ? $office : null;
+                $values[] = $userId;
+                $stmt->execute($values);
 
                 $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
                 $stmt->execute([$userId]);
@@ -516,7 +515,9 @@ if (isset($pdo, $userId)) {
     <?php
         $userCampusId = (int)($user['campus_id'] ?? 0);
         $userProgram  = (string)($user['program'] ?? '');
-        $userOffice   = $isNonTeaching ? (string)($user['department'] ?? '') : '';
+        $userOffice     = psu_user_office($user);
+        // Older non-teaching accounts kept their office in department; do not show it twice.
+        $userDepartment = ($isNonTeaching && trim((string)($user['office_unit'] ?? '')) === '') ? '' : (string)($user['department'] ?? '');
     ?>
     <form method="post">
         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
@@ -552,14 +553,14 @@ if (isset($pdo, $userId)) {
                 </div>
             </div>
             <div class="profile-form-group">
-                <label>Institutional Email (Locked)</label>
+                <label>Login Email (Locked)</label>
                 <div class="input-wrapper">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
-                    <input type="email" value="<?= h($user['email'] ?? '') ?>" disabled title="Your institutional email is your login and cannot be changed">
+                    <input type="email" value="<?= h($user['email'] ?? '') ?>" disabled title="Your login email cannot be changed here">
                 </div>
             </div>
             <div class="profile-form-group">
-                <label>Personal Email (Optional)</label>
+                <label><?= is_psu_institutional_email((string)($user['email'] ?? '')) ? 'Personal Email' : 'PSU Institutional Email' ?> (Optional)</label>
                 <div class="input-wrapper">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                     <input type="email" name="alternate_email" maxlength="150" value="<?= h($user['alternate_email'] ?? '') ?>" placeholder="juan.delacruz@gmail.com">
@@ -616,17 +617,9 @@ if (isset($pdo, $userId)) {
                 </div>
             </div>
 
-            <?php if ($isNonTeaching): ?>
+            <?php if (!$isNonTeaching): ?>
                 <div class="profile-form-group">
-                    <label>Office / Unit *</label>
-                    <div class="input-wrapper">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
-                        <input type="text" name="office" maxlength="150" required value="<?= h($userOffice) ?>" placeholder="e.g. Registrar's Office">
-                    </div>
-                </div>
-            <?php else: ?>
-                <div class="profile-form-group">
-                    <label><?= $isFaculty ? 'Department / Program' : 'Program' ?> *</label>
+                    <label><?= $isFaculty ? 'Program you teach in' : 'Program' ?> *</label>
                     <div class="input-wrapper">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
                         <select name="program" id="profile_program" required>
@@ -636,14 +629,36 @@ if (isset($pdo, $userId)) {
                 </div>
             <?php endif; ?>
 
-            <?php if ($isStudent): ?>
-                <div class="profile-form-group">
-                    <label>Student Number *</label>
-                    <div class="input-wrapper">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.5-2 2-3 3-3s2.5 1 3 3"/></svg>
-                        <input type="text" name="student_number" maxlength="30" required value="<?= h($user['student_id_number'] ?? '') ?>">
-                    </div>
+            <div class="profile-form-group">
+                <label><?= h(psu_id_label($participantType)) ?> *</label>
+                <div class="input-wrapper">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.5-2 2-3 3-3s2.5 1 3 3"/></svg>
+                    <input type="text" name="id_number" maxlength="30" required value="<?= h($isStudent ? ($user['student_id_number'] ?? '') : ($user['employee_id_number'] ?? '')) ?>">
                 </div>
+            </div>
+            <div class="profile-form-group">
+                <label>Department<?= $isNonTeaching ? ' (Optional)' : ' *' ?></label>
+                <div class="input-wrapper">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
+                    <input type="text" name="department" maxlength="150" <?= $isNonTeaching ? '' : 'required' ?> value="<?= h($userDepartment) ?>" placeholder="e.g. College of Engineering">
+                </div>
+            </div>
+            <div class="profile-form-group">
+                <label>Office / Unit<?= $isNonTeaching ? ' *' : ' (Optional)' ?></label>
+                <div class="input-wrapper">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>
+                    <input type="text" name="office" maxlength="150" <?= $isNonTeaching ? 'required' : '' ?> value="<?= h($userOffice) ?>" placeholder="e.g. Registrar's Office">
+                </div>
+            </div>
+            <div class="profile-form-group">
+                <label>Position / Role<?= $isStudent ? ' (Optional)' : ' *' ?></label>
+                <div class="input-wrapper">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                    <input type="text" name="position" maxlength="150" <?= $isStudent ? '' : 'required' ?> value="<?= h($user['designation'] ?? '') ?>" placeholder="<?= $isStudent ? 'e.g. Student, Class President' : ($isFaculty ? 'e.g. Instructor I, Program Chair' : 'e.g. Administrative Officer II') ?>">
+                </div>
+            </div>
+
+            <?php if ($isStudent): ?>
                 <div class="profile-form-group">
                     <label>Year Level *</label>
                     <div class="input-wrapper">
@@ -654,14 +669,6 @@ if (isset($pdo, $userId)) {
                                 <option value="<?= h($level) ?>" <?= ($user['year_level'] ?? '') === $level ? 'selected' : '' ?>><?= h($level) ?></option>
                             <?php endforeach; ?>
                         </select>
-                    </div>
-                </div>
-            <?php else: ?>
-                <div class="profile-form-group">
-                    <label>Employee ID Number *</label>
-                    <div class="input-wrapper">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 17c.5-2 2-3 3-3s2.5 1 3 3"/></svg>
-                        <input type="text" name="employee_id_number" maxlength="30" required value="<?= h($user['employee_id_number'] ?? '') ?>">
                     </div>
                 </div>
             <?php endif; ?>
@@ -677,21 +684,6 @@ if (isset($pdo, $userId)) {
                                 <option value="<?= h($rank) ?>" <?= ($user['faculty_rank'] ?? '') === $rank ? 'selected' : '' ?>><?= h($rank) ?></option>
                             <?php endforeach; ?>
                         </select>
-                    </div>
-                </div>
-                <div class="profile-form-group">
-                    <label>Designation (Optional)</label>
-                    <div class="input-wrapper">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-                        <input type="text" name="designation" maxlength="150" value="<?= h($user['designation'] ?? '') ?>" placeholder="e.g. Department Chair">
-                    </div>
-                </div>
-            <?php elseif ($isNonTeaching): ?>
-                <div class="profile-form-group">
-                    <label>Position *</label>
-                    <div class="input-wrapper">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
-                        <input type="text" name="position" maxlength="150" required value="<?= h($user['designation'] ?? '') ?>" placeholder="e.g. Administrative Officer II">
                     </div>
                 </div>
             <?php endif; ?>

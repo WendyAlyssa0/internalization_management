@@ -154,12 +154,15 @@ if (!function_exists('appDocTypeSql')) {
     function applicationChecklist(PDO $pdo, int $userId, int $appId, int $programId, string $typeKey): array {
         [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
         $withApp = prCol('pr', 'submit_with_application', '0');
+        static $hasRemark = null;
+        $hasRemark ??= (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'remark'")->fetchColumn();
+        $remarkCol = $hasRemark ? 'ud.remark' : 'NULL';
         $st = $pdo->prepare("
             SELECT pr.id, pr.is_required, $withApp AS submit_with_application,
                    $tplCols,
                    r.requirement_name, r.description,
                    ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
-                   COALESCE(ud.status, 'pending') AS review_status
+                   COALESCE(ud.status, 'pending') AS review_status, $remarkCol AS remark
             FROM program_requirements pr
             INNER JOIN requirements r ON r.id = pr.requirement_id
             $tplJoin
@@ -206,11 +209,11 @@ if (!function_exists('appDocTypeSql')) {
         return match ($row['state']) {
             'approved' => ['approved',  'Approved', 'fa-circle-check'],
             'pending'  => ['submitted', 'Submitted · pending review', 'fa-clock'],
-            'rejected' => ['attention', 'Needs attention: rejected, upload a new copy', 'fa-triangle-exclamation'],
+            'rejected' => ['attention', 'Incomplete – please comply', 'fa-triangle-exclamation'],
             default    => !$open
                 ? ['missing', wfPassedApproval($appStatus) ? 'Not submitted · uploads closed' : 'Not submitted · opens after approval', 'fa-lock']
                 : (!empty($row['is_required'])
-                    ? ['attention', 'Needs attention: not submitted yet', 'fa-circle-exclamation']
+                    ? ['attention', 'Please upload this', 'fa-circle-exclamation']
                     : ['missing', 'Not submitted (optional)', 'fa-circle']),
         };
     }

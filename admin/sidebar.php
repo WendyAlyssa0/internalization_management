@@ -113,6 +113,7 @@ if (canManageSystem()) {
         'label' => 'System & Settings', 'icon' => 'fa-solid fa-gear', 'group' => 'Administration',
         'items' => [
             'settings' => ['icon' => 'fa-solid fa-sliders', 'label' => 'General Settings'],
+            'website_content' => ['icon' => 'fa-solid fa-images', 'label' => 'Website Content'],
         ],
     ];
     $menus['audit_logs'] = [

@@ -26,6 +26,8 @@ $csrfToken = $_SESSION['csrf_token'] ?? '';
 $message   = '';
 $msgType   = '';
 $ownerCol  = $isInbound ? 'inbound_id' : 'application_id';
+$ppHasRemark = false;
+try { $ppHasRemark = $ready && (bool)$pdo->query("SHOW COLUMNS FROM post_program_submissions LIKE 'remark'")->fetchColumn(); } catch (Throwable $e) {}
 
 if ($isInbound) {
     $rec  = inboundRecordForUser($pdo, (int)$userId);
@@ -63,6 +65,22 @@ if ($isInbound) {
     [$isOpen, $closedReason] = $app ? ppOpenState((string)$app['status'], $app['start_date'] ?? null) : [false, ''];
 }
 
+/* The narrative report is posted once, at the end of the program (not daily). */
+$travelDone = false;
+if ($app && !$isInbound) {
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM travel_information WHERE user_id = ? AND application_id = ? AND travel_status = 'completed' LIMIT 1");
+        $st->execute([$userId, $appId]);
+        $travelDone = (bool)$st->fetchColumn();
+    } catch (Throwable $e) {
+        $travelDone = false;
+    }
+}
+[$narrOpen, $narrReason] = $isInbound ? [$isOpen, $closedReason]
+    : ($app ? ppNarrativeOpenState((string)$app['status'], $app['end_date'] ?? null, $travelDone) : [false, '']);
+$narrOpen = $narrOpen && $isOpen;
+if ($isOpen && !$narrOpen && $narrReason === '') $narrReason = $closedReason;
+
 /* ---------- Upload / remove ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
     // Larger than post_max_size: PHP drops the whole request
@@ -84,6 +102,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CO
     } elseif (!isset($items[$item])) {
         $message = 'Unknown submission type.';
         $msgType = 'error';
+
+    } elseif ($item === 'narrative_report' && isset($_POST['pp_upload']) && !$narrOpen) {
+        $message = $narrReason;
+        $msgType = 'error';
+
+    } elseif ($item === 'narrative_report' && isset($_POST['pp_upload']) && $submissions[$item]
+              && strtolower((string)$submissions[$item][0]['status']) !== 'rejected') {
+        $message = 'Your narrative report was already submitted. It is posted once; you can submit it again only if the office marks it incomplete.';
+        $msgType = 'error';
+
+    } elseif ($item === 'narrative_report' && isset($_POST['pp_upload']) && trim((string)($_POST['report_text'] ?? '')) !== '') {
+        /* Narrative report written in the portal */
+        $text = trim((string)$_POST['report_text']);
+        $len  = mb_strlen($text);
+        $existing = $submissions[$item];
+        if ($len < 300 || $len > 20000) {
+            $message = 'Your narrative report must be 300 to 20,000 characters (currently ' . number_format($len) . ').';
+            $msgType = 'error';
+        } else {
+            try {
+                $rel  = ppStoreText($text);
+                $name = 'Narrative report (written in portal).txt';
+                if ($existing) {
+                    $pdo->prepare("UPDATE post_program_submissions SET file_path = ?, original_name = ?, status = 'pending', uploaded_at = NOW()" . ($ppHasRemark ? ', remark = NULL' : '') . "
+                                   WHERE id = ? AND user_id = ?")->execute([$rel, $name, (int)$existing[0]['id'], $userId]);
+                    ppDeleteFile($existing[0]['file_path']);
+                } else {
+                    $pdo->prepare("INSERT INTO post_program_submissions ($ownerCol, user_id, item, file_path, original_name, status)
+                                   VALUES (?, ?, 'narrative_report', ?, ?, 'pending')")->execute([$appId, $userId, $rel, $name]);
+                }
+                $who = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+                $staff = $pdo->query("SELECT id FROM users WHERE user_role IN ('admin','super admin') AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
+                $ins = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message) VALUES (?, 'system', 'Post-program submission', ?)");
+                foreach ($staff as $sid) $ins->execute([(int)$sid, $who . ' posted a narrative report for ' . ($app['program_name'] ?? 'a program') . '. Review it on the Documents page.']);
+                $message = 'Narrative report submitted. It is now pending review.';
+                $msgType = 'success';
+            } catch (Throwable $e) {
+                error_log('post_program narrative: ' . $e->getMessage());
+                $message = 'Your narrative report could not be saved. Please try again.';
+                $msgType = 'error';
+            }
+        }
 
     } elseif (isset($_POST['pp_remove'])) {
         /* Remove one of your own files that is not approved yet */
@@ -148,7 +208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CO
                     if (!$def['multiple'] && $existing) {
                         // Replace the earlier copy; it goes back to review
                         $pdo->prepare("UPDATE post_program_submissions
-                                       SET file_path = ?, original_name = ?, status = 'pending', uploaded_at = NOW()
+                                       SET file_path = ?, original_name = ?, status = 'pending', uploaded_at = NOW()" . ($ppHasRemark ? ', remark = NULL' : '') . "
                                        WHERE id = ? AND user_id = ?")
                             ->execute([$rel, $name, (int)$existing[0]['id'], $userId]);
                     } else {
@@ -231,6 +291,9 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
     .pp-upload small { display: block; color: var(--text-muted); font-size: .76rem; margin-top: 4px; }
     .pp-btn { padding: 10px 18px; background: var(--psu-navy); color: #fff; border: 1px solid var(--psu-navy); border-radius: var(--radius-sm); font-weight: 700; font-size: .85rem; cursor: pointer; }
     .pp-btn:hover { background: var(--psu-blue); }
+    .pp-narr { flex: 1 1 100%; }
+    .pp-narr textarea { width: 100%; font: inherit; font-size: .9rem; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); resize: vertical; }
+    .f-remark { margin-top: 6px; color: #b91c1c; font-size: .8rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 6px 10px; }
 </style>
 
 <div class="content-card">
@@ -307,6 +370,11 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
                 $files = $submissions[$key];
                 [$sKey, $sLabel, $sIcon] = ppItemStatus($files, $isOpen);
                 $locked = !$def['multiple'] && $files && $files[0]['status'] === 'approved';
+                $isNarr = $key === 'narrative_report';
+                // The narrative report is posted once: after submitting, only an "incomplete" decision reopens it.
+                $canSubmit = $isNarr
+                    ? ($narrOpen && (!$files || strtolower((string)$files[0]['status']) === 'rejected'))
+                    : ($isOpen && !$locked && (!$def['multiple'] || count($files) < PP_MAX_DOCUMENTATION_FILES));
                 $tpl = $templates[$key] ?? null;
             ?>
                 <section class="pp-item s-<?= h($sKey) ?>" id="pp-<?= h($key) ?>">
@@ -335,7 +403,7 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
                                 $fs = strtolower((string)$f['status']);
                                 [$fKey, $fLabel] = match ($fs) {
                                     'approved' => ['approved', 'Approved'],
-                                    'rejected' => ['attention', 'Rejected: please replace'],
+                                    'rejected' => ['attention', 'Incomplete – please comply'],
                                     default    => ['submitted', 'Pending review'],
                                 };
                             ?>
@@ -346,6 +414,9 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
                                             Uploaded <?= h(date('M d, Y g:i A', strtotime((string)$f['uploaded_at']))) ?>
                                             <?php if (!empty($f['caption'])): ?> · <?= h($f['caption']) ?><?php endif; ?>
                                         </div>
+                                        <?php if ($fs === 'rejected'): ?>
+                                            <div class="f-remark"><i class="fa-solid fa-comment-dots"></i> <strong>Feedback:</strong> <?= h(($f['remark'] ?? '') !== '' ? $f['remark'] : 'Incomplete – please comply. Please upload a corrected copy.') ?></div>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="f-actions">
                                         <span class="wf-chip <?= h($fKey) ?>"><?= h($fLabel) ?></span>
@@ -365,25 +436,37 @@ $fmtDate = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
                         </ul>
                     <?php endif; ?>
 
-                    <?php if ($isOpen && !$locked && (!$def['multiple'] || count($files) < PP_MAX_DOCUMENTATION_FILES)): ?>
+                    <?php if ($isNarr && !$narrOpen && $isOpen): ?>
+                        <p class="pp-template"><i class="fa-solid fa-calendar-check"></i> <?= h($narrReason) ?></p>
+                    <?php elseif ($isNarr && $files && !$canSubmit && !$locked): ?>
+                        <p class="pp-template"><i class="fa-solid fa-lock"></i> Submitted once. You can submit again only if the office marks it incomplete.</p>
+                    <?php endif; ?>
+                    <?php if ($canSubmit): ?>
                         <form class="pp-upload" method="POST" enctype="multipart/form-data" action="?page=post_program&application=<?= $appId ?>#pp-<?= h($key) ?>">
                             <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                             <input type="hidden" name="application_id" value="<?= $appId ?>">
                             <input type="hidden" name="item" value="<?= h($key) ?>">
                             <div>
                                 <label for="f-<?= h($key) ?>"><?= $def['multiple'] ? 'Add photos or documents' : ($files ? 'Replace file' : 'Upload file') ?></label>
-                                <input id="f-<?= h($key) ?>" type="file" name="files[]" required
+                                <input id="f-<?= h($key) ?>" type="file" name="files[]" <?= $isNarr ? '' : 'required' ?>
                                        accept="<?= $def['images'] ? 'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png' : 'application/pdf,.pdf' ?>"
                                        <?= $def['multiple'] ? 'multiple data-max="8"' : '' ?>>
                                 <small><?= $def['images'] ? 'JPG, PNG or PDF, up to 5 MB each, up to 8 at a time.' : 'PDF only, up to 5 MB.' ?></small>
                             </div>
+                            <?php if ($isNarr): ?>
+                                <div class="pp-narr">
+                                    <label for="t-<?= h($key) ?>">Write your narrative report here</label>
+                                    <textarea id="t-<?= h($key) ?>" name="report_text" rows="10" maxlength="20000" placeholder="Describe your activities, what you learned, and how the program benefits you and the university. (300 to 20,000 characters)"></textarea>
+                                    <small>Write it here <strong>or</strong> upload a PDF on the right. Submitted once, at the end of the program.</small>
+                                </div>
+                            <?php endif; ?>
                             <?php if ($def['multiple']): ?>
                                 <div>
                                     <label for="c-<?= h($key) ?>">Caption (optional)</label>
                                     <input id="c-<?= h($key) ?>" type="text" name="caption" maxlength="255" placeholder="e.g. Orientation day at the host university">
                                 </div>
                             <?php endif; ?>
-                            <button type="submit" name="pp_upload" value="1" class="pp-btn"><i class="fa-solid fa-upload"></i> Submit</button>
+                            <button type="submit" name="pp_upload" value="1" class="pp-btn"<?= $isNarr ? ' onclick="return confirm(\x27Submit your narrative report? It is submitted once and cannot be edited unless the office returns it.\x27)"' : '' ?>><i class="fa-solid fa-upload"></i> Submit</button>
                         </form>
                     <?php elseif ($locked): ?>
                         <p class="pp-template"><i class="fa-solid fa-lock"></i> Approved. This file is locked.</p>

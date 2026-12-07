@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/program_info.php';
+require_once __DIR__ . '/../config/brand.php';
 
 $pdo = db();
 
@@ -196,6 +197,38 @@ try {
     error_log('website about settings: ' . $ex->getMessage());
 }
 
+/* ================= Activity photos, officials, history (Admin > Website Content) ================= */
+$galleryPhotos = $heroPhotos = $officials = $milestones = [];
+$publicImage = static function ($p, string $folder): string {
+    $p = ltrim(str_replace('\\', '/', (string)$p), '/');
+    return preg_match('#^uploads/' . $folder . '/[A-Za-z0-9._-]+$#', $p) && is_file(__DIR__ . '/../' . $p) ? $p : '';
+};
+try {
+    if ($pdo->query("SHOW TABLES LIKE 'gallery_photos'")->fetchColumn()) {
+        foreach ($pdo->query("SELECT file_path, caption, activity_date, created_at, show_in_hero FROM gallery_photos
+                              WHERE status = 'published' ORDER BY COALESCE(activity_date, DATE(created_at)) DESC, id DESC LIMIT 60")->fetchAll(PDO::FETCH_ASSOC) as $g) {
+            $src = $publicImage($g['file_path'], 'gallery');
+            if ($src === '') continue;
+            // Dates are formatted here so every browser shows the same, correct date.
+            $ts = strtotime((string)($g['activity_date'] ?: $g['created_at']));
+            $photo = ['src' => $src, 'caption' => trim((string)$g['caption']),
+                      'iso' => $ts ? date('Y-m-d', $ts) : '', 'date' => $ts ? date('F j, Y', $ts) : ''];
+            $galleryPhotos[] = $photo;
+            if ((int)$g['show_in_hero']) $heroPhotos[] = $photo;
+        }
+    }
+    if ($pdo->query("SHOW TABLES LIKE 'officials'")->fetchColumn()) {
+        $officials = $pdo->query("SELECT full_name, position, office, email, phone, bio, photo_path FROM officials
+                                  WHERE status = 'active' ORDER BY sort_order, full_name")->fetchAll(PDO::FETCH_ASSOC);
+    }
+    if ($pdo->query("SHOW TABLES LIKE 'history_milestones'")->fetchColumn()) {
+        $milestones = $pdo->query("SELECT year_label, title, description FROM history_milestones ORDER BY sort_order, year_label")->fetchAll(PDO::FETCH_ASSOC);
+    }
+} catch (Throwable $ex) {
+    error_log('website content query failed: ' . $ex->getMessage());
+}
+$heroPhotos = array_slice($heroPhotos, 0, 12);
+
 /* ================= Announcements / invitations =================
    Admins never delete announcements; status and display dates decide visibility. */
 $announcements = [];
@@ -231,6 +264,7 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/website.css">
+<link rel="stylesheet" href="../asset/css/psu_lion.css">
 </head>
 <body>
 
@@ -251,7 +285,15 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 
     <ul class="nav-links" id="navLinks">
       <li><a href="#overview" class="nav-link" data-spy="overview">Overview</a></li>
-      <li><a href="#about" class="nav-link" data-spy="about">About Us</a></li>
+      <li class="nav-dropdown">
+        <a href="#about" class="nav-link" data-spy="about">About Us ▾</a>
+        <ul class="dropdown-menu">
+          <li><a href="#about" data-spy="about">About the Office</a></li>
+          <li><a href="#history" data-spy="history">History</a></li>
+          <li><a href="#officials" data-spy="officials">Officials</a></li>
+          <li><a href="#photos" data-spy="photos">Photos</a></li>
+        </ul>
+      </li>
       <li><a href="#announcements" class="nav-link" data-spy="announcements">Announcements</a></li>
       <li class="nav-dropdown">
         <a href="#studentPrograms" class="nav-link" data-spy="programs">Programs ▾</a>
@@ -276,9 +318,22 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
 </div>
 
 <!-- HERO / OVERVIEW -->
-<section class="hero" id="overview">
+<section class="hero has-lion<?= $heroPhotos ? ' has-panels' : '' ?>" id="overview">
+  <?php if ($heroPhotos): ?>
+  <!-- Moving diagonal panels of internationalization activity photos (Admin > Website Content) -->
+  <div class="hero-panels" aria-hidden="true">
+    <div class="hero-panels-track">
+      <?php for ($loop = 0; $loop < 2; $loop++): // the list twice, for a seamless loop
+        foreach (array_pad($heroPhotos, max(6, count($heroPhotos)), null) as $i => $hp):
+          $hp = $hp ?? $heroPhotos[$i % count($heroPhotos)]; ?>
+        <div class="hero-panel" style="background-image:url('../<?= $h($hp['src']) ?>')"></div>
+      <?php endforeach; endfor; ?>
+    </div>
+  </div>
+  <?php endif; ?>
   <div class="hero-bg-dots"></div>
   <div class="hero-globe"></div>
+  <div class="hero-lion"><?= psu_lion() ?></div>
   <div class="hero-content">
     <div class="hero-eyebrow"><span>Student, Faculty &amp; Staff Mobility Portal</span></div>
     <h1>Find your next program, <em>abroad.</em></h1>
@@ -325,10 +380,6 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
   <!-- Content is maintained on Admin > General Settings > Public Website: About Us -->
   <div class="about-grid">
     <article class="about-card wide">
-      <h3>Background and History</h3>
-      <p><?= $aboutText('about_history') ?></p>
-    </article>
-    <article class="about-card wide">
       <h3>Role of the Internationalization Office</h3>
       <p><?= $aboutText('about_office_role') ?></p>
     </article>
@@ -341,6 +392,87 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
       <p><?= $aboutText('about_mission') ?></p>
     </article>
   </div>
+</section>
+
+<!-- HISTORY (narrative: General Settings > Background and History; timeline: Website Content > History) -->
+<section class="history-section" id="history">
+  <div class="section-header">
+    <div class="section-eyebrow">Our Story</div>
+    <h2>History of <em>Internationalization</em> at PSU</h2>
+  </div>
+  <div class="history-wrap">
+    <article class="about-card history-text">
+      <h3>Background and History</h3>
+      <p><?= $aboutText('about_history') ?></p>
+    </article>
+    <?php if ($milestones): ?>
+    <ol class="history-timeline">
+      <?php foreach ($milestones as $m): ?>
+        <li>
+          <span class="ht-year"><?= $h($m['year_label']) ?></span>
+          <div class="ht-body">
+            <strong><?= $h($m['title']) ?></strong>
+            <?php if (!empty($m['description'])): ?><p><?= nl2br($h($m['description'])) ?></p><?php endif; ?>
+          </div>
+        </li>
+      <?php endforeach; ?>
+    </ol>
+    <?php endif; ?>
+  </div>
+</section>
+
+<!-- OFFICIALS (Website Content > Officials; updated when office holders change) -->
+<section class="officials-section" id="officials">
+  <div class="section-header">
+    <div class="section-eyebrow">Our People</div>
+    <h2>Officials and <em>Office Holders</em></h2>
+    <p>The people who lead and coordinate internationalization at Pangasinan State University.</p>
+  </div>
+  <?php if (!$officials): ?>
+    <p class="about-pending" style="text-align:center">To be posted soon by the Office of International Affairs.</p>
+  <?php else: ?>
+  <div class="officials-grid">
+    <?php foreach ($officials as $o):
+      $op = $publicImage($o['photo_path'] ?? '', 'officials');
+      $initials = implode('', array_map(static fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', trim((string)$o['full_name'])), 0, 2))); ?>
+      <article class="official-card">
+        <div class="official-photo"><?php if ($op): ?><img src="../<?= $h($op) ?>" alt="<?= $h($o['full_name']) ?>" loading="lazy"><?php else: ?><span><?= $h(mb_strtoupper($initials)) ?></span><?php endif; ?></div>
+        <h3><?= $h($o['full_name']) ?></h3>
+        <div class="official-pos"><?= $h($o['position']) ?></div>
+        <?php if (!empty($o['office'])): ?><div class="official-office"><?= $h($o['office']) ?></div><?php endif; ?>
+        <?php if (!empty($o['bio'])): ?><p class="official-bio"><?= nl2br($h($o['bio'])) ?></p><?php endif; ?>
+        <div class="official-contact">
+          <?php if (!empty($o['email'])): ?><a href="mailto:<?= $h($o['email']) ?>"><?= $h($o['email']) ?></a><?php endif; ?>
+          <?php if (!empty($o['phone'])): ?><span><?= $h($o['phone']) ?></span><?php endif; ?>
+        </div>
+      </article>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+</section>
+
+<!-- PHOTOS (Website Content > Activity Photos) -->
+<section class="photos-section" id="photos">
+  <div class="section-header">
+    <div class="section-eyebrow">Photos</div>
+    <h2>Internationalization <em>in Action</em></h2>
+    <p>Activities, visits and programs of PSU with its partners around the world.</p>
+  </div>
+  <?php if (!$galleryPhotos): ?>
+    <p class="about-pending" style="text-align:center">Photos of our activities will be posted here soon.</p>
+  <?php else: ?>
+  <div class="photos-grid">
+    <?php foreach ($galleryPhotos as $gp): ?>
+      <figure class="photo-card">
+        <a href="../<?= $h($gp['src']) ?>" target="_blank" rel="noopener"><img src="../<?= $h($gp['src']) ?>" alt="<?= $h($gp['caption'] ?: 'PSU internationalization activity') ?>" loading="lazy"></a>
+        <figcaption>
+          <?php if ($gp['date']): ?><time datetime="<?= $h($gp['iso']) ?>"><?= $h($gp['date']) ?></time><?php endif; ?>
+          <?php if ($gp['caption']): ?><span><?= $h($gp['caption']) ?></span><?php endif; ?>
+        </figcaption>
+      </figure>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
 </section>
 
 <!-- ANNOUNCEMENTS -->
@@ -572,6 +704,9 @@ foreach ($audienceSections as $i => $a):
         <ul>
           <li><a href="#overview">Overview</a></li>
           <li><a href="#about">About Us</a></li>
+          <li><a href="#history">History</a></li>
+          <li><a href="#officials">Officials</a></li>
+          <li><a href="#photos">Photos</a></li>
           <li><a href="#studentPrograms">Student Programs</a></li>
           <li><a href="#facultyPrograms">Faculty Programs</a></li>
           <li><a href="#nonTeachingPrograms">Non-teaching Programs</a></li>

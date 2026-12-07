@@ -36,13 +36,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'login') {
     if ($login_username === '' || $password === '') {
         $login_error = 'Please enter your email and password.';
     } else {
+        // Applicants may sign in with their login email or the other email on their account
+        // (PSU institutional or personal); the login email wins if both match different accounts.
         $stmt = $pdo->prepare("
             SELECT id, first_name, email, user_role, password_hash
             FROM users
-            WHERE email = :username
+            WHERE email = :username OR alternate_email = :username2
+            ORDER BY (email = :username3) DESC
             LIMIT 1
         ");
-        $stmt->execute([':username' => $login_username]);
+        $stmt->execute([':username' => $login_username, ':username2' => $login_username, ':username3' => $login_username]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$user || !password_verify($password, $user['password_hash'])) {
@@ -925,7 +928,7 @@ $pageTitle = $pageTitles[$page];
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="username" id="username"
-                                placeholder="e.g. juan.delacruz@psu.edu.ph"
+                                placeholder="Your PSU or personal email"
                                 value="<?= e($login_username) ?>"
                                 required autocomplete="username" autofocus autocapitalize="off" spellcheck="false" inputmode="email">
                         </div>
