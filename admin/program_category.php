@@ -158,7 +158,7 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <th>Category Name</th>
                     <th>Description</th>
                     <th>Status</th>
-                    <th width="150">Actions</th>
+                    <th class="actions-cell">Actions</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -171,20 +171,24 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <div class="category-info"><strong><?= h($row['category_name']) ?></strong></div>
                             </div>
                         </td>
-                        <td><?= h($row['description']) ?></td>
+                        <td class="description-cell" title="<?= h($row['description']) ?>"><?= h($row['description']) ?></td>
                         <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h(ucfirst($row['status'])) ?></span></td>
-                        <td>
-                            <button type="button" class="action-btn edit-btn"
-                                    data-id="<?= (int)$row['id'] ?>"
-                                    data-name="<?= h($row['category_name']) ?>"
-                                    data-description="<?= h($row['description']) ?>">
-                                <i class="fa fa-pen"></i>
-                            </button>
-                            <button type="button" class="action-btn delete-btn"
-                                    data-id="<?= (int)$row['id'] ?>"
-                                    data-name="<?= h($row['category_name']) ?>">
-                                <i class="fa fa-trash"></i>
-                            </button>
+                        <td class="actions-cell">
+                            <div class="actions">
+                                <button type="button" class="action-btn edit-btn"
+                                        title="Edit" aria-label="Edit <?= h($row['category_name']) ?>"
+                                        data-id="<?= (int)$row['id'] ?>"
+                                        data-name="<?= h($row['category_name']) ?>"
+                                        data-description="<?= h($row['description']) ?>">
+                                    <i class="fa fa-pen"></i>
+                                </button>
+                                <button type="button" class="action-btn delete-btn"
+                                        title="Delete" aria-label="Delete <?= h($row['category_name']) ?>"
+                                        data-id="<?= (int)$row['id'] ?>"
+                                        data-name="<?= h($row['category_name']) ?>">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

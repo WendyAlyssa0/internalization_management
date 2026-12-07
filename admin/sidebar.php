@@ -83,7 +83,6 @@ if (canManageActivities() || isAdmin()) {
             'inbound_students'   => ['icon' => 'fa-solid fa-user-graduate', 'label' => 'Inbound Applicants'],
             'outbound_students'  => ['icon' => 'fa-solid fa-user-tie', 'label' => 'Outbound Applicants'],
             'student_management' => ['icon' => 'fa-solid fa-users', 'label' => 'Applicant Directory'],
-            'approved_students'  => ['icon' => 'fa-solid fa-user-check', 'label' => 'Approved Applicants'],
             'travel_information' => ['icon' => 'fa-solid fa-passport', 'label' => 'Travel Information'],
             'activity_reports'   => ['icon' => 'fa-solid fa-chart-line', 'label' => 'Activity Reports'],
         ],
@@ -98,6 +97,15 @@ $menus['communication'] = [
         'announcements' => ['icon' => 'fa-solid fa-bullhorn', 'label' => 'Announcements'],
     ],
 ];
+if (canManageSystem()) {
+    // Public website content (About Us)
+    $menus['public_website'] = [
+        'label' => 'Public Website', 'icon' => 'fa-solid fa-globe', 'group' => 'Communication',
+        'items' => [
+            'office_role' => ['icon' => 'fa-solid fa-sitemap', 'label' => 'Role of the Office', 'title' => 'Role of the Internationalization Office'],
+        ],
+    ];
+}
 
 // 5. Administration
 if (canManageSystem() || adminCurrentRole() === 'campus coordinator') {
@@ -170,7 +178,7 @@ if (canManageSystem()) {
                 </div>
                 <div class="dropdown-menu">
                     <?php foreach ($menu['items'] as $key => $item): ?>
-                    <a href="dashboard.php?page=<?= urlencode($key) ?>" class="<?= activePage($key, $page) ?>">
+                    <a href="dashboard.php?page=<?= urlencode($key) ?>" class="<?= activePage($key, $page) ?>" title="<?= e($item['title'] ?? $item['label']) ?>">
                         <i class="<?= e($item['icon']) ?>"></i> <?= e($item['label']) ?>
                     </a>
                     <?php endforeach; ?>

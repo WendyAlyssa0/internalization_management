@@ -381,322 +381,409 @@ $stmtR->execute($scopedCampusId > 0 ? [$scopedCampusId] : []);
 $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
 }
 ?>
-
 <link rel="stylesheet" href="../asset/css/applications.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
-<!-- Added FontAwesome just in case it's missing from your header -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <style>
-/* =========================================================
-   INJECTED MODAL CSS - FIXES THE UNSTYLED LAYOUT IN SCREENSHOT
-========================================================= */
-.modal-overlay {
-    display: none;
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(15, 23, 42, 0.5);
-    backdrop-filter: blur(4px);
-    z-index: 9999;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
+/* ============================================================
+   Document Management — same navy / blue / gold design as Partners.
+   Scoped to .docs-page and #confirmModal so applications.css is untouched.
+   ============================================================ */
+.docs-page, #confirmModal {
+    --brand-900: #0c1f4a; --brand-800: #17306b; --blue-700: #1d3f93;
+    --gold: #f0b429; --gold-deep: #b98512;
+    --gradient-primary: linear-gradient(135deg, #2f62c9, #1d3f93);
+    --gradient-primary-hover: linear-gradient(135deg, #2755b5, #17306b);
+    --tint: #eef3fc; --focus-ring: rgba(29, 63, 147, .22);
+    --bg: #f7f9fc; --line: #e2e8f0; --muted: #64748b; --soft: #475569; --ink: #0f172a;
+    --shadow-sm: 0 1px 2px rgba(12,31,74,.06);
+    --shadow-md: 0 4px 6px -1px rgba(12,31,74,.10), 0 2px 4px -1px rgba(12,31,74,.06);
 }
-.modal-overlay.open {
-    display: flex;
-}
-.modal-box {
-    background: #fff;
-    border-radius: 12px;
-    width: 100%;
-    max-width: 480px;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-    overflow: hidden;
-    transform: scale(0.95);
-    opacity: 0;
-    transition: all 0.2s ease;
-}
-.modal-overlay.open .modal-box {
-    transform: scale(1);
-    opacity: 1;
-}
-.modal-box--sm { max-width: 400px; }
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 20px;
-    border-bottom: 1px solid #e2e8f0;
-}
-.modal-header h3 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-    color: #0f172a;
-}
-.modal-close {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: #64748b;
-    padding: 4px;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.2s;
-}
-.modal-close:hover { background: #f1f5f9; }
 
-.confirm-body {
-    padding: 24px 20px;
-    text-align: center;
-}
-.confirm-icon-wrap {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 16px;
-}
-.confirm-icon-wrap--view    { background: #dbeafe; color: #2563eb; }
-.confirm-icon-wrap--approve { background: #d1fae5; color: #10b981; }
-.confirm-icon-wrap--reject  { background: #fee2e2; color: #ef4444; }
-.confirm-icon-wrap--delete  { background: #fef3c7; color: #f59e0b; }
+/* .container (dashboard.css) already pads the page; .content adds none of its own. */
+.content.docs-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; color: var(--ink); }
 
-.confirm-title {
-    font-size: 18px;
-    font-weight: 600;
-    color: #0f172a;
-    margin: 0 0 8px;
+/* ---------- Header ---------- */
+.docs-page .pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 22px; }
+.docs-page .pp-head-title { font-family: var(--font, 'Oswald', sans-serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--brand-900); margin: 0; }
+.docs-page .pp-head-title::after { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+.docs-page .pp-head-sub { margin: 0; max-width: 720px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- Section titles ---------- */
+.docs-page .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.docs-page .section-head h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--brand-900); }
+.docs-page .section-head h3 i { width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); font-size: .9rem; }
+.docs-page .section-count { font-size: .75rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.docs-page .docs-section { margin-bottom: 28px; }
+
+/* ---------- Toolbar + filter ---------- */
+.docs-page .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.docs-page .search-wrap { flex: 1; min-width: 240px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow-sm); transition: border-color .2s, box-shadow .2s; }
+.docs-page .search-wrap:focus-within { border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.docs-page .search-wrap i { color: var(--muted); font-size: .9rem; }
+.docs-page .search-wrap input { flex: 1; border: none; outline: none; background: transparent; font: inherit; font-size: .9rem; color: var(--ink); }
+.docs-page .filter-bar { display: flex; align-items: center; gap: 10px; margin: 0; }
+.docs-page .filter-bar select {
+    height: 44px; min-width: 170px; padding: 0 36px 0 14px; font: inherit; font-size: .875rem; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 12px; background-color: #fff; cursor: pointer; box-shadow: var(--shadow-sm);
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
 }
-.confirm-message {
-    font-size: 14px;
-    color: #64748b;
-    margin: 0;
-    line-height: 1.5;
+.docs-page .filter-bar select:focus { outline: none; border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.docs-page .create-btn { display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 20px; border: none; border-radius: 12px; background: var(--gradient-primary); color: #fff; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; box-shadow: 0 6px 14px -6px rgba(29,63,147,.45); transition: background .2s, transform .2s; }
+.docs-page .create-btn:hover { background: var(--gradient-primary-hover); transform: translateY(-1px); }
+.docs-page .create-btn.is-ghost { background: #fff; color: var(--blue-700); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.docs-page .create-btn.is-ghost:hover { background: var(--tint); }
+
+/* Filtered-to-one-application notice */
+.docs-page .scope-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid var(--gold); border-radius: 12px; font-size: .88rem; color: #78350f; }
+.docs-page .scope-note a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--blue-700); text-decoration: none; }
+.docs-page .scope-note a:hover { text-decoration: underline; }
+
+/* ---------- Table card (same as Partners) ---------- */
+.docs-page .table-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-md); }
+.docs-page .table-card table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.docs-page .table-card thead { background: var(--bg); border-bottom: 2px solid var(--gold); }
+.docs-page .table-card thead th { padding: 16px 20px; text-align: left; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--brand-800); white-space: nowrap; }
+.docs-page .table-card tbody tr { border-bottom: 1px solid var(--line); transition: background .2s; }
+.docs-page .table-card tbody tr:last-child { border-bottom: none; }
+.docs-page .table-card tbody tr:hover { background: var(--tint); }
+.docs-page .table-card tbody tr.is-current { background: #fffbeb; box-shadow: inset 4px 0 0 var(--gold); }
+.docs-page .table-card tbody td { padding: 16px 20px; color: var(--soft); vertical-align: middle; }
+
+/* Cells */
+.docs-page .person-cell { display: flex; align-items: center; gap: 12px; }
+.docs-page .person-avatar { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--blue-700), var(--brand-900)); color: #fff; border: 2px solid var(--gold); font-size: .78rem; font-weight: 700; letter-spacing: .5px; }
+.docs-page .person-cell strong { display: block; font-size: .875rem; font-weight: 600; color: var(--brand-900); }
+.docs-page .person-cell small { display: block; font-size: .75rem; color: var(--muted); }
+.docs-page .doc-cell { display: flex; align-items: center; gap: 12px; }
+.docs-page .doc-icon { width: 38px; height: 38px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); font-size: .95rem; }
+.docs-page .doc-icon.is-passport    { background: #fdf6e3; color: var(--gold-deep); }
+.docs-page .doc-icon.is-postprogram { background: #ecfdf5; color: #047857; }
+.docs-page .doc-cell strong { display: block; font-size: .875rem; font-weight: 600; color: var(--brand-900); line-height: 1.35; }
+.docs-page .doc-cell small { display: block; font-size: .75rem; color: var(--muted); }
+.docs-page .type-pill { display: inline-flex; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: var(--soft); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.docs-page .date-cell { white-space: nowrap; }
+.docs-page .progress-cell { min-width: 150px; }
+.docs-page .progress-cell span { display: block; font-size: .8rem; font-weight: 600; color: var(--brand-900); margin-bottom: 6px; }
+.docs-page .mini-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.docs-page .mini-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), #f6cf6b); }
+.docs-page .mini-bar i.is-full { background: #16a34a; }
+
+/* Status badges */
+.docs-page .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: .76rem; font-weight: 600; white-space: nowrap; background: var(--tint); color: var(--blue-700); }
+.docs-page .status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.docs-page .status-pending, .docs-page .status-submitted, .docs-page .status-under_review { background: #fffbeb; color: #92400e; }
+.docs-page .status-approved, .docs-page .status-verified, .docs-page .status-completed { background: #dcfce7; color: #15803d; }
+.docs-page .status-rejected, .docs-page .status-cancelled { background: #fef2f2; color: #b91c1c; }
+
+/* Actions: 34px bordered buttons, coloured on hover */
+.docs-page .actions-cell { width: 1%; white-space: nowrap; }
+.docs-page .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.docs-page .action-btn {
+    width: 34px; height: 34px; padding: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid var(--line); background: #fff;
+    color: var(--muted); font-size: .85rem; line-height: 1; cursor: pointer; text-decoration: none;
+    transition: background .15s, color .15s, border-color .15s;
 }
-.modal-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 16px 20px;
-    background: #f8fafc;
-    border-top: 1px solid #e2e8f0;
+.docs-page .action-btn i { pointer-events: none; }
+.docs-page .action-btn:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.docs-page .action-btn:disabled { cursor: not-allowed; opacity: .45; border-style: dashed; }
+.docs-page .view-btn:hover:not(:disabled) { background: var(--tint); color: var(--blue-700); border-color: #c7d6f3; }
+.docs-page .approve-btn:hover { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+.docs-page .reject-btn:hover,
+.docs-page .delete-btn:hover  { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.docs-page .review-link { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #fdf6e3; color: var(--gold-deep); border: 1px solid #f6dd9f; font-size: .78rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s; }
+.docs-page .review-link:hover { background: #fbe7b0; }
+
+/* Empty row */
+.docs-page .empty-row { text-align: center; padding: 48px 20px !important; color: var(--muted) !important; }
+.docs-page .empty-row i { display: block; font-size: 1.6rem; color: var(--blue-700); margin-bottom: 10px; }
+
+/* Pagination */
+.docs-page .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 20px; background: #fff; border-top: 1px solid var(--line); }
+.docs-page .pagination > span { font-size: .85rem; color: var(--muted); }
+.docs-page .pages { display: flex; align-items: center; gap: 6px; }
+.docs-page .pages a, .docs-page .pages button { min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--soft); font: inherit; font-size: .85rem; font-weight: 500; text-decoration: none; cursor: pointer; transition: all .2s; }
+.docs-page .pages a:hover:not(.active) { background: var(--tint); border-color: var(--line); color: var(--blue-700); }
+.docs-page .pages a.active { background: var(--gradient-primary); color: #fff; border-color: var(--blue-700); }
+.docs-page .pages .page-arrow { border-color: var(--line); background: #fff; }
+.docs-page .pages button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ---------- Confirm modal ---------- */
+#confirmModal.modal-overlay { display: none; position: fixed; inset: 0; z-index: 9999; align-items: center; justify-content: center; padding: 20px; background: rgba(12,31,74,.55); backdrop-filter: blur(3px); }
+#confirmModal.modal-overlay.open { display: flex; }
+#confirmModal .modal-box { width: 100%; max-width: 420px; background: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(29,63,147,.35); transform: scale(.96); opacity: 0; transition: transform .2s ease, opacity .2s ease; }
+#confirmModal.open .modal-box { transform: scale(1); opacity: 1; }
+#confirmModal .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+#confirmModal .modal-header h3 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--brand-900); }
+#confirmModal .modal-close { width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--bg); color: var(--soft); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .2s, color .2s; }
+#confirmModal .modal-close:hover { background: #fef2f2; color: #b91c1c; }
+#confirmModal .confirm-body { padding: 26px 22px; text-align: center; }
+#confirmModal .confirm-icon-wrap { width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+#confirmModal .confirm-icon-wrap--view    { background: var(--tint); box-shadow: 0 0 0 6px rgba(29,63,147,.08); }
+#confirmModal .confirm-icon-wrap--approve { background: #dcfce7;    box-shadow: 0 0 0 6px rgba(22,163,74,.08); }
+#confirmModal .confirm-icon-wrap--reject,
+#confirmModal .confirm-icon-wrap--delete  { background: #fef2f2;    box-shadow: 0 0 0 6px rgba(185,28,28,.08); }
+#confirmModal .confirm-title { margin: 0 0 6px; font-size: 1.05rem; font-weight: 600; color: var(--brand-900); }
+#confirmModal .confirm-message { margin: 0; font-size: .88rem; line-height: 1.5; color: var(--muted); }
+#confirmModal .modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; background: var(--bg); border-top: 1px solid var(--line); }
+#confirmModal .btn-cancel { padding: 9px 18px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--soft); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; transition: background .2s; }
+#confirmModal .btn-cancel:hover { background: var(--tint); }
+#confirmModal .btn-action { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 12px; border: none; color: #fff; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; transition: background .2s, transform .2s; }
+#confirmModal .btn-action:hover:not(:disabled) { transform: translateY(-1px); }
+#confirmModal .btn-action:disabled { opacity: .6; cursor: not-allowed; }
+#confirmModal .btn-action--view    { background: var(--gradient-primary); }
+#confirmModal .btn-action--view:hover { background: var(--gradient-primary-hover); }
+#confirmModal .btn-action--approve { background: #15803d; }
+#confirmModal .btn-action--approve:hover { background: #166534; }
+#confirmModal .btn-action--reject,
+#confirmModal .btn-action--delete  { background: #b91c1c; }
+#confirmModal .btn-action--reject:hover,
+#confirmModal .btn-action--delete:hover { background: #991b1b; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+    .docs-page .table-card { overflow-x: auto; }
+    .docs-page .table-card table { min-width: 820px; }
 }
-.btn-cancel {
-    padding: 8px 16px;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #fff;
-    color: #475569;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
+@media (max-width: 640px) {
+    .docs-page .toolbar, .docs-page .filter-bar { flex-direction: column; align-items: stretch; }
+    .docs-page .filter-bar select, .docs-page .create-btn { width: 100%; justify-content: center; }
+    .docs-page .pagination { flex-direction: column; }
 }
-.btn-cancel:hover { background: #f1f5f9; }
-.btn-action {
-    padding: 8px 16px;
-    border-radius: 6px;
-    border: none;
-    color: #fff;
-    font-weight: 500;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.2s;
-}
-.btn-action:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-action--view    { background: #2563eb; }
-.btn-action--view:hover { background: #1d4ed8; }
-.btn-action--approve { background: #10b981; }
-.btn-action--approve:hover { background: #059669; }
-.btn-action--reject  { background: #ef4444; }
-.btn-action--reject:hover { background: #dc2626; }
-.btn-action--delete  { background: #f59e0b; }
-.btn-action--delete:hover { background: #d97706; }
 </style>
 
-<div class="page-header">
-    <h2>Document Management</h2>
-    <p>Handles all uploaded documents, including applicant requirement uploads.</p>
-</div>
+<?php
+/* Small display helpers for this page */
+$initialsOf = static function (string $name): string {
+    $out = '';
+    foreach (preg_split('/\s+/', trim($name)) ?: [] as $w) {
+        if ($w === '') continue;
+        $out .= mb_strtoupper(mb_substr($w, 0, 1));
+        if (mb_strlen($out) >= 2) break;
+    }
+    return $out !== '' ? $out : '?';
+};
+$sourceInfo = [
+    'document'    => ['General document',        'fa-file-lines',     ''],
+    'applicant'   => ['Applicant requirement',   'fa-clipboard-check', ''],
+    'passport'    => ['Applicant passport',      'fa-passport',       'is-passport'],
+    'postprogram' => ['Post-program submission', 'fa-flag-checkered', 'is-postprogram'],
+];
+/* Keep ?page=documents (and other dashboard params) when filtering */
+$keepParams = $_GET;
+unset($keepParams['type'], $keepParams['p']);
+?>
 
-<?php if ($isAdminRole): ?>
-<div class="table-section" style="margin-bottom:20px;">
-    <h3 style="padding:16px 20px;margin:0;">Application requirement review</h3>
-    <table class="table-card">
-        <thead><tr><th>Applicant</th><th>Program</th><th>Required uploads</th><th>Application</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($applicationReviews as $review): ?>
-            <tr>
-                <td><?= h($review['applicant'] ?: 'Unknown applicant') ?> (#<?= (int)$review['id'] ?>)</td>
-                <td><?= h($review['program_name'] ?? '—') ?></td>
-                <td><?= (int)$review['uploaded_count'] ?> / <?= (int)$review['required_count'] ?> uploaded</td>
-                <td><?= h(ucwords(str_replace('_', ' ', (string)$review['status']))) ?></td>
-                <td><a href="?page=documents&application_id=<?= (int)$review['id'] ?>">Review documents</a></td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if (!$applicationReviews): ?><tr><td colspan="5">No applications to review.</td></tr><?php endif; ?>
-        </tbody>
-    </table>
-</div>
-<?php endif; ?>
-<?php if ($applicationId > 0): ?>
-    <p style="margin:0 0 12px;"><a href="?page=documents">Show documents from all applications</a></p>
-<?php endif; ?>
+<div class="content docs-page">
 
-<!-- SEARCH -->
-<div class="toolbar">
-    <div class="search-wrap">
-        <i class="fa fa-search"></i>
-        <input type="text" id="searchInput" placeholder="Search by uploader / title / type" value="<?= h($search) ?>">
-    </div>
-</div>
+    <header class="pp-head">
+        <h2 class="pp-head-title">Document Management</h2>
+        <p class="pp-head-sub">Handles all uploaded documents, including applicant requirement uploads, passports and post-program submissions.</p>
+    </header>
 
-<!-- FILTER -->
-<form method="GET" class="filter-bar">
-    <input type="hidden" name="view" value="<?= h($view) ?>">
-    <?php if ($applicationId > 0): ?><input type="hidden" name="application_id" value="<?= $applicationId ?>"><?php endif; ?>
+    <?php if ($isAdminRole): ?>
+    <section class="docs-section">
+        <div class="section-head">
+            <h3><i class="fa-solid fa-list-check"></i> Application requirement review</h3>
+            <span class="section-count"><?= count($applicationReviews) ?> application<?= count($applicationReviews) === 1 ? '' : 's' ?></span>
+        </div>
+        <div class="table-card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Applicant</th>
+                        <th>Program</th>
+                        <th>Required uploads</th>
+                        <th>Application</th>
+                        <th class="actions-cell">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($applicationReviews as $review): ?>
+                    <?php
+                        $req  = (int)$review['required_count'];
+                        $done = (int)$review['uploaded_count'];
+                        $pct  = $req > 0 ? (int)round(min($done, $req) / $req * 100) : 0;
+                        $appStatus = strtolower(str_replace(' ', '_', (string)$review['status']));
+                        $who  = trim((string)$review['applicant']) ?: 'Unknown applicant';
+                    ?>
+                    <tr class="<?= (int)$review['id'] === $applicationId ? 'is-current' : '' ?>">
+                        <td>
+                            <div class="person-cell">
+                                <div class="person-avatar"><?= h($initialsOf($who)) ?></div>
+                                <div><strong><?= h($who) ?></strong><small>Application #<?= (int)$review['id'] ?></small></div>
+                            </div>
+                        </td>
+                        <td><?= h($review['program_name'] ?? 'N/A') ?></td>
+                        <td class="progress-cell">
+                            <?php if ($req > 0): ?>
+                                <span><?= $done ?> / <?= $req ?> uploaded</span>
+                                <div class="mini-bar"><i class="<?= $done >= $req ? 'is-full' : '' ?>" style="width: <?= $pct ?>%;"></i></div>
+                            <?php else: ?>
+                                <span style="color:var(--muted);font-weight:500;">No required uploads</span>
+                            <?php endif; ?>
+                        </td>
+                        <td><span class="status-badge status-<?= h($appStatus) ?>"><?= h(ucwords(str_replace('_', ' ', (string)$review['status']))) ?></span></td>
+                        <td class="actions-cell">
+                            <a class="review-link" href="?page=documents&application_id=<?= (int)$review['id'] ?>" aria-label="Review documents of <?= h($who) ?>">
+                                <i class="fa-solid fa-clipboard-check"></i> Review
+                            </a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if (!$applicationReviews): ?>
+                    <tr><td colspan="5" class="empty-row"><i class="fa-solid fa-inbox"></i>No applications to review.</td></tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <?php endif; ?>
 
-    <select name="type">
-        <option value="">All Types</option>
-        <option value="pdf"   <?= $type === 'pdf'   ? 'selected' : '' ?>>PDF</option>
-        <option value="docx"  <?= $type === 'docx'  ? 'selected' : '' ?>>DOCX</option>
-        <option value="image" <?= $type === 'image' ? 'selected' : '' ?>>Image</option>
-    </select>
+    <section class="docs-section">
+        <div class="section-head">
+            <h3><i class="fa-solid fa-folder-open"></i> Uploaded documents</h3>
+            <span class="section-count"><?= $totalDocs ?> file<?= $totalDocs === 1 ? '' : 's' ?></span>
+        </div>
 
-    <button type="submit">Filter</button>
-</form>
-
-<!-- TABLE -->
-<div class="table-section">
-<table class="table-card">
-<thead>
-<tr>
-    <th>Uploader</th>
-    <th>Title</th>
-    <th>Type</th>
-    <th>Status</th>
-    <th>Date</th>
-    <th>Actions</th>
-</tr>
-</thead>
-
-<tbody>
-<?php if (!empty($documents)): ?>
-    <?php foreach ($documents as $d): ?>
-        <?php
-            $isApplicantUpload = ($d['source'] === 'applicant');
-            $statusKey = strtolower((string)$d['status']);
-            $safePath  = ltrim((string)$d['file_path'], '/');
-            $uploadsRoot = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads');
-            $absolutePath = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $safePath));
-            $linkable = $uploadsRoot && $absolutePath &&
-                str_starts_with($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR) &&
-                is_file($absolutePath);
-            $href = 'file.php?path=' . rawurlencode($safePath); // private uploads are not served directly
-        ?>
-<tr>
-    <td><?= h($d['uploader']) ?></td>
-    <td>
-        <?= h($d['title']) ?>
-        <?php if ($isApplicantUpload): ?>
-            <br><small style="color:#64748b;">Applicant requirement</small>
-        <?php elseif ($d['source'] === 'passport'): ?>
-            <br><small style="color:#64748b;">Applicant passport</small>
-        <?php elseif ($d['source'] === 'postprogram'): ?>
-            <br><small style="color:#64748b;">Post-program submission</small>
-        <?php endif; ?>
-    </td>
-    <td><?= h($d['file_type']) ?></td>
-
-    <td>
-        <span class="status-badge status-<?= h($statusKey) ?>">
-            <?= h(ucfirst($statusKey)) ?>
-        </span>
-    </td>
-
-    <td><?= h(date('M d, Y', strtotime((string)$d['created_at']))) ?></td>
-
-    <td class="action-btns">
-        <?php if ($linkable): ?>
-            <button type="button" class="btn-view" title="View document"
-                    onclick="confirmAction('view', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>', <?= h(json_encode($href, JSON_UNESCAPED_SLASHES)) ?>)">
-                <i class="fa fa-eye"></i>
-            </button>
-        <?php else: ?>
-            <!-- Fallback if file path check fails, show the button anyway to avoid missing buttons -->
-            <button type="button" class="btn-view" title="View document" onclick="alert('File not found or path invalid.')">
-                <i class="fa fa-eye"></i>
-            </button>
+        <?php if ($applicationId > 0): ?>
+            <div class="scope-note">
+                <span><i class="fa-solid fa-filter"></i> Showing documents for application #<?= $applicationId ?> only.</span>
+                <a href="?page=documents"><i class="fa-solid fa-xmark"></i> Show all applications</a>
+            </div>
         <?php endif; ?>
 
-        <?php if ($canReview && $statusKey === 'pending'): ?>
-            <button type="button" class="btn-approve" title="Approve document"
-                    onclick="confirmAction('approve', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
-                <i class="fa fa-check"></i>
-            </button>
-            <button type="button" class="btn-reject" title="Mark incomplete (send feedback)"
-                    onclick="confirmAction('reject', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
-                <i class="fa fa-close"></i>
-            </button>
-        <?php endif; ?>
+        <div class="toolbar">
+            <div class="search-wrap">
+                <i class="fa fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Search by uploader / title / type" value="<?= h($search) ?>" aria-label="Search documents">
+            </div>
+            <form method="GET" class="filter-bar">
+                <?php foreach ($keepParams as $k => $v): if (!is_scalar($v)) continue; ?>
+                    <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">
+                <?php endforeach; ?>
+                <select name="type" aria-label="File type" onchange="this.form.submit()">
+                    <option value="">All Types</option>
+                    <option value="pdf"   <?= $type === 'pdf'   ? 'selected' : '' ?>>PDF</option>
+                    <option value="docx"  <?= $type === 'docx'  ? 'selected' : '' ?>>DOCX</option>
+                    <option value="image" <?= $type === 'image' ? 'selected' : '' ?>>Image</option>
+                </select>
+                <noscript><button type="submit" class="create-btn"><i class="fa-solid fa-filter"></i> Filter</button></noscript>
+            </form>
+        </div>
 
-        <?php if ($canDelete): ?>
-            <button type="button" class="btn-delete" title="Delete document"
-                    onclick="confirmAction('delete', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
-                <i class="fa fa-trash"></i>
-            </button>
-        <?php endif; ?>
-    </td>
-</tr>
-    <?php endforeach; ?>
-<?php else: ?>
-<tr>
-    <td colspan="6" class="empty-row">No documents found</td>
-</tr>
-<?php endif; ?>
-</tbody>
-</table>
+        <div class="table-card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Uploader</th>
+                        <th>Document</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th class="actions-cell">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!empty($documents)): ?>
+                    <?php foreach ($documents as $d): ?>
+                        <?php
+                            $statusKey = strtolower((string)$d['status']);
+                            $safePath  = ltrim((string)$d['file_path'], '/');
+                            $uploadsRoot  = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads');
+                            $absolutePath = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $safePath));
+                            $linkable = $uploadsRoot && $absolutePath
+                                && str_starts_with($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR)
+                                && is_file($absolutePath);
+                            $href = 'file.php?path=' . rawurlencode($safePath); // private uploads are not served directly
+                            [$srcLabel, $srcIcon, $srcClass] = $sourceInfo[$d['source']] ?? $sourceInfo['document'];
+                            $uploader = (string)$d['uploader'];
+                            $docTitle = (string)$d['title'];
+                        ?>
+                    <tr>
+                        <td>
+                            <div class="person-cell">
+                                <div class="person-avatar"><?= h($initialsOf($uploader)) ?></div>
+                                <div><strong><?= h($uploader) ?></strong></div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="doc-cell">
+                                <div class="doc-icon <?= h($srcClass) ?>"><i class="fa-solid <?= h($srcIcon) ?>"></i></div>
+                                <div><strong><?= h($docTitle) ?></strong><small><?= h($srcLabel) ?></small></div>
+                            </div>
+                        </td>
+                        <td><span class="type-pill"><?= h($d['file_type'] ?: 'file') ?></span></td>
+                        <td><span class="status-badge status-<?= h($statusKey) ?>"><?= h(ucfirst($statusKey)) ?></span></td>
+                        <td class="date-cell"><?= h(date('M d, Y', strtotime((string)$d['created_at']))) ?></td>
+                        <td class="actions-cell">
+                            <div class="actions">
+                                <?php if ($linkable): ?>
+                                    <button type="button" class="action-btn view-btn" title="View document" aria-label="View <?= h($docTitle) ?>"
+                                            onclick="confirmAction('view', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>', <?= h(json_encode($href, JSON_UNESCAPED_SLASHES)) ?>)">
+                                        <i class="fa fa-eye"></i>
+                                    </button>
+                                <?php else: ?>
+                                    <button type="button" class="action-btn view-btn" title="File not found on the server" aria-label="File not found" disabled>
+                                        <i class="fa fa-eye-slash"></i>
+                                    </button>
+                                <?php endif; ?>
 
-<!-- PAGINATION -->
-<div class="pagination">
-    <span>Showing <?= count($documents) ?> of <?= $totalDocs ?> documents</span>
-    <div class="pages">
-        <?php
-            $baseQ = array_merge($_GET, []);
-            unset($baseQ['p']);
-        ?>
-        <?php if ($page > 1): ?>
-            <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>">
-                <i class="fa fa-angle-left"></i>
-            </a>
-        <?php else: ?>
-            <button class="page-arrow" disabled><i class="fa fa-angle-left"></i></button>
-        <?php endif; ?>
+                                <?php if ($canReview && $statusKey === 'pending'): ?>
+                                    <button type="button" class="action-btn approve-btn" title="Approve document" aria-label="Approve <?= h($docTitle) ?>"
+                                            onclick="confirmAction('approve', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
+                                        <i class="fa fa-check"></i>
+                                    </button>
+                                    <button type="button" class="action-btn reject-btn" title="Mark incomplete (send feedback)" aria-label="Mark incomplete: <?= h($docTitle) ?>"
+                                            onclick="confirmAction('reject', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
+                                        <i class="fa fa-xmark"></i>
+                                    </button>
+                                <?php endif; ?>
 
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-            <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>"
-               class="<?= $i === $page ? 'active' : '' ?>">
-                <?= $i ?>
-            </a>
-        <?php endfor; ?>
+                                <?php if ($canDelete): ?>
+                                    <button type="button" class="action-btn delete-btn" title="Delete document" aria-label="Delete <?= h($docTitle) ?>"
+                                            onclick="confirmAction('delete', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr><td colspan="6" class="empty-row"><i class="fa-solid fa-folder-open"></i>No documents found<?= ($search !== '' || $type !== '') ? ' for this search or filter.' : '.' ?></td></tr>
+                <?php endif; ?>
+                </tbody>
+            </table>
 
-        <?php if ($page < $totalPages): ?>
-            <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>">
-                <i class="fa fa-angle-right"></i>
-            </a>
-        <?php else: ?>
-            <button class="page-arrow" disabled><i class="fa fa-angle-right"></i></button>
-        <?php endif; ?>
-    </div>
-</div>
+            <div class="pagination">
+                <span>Showing <?= count($documents) ?> of <?= $totalDocs ?> documents</span>
+                <div class="pages">
+                    <?php $baseQ = $_GET; unset($baseQ['p']); ?>
+                    <?php if ($page > 1): ?>
+                        <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
+                    <?php else: ?>
+                        <button class="page-arrow" disabled aria-label="Previous page"><i class="fa fa-angle-left"></i></button>
+                    <?php endif; ?>
 
-</div>
+                    <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                        <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+                    <?php endfor; ?>
+
+                    <?php if ($page < $totalPages): ?>
+                        <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa fa-angle-right"></i></a>
+                    <?php else: ?>
+                        <button class="page-arrow" disabled aria-label="Next page"><i class="fa fa-angle-right"></i></button>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </section>
 </div>
 
 <!-- CONFIRM MODAL -->
@@ -757,7 +844,7 @@ const ACTION_CONFIG = {
         heading:   'Open this document?',
         message:   'The document will open in a new tab.',
         icon:      'ti ti-eye',
-        iconColor: '#2563eb',
+        iconColor: '#1d3f93',
         wrapClass: 'confirm-icon-wrap--view',
         btnClass:  'btn-action--view',
         btnIcon:   'ti ti-external-link',
@@ -769,7 +856,7 @@ const ACTION_CONFIG = {
         heading:   'Approve this document?',
         message:   'This will mark the document as approved and notify the uploader.',
         icon:      'ti ti-circle-check',
-        iconColor: '#10b981',
+        iconColor: '#15803d',
         wrapClass: 'confirm-icon-wrap--approve',
         btnClass:  'btn-action--approve',
         btnIcon:   'ti ti-check',
@@ -781,7 +868,7 @@ const ACTION_CONFIG = {
         heading:   'Return this document to the applicant?',
         message:   'The applicant sees it as "Incomplete – please comply" together with your feedback below.',
         icon:      'ti ti-circle-x',
-        iconColor: '#ef4444',
+        iconColor: '#b91c1c',
         wrapClass: 'confirm-icon-wrap--reject',
         btnClass:  'btn-action--reject',
         btnIcon:   'ti ti-x',
@@ -793,7 +880,7 @@ const ACTION_CONFIG = {
         heading:   'Delete this document?',
         message:   'This action is permanent and cannot be undone. The file will be removed.',
         icon:      'ti ti-trash',
-        iconColor: '#f59e0b',
+        iconColor: '#b91c1c',
         wrapClass: 'confirm-icon-wrap--delete',
         btnClass:  'btn-action--delete',
         btnIcon:   'ti ti-trash',

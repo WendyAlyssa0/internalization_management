@@ -5,11 +5,12 @@
  * Content of the public website that changes over time:
  *   - Activity photos  internationalization activities (from the OVP), with the activity date;
  *                      shown in the Photos section and in the moving diagonal panels behind the hero
- *   - Officials        office holders with their details and email (edit when roles change)
  *   - History          timeline milestones for the History section (the narrative text is
  *                      the "Background and History" field in General Settings)
  *
- * Tables: gallery_photos, officials, history_milestones (config/migration_client_feedback_dec2026.sql).
+ * Office holder profiles are managed on Role of the Office (office_role.php).
+ *
+ * Tables: gallery_photos, history_milestones (config/migration_client_feedback_dec2026.sql).
  */
 declare(strict_types=1);
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
@@ -42,12 +43,11 @@ if (!function_exists('h')) {
     }
 }
 
-$wcTab = in_array($_GET['tab'] ?? '', ['photos', 'officials', 'history'], true) ? $_GET['tab'] : 'photos';
+$wcTab = in_array($_GET['tab'] ?? '', ['photos', 'history'], true) ? $_GET['tab'] : 'photos';
 
 $wcReady = false;
 try {
-    $wcReady = (bool)$pdo->query("SHOW TABLES LIKE 'officials'")->fetchColumn()
-            && (bool)$pdo->query("SHOW TABLES LIKE 'gallery_photos'")->fetchColumn()
+    $wcReady = (bool)$pdo->query("SHOW TABLES LIKE 'gallery_photos'")->fetchColumn()
             && (bool)$pdo->query("SHOW TABLES LIKE 'history_milestones'")->fetchColumn();
 } catch (Throwable $e) {
     $wcReady = false;
@@ -71,7 +71,7 @@ function wcStoreImage(array $file, string $folder, bool $required): array {
 }
 
 function wcDeleteImage(?string $rel): void {
-    if (!is_string($rel) || !preg_match('#^uploads/(gallery|officials)/[a-f0-9]{32}\.(jpg|png|webp)$#', $rel)) return;
+    if (!is_string($rel) || !preg_match('#^uploads/gallery/[a-f0-9]{32}\.(jpg|png|webp)$#', $rel)) return;
     $full = __DIR__ . '/../' . $rel;
     if (is_file($full)) @unlink($full);
 }
@@ -130,43 +130,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $wcReady) {
                     $flash = 'Photo deleted.';
                     break;
 
-                /* ---------- Officials ---------- */
-                case 'official_save':
-                    $wcTab = 'officials';
-                    $id = (int)($_POST['id'] ?? 0);
-                    $name = $str('full_name', 150); $pos = $str('position', 150); $email = $str('email', 150);
-                    if ($name === '' || $pos === '') { $flash = 'Name and position are required.'; break; }
-                    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { $flash = 'Enter a valid email address.'; break; }
-                    [$photo, $err] = wcStoreImage($_FILES['photo'] ?? [], 'officials', false);
-                    if ($err) { $flash = $err; break; }
-                    $vals = [$name, $pos, $str('office', 150) ?: null, $email ?: null, $str('phone', 40) ?: null,
-                             $str('bio', 2000) ?: null, (int)($_POST['sort_order'] ?? 0),
-                             ($_POST['status'] ?? '') === 'inactive' ? 'inactive' : 'active'];
-                    if ($id > 0) {
-                        $old = $pdo->prepare("SELECT photo_path FROM officials WHERE id = ?");
-                        $old->execute([$id]);
-                        $oldPhoto = $old->fetchColumn();
-                        $pdo->prepare("UPDATE officials SET full_name = ?, position = ?, office = ?, email = ?, phone = ?, bio = ?, sort_order = ?, status = ?"
-                                    . ($photo ? ', photo_path = ?' : '') . " WHERE id = ?")
-                            ->execute(array_merge($vals, $photo ? [$photo] : [], [$id]));
-                        if ($photo && $oldPhoto) wcDeleteImage((string)$oldPhoto);
-                        $flash = 'Official updated.';
-                    } else {
-                        $pdo->prepare("INSERT INTO officials (full_name, position, office, email, phone, bio, sort_order, status, photo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                            ->execute(array_merge($vals, [$photo]));
-                        $flash = 'Official added.';
-                    }
-                    break;
-                case 'official_delete':
-                    $wcTab = 'officials';
-                    $st = $pdo->prepare("SELECT photo_path FROM officials WHERE id = ?");
-                    $st->execute([(int)($_POST['id'] ?? 0)]);
-                    $p = $st->fetchColumn();
-                    $pdo->prepare("DELETE FROM officials WHERE id = ?")->execute([(int)($_POST['id'] ?? 0)]);
-                    if ($p) wcDeleteImage((string)$p);
-                    $flash = 'Official removed.';
-                    break;
-
                 /* ---------- History ---------- */
                 case 'milestone_save':
                     $wcTab = 'history';
@@ -201,14 +164,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $wcReady) {
 }
 
 /* ================= Load ================= */
-$photos = $officials = $milestones = [];
+$photos = $milestones = [];
 if ($wcReady) {
     $photos     = $pdo->query("SELECT * FROM gallery_photos ORDER BY COALESCE(activity_date, DATE(created_at)) DESC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
-    $officials  = $pdo->query("SELECT * FROM officials ORDER BY sort_order, full_name")->fetchAll(PDO::FETCH_ASSOC);
     $milestones = $pdo->query("SELECT * FROM history_milestones ORDER BY sort_order, year_label")->fetchAll(PDO::FETCH_ASSOC);
 }
-$editOfficial = null;
-foreach ($officials as $o) if ((int)$o['id'] === (int)($_GET['edit'] ?? 0) && $wcTab === 'officials') $editOfficial = $o;
 $editMilestone = null;
 foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $wcTab === 'history') $editMilestone = $m;
 ?>
@@ -236,15 +196,12 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
     .wc-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
     .wc-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
     .wc-table th, .wc-table td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-    .wc-table img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-    .wc-badge { padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: #ecfdf5; color: #047857; }
-    .wc-badge.off { background: #f1f5f9; color: #64748b; }
 </style>
 
 <div class="wc-wrap">
     <div class="page-header">
         <h2>Website Content</h2>
-        <p>Photos, officials and history shown on the public website. <a href="../public/website.php" target="_blank" rel="noopener">Open the website ↗</a></p>
+        <p>Activity photos and history shown on the public website. Office holder profiles are edited on <a href="?page=office_role">Role of the Office</a>. <a href="../public/website.php" target="_blank" rel="noopener">Open the website ↗</a></p>
     </div>
 
     <?php if (!$wcReady): ?>
@@ -253,7 +210,6 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
 
     <nav class="wc-tabs" aria-label="Website content">
         <a href="?page=website_content&tab=photos" class="<?= $wcTab === 'photos' ? 'on' : '' ?>">Activity Photos (<?= count($photos) ?>)</a>
-        <a href="?page=website_content&tab=officials" class="<?= $wcTab === 'officials' ? 'on' : '' ?>">Officials (<?= count($officials) ?>)</a>
         <a href="?page=website_content&tab=history" class="<?= $wcTab === 'history' ? 'on' : '' ?>">History (<?= count($milestones) ?>)</a>
     </nav>
 
@@ -299,62 +255,6 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
                     </div>
                 <?php endforeach; ?>
             </div>
-        </section>
-
-    <?php elseif ($wcTab === 'officials'): ?>
-        <section class="wc-card" id="official-form">
-            <h3><?= $editOfficial ? 'Edit official' : 'Add an official' ?></h3>
-            <p class="hint">Office holders shown on the website. When a role changes, edit the entry or mark it inactive and add the new office holder.</p>
-            <form method="post" enctype="multipart/form-data" class="wc-grid">
-                <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                <input type="hidden" name="wc_action" value="official_save">
-                <input type="hidden" name="id" value="<?= (int)($editOfficial['id'] ?? 0) ?>">
-                <div><label for="of_name">Full name *</label><input type="text" id="of_name" name="full_name" maxlength="150" required value="<?= h($editOfficial['full_name'] ?? '') ?>"></div>
-                <div><label for="of_pos">Position *</label><input type="text" id="of_pos" name="position" maxlength="150" required value="<?= h($editOfficial['position'] ?? '') ?>" placeholder="e.g. Vice President for Linkages and Internationalization"></div>
-                <div><label for="of_office">Office / Unit</label><input type="text" id="of_office" name="office" maxlength="150" value="<?= h($editOfficial['office'] ?? '') ?>"></div>
-                <div><label for="of_email">Email address</label><input type="email" id="of_email" name="email" maxlength="150" value="<?= h($editOfficial['email'] ?? '') ?>"></div>
-                <div><label for="of_phone">Phone</label><input type="text" id="of_phone" name="phone" maxlength="40" value="<?= h($editOfficial['phone'] ?? '') ?>"></div>
-                <div><label for="of_sort">Display order</label><input type="number" id="of_sort" name="sort_order" value="<?= (int)($editOfficial['sort_order'] ?? 0) ?>"></div>
-                <div><label for="of_status">Status</label>
-                    <select id="of_status" name="status">
-                        <option value="active">Active (shown)</option>
-                        <option value="inactive" <?= ($editOfficial['status'] ?? '') === 'inactive' ? 'selected' : '' ?>>Inactive (hidden)</option>
-                    </select></div>
-                <div><label for="of_photo">Photo <?= !empty($editOfficial['photo_path']) ? '(upload to replace)' : '' ?></label><input type="file" id="of_photo" name="photo" accept="image/jpeg,image/png,image/webp"></div>
-                <div class="wide"><label for="of_bio">Profile / personal details</label><textarea id="of_bio" name="bio" rows="4" maxlength="2000" placeholder="Education, background, areas of responsibility"><?= h($editOfficial['bio'] ?? '') ?></textarea></div>
-                <div class="wide">
-                    <button class="wc-btn" type="submit"><?= $editOfficial ? 'Save changes' : 'Add official' ?></button>
-                    <?php if ($editOfficial): ?><a class="wc-btn ghost" href="?page=website_content&tab=officials">Cancel</a><?php endif; ?>
-                </div>
-            </form>
-        </section>
-
-        <section class="wc-card">
-            <h3>Officials</h3>
-            <?php if (!$officials): ?><p class="hint">No officials added yet.</p><?php else: ?>
-            <table class="wc-table">
-                <thead><tr><th></th><th>Name</th><th>Position / Office</th><th>Email</th><th>Status</th><th></th></tr></thead>
-                <tbody>
-                <?php foreach ($officials as $o): ?>
-                    <tr>
-                        <td><?php if (!empty($o['photo_path'])): ?><img src="../<?= h($o['photo_path']) ?>" alt=""><?php endif; ?></td>
-                        <td><strong><?= h($o['full_name']) ?></strong></td>
-                        <td><?= h($o['position']) ?><?php if (!empty($o['office'])): ?><br><small><?= h($o['office']) ?></small><?php endif; ?></td>
-                        <td><?= h($o['email'] ?? '') ?></td>
-                        <td><span class="wc-badge <?= $o['status'] === 'active' ? '' : 'off' ?>"><?= h(ucfirst($o['status'])) ?></span></td>
-                        <td style="white-space:nowrap">
-                            <a class="wc-btn ghost" href="?page=website_content&tab=officials&edit=<?= (int)$o['id'] ?>#official-form">Edit</a>
-                            <form method="post" style="display:inline" onsubmit="return confirm('Remove this official?')">
-                                <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                                <input type="hidden" name="id" value="<?= (int)$o['id'] ?>">
-                                <button class="wc-btn danger" type="submit" name="wc_action" value="official_delete">Remove</button>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
         </section>
 
     <?php else: ?>

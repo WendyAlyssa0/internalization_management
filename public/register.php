@@ -1089,10 +1089,32 @@ if ($setupError !== '') {
         .back-link:hover{color:var(--psu-blue)}
         .login-link{padding-top:20px;border-top:1px solid var(--border-light)}
 
+    /* ===================== WEBSITE HERO LOOK =====================
+           Same navy panel and stripe as the homepage hero, with a line-drawn
+           globe, gold flight paths and a dot pattern (no lion picture). */
+        .hero::before{display:none}
+        .hero-dots{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.14;
+            background-image:radial-gradient(#fff 1px,transparent 1px);background-size:22px 22px;
+            -webkit-mask-image:linear-gradient(to bottom,#000 0%,transparent 70%);mask-image:linear-gradient(to bottom,#000 0%,transparent 70%)}
+        .hero-art{position:absolute;z-index:0;pointer-events:none;
+            right:-230px;top:-40px;width:min(680px,86%);height:auto;opacity:.95}
+        .hero{background:
+            radial-gradient(520px 360px at 12% 18%,rgba(29,63,147,.55),transparent 65%),
+            radial-gradient(700px 420px at 95% 0%,rgba(240,180,41,.20),transparent 60%),
+            radial-gradient(600px 460px at 0% 100%,rgba(29,63,147,.6),transparent 65%),
+            linear-gradient(160deg,var(--psu-navy) 0%,#12296b 60%,var(--psu-blue) 140%)}
+        .hero::after{height:4px;background:linear-gradient(90deg,var(--psu-navy),var(--psu-blue) 55%,var(--psu-gold));z-index:1}
+        .hero-top,.hero-foot{z-index:2}
+        .hero-body{position:relative;z-index:2}
+        .hero h2,.hero .lead,.brand{text-shadow:0 2px 18px rgba(4,12,34,.8)}
+        .features li{background:rgba(12,31,74,.45);border-color:rgba(255,255,255,.20)}
+        .features li:hover{background:rgba(12,31,74,.62)}
+        body{background:linear-gradient(180deg,#f6f8fc 0%,#eef2f9 100%)}
+
         @media (max-width:900px){
             .hero{border-radius:0 0 32px 32px;padding-bottom:56px}
-            .hero::before{display:none}
             .form-side{margin-top:-24px}
+            .hero-art{right:-150px;top:-60px;width:420px;opacity:.6}
         }
         @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -1122,6 +1144,8 @@ if ($setupError !== '') {
 <div class="page">
     <!-- LEFT HERO SECTION -->
     <aside class="hero">
+        <svg class="hero-art" viewBox="0 0 660 660" aria-hidden="true" focusable="false"><defs><radialGradient id="lgGlow" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#f0b429" stop-opacity=".18"/><stop offset="1" stop-color="#f0b429" stop-opacity="0"/></radialGradient><linearGradient id="lgArc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0b429" stop-opacity=".15"/><stop offset=".5" stop-color="#f6cf6b" stop-opacity=".95"/><stop offset="1" stop-color="#f0b429" stop-opacity=".25"/></linearGradient></defs><circle cx="330" cy="330" r="310" fill="url(#lgGlow)"/><g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.2"><circle cx="330" cy="330" r="240" stroke-opacity=".22" stroke-width="1.6"/><ellipse cx="330" cy="330" rx="60.0" ry="240"/><ellipse cx="330" cy="330" rx="120.0" ry="240"/><ellipse cx="330" cy="330" rx="180.0" ry="240"/><ellipse cx="330" cy="330" rx="240.0" ry="240"/><ellipse cx="330" cy="122.2" rx="120.0" ry="19.2"/><ellipse cx="330" cy="210.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="330.0" rx="240.0" ry="38.4"/><ellipse cx="330" cy="450.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="537.8" rx="120.0" ry="19.2"/></g><ellipse cx="330" cy="330" rx="288" ry="92.2" fill="none" stroke="#f0b429" stroke-opacity=".22" stroke-width="1.2" transform="rotate(-18 330 330)" stroke-dasharray="2 7" stroke-linecap="round"/><path d="M205,250 Q312.5,110.0 420,190" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M420,190 Q445.0,215.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M205,250 Q245.0,387.5 285,445" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M360,300 Q415.0,280.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M285,445 Q322.5,302.5 360,300" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><circle cx="205" cy="250" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="205" cy="250" r="4.2" fill="#f6cf6b"/><circle cx="420" cy="190" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="420" cy="190" r="4.2" fill="#f6cf6b"/><circle cx="470" cy="380" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="470" cy="380" r="4.2" fill="#f6cf6b"/><circle cx="285" cy="445" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="285" cy="445" r="4.2" fill="#f6cf6b"/><circle cx="360" cy="300" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="360" cy="300" r="4.2" fill="#f6cf6b"/><g transform="translate(318 168) rotate(12) scale(1.05)" fill="#ffffff" fill-opacity=".9"><path d="M-14 0 L6 -2 L13 -9 L16 -9 L12 -1 L18 0 L12 1 L16 9 L13 9 L6 2 L-14 0 Z"/><path d="M-14 0 L-18 -5 L-16 -5 L-10 -1 Z M-14 0 L-18 5 L-16 5 L-10 1 Z"/></g></svg>
+        <span class="hero-dots" aria-hidden="true"></span>
         <div class="hero-top">
             <a href="website.php" class="brand">
                 <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>

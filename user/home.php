@@ -29,7 +29,7 @@ $stmt = $pdo->prepare("
     FROM applications a
     LEFT JOIN programs p ON p.id = a.program_id
     LEFT JOIN countries c ON c.id = p.country_id
-    WHERE a.applicant_id = ? AND a.status = 'approved'
+    WHERE a.applicant_id = ? AND LOWER(TRIM(a.status)) = 'approved'
     ORDER BY COALESCE(a.reviewed_at, a.updated_at, a.created_at) DESC
     LIMIT 1
 ");
@@ -44,7 +44,11 @@ $stmt = $pdo->prepare("
     GROUP BY status
 ");
 $stmt->execute([$userId]);
-$statusCounts = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+$statusCounts = [];
+foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $st => $n) {   // "Approved" and "approved" count together
+    $key = strtolower(trim((string)$st));
+    $statusCounts[$key] = ($statusCounts[$key] ?? 0) + (int)$n;
+}
 $pendingCount = (int)($statusCounts['pending'] ?? 0) + (int)($statusCounts['submitted'] ?? 0);
 $underReviewCount = (int)($statusCounts['under_review'] ?? 0);
 // Approved includes applications that have moved on to traveling.
@@ -99,14 +103,18 @@ try {
     }
     unset($pa);
 
+    /* Travel details entered by the office: the next upcoming flight, or else the latest one */
     $stmt = $pdo->prepare("
-        SELECT arrival_airport AS destination, departure_date, arrival_date
+        SELECT *
         FROM travel_information
         WHERE user_id = ?
-        ORDER BY departure_date DESC, id DESC
+        ORDER BY (departure_date IS NOT NULL AND departure_date >= ?) DESC,
+                 CASE WHEN departure_date >= ? THEN departure_date END ASC,
+                 departure_date DESC, id DESC
         LIMIT 1
     ");
-    $stmt->execute([$userId]);
+    $today = date('Y-m-d');
+    $stmt->execute([$userId, $today, $today]);
     $travelInfo = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 } catch (PDOException $e) {
     error_log('home progress query error: ' . $e->getMessage());
@@ -285,6 +293,37 @@ function mobilityProgress(array $a): array {
     return ['label' => 'Ongoing', 'pct' => (int)min(100, round($done / $total * 100)), 'tone' => 'green',
             'note' => "{$left} day" . ($left === 1 ? '' : 's') . ' remaining.'];
 }
+
+/* Travel card helpers */
+function travelWhen($date, $time = ''): string {
+    $date = trim((string)$date);
+    $time = trim((string)$time);
+    if ($date === '' || $date === '0000-00-00' || !strtotime($date)) return '';
+    $ts = strtotime($date . ($time !== '' ? ' ' . $time : ''));
+    return date('D, M j, Y', $ts) . ($time !== '' ? ' · ' . date('g:i A', $ts) : '');
+}
+function travelCountdown(?array $t): array {
+    if (!$t) return ['', ''];
+    $status = strtolower(trim((string)($t['travel_status'] ?? '')));
+    if ($status === 'rejected')  return ['Trip cancelled', 'red'];
+    if ($status === 'completed') return ['Trip completed', 'navy'];
+    $today = strtotime(date('Y-m-d'));
+    $dep = !empty($t['departure_date']) ? strtotime((string)$t['departure_date']) : false;
+    $ret = !empty($t['return_date']) ? strtotime((string)$t['return_date']) : false;
+    if ($status === 'traveling' || ($dep && $dep < $today)) {
+        if ($ret && $ret >= $today) {
+            $d = (int)round(($ret - $today) / 86400);
+            return [$d === 0 ? 'You fly home today' : 'Return flight in ' . $d . ' day' . ($d === 1 ? '' : 's'), 'blue'];
+        }
+        return [$status === 'traveling' ? 'You are on your mobility' : 'Departed', 'blue'];
+    }
+    if (!$dep) return ['Departure date to be set', 'gray'];
+    $d = (int)round(($dep - $today) / 86400);
+    if ($d === 0) return ['You fly today', 'gold'];
+    if ($d === 1) return ['You fly tomorrow', 'gold'];
+    return ['Departs in ' . $d . ' days', $d <= 14 ? 'gold' : 'green'];
+}
+[$travelCountText, $travelCountTone] = travelCountdown($travelInfo);
 
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
 $stmt->execute([$userId]);
@@ -553,6 +592,33 @@ $unreadCount = (int)$stmt->fetchColumn();
     @media (max-width: 900px) { .action-grid { grid-template-columns: 1fr; } }
     @media (max-width: 600px) { .step { font-size: .68rem; } }
 
+    /* My flight (from Travel Information) */
+    .travel-pass { background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius-lg, 18px); box-shadow: var(--shadow-sm); overflow: hidden; }
+    .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 24px; border-bottom: 1px dashed var(--border-light); }
+    .tp-head h3 { margin: 0; font-family: var(--font-heading); font-size: 1.1rem; font-weight: 800; color: var(--psu-navy); display: flex; align-items: center; gap: 10px; }
+    .tp-head h3 i { color: var(--psu-gold); }
+    .tp-route { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; padding: 22px 24px;
+        background: linear-gradient(135deg, var(--psu-navy) 0%, #1d3f93 100%); color: #fff; }
+    .tp-route small { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--psu-gold); }
+    .tp-route b { display: block; margin-top: 4px; font-family: var(--font-heading); font-size: 1.25rem; overflow-wrap: anywhere; }
+    .tp-route span { display: block; margin-top: 4px; font-size: .85rem; color: #cbd5e1; }
+    .tp-route .to { text-align: right; }
+    .tp-plane { display: flex; align-items: center; gap: 8px; color: var(--psu-gold); font-size: 1.3rem; }
+    .tp-plane::before, .tp-plane::after { content: ''; width: 34px; border-top: 2px dashed rgba(240, 180, 41, .6); }
+    .tp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); background: var(--white); overflow: hidden; }
+    .tp-fact { background: var(--white); padding: 14px 20px; box-shadow: 1px 0 0 var(--border-light), 0 1px 0 var(--border-light); }
+    .tp-fact small { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+    .tp-fact strong { display: block; margin-top: 4px; color: var(--psu-navy); font-size: .95rem; overflow-wrap: anywhere; }
+    .tp-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid var(--border-light); font-size: .88rem; color: var(--text-muted); }
+    .tp-foot p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .tp-foot i { color: var(--psu-gold); margin-right: 6px; }
+    .banner-body .banner-countdown { display: flex; width: fit-content; align-items: center; gap: 8px; margin: 0 0 16px; padding: 6px 14px; border-radius: 999px; background: rgba(240, 180, 41, .16); color: var(--psu-gold); font-weight: 700; font-size: .88rem; }
+    @media (max-width: 600px) {
+        .tp-route { grid-template-columns: 1fr; text-align: left; }
+        .tp-route .to { text-align: left; }
+        .tp-plane { transform: rotate(90deg); justify-self: start; }
+    }
+
     @media (max-width: 600px) {
         .approval-banner {
             flex-direction: column;
@@ -587,11 +653,58 @@ $unreadCount = (int)$stmt->fetchColumn();
                     <?= h(date('M d, Y', strtotime($approved['program_start_date']))) ?> – <?= h(date('M d, Y', strtotime($approved['program_end_date']))) ?>
                 </p>
             <?php endif; ?>
+            <?php if ($travelInfo && $travelCountText !== ''): ?>
+                <p class="banner-countdown"><i class="fa-solid fa-plane-departure"></i> <?= h($travelCountText) ?></p>
+            <?php endif; ?>
             <a class="btn-gold" href="?page=my_application_detail&id=<?= (int)$approved['id'] ?>">
                 View Full Details <i class="fa-solid fa-arrow-right"></i>
             </a>
         </div>
     </div>
+    <?php endif; ?>
+
+    <?php if ($travelInfo):
+        $tFrom   = trim((string)($travelInfo['departure_airport'] ?? ''));
+        $tTo     = trim((string)($travelInfo['arrival_airport'] ?? ''));
+        $tDep    = travelWhen($travelInfo['departure_date'] ?? '', $travelInfo['departure_time'] ?? '');
+        $tArr    = travelWhen($travelInfo['arrival_date'] ?? '', $travelInfo['arrival_time'] ?? '');
+        $tRet    = travelWhen($travelInfo['return_date'] ?? '', $travelInfo['return_time'] ?? '');
+        $tPlace  = implode(', ', array_filter([trim((string)($travelInfo['destination_city'] ?? '')), trim((string)($travelInfo['destination_country'] ?? ''))]));
+        $tHost   = trim((string)($travelInfo['host_institution'] ?? ''));
+        $tFacts  = array_filter([
+            'Flight'            => trim((string)($travelInfo['flight_number'] ?? '')),
+            'Airline'           => trim((string)($travelInfo['airline'] ?? '')),
+            'Booking reference' => trim((string)($travelInfo['booking_reference'] ?? '')),
+            'Destination'       => trim($tPlace . ($tHost !== '' ? ($tPlace !== '' ? ' · ' : '') . $tHost : '')),
+            'Return flight'     => trim($tRet . (!empty($travelInfo['return_flight_number']) ? ' · ' . $travelInfo['return_flight_number'] : ''), ' ·'),
+        ], static fn($v) => $v !== '');
+    ?>
+    <section class="travel-pass" id="travel-info" aria-labelledby="travel-pass-title">
+        <div class="tp-head">
+            <h3 id="travel-pass-title"><i class="fa-solid fa-plane-departure"></i> My Flight</h3>
+            <?php if ($travelCountText !== ''): ?><span class="pill <?= h($travelCountTone) ?>"><?= h($travelCountText) ?></span><?php endif; ?>
+        </div>
+        <div class="tp-route">
+            <div><small>From</small><b><?= h($tFrom !== '' ? $tFrom : '—') ?></b><span><?= h($tDep !== '' ? $tDep : 'Date to be announced') ?></span></div>
+            <div class="tp-plane" aria-hidden="true"><i class="fa-solid fa-plane"></i></div>
+            <div class="to"><small>To</small><b><?= h($tTo !== '' ? $tTo : '—') ?></b><span><?= h($tArr !== '' ? $tArr : 'Date to be announced') ?></span></div>
+        </div>
+        <?php if ($tFacts): ?>
+        <div class="tp-facts">
+            <?php foreach ($tFacts as $label => $value): ?>
+                <div class="tp-fact"><small><?= h($label) ?></small><strong><?= h($value) ?></strong></div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+        <div class="tp-foot">
+            <?php if (!empty($travelInfo['remarks'])): ?>
+                <p><i class="fa-solid fa-circle-info"></i><?= h($travelInfo['remarks']) ?></p>
+            <?php else: ?>
+                <p><i class="fa-solid fa-circle-info"></i>Flight details are set by the Internationalization Office. Contact them if anything is wrong.</p>
+            <?php endif; ?>
+            <a class="progress-link" href="?page=travel_information">Mobility &amp; travel &rarr;</a>
+        </div>
+    </section>
     <?php endif; ?>
 
     <!-- Stat Cards -->
@@ -706,7 +819,8 @@ $unreadCount = (int)$stmt->fetchColumn();
         <?php endif; ?>
 
         <?php foreach ($progressApps as $pa):
-            $status  = (string)$pa['status'];
+            $status  = strtolower(trim((string)$pa['status']));
+            $pa['status'] = $status;
             $idx     = appStepIndex($status);
             $mob     = mobilityProgress($pa);
             $reqTot  = (int)$pa['req_total'];
@@ -759,16 +873,6 @@ $unreadCount = (int)$stmt->fetchColumn();
         </div>
         <?php endforeach; ?>
 
-        <?php if ($travelInfo): ?>
-        <div class="progress-card">
-            <div class="progress-title" style="margin-bottom: 10px;">My Travel Details</div>
-            <div class="progress-meta">
-                <span><i class="fa-solid fa-location-dot"></i> <strong><?= h($travelInfo['destination'] ?? '—') ?></strong></span>
-                <?php if (!empty($travelInfo['departure_date'])): ?><span><i class="fa-solid fa-plane-departure"></i> Departure: <strong><?= h(date('M j, Y', strtotime($travelInfo['departure_date']))) ?></strong></span><?php endif; ?>
-                <?php if (!empty($travelInfo['arrival_date'])): ?><span><i class="fa-solid fa-plane-arrival"></i> Arrival: <strong><?= h(date('M j, Y', strtotime($travelInfo['arrival_date']))) ?></strong></span><?php endif; ?>
-            </div>
-        </div>
-        <?php endif; ?>
     </section>
 
 </div>

@@ -224,7 +224,7 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
           <th>Description</th>
           <th>Validity Period</th>
           <th>Status</th>
-          <th>Action</th>
+          <th class="actions-cell">Action</th>
         </tr>
       </thead>
       <tbody id="agreementsBody">
@@ -268,11 +268,12 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 </span>
               </td>
 
-              <td>
+              <td class="actions-cell">
                 <div class="actions">
                   <button type="button"
                           class="action-btn edit-btn"
                           title="Edit"
+                          aria-label="Edit <?= h($row['agreement_name']) ?>"
                           data-id="<?= (int)$row['id'] ?>"
                           data-name="<?= htmlspecialchars($row['agreement_name'], ENT_QUOTES) ?>"
                           data-desc="<?= htmlspecialchars($row['description'],    ENT_QUOTES) ?>"
@@ -284,6 +285,7 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
                   <button type="button"
                           class="action-btn delete-btn"
                           title="Delete"
+                          aria-label="Delete <?= h($row['agreement_name']) ?>"
                           data-id="<?= (int)$row['id'] ?>">
                     <i class="fa-solid fa-trash"></i>
                   </button>

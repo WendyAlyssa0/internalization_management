@@ -12,7 +12,7 @@ $pageSections = [
     'program_detail'        => [['program-description', 'Description'], ['program-requirements', 'Requirements']],
     'my_application_detail' => [['application-details', 'Details'], ['application-requirements', 'Requirements']],
     'travel_information'    => [['mobility-progress', 'Progress'], ['mobility-info', 'Mobility Info'], ['travel-info', 'Travel'], ['passport', 'Passport'], ['travel-documents', 'Documents']],
-    'home'                  => [['action-needed', 'Needs attention'], ['my-progress', 'My progress']],
+    'home'                  => [['travel-info', 'My flight'], ['action-needed', 'Needs attention'], ['my-progress', 'My progress']],
 ];
 
 /* aria-current: "page" on the exact page, "true" when a related sub-page is open. */
@@ -42,7 +42,59 @@ $gApps      = ['my_applications', 'application_status', 'my_application_detail']
 $gDocs      = ['documents'];
 $gForms     = ['forms_requirements'];
 $gTravel    = ['travel_information'];
+
+/* Mobility pages open only after an application is approved.
+   A page that already knows this can set $hasApprovedApplication before including the sidebar. */
+$sbUserId = (int)($_SESSION['user_id'] ?? 0);
+$sbNextFlight = null;   // days until the next departure in travel_information
+if (!isset($hasApprovedApplication)) {
+    $hasApprovedApplication = false;
+    if ($sbUserId > 0 && function_exists('db')) {
+        try {
+            $sbStmt = db()->prepare("SELECT COUNT(*) FROM applications
+                                     WHERE applicant_id = ? AND LOWER(TRIM(COALESCE(status,''))) = 'approved'");
+            $sbStmt->execute([$sbUserId]);
+            $hasApprovedApplication = (int)$sbStmt->fetchColumn() > 0;
+        } catch (Throwable $e) {
+            error_log('sidebar approved check: ' . $e->getMessage());
+            $hasApprovedApplication = true;   // never lock people out because of a query problem
+        }
+    }
+}
+if ($hasApprovedApplication && $sbUserId > 0 && function_exists('db')) {
+    try {
+        $sbStmt = db()->prepare("SELECT MIN(departure_date) FROM travel_information
+                                 WHERE user_id = ? AND departure_date >= ?");
+        $sbStmt->execute([$sbUserId, date('Y-m-d')]);
+        $sbDate = $sbStmt->fetchColumn();
+        if ($sbDate) {
+            $sbNextFlight = (int)round((strtotime((string)$sbDate) - strtotime(date('Y-m-d'))) / 86400);
+        }
+    } catch (Throwable $e) {
+        error_log('sidebar next flight: ' . $e->getMessage());
+    }
+}
+$sbFlightLabel = $sbNextFlight === null ? '' : ($sbNextFlight === 0 ? 'Today' : ($sbNextFlight === 1 ? '1 day' : $sbNextFlight . ' days'));
+
+/* A locked menu item: visible, but it explains why it can't be opened yet */
+$lockedLink = static function (string $icon, string $label): void {
+    echo '<span class="nav-link is-locked" role="link" aria-disabled="true" tabindex="0" '
+       . 'title="Opens after your application is approved">'
+       . '<i class="' . htmlspecialchars($icon, ENT_QUOTES, 'UTF-8') . '" aria-hidden="true"></i> '
+       . '<span>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>'
+       . '<i class="fa-solid fa-lock nav-lock" aria-hidden="true"></i>'
+       . '<span class="sr-only"> (opens after your application is approved)</span></span>';
+};
 ?>
+<style>
+.sidebar .nav-link.is-locked{opacity:.55;cursor:not-allowed}
+.sidebar .nav-link.is-locked:hover{background:transparent}
+.sidebar .nav-link .nav-lock{margin-left:auto;font-size:11px;width:auto}
+.sidebar .nav-link em.nav-countdown{background:#f0b429;color:#0c1f4a;font-style:normal;white-space:nowrap}
+.sidebar .nav-locked-note{margin:6px 12px 4px;padding:8px 10px;border-radius:8px;background:rgba(240,180,41,.14);color:inherit;font-size:11.5px;line-height:1.45}
+.sidebar .nav-locked-note i{color:#f0b429;margin-right:4px}
+.sidebar .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+</style>
 <link rel="stylesheet" href="../asset/css/sidebar-theme.css">
 <aside class="sidebar" id="mainSidebar" aria-label="Applicant navigation">
     <a class="brand" href="?page=home">
@@ -84,16 +136,26 @@ $gTravel    = ['travel_information'];
             <i class="fa-solid fa-file-signature" aria-hidden="true"></i> <span>Forms &amp; templates</span>
         </a>
         <?php $renderSubnav($gForms); ?>
+
+        <div class="nav-section">My mobility</div>
+        <?php if ($hasApprovedApplication): ?>
         <a href="?page=mobility_schedule" class="nav-link <?= $currentPage === 'mobility_schedule' ? 'active' : '' ?>"<?= $ariaCurrent(['mobility_schedule']) ?>>
             <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> <span>Mobility schedule</span>
         </a>
         <a href="?page=travel_information" class="nav-link <?= $currentPage === 'travel_information' ? 'active' : '' ?>"<?= $ariaCurrent($gTravel) ?>>
             <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
+            <?php if ($sbFlightLabel !== ''): ?><em class="nav-countdown" title="Your flight departs <?= $sbNextFlight === 0 ? 'today' : 'in ' . htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?>" aria-label="Flight <?= $sbNextFlight === 0 ? 'today' : 'in ' . htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?></em><?php endif; ?>
         </a>
         <?php $renderSubnav($gTravel); ?>
         <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
+        <?php else: ?>
+        <?php $lockedLink('fa-regular fa-calendar-days', 'Mobility schedule'); ?>
+        <?php $lockedLink('fa-solid fa-plane-departure', 'Mobility & travel'); ?>
+        <?php $lockedLink('fa-solid fa-flag-checkered', 'Post-program'); ?>
+        <p class="nav-locked-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> These open once your application is approved.</p>
+        <?php endif; ?>
 
         <?php endif; ?>
         <div class="nav-section">Updates</div>

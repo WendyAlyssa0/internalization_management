@@ -11,7 +11,6 @@
 --   travel_information                Flight number is optional. Applicants submit their own travel details and
 --                                     itinerary; the office reviews them (pending -> approved / incomplete).
 --   gallery_photos                    Internationalization activity photos for the public website
---   officials                         Office holders shown on the public website (editable as roles change)
 --   history_milestones                Timeline entries for the public website History section
 --
 -- MariaDB. Safe to run more than once.
@@ -49,20 +48,6 @@ CREATE TABLE IF NOT EXISTS gallery_photos (
     status ENUM('published','hidden') NOT NULL DEFAULT 'published',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_gallery_status_date (status, activity_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
-CREATE TABLE IF NOT EXISTS officials (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    full_name VARCHAR(150) NOT NULL,
-    position VARCHAR(150) NOT NULL,
-    office VARCHAR(150) NULL,
-    email VARCHAR(150) NULL,
-    phone VARCHAR(40) NULL,
-    bio TEXT NULL,
-    photo_path VARCHAR(255) NULL,
-    sort_order INT NOT NULL DEFAULT 0,
-    status ENUM('active','inactive') NOT NULL DEFAULT 'active',
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS history_milestones (

@@ -293,98 +293,188 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <style>
-    .review-link {
-        display: inline-flex; align-items: center; gap: 6px;
-        padding: 4px 10px; border-radius: 6px;
-        background: #eff6ff; color: #2563eb; font-size: 0.75rem;
-        font-weight: 600; text-decoration: none; border: 1px solid #bfdbfe;
-        white-space: nowrap;
-    }
-    .review-link:hover { background: #dbeafe; }
+/* ============================================================
+   Shared admin look (same as Partners): navy / blue / gold.
+   Scoped to .pp-page so the page's own stylesheet is untouched.
+   ============================================================ */
+.pp-page, .pp-modal {
+    --brand-900: #0c1f4a; --brand-800: #17306b; --blue-700: #1d3f93;
+    --gold: #f0b429; --gold-deep: #b98512;
+    --gradient-primary: linear-gradient(135deg, #2f62c9, #1d3f93);
+    --gradient-primary-hover: linear-gradient(135deg, #2755b5, #17306b);
+    --tint: #eef3fc; --focus-ring: rgba(29, 63, 147, .22);
+    --bg: #f7f9fc; --line: #e2e8f0; --muted: #64748b; --soft: #475569; --ink: #0f172a;
+    --shadow-sm: 0 1px 2px rgba(12,31,74,.06);
+    --shadow-md: 0 4px 6px -1px rgba(12,31,74,.10), 0 2px 4px -1px rgba(12,31,74,.06);
+}
+/* .container (dashboard.css) already pads the page and offsets the top bar */
+.pp-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; max-width: none !important; color: var(--ink); }
 
-    .file-upload-inline {
-        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-        margin-top: 6px;
-    }
-    .file-upload-inline input[type="file"] {
-        font-size: 0.75rem; max-width: 220px;
-        border: 1px solid #e2e8f0; border-radius: 6px;
-        padding: 4px 6px; background: #fff; color: #475569;
-    }
-    .file-upload-inline input[type="file"]::file-selector-button {
-        font-size: 0.75rem; padding: 3px 8px;
-        border: none; background: #f1f5f9; color: #475569;
-        border-radius: 4px; margin-right: 6px; cursor: pointer;
-    }
-    .file-upload-inline input[type="file"]::file-selector-button:hover {
-        background: #e2e8f0;
-    }
-    .upload-hint {
-        display: block; font-size: 0.7rem; color: #94a3b8; margin-top: 4px;
-    }
+/* Header */
+.pp-page .pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 22px; }
+.pp-page .pp-head-title { font-family: var(--font, 'Oswald', sans-serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--brand-900); margin: 0; }
+.pp-page .pp-head-title::after { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+.pp-page .pp-head-sub { margin: 0; max-width: 720px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 
-    /* FIXED CHECKLIST STYLES */
-    .checkbox-grid {
-        display: flex; flex-direction: row; flex-wrap: wrap; gap: 16px;
-        padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc;
-    }
-    .checkbox-label {
-        display: flex; align-items: center; gap: 8px;
-        font-size: 0.875rem; color: #334155; cursor: pointer; font-weight: 500;
-        margin: 0;
-    }
-    /* Force native checkbox appearance so it doesn't disappear */
-    .checkbox-label input[type="checkbox"] {
-        -webkit-appearance: checkbox !important;
-        -moz-appearance: checkbox !important;
-        appearance: checkbox !important;
-        width: 16px !important; 
-        height: 16px !important; 
-        cursor: pointer; 
-        margin: 0;
-        accent-color: #2563eb;
-        background: transparent !important;
-        border: 1px solid #cbd5e1 !important;
-        border-radius: 4px;
-    }
+/* Toolbar */
+.pp-page .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.pp-page .search-wrap { flex: 1; min-width: 240px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow-sm); transition: border-color .2s, box-shadow .2s; }
+.pp-page .search-wrap:focus-within { border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.pp-page .search-wrap i { color: var(--muted); font-size: .9rem; }
+.pp-page .search-wrap input { flex: 1; border: none; outline: none; background: transparent; font: inherit; font-size: .9rem; color: var(--ink); }
+.pp-page .pp-select {
+    height: 44px; min-width: 170px; padding: 0 36px 0 14px; font: inherit; font-size: .875rem; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 12px; background-color: #fff; cursor: pointer; box-shadow: var(--shadow-sm);
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+}
+.pp-page .pp-select:focus { outline: none; border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.pp-page .pp-create { display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 20px; border: none; border-radius: 12px; background: var(--gradient-primary); color: #fff; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; white-space: nowrap; box-shadow: 0 6px 14px -6px rgba(29,63,147,.45); transition: background .2s, transform .2s; }
+.pp-page .pp-create:hover { background: var(--gradient-primary-hover); transform: translateY(-1px); }
 
-    .toast {
-        position: fixed; bottom: 28px; right: 28px; z-index: 2000;
-        display: flex; align-items: center; gap: 10px;
-        padding: 14px 20px; border-radius: 8px; font-size: 0.875rem;
-        font-weight: 500; color: white; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1);
-        transform: translateY(12px); opacity: 0;
-        transition: opacity 0.25s ease, transform 0.25s ease; pointer-events: none;
-    }
-    .toast--show { opacity: 1; transform: translateY(0); }
-    .toast--success { background: #0f2044; }
-    .toast--error   { background: #dc2626; }
+/* Table card */
+.pp-page .table-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-md); }
+.pp-page .table-card table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.pp-page .table-card thead { background: var(--bg); border-bottom: 2px solid var(--gold); }
+.pp-page .table-card thead th { padding: 16px 20px; text-align: left; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--brand-800); white-space: nowrap; }
+.pp-page .table-card tbody tr { border-bottom: 1px solid var(--line); transition: background .2s; }
+.pp-page .table-card tbody tr:last-child { border-bottom: none; }
+.pp-page .table-card tbody tr:hover { background: var(--tint); }
+.pp-page .table-card tbody td { padding: 16px 20px; color: var(--soft); vertical-align: middle; }
+
+/* Name cell with icon tile */
+.pp-page .name-cell { display: flex; align-items: center; gap: 12px; }
+.pp-page .name-icon { width: 38px; height: 38px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); font-size: .95rem; }
+.pp-page .name-icon.is-online { background: #ecfdf5; color: #047857; }
+.pp-page .name-cell strong { display: block; font-size: .875rem; font-weight: 600; color: var(--brand-900); line-height: 1.35; }
+.pp-page .name-cell small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+
+/* Pills and badges */
+.pp-page .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 600; white-space: nowrap; background: #f1f5f9; color: var(--soft); }
+.pp-page .pill.is-blue  { background: var(--tint); color: var(--blue-700); }
+.pp-page .pill.is-green { background: #ecfdf5; color: #047857; }
+.pp-page .pill.is-gold  { background: #fdf6e3; color: var(--gold-deep); }
+.pp-page .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: .76rem; font-weight: 600; white-space: nowrap; }
+.pp-page .status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pp-page .status-badge.is-active   { background: #dcfce7; color: #15803d; }
+.pp-page .status-badge.is-inactive { background: #f1f5f9; color: #64748b; }
+.pp-page .status-badge.is-required { background: var(--tint); color: var(--blue-700); }
+.pp-page .muted { color: #94a3b8; }
+
+/* Actions: 34px bordered buttons, coloured on hover */
+.pp-page .actions-cell { width: 1%; white-space: nowrap; }
+.pp-page .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.pp-page .action-btn {
+    position: relative; width: 34px; height: 34px; padding: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid var(--line); background: #fff;
+    color: var(--muted); font-size: .85rem; line-height: 1; cursor: pointer; text-decoration: none;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.pp-page .action-btn i { pointer-events: none; }
+.pp-page .action-btn:focus-visible, .pp-page .action-btn:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.pp-page .action-btn:disabled { opacity: .5; cursor: wait; }
+.pp-page .view-btn:hover     { background: var(--tint); color: var(--blue-700); border-color: #c7d6f3; }
+.pp-page .edit-btn:hover     { background: #fdf6e3; color: var(--gold-deep); border-color: #f6dd9f; }
+.pp-page .delete-btn:hover   { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.pp-page .upload-btn         { background: var(--gradient-primary); color: #fff; border-color: transparent; }
+.pp-page .upload-btn:hover   { background: var(--gradient-primary-hover); color: #fff; }
+.pp-page .upload-btn.is-replace { background: #fff; color: var(--blue-700); border-color: #c7d6f3; }
+.pp-page .upload-btn.is-replace:hover { background: var(--tint); }
+.pp-page .upload-btn input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.pp-page .link-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #fdf6e3; color: var(--gold-deep); border: 1px solid #f6dd9f; font-size: .78rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s; }
+.pp-page .link-btn:hover { background: #fbe7b0; }
+
+/* Empty state */
+.pp-page .empty-state { text-align: center; padding: 56px 24px; }
+.pp-page .empty-state-icon { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); box-shadow: 0 0 0 6px #fdf3d6; }
+.pp-page .empty-state-icon svg { width: 34px; height: 34px; }
+.pp-page .empty-state h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--brand-900); }
+.pp-page .empty-state p { margin: 0; font-size: .875rem; color: var(--muted); }
+
+/* Pagination */
+.pp-page .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 20px; background: #fff; border-top: 1px solid var(--line); }
+.pp-page .pagination > span { font-size: .85rem; color: var(--muted); }
+.pp-page .pages { display: flex; align-items: center; gap: 6px; }
+.pp-page .pages a, .pp-page .pages button { min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--soft); font: inherit; font-size: .85rem; font-weight: 500; text-decoration: none; cursor: pointer; transition: all .2s; }
+.pp-page .pages a:hover:not(.active) { background: var(--tint); border-color: var(--line); color: var(--blue-700); }
+.pp-page .pages a.active { background: var(--gradient-primary); color: #fff; border-color: var(--blue-700); }
+.pp-page .pages .page-arrow { border-color: var(--line); background: #fff; }
+.pp-page .pages button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* Toast */
+.toast { position: fixed; bottom: 28px; right: 28px; z-index: 2000; display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px; padding: 14px 20px; border-radius: 12px; border-left: 4px solid #f0b429; font-size: .875rem; font-weight: 500; color: #fff; box-shadow: 0 10px 15px -3px rgba(12,31,74,.12), 0 4px 6px -2px rgba(12,31,74,.06); transform: translateY(12px); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.toast--show { opacity: 1; transform: translateY(0); }
+.toast--success { background: #0c1f4a; }
+.toast--error   { background: #b91c1c; border-left-color: #fecaca; }
+
+/* Modal touches (brand header + buttons) */
+.pp-modal .modal-box { border-radius: 24px; overflow: hidden; }
+.pp-modal .modal-header h3 { color: var(--brand-900); }
+.pp-modal .modal-icon { background: var(--gradient-primary); color: #fff; box-shadow: 0 0 0 3px #fbe7b0; }
+.pp-modal .form-section-title { color: var(--brand-800); border-bottom: 2px solid var(--gold); padding-bottom: 6px; }
+.pp-modal .btn-confirm, .pp-modal .btn-submit { background: var(--gradient-primary); border: none; color: #fff; }
+.pp-modal .btn-confirm:hover, .pp-modal .btn-submit:hover { background: var(--gradient-primary-hover); }
+.pp-modal a { color: var(--blue-700); }
+
+@media (max-width: 900px) {
+    .pp-page .table-card { overflow-x: auto; }
+    .pp-page .table-card table { min-width: 820px; }
+}
+@media (max-width: 640px) {
+    .pp-page .toolbar { flex-direction: column; align-items: stretch; }
+    .pp-page .pp-select, .pp-page .pp-create { width: 100%; justify-content: center; }
+    .pp-page .pagination { flex-direction: column; }
+}
+
+/* ---------- Program Requirements specifics ---------- */
+.pp-page .stage-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: .75rem; color: var(--soft); }
+.pp-page .stage-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px dashed #c7d6f3; background: #fff; color: var(--blue-700); font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.pp-page .stage-toggle:hover { background: var(--tint); border-style: solid; }
+.pp-page .stage-toggle:disabled { opacity: .5; cursor: wait; }
+.pp-page .tpl-cell { min-width: 260px; }
+.pp-page .tpl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pp-page .tpl-name { font-size: .78rem; font-weight: 600; color: var(--brand-900); }
+.pp-page .tpl-name.is-empty { color: #94a3b8; font-weight: 500; }
+.pp-page .tpl-hint { display: block; font-size: .7rem; color: #94a3b8; margin-top: 6px; }
+.pp-page .requirement-file-form { margin: 0; }
+.pp-page .form-link { margin-top: 10px; }
+.pp-page .form-link label { display: block; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--brand-800); margin-bottom: 4px; }
+.pp-page .form-link .pp-select { height: 34px; min-width: 0; width: 100%; max-width: 240px; font-size: .8rem; border-radius: 8px; box-shadow: none; padding-left: 10px; }
+.pp-modal .checkbox-grid { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; border: 0; background: none; }
+.pp-modal .checkbox-label { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: .875rem; color: #334155; cursor: pointer; font-weight: 500; margin: 0; }
+.pp-modal .checkbox-label:has(input:checked) { border-color: var(--blue-700); background: var(--tint); color: var(--blue-700); }
+.pp-modal .checkbox-label input[type="checkbox"], .pp-modal .check-card input[type="checkbox"] { -webkit-appearance: checkbox !important; appearance: checkbox !important; width: 16px !important; height: 16px !important; margin: 0; cursor: pointer; accent-color: #1d3f93; }
+.pp-modal .check-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
+.pp-modal .check-card:has(input:checked) { border-color: var(--blue-700); background: var(--tint); }
+.pp-modal .check-card span { font-size: .875rem; color: var(--soft); }
 </style>
 
-<div class="content">
+<div class="content pp-page">
 
-    <div class="page-header">
-        <h2>Program Requirements</h2>
-        <p>Assign specific documents from your master list to individual programs.</p>
-    </div>
+    <header class="pp-head">
+        <h2 class="pp-head-title">Program Requirements</h2>
+        <p class="pp-head-sub">Assign documents from your master list to individual programs, choose who submits them and when, and attach the template applicants download.</p>
+    </header>
 
     <div class="toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by program or requirement...">
+            <input type="text" id="searchInput" placeholder="Search by program or requirement..." aria-label="Search requirements">
         </div>
-        <select class="filter-select" id="typeFilter">
+        <select class="pp-select" id="typeFilter" aria-label="Applicant type">
             <option value="">All Applicant Types</option>
             <option value="student">Student</option>
             <option value="faculty">Faculty</option>
             <option value="non-teaching">Non-teaching</option>
         </select>
-        <select class="filter-select" id="requiredFilter">
+        <select class="pp-select" id="requiredFilter" aria-label="Required or optional">
             <option value="">All Statuses</option>
             <option value="required">Required</option>
             <option value="optional">Optional</option>
         </select>
-        <button class="create-btn" id="openModalBtn" type="button">
+        <button class="pp-create" id="openModalBtn" type="button">
             <i class="fa fa-plus"></i> Assign Requirement
         </button>
     </div>
@@ -393,9 +483,9 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <table>
             <thead>
                 <tr>
+                    <th>Requirement</th>
                     <th>Program</th>
                     <th>Applicant Type</th>
-                    <th>Requirement</th>
                     <th>Status</th>
                     <th>Template</th>
                     <th>Created</th>
@@ -407,67 +497,70 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <?php
                             $typeKey     = strtolower($row['applicant_type']);
                             $requiredKey = $row['is_required'] ? 'required' : 'optional';
+                            $withApp     = !empty($row['submit_with_application']);
+                            $hasTpl      = !empty($row['template_path']);
+                            $reqName     = (string)$row['requirement_name'];
                         ?>
-                        <tr data-name="<?= h(strtolower($row['program_name'] . ' ' . $row['requirement_name'])) ?>"
+                        <tr data-name="<?= h(strtolower($row['program_name'] . ' ' . $reqName)) ?>"
                             data-type="<?= h($typeKey) ?>"
                             data-required="<?= h($requiredKey) ?>">
-                            <td><span style="font-weight:600; color:#0f172a;"><?= h($row['program_name']) ?></span></td>
-                            <td><span class="badge"><?= h(ucwords($row['applicant_type'])) ?></span></td>
                             <td>
-                                <div style="display:flex; align-items:center; gap:8px;">
-                                    <i class="fa-solid fa-file-lines" style="color:#94a3b8;"></i>
-                                    <?= h($row['requirement_name']) ?>
+                                <div class="name-cell">
+                                    <div class="name-icon"><i class="fa-solid fa-file-lines"></i></div>
+                                    <div><strong><?= h($reqName) ?></strong></div>
                                 </div>
                             </td>
+                            <td><span style="font-weight:600; color:var(--brand-900);"><?= h($row['program_name']) ?></span></td>
+                            <td><span class="pill is-blue"><?= h(ucwords($row['applicant_type'])) ?></span></td>
                             <td>
-                                <?php if ($row['is_required']): ?>
-                                    <span class="status-badge status-active">Required</span>
-                                <?php else: ?>
-                                    <span class="status-badge status-inactive">Optional</span>
-                                <?php endif; ?>
-                                <?php $withApp = !empty($row['submit_with_application']); ?>
-                                <div style="margin-top:6px; font-size:.75rem; color:#475569;">
-                                    <?= $withApp ? '<i class="fa-solid fa-paper-plane"></i> With application' : '<i class="fa-solid fa-lock-open"></i> After approval' ?>
-                                    <button type="button" class="stage-toggle" style="margin-left:6px; font-size:.72rem; background:none; border:0; color:#2563eb; cursor:pointer; padding:0; text-decoration:underline;"
-                                            data-id="<?= (int)$row['id'] ?>" data-next="<?= $withApp ? '0' : '1' ?>">
-                                        <?= $withApp ? 'Move to after approval' : 'Ask with application' ?>
+                                <?= $row['is_required']
+                                    ? '<span class="status-badge is-required">Required</span>'
+                                    : '<span class="status-badge is-inactive">Optional</span>' ?>
+                                <div class="stage-line">
+                                    <span><?= $withApp ? '<i class="fa-solid fa-paper-plane"></i> With application' : '<i class="fa-solid fa-lock-open"></i> After approval' ?></span>
+                                    <button type="button" class="stage-toggle"
+                                            data-id="<?= (int)$row['id'] ?>" data-next="<?= $withApp ? '0' : '1' ?>"
+                                            title="<?= $withApp ? 'Collect this after approval instead' : 'Ask for this with the application instead' ?>">
+                                        <i class="fa-solid fa-arrow-right-arrow-left"></i> <?= $withApp ? 'After approval' : 'With application' ?>
                                     </button>
                                 </div>
                             </td>
-                            <td>
-                                <?php if (!empty($row['template_path'])): ?>
-                                    <a class="review-link" href="../<?= h($row['template_path']) ?>" target="_blank" rel="noopener" style="margin-bottom:6px;">
-                                        <i class="fa-solid fa-eye"></i> View current file
-                                    </a>
-                                <?php endif; ?>
+                            <td class="tpl-cell">
                                 <form class="requirement-file-form" enctype="multipart/form-data">
                                     <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                                     <input type="hidden" name="action" value="upload_file">
                                     <input type="hidden" name="program_requirement_id" value="<?= (int)$row['id'] ?>">
-                                    <div class="file-upload-inline">
-                                        <input class="requirement-file-input" type="file" name="requirement_file" accept=".pdf,.doc,.docx" required>
-                                        <button type="submit" class="action-btn edit-btn" title="<?= empty($row['template_path']) ? 'Upload template' : 'Replace template' ?>">
-                                            <i class="fa-solid fa-upload"></i>
-                                        </button>
+                                    <div class="tpl-row">
+                                        <?php if ($hasTpl): ?>
+                                            <a class="action-btn view-btn" href="../<?= h($row['template_path']) ?>" target="_blank" rel="noopener"
+                                               title="View current template" aria-label="View template for <?= h($reqName) ?>"><i class="fa-solid fa-eye"></i></a>
+                                        <?php endif; ?>
+                                        <label class="action-btn upload-btn upload-trigger <?= $hasTpl ? 'is-replace' : '' ?>"
+                                               title="<?= $hasTpl ? 'Replace template' : 'Upload template' ?>">
+                                            <i class="fa-solid <?= $hasTpl ? 'fa-arrow-rotate-right' : 'fa-upload' ?>"></i>
+                                            <input class="requirement-file-input" type="file" name="requirement_file" accept=".pdf,.doc,.docx" required
+                                                   aria-label="<?= $hasTpl ? 'Replace' : 'Upload' ?> template for <?= h($reqName) ?>">
+                                        </label>
+                                        <span class="tpl-name <?= $hasTpl ? '' : 'is-empty' ?>"><?= $hasTpl ? 'Template uploaded' : 'No template' ?></span>
                                     </div>
-                                    <span class="upload-hint">PDF, DOC, or DOCX (max 10 MB)</span>
+                                    <span class="tpl-hint">PDF, DOC, or DOCX (max 10 MB). Choosing a file uploads it.</span>
                                 </form>
                                 <?php if ($formLinkReady): ?>
-                                    <div style="margin-top:8px;">
-                                        <label style="display:block; font-size:.72rem; font-weight:700; color:#475569; margin-bottom:3px;">Or use a form from the Forms library</label>
-                                        <select class="form-link-select" data-id="<?= (int)$row['id'] ?>" style="max-width:220px; font-size:.78rem; padding:4px 6px; border:1px solid #e2e8f0; border-radius:6px;">
+                                    <div class="form-link">
+                                        <label for="form-link-<?= (int)$row['id'] ?>">Or use a library form</label>
+                                        <select class="form-link-select pp-select" id="form-link-<?= (int)$row['id'] ?>" data-id="<?= (int)$row['id'] ?>">
                                             <option value="0">No linked form</option>
                                             <?php foreach ($libraryForms as $fid => $fname): ?>
                                                 <option value="<?= (int)$fid ?>" <?= (int)$row['form_id'] === (int)$fid ? 'selected' : '' ?>><?= h($fname) ?></option>
                                             <?php endforeach; ?>
                                         </select>
-                                        <?php if (!empty($row['template_path']) && !empty($row['form_id'])): ?>
-                                            <span class="upload-hint">The uploaded template above is used first.</span>
+                                        <?php if ($hasTpl && !empty($row['form_id'])): ?>
+                                            <span class="tpl-hint">The uploaded template is used first.</span>
                                         <?php endif; ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td><?= date('M d, Y', strtotime($row['created_at'])) ?></td>
+                            <td style="white-space:nowrap;"><?= date('M d, Y', strtotime($row['created_at'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
@@ -477,9 +570,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <div class="empty-state-icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <path d="M14 2v6h6"/>
-                                        <path d="M9 15h6"/>
-                                        <path d="M9 11h6"/>
+                                        <path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h6"/>
                                     </svg>
                                 </div>
                                 <h3>No requirements assigned yet</h3>
@@ -496,19 +587,17 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <div class="pages">
                 <?php $baseQ = array_merge($_GET, []); unset($baseQ['p']); ?>
                 <?php if ($page > 1): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>"><i class="fa fa-angle-left"></i></a>
+                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
                 <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-left"></i></button>
+                    <button class="page-arrow" disabled aria-label="Previous page"><i class="fa fa-angle-left"></i></button>
                 <?php endif; ?>
-
                 <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                     <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
                 <?php endfor; ?>
-
                 <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>"><i class="fa fa-angle-right"></i></a>
+                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa fa-angle-right"></i></a>
                 <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-right"></i></button>
+                    <button class="page-arrow" disabled aria-label="Next page"><i class="fa fa-angle-right"></i></button>
                 <?php endif; ?>
             </div>
         </div>
@@ -516,7 +605,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 </div>
 
 <!-- ASSIGN REQUIREMENT MODAL -->
-<div id="addModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="closeModalOutside(event)">
+<div id="addModal" class="modal-backdrop pp-modal" role="dialog" aria-modal="true" onclick="closeModalOutside(event)">
     <div class="modal-box">
         <div class="modal-header">
             <div>
@@ -552,7 +641,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <?php endforeach; ?>
                         </select>
                         <p class="form-instructions">
-                            Can't find it? <a href="?page=requirements" style="color:#2563eb;">Manage Master List</a>
+                            Can't find it? <a href="?page=requirements">Manage Master List</a>
                         </p>
                     </div>
 
@@ -576,17 +665,17 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                     <div class="form-group col-12">
                         <label>Mandatory?</label>
-                        <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="is_required" checked style="appearance: auto; width:16px;height:16px;">
-                            <span style="font-size:0.875rem;color:#475569;">Yes, this requirement is mandatory</span>
+                        <label class="check-card">
+                            <input type="checkbox" name="is_required" checked>
+                            <span>Yes, this requirement is mandatory</span>
                         </label>
                     </div>
 
                     <div class="form-group col-12">
                         <label>When is it submitted?</label>
-                        <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;background:#fff;">
-                            <input type="checkbox" name="submit_with_application" style="appearance: auto; width:16px;height:16px;">
-                            <span style="font-size:0.875rem;color:#475569;">With the application (e.g. letter of intent). Leave unchecked to collect it after approval.</span>
+                        <label class="check-card">
+                            <input type="checkbox" name="submit_with_application">
+                            <span>With the application (e.g. letter of intent). Leave unchecked to collect it after approval.</span>
                         </label>
                     </div>
 
@@ -601,7 +690,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </select>
                             <p class="form-instructions">
                                 Applicants download this form, complete and sign it, then upload the signed PDF.
-                                <a href="?page=forms" style="color:#2563eb;">Manage Forms library</a>
+                                <a href="?page=forms">Manage Forms library</a>
                             </p>
                         </div>
                     <?php endif; ?>
@@ -701,12 +790,23 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     /* ---------- Template Upload ---------- */
     document.querySelectorAll('.requirement-file-form').forEach(function (form) {
+        var input = form.querySelector('.requirement-file-input');
+        if (input) input.addEventListener('change', function () {
+            if (!input.files.length) return;
+            if (input.files[0].size > 10 * 1024 * 1024) {
+                showToast('error', 'The file exceeds the 10 MB upload limit.');
+                input.value = '';
+                return;
+            }
+            if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
+        });
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            var button = this.querySelector('[type="submit"]');
-            var original = button.innerHTML;
-            button.disabled = true;
-            button.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+            var button = this.querySelector('.upload-trigger');
+            var icon = button.querySelector('i');
+            var originalIcon = icon.className;
+            button.style.pointerEvents = 'none';
+            icon.className = 'fa fa-spinner fa-spin';
 
             fetch('', { method: 'POST', body: new FormData(this) })
                 .then(async function (response) {
@@ -723,8 +823,9 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     showToast('error', 'The file could not be uploaded. Please try again.');
                 })
                 .finally(function () {
-                    button.disabled = false;
-                    button.innerHTML = original;
+                    button.style.pointerEvents = '';
+                    icon.className = originalIcon;
+                    if (input) input.value = '';
                 });
         });
     });

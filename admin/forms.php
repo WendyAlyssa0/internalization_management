@@ -43,9 +43,14 @@ if (isset($_GET['download_id'])) {
     $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($fullPath) ?: 'application/octet-stream';
     $filename = str_replace('"', '', basename($fullPath));
 
+    /* dashboard.php has already buffered its HTML (doctype, sidebar, top bar);
+       discard it so only the file is sent */
+    while (ob_get_level() > 0) { ob_end_clean(); }
+
     header('Content-Type: ' . $mimeType);
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('X-Content-Type-Options: nosniff');
+    header('Content-Length: ' . filesize($fullPath));
     readfile($fullPath);
     exit;
 }
@@ -306,20 +311,156 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 <link rel="stylesheet" href="../asset/css/forms.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+/* ============================================================
+   Shared admin look (same as Partners): navy / blue / gold.
+   Scoped to .pp-page so the page's own stylesheet is untouched.
+   ============================================================ */
+.pp-page, .pp-modal {
+    --brand-900: #0c1f4a; --brand-800: #17306b; --blue-700: #1d3f93;
+    --gold: #f0b429; --gold-deep: #b98512;
+    --gradient-primary: linear-gradient(135deg, #2f62c9, #1d3f93);
+    --gradient-primary-hover: linear-gradient(135deg, #2755b5, #17306b);
+    --tint: #eef3fc; --focus-ring: rgba(29, 63, 147, .22);
+    --bg: #f7f9fc; --line: #e2e8f0; --muted: #64748b; --soft: #475569; --ink: #0f172a;
+    --shadow-sm: 0 1px 2px rgba(12,31,74,.06);
+    --shadow-md: 0 4px 6px -1px rgba(12,31,74,.10), 0 2px 4px -1px rgba(12,31,74,.06);
+}
+/* .container (dashboard.css) already pads the page and offsets the top bar */
+.pp-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; max-width: none !important; color: var(--ink); }
 
-<div class="content-card">
+/* Header */
+.pp-page .pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 22px; }
+.pp-page .pp-head-title { font-family: var(--font, 'Oswald', sans-serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--brand-900); margin: 0; }
+.pp-page .pp-head-title::after { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+.pp-page .pp-head-sub { margin: 0; max-width: 720px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 
-    <div class="page-header">
-        <h2>Application Forms</h2>
-        <p>Manage the downloadable forms available to applicants.</p>
-    </div>
+/* Toolbar */
+.pp-page .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.pp-page .search-wrap { flex: 1; min-width: 240px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow-sm); transition: border-color .2s, box-shadow .2s; }
+.pp-page .search-wrap:focus-within { border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.pp-page .search-wrap i { color: var(--muted); font-size: .9rem; }
+.pp-page .search-wrap input { flex: 1; border: none; outline: none; background: transparent; font: inherit; font-size: .9rem; color: var(--ink); }
+.pp-page .pp-select {
+    height: 44px; min-width: 170px; padding: 0 36px 0 14px; font: inherit; font-size: .875rem; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 12px; background-color: #fff; cursor: pointer; box-shadow: var(--shadow-sm);
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+}
+.pp-page .pp-select:focus { outline: none; border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+.pp-page .pp-create { display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 20px; border: none; border-radius: 12px; background: var(--gradient-primary); color: #fff; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; white-space: nowrap; box-shadow: 0 6px 14px -6px rgba(29,63,147,.45); transition: background .2s, transform .2s; }
+.pp-page .pp-create:hover { background: var(--gradient-primary-hover); transform: translateY(-1px); }
+
+/* Table card */
+.pp-page .table-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-md); }
+.pp-page .table-card table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.pp-page .table-card thead { background: var(--bg); border-bottom: 2px solid var(--gold); }
+.pp-page .table-card thead th { padding: 16px 20px; text-align: left; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--brand-800); white-space: nowrap; }
+.pp-page .table-card tbody tr { border-bottom: 1px solid var(--line); transition: background .2s; }
+.pp-page .table-card tbody tr:last-child { border-bottom: none; }
+.pp-page .table-card tbody tr:hover { background: var(--tint); }
+.pp-page .table-card tbody td { padding: 16px 20px; color: var(--soft); vertical-align: middle; }
+
+/* Name cell with icon tile */
+.pp-page .name-cell { display: flex; align-items: center; gap: 12px; }
+.pp-page .name-icon { width: 38px; height: 38px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); font-size: .95rem; }
+.pp-page .name-icon.is-online { background: #ecfdf5; color: #047857; }
+.pp-page .name-cell strong { display: block; font-size: .875rem; font-weight: 600; color: var(--brand-900); line-height: 1.35; }
+.pp-page .name-cell small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+
+/* Pills and badges */
+.pp-page .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 600; white-space: nowrap; background: #f1f5f9; color: var(--soft); }
+.pp-page .pill.is-blue  { background: var(--tint); color: var(--blue-700); }
+.pp-page .pill.is-green { background: #ecfdf5; color: #047857; }
+.pp-page .pill.is-gold  { background: #fdf6e3; color: var(--gold-deep); }
+.pp-page .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: .76rem; font-weight: 600; white-space: nowrap; }
+.pp-page .status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pp-page .status-badge.is-active   { background: #dcfce7; color: #15803d; }
+.pp-page .status-badge.is-inactive { background: #f1f5f9; color: #64748b; }
+.pp-page .status-badge.is-required { background: var(--tint); color: var(--blue-700); }
+.pp-page .muted { color: #94a3b8; }
+
+/* Actions: 34px bordered buttons, coloured on hover */
+.pp-page .actions-cell { width: 1%; white-space: nowrap; }
+.pp-page .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.pp-page .action-btn {
+    position: relative; width: 34px; height: 34px; padding: 0; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid var(--line); background: #fff;
+    color: var(--muted); font-size: .85rem; line-height: 1; cursor: pointer; text-decoration: none;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.pp-page .action-btn i { pointer-events: none; }
+.pp-page .action-btn:focus-visible, .pp-page .action-btn:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.pp-page .action-btn:disabled { opacity: .5; cursor: wait; }
+.pp-page .view-btn:hover     { background: var(--tint); color: var(--blue-700); border-color: #c7d6f3; }
+.pp-page .edit-btn:hover     { background: #fdf6e3; color: var(--gold-deep); border-color: #f6dd9f; }
+.pp-page .delete-btn:hover   { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.pp-page .upload-btn         { background: var(--gradient-primary); color: #fff; border-color: transparent; }
+.pp-page .upload-btn:hover   { background: var(--gradient-primary-hover); color: #fff; }
+.pp-page .upload-btn.is-replace { background: #fff; color: var(--blue-700); border-color: #c7d6f3; }
+.pp-page .upload-btn.is-replace:hover { background: var(--tint); }
+.pp-page .upload-btn input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.pp-page .link-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #fdf6e3; color: var(--gold-deep); border: 1px solid #f6dd9f; font-size: .78rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s; }
+.pp-page .link-btn:hover { background: #fbe7b0; }
+
+/* Empty state */
+.pp-page .empty-state { text-align: center; padding: 56px 24px; }
+.pp-page .empty-state-icon { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); box-shadow: 0 0 0 6px #fdf3d6; }
+.pp-page .empty-state-icon svg { width: 34px; height: 34px; }
+.pp-page .empty-state h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--brand-900); }
+.pp-page .empty-state p { margin: 0; font-size: .875rem; color: var(--muted); }
+
+/* Pagination */
+.pp-page .pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 20px; background: #fff; border-top: 1px solid var(--line); }
+.pp-page .pagination > span { font-size: .85rem; color: var(--muted); }
+.pp-page .pages { display: flex; align-items: center; gap: 6px; }
+.pp-page .pages a, .pp-page .pages button { min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--soft); font: inherit; font-size: .85rem; font-weight: 500; text-decoration: none; cursor: pointer; transition: all .2s; }
+.pp-page .pages a:hover:not(.active) { background: var(--tint); border-color: var(--line); color: var(--blue-700); }
+.pp-page .pages a.active { background: var(--gradient-primary); color: #fff; border-color: var(--blue-700); }
+.pp-page .pages .page-arrow { border-color: var(--line); background: #fff; }
+.pp-page .pages button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* Toast */
+.toast { position: fixed; bottom: 28px; right: 28px; z-index: 2000; display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px; padding: 14px 20px; border-radius: 12px; border-left: 4px solid #f0b429; font-size: .875rem; font-weight: 500; color: #fff; box-shadow: 0 10px 15px -3px rgba(12,31,74,.12), 0 4px 6px -2px rgba(12,31,74,.06); transform: translateY(12px); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.toast--show { opacity: 1; transform: translateY(0); }
+.toast--success { background: #0c1f4a; }
+.toast--error   { background: #b91c1c; border-left-color: #fecaca; }
+
+/* Modal touches (brand header + buttons) */
+.pp-modal .modal-box { border-radius: 24px; overflow: hidden; }
+.pp-modal .modal-header h3 { color: var(--brand-900); }
+.pp-modal .modal-icon { background: var(--gradient-primary); color: #fff; box-shadow: 0 0 0 3px #fbe7b0; }
+.pp-modal .form-section-title { color: var(--brand-800); border-bottom: 2px solid var(--gold); padding-bottom: 6px; }
+.pp-modal .btn-confirm, .pp-modal .btn-submit { background: var(--gradient-primary); border: none; color: #fff; }
+.pp-modal .btn-confirm:hover, .pp-modal .btn-submit:hover { background: var(--gradient-primary-hover); }
+.pp-modal a { color: var(--blue-700); }
+
+@media (max-width: 900px) {
+    .pp-page .table-card { overflow-x: auto; }
+    .pp-page .table-card table { min-width: 820px; }
+}
+@media (max-width: 640px) {
+    .pp-page .toolbar { flex-direction: column; align-items: stretch; }
+    .pp-page .pp-select, .pp-page .pp-create { width: 100%; justify-content: center; }
+    .pp-page .pagination { flex-direction: column; }
+}
+</style>
+
+<div class="content-card pp-page">
+
+    <header class="pp-head">
+        <h2 class="pp-head-title">Application Forms</h2>
+        <p class="pp-head-sub">Manage the downloadable and online forms available to applicants.</p>
+    </header>
 
     <div class="toolbar">
         <div class="search-wrap">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="searchInput" placeholder="Search forms on this page...">
+            <input type="text" id="searchInput" placeholder="Search forms on this page..." aria-label="Search forms">
         </div>
-        <button type="button" class="btn-primary" onclick="openAddModal()">
+        <button type="button" class="pp-create" onclick="openAddModal()">
             <i class="fa fa-plus"></i> Add Form
         </button>
     </div>
@@ -329,54 +470,66 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <thead>
                 <tr>
                     <th>Form Name</th>
+                    <th>Type</th>
                     <th>File</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th class="actions-cell">Action</th>
                 </tr>
             </thead>
             <tbody id="formsBody">
                 <?php if (!empty($forms)): ?>
                     <?php foreach ($forms as $f): ?>
+                        <?php
+                            $isOnline = ($f['form_type'] ?? 'downloadable') === 'online';
+                            $fname    = (string)($f['form_name'] ?? '');
+                        ?>
                         <tr data-id="<?= (int)$f['id'] ?>"
-                            data-search="<?= h(strtolower(($f['form_name'] ?? '') . ' ' . ($f['form_type'] ?? ''))) ?>">
+                            data-search="<?= h(strtolower($fname . ' ' . ($f['form_type'] ?? ''))) ?>">
                             <td>
-                                <div class="form-name-cell">
-                                    <div class="form-icon">
-                                        <i class="fa fa-file-lines"></i>
+                                <div class="name-cell">
+                                    <div class="name-icon <?= $isOnline ? 'is-online' : '' ?>">
+                                        <i class="fa-solid <?= $isOnline ? 'fa-keyboard' : 'fa-file-lines' ?>"></i>
                                     </div>
-                                    <div class="form-info">
-                                        <strong><?= h($f['form_name'] ?? '') ?></strong>
+                                    <div>
+                                        <strong><?= h($fname) ?></strong>
                                         <?php if (!empty($f['post_program_item']) && isset($postProgramItems[$f['post_program_item']])): ?>
-                                            <br><small style="color:#64748b;"><i class="fa-solid fa-flag-checkered"></i> Post-program template: <?= h($postProgramItems[$f['post_program_item']]) ?></small>
+                                            <small><i class="fa-solid fa-flag-checkered"></i> Post-program template: <?= h($postProgramItems[$f['post_program_item']]) ?></small>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </td>
                             <td>
+                                <?= $isOnline
+                                    ? '<span class="pill is-green"><i class="fa-solid fa-keyboard"></i> Fill online</span>'
+                                    : '<span class="pill is-blue"><i class="fa-solid fa-download"></i> Downloadable</span>' ?>
+                            </td>
+                            <td>
                                 <?php if (!empty($f['file_path'])): ?>
-                                    <a href="dashboard.php?page=forms&amp;download_id=<?= (int)$f['id'] ?>" class="download-link">
+                                    <a href="dashboard.php?page=forms&amp;download_id=<?= (int)$f['id'] ?>" class="link-btn" aria-label="Download <?= h($fname) ?>">
                                         <i class="fa-solid fa-file-arrow-down"></i> Download
                                     </a>
+                                <?php elseif ($isOnline): ?>
+                                    <span class="muted">No file (filled online)</span>
                                 <?php else: ?>
-                                    <span class="text-muted">—</span>
+                                    <span class="muted">No file</span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?= (!empty($f['status']) && $f['status'] === 'active')
-                                    ? '<span class="badge-success">Active</span>'
-                                    : '<span class="badge-secondary">Inactive</span>' ?>
+                                    ? '<span class="status-badge is-active">Active</span>'
+                                    : '<span class="status-badge is-inactive">Inactive</span>' ?>
                             </td>
-                            <td>
+                            <td class="actions-cell">
                                 <div class="actions">
                                     <button type="button"
                                             class="action-btn edit-btn"
-                                            title="Edit"
+                                            title="Edit" aria-label="Edit <?= h($fname) ?>"
                                             data-form="<?= h(json_encode($f, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">
                                         <i class="fa fa-pen"></i>
                                     </button>
                                     <button type="button"
                                             class="action-btn delete-btn"
-                                            title="Delete"
+                                            title="Delete" aria-label="Delete <?= h($fname) ?>"
                                             data-id="<?= (int)$f['id'] ?>">
                                         <i class="fa fa-trash"></i>
                                     </button>
@@ -386,7 +539,7 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="4">
+                        <td colspan="5">
                             <div class="empty-state">
                                 <div class="empty-state-icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -395,7 +548,7 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                     </svg>
                                 </div>
                                 <h3>No forms found</h3>
-                                <p>Click "Add Form" to create your first downloadable form.</p>
+                                <p>Click "Add Form" to create your first form.</p>
                             </div>
                         </td>
                     </tr>
@@ -403,37 +556,22 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
             </tbody>
         </table>
 
-        <!-- PAGINATION -->
         <div class="pagination">
-            <span>
-                Showing <?= count($forms) ?> of <?= $totalCount ?> form<?= $totalCount === 1 ? '' : 's' ?>
-            </span>
+            <span>Showing <?= count($forms) ?> of <?= $totalCount ?> form<?= $totalCount === 1 ? '' : 's' ?></span>
             <div class="pages">
-                <?php
-                    $baseQ = $_GET;
-                    unset($baseQ['p']);
-                ?>
+                <?php $baseQ = $_GET; unset($baseQ['p']); ?>
                 <?php if ($page > 1): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>">
-                        <i class="fa fa-angle-left"></i>
-                    </a>
+                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
                 <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-left"></i></button>
+                    <button class="page-arrow" disabled aria-label="Previous page"><i class="fa fa-angle-left"></i></button>
                 <?php endif; ?>
-
                 <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>"
-                       class="<?= $i === $page ? 'active' : '' ?>">
-                        <?= $i ?>
-                    </a>
+                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
                 <?php endfor; ?>
-
                 <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>">
-                        <i class="fa fa-angle-right"></i>
-                    </a>
+                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa fa-angle-right"></i></a>
                 <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-right"></i></button>
+                    <button class="page-arrow" disabled aria-label="Next page"><i class="fa fa-angle-right"></i></button>
                 <?php endif; ?>
             </div>
         </div>
@@ -441,7 +579,7 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
 </div>
 
 <!-- ===================== ADD FORM MODAL ===================== -->
-<div id="addModal" class="modal-overlay" onclick="closeModalOutside(event,'addModal')">
+<div id="addModal" class="modal-overlay pp-modal" onclick="closeModalOutside(event,'addModal')">
     <div class="modal-box">
 
         <div class="modal-header">
