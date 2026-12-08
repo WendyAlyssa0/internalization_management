@@ -10,6 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 /* LOAD CONFIGURATION */
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/registration.php'; // Allow Applicant Registration toggle
 require_once __DIR__ . '/../config/mailer.php';
 
 /* SETTINGS */
@@ -905,7 +906,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
 
             <?php endif; ?>
 
-            <?php if ($step !== 'done'): ?>
+            <?php if ($step !== 'done' && registration_open()): ?>
             <div class="login-link">
                 Don't have an account? <a href="register.php">Create one</a>
             </div>
