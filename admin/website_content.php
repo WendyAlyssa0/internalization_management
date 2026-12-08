@@ -172,31 +172,7 @@ if ($wcReady) {
 $editMilestone = null;
 foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $wcTab === 'history') $editMilestone = $m;
 ?>
-<style>
-    .wc-wrap { display: flex; flex-direction: column; gap: 20px; }
-    .wc-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .wc-tabs a { padding: 9px 18px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; text-decoration: none; font-weight: 600; font-size: .9rem; }
-    .wc-tabs a.on { background: #00094f; border-color: #00094f; color: #fff; }
-    .wc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px; }
-    .wc-card h3 { margin: 0 0 6px; color: #00094f; }
-    .wc-card p.hint { margin: 0 0 16px; color: #64748b; font-size: .88rem; }
-    .wc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
-    .wc-grid .wide { grid-column: 1 / -1; }
-    .wc-grid label { display: block; font-weight: 600; font-size: .82rem; margin-bottom: 4px; color: #334155; }
-    .wc-grid input[type=text], .wc-grid input[type=email], .wc-grid input[type=date], .wc-grid input[type=number], .wc-grid select, .wc-grid textarea, .wc-grid input[type=file] {
-        width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: .9rem; box-sizing: border-box; }
-    .wc-btn { padding: 10px 20px; border: 0; border-radius: 8px; background: #00094f; color: #fff; font-weight: 700; cursor: pointer; }
-    .wc-btn.ghost { background: #fff; color: #00094f; border: 1px solid #cbd5e1; text-decoration: none; display: inline-block; }
-    .wc-btn.danger { background: #fee2e2; color: #b91c1c; }
-    .wc-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-    .wc-photo { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #f8fafc; }
-    .wc-photo img { width: 100%; height: 150px; object-fit: cover; display: block; }
-    .wc-photo form { padding: 10px; display: grid; gap: 6px; font-size: .82rem; }
-    .wc-photo input[type=text], .wc-photo input[type=date], .wc-photo select { width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: .82rem; box-sizing: border-box; }
-    .wc-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-    .wc-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-    .wc-table th, .wc-table td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-</style>
+<link rel="stylesheet" href="../asset/css/website_content.css?v=<?= is_file(__DIR__ . '/../asset/css/website_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/website_content.css') : 1 ?>">
 
 <div class="wc-wrap">
     <div class="page-header">
@@ -209,8 +185,8 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
     <?php else: ?>
 
     <nav class="wc-tabs" aria-label="Website content">
-        <a href="?page=website_content&tab=photos" class="<?= $wcTab === 'photos' ? 'on' : '' ?>">Activity Photos (<?= count($photos) ?>)</a>
-        <a href="?page=website_content&tab=history" class="<?= $wcTab === 'history' ? 'on' : '' ?>">History (<?= count($milestones) ?>)</a>
+        <a href="?page=website_content&tab=photos" class="<?= $wcTab === 'photos' ? 'on' : '' ?>">Activity Photos <span class="wc-tab-count"><?= count($photos) ?></span></a>
+        <a href="?page=website_content&tab=history" class="<?= $wcTab === 'history' ? 'on' : '' ?>">History <span class="wc-tab-count"><?= count($milestones) ?></span></a>
     </nav>
 
     <?php if ($wcTab === 'photos'): ?>
@@ -223,18 +199,22 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
                 <div class="wide"><label for="wc_photos">Photos * (JPG, PNG or WEBP, up to 5 MB each)</label><input type="file" id="wc_photos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required></div>
                 <div><label for="wc_caption">Caption / activity</label><input type="text" id="wc_caption" name="caption" maxlength="255" placeholder="e.g. MOA signing with Chiang Mai University"></div>
                 <div><label for="wc_date">Activity date</label><input type="date" id="wc_date" name="activity_date"></div>
-                <div style="align-self:end"><label><input type="checkbox" name="show_in_hero" checked> Use in the moving hero background</label></div>
+                <div style="align-self:end"><label class="wc-check"><input type="checkbox" name="show_in_hero" checked> Use in the moving hero background</label></div>
                 <div style="align-self:end"><button class="wc-btn" type="submit">Upload photos</button></div>
             </form>
         </section>
 
         <section class="wc-card">
             <h3>Photos on the website</h3>
-            <?php if (!$photos): ?><p class="hint">No photos yet. The website shows a placeholder until photos are added.</p><?php endif; ?>
+            <?php if (!$photos): ?><div class="wc-empty"><strong>No photos yet</strong>Upload photos above. Until then the website shows a short "photos coming soon" note.</div><?php endif; ?>
             <div class="wc-photos">
                 <?php foreach ($photos as $p): ?>
-                    <div class="wc-photo">
+                    <div class="wc-photo<?= $p['status'] === 'hidden' ? ' is-hidden' : '' ?>">
                         <img src="../<?= h($p['file_path']) ?>" alt="<?= h($p['caption'] ?? 'Activity photo') ?>" loading="lazy">
+                        <div class="wc-photo-badges">
+                            <?php if ((int)$p['show_in_hero']): ?><span class="wc-badge is-hero">In hero</span><?php endif; ?>
+                            <?php if ($p['status'] === 'hidden'): ?><span class="wc-badge is-hidden">Hidden</span><?php endif; ?>
+                        </div>
                         <form method="post">
                             <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                             <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
@@ -248,8 +228,8 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
                                 </select>
                             </div>
                             <div class="wc-row">
-                                <button class="wc-btn" type="submit" name="wc_action" value="photo_update">Save</button>
-                                <button class="wc-btn danger" type="submit" name="wc_action" value="photo_delete" onclick="return confirm('Delete this photo?')">Delete</button>
+                                <button class="wc-btn sm" type="submit" name="wc_action" value="photo_update">Save</button>
+                                <button class="wc-btn danger sm" type="submit" name="wc_action" value="photo_delete" onclick="return confirm('Delete this photo?')">Delete</button>
                             </div>
                         </form>
                     </div>
@@ -278,26 +258,28 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
         </section>
         <section class="wc-card">
             <h3>Timeline</h3>
-            <?php if (!$milestones): ?><p class="hint">No milestones yet.</p><?php else: ?>
+            <?php if (!$milestones): ?><div class="wc-empty"><strong>No milestones yet</strong>Add the first one with the form above.</div><?php else: ?>
+            <div class="wc-table-wrap">
             <table class="wc-table">
-                <thead><tr><th>Year</th><th>Milestone</th><th></th></tr></thead>
+                <thead><tr><th>Year</th><th>Milestone</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                 <?php foreach ($milestones as $m): ?>
                     <tr>
-                        <td><strong><?= h($m['year_label']) ?></strong></td>
-                        <td><?= h($m['title']) ?><?php if (!empty($m['description'])): ?><br><small><?= h($m['description']) ?></small><?php endif; ?></td>
-                        <td style="white-space:nowrap">
-                            <a class="wc-btn ghost" href="?page=website_content&tab=history&edit=<?= (int)$m['id'] ?>#milestone-form">Edit</a>
-                            <form method="post" style="display:inline" onsubmit="return confirm('Remove this milestone?')">
+                        <td><span class="wc-year"><?= h($m['year_label']) ?></span></td>
+                        <td><strong class="wc-ms-title"><?= h($m['title']) ?></strong><?php if (!empty($m['description'])): ?><small><?= h($m['description']) ?></small><?php endif; ?></td>
+                        <td class="wc-actions">
+                            <a class="wc-btn ghost sm" href="?page=website_content&tab=history&edit=<?= (int)$m['id'] ?>#milestone-form">Edit</a>
+                            <form method="post" onsubmit="return confirm('Remove this milestone?')">
                                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                                 <input type="hidden" name="id" value="<?= (int)$m['id'] ?>">
-                                <button class="wc-btn danger" type="submit" name="wc_action" value="milestone_delete">Remove</button>
+                                <button class="wc-btn danger sm" type="submit" name="wc_action" value="milestone_delete">Remove</button>
                             </form>
                         </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
             <?php endif; ?>
         </section>
     <?php endif; ?>

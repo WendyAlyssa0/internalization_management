@@ -273,6 +273,10 @@ $safeUrl = static fn(string $u): string => preg_match('#^https?://#i', $u) ? $u 
 $facebookUrl  = $safeUrl((string)($officeContact['about_contact_facebook']['value'] ?? ''));
 $instagramUrl = $safeUrl(site_text('web_instagram_url'));
 $handbookUrl  = $safeUrl(site_text('web_handbook_url'));
+$footerEmail  = isset($officeContact['about_contact_email'])
+    ? (preg_split('/[\s,;]+/', $officeContact['about_contact_email']['value'], -1, PREG_SPLIT_NO_EMPTY)[0] ?? '')
+    : '';
+if ($footerEmail !== '' && !filter_var($footerEmail, FILTER_VALIDATE_EMAIL)) $footerEmail = '';
 $officeStaff = [];
 foreach ((array)json_decode($about['about_org_staff'] ?: '[]', true) as $person) {
     if (!is_array($person) || trim((string)($person['name'] ?? '')) === '') continue;
@@ -403,6 +407,7 @@ if (!function_exists('ui_icon')) {
       'phone' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
       'clock' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
       'facebook' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>',
+      'instagram' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg>',
       'clipboard' => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>'
     ];
     return $icons[$name] ?? '';
@@ -942,7 +947,7 @@ foreach ($audienceSections as $i => $a):
   </div>
 </section>
 
-<!-- FOOTER -->
+<!-- FOOTER (links: Facebook from Role of the Office > Contact; Instagram and handbook from Website & Portal Content) -->
 <footer>
   <div class="footer-inner">
     <div class="footer-grid">
@@ -966,45 +971,29 @@ foreach ($audienceSections as $i => $a):
       </div>
       <div class="footer-col">
         <h5>Support</h5>
-<<<<<<< HEAD
         <ul>
           <li><a href="<?= $officeContact ? '#officeContactTitle' : '#about' ?>">Contact Us</a></li>
           <li><a href="#faq">FAQ</a></li>
           <li><a href="#announcements">Announcements</a></li>
+          <?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener noreferrer">Student Handbook</a></li><?php endif; ?>
         </ul>
       </div>
       <div class="footer-col">
         <h5>Connect</h5>
         <ul>
-          <?php if (isset($officeContact['about_contact_facebook'])): ?>
-            <li><a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li>
-          <?php endif; ?>
-          <?php if (isset($officeContact['about_contact_email'])): ?>
-            <?php $footerEmail = preg_split('/[\s,;]+/', $officeContact['about_contact_email']['value'], -1, PREG_SPLIT_NO_EMPTY)[0] ?? ''; ?>
-            <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
-          <?php endif; ?>
+          <?php if ($facebookUrl !== ''): ?><li><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li><?php endif; ?>
+          <?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer">Instagram</a></li><?php endif; ?>
+          <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
           <li><a href="user_login.php">Log In</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
       <p>&copy; <?= date('Y') ?> Pangasinan State University · Office of International Affairs. All rights reserved.</p>
-      <?php if (isset($officeContact['about_contact_facebook'])): ?>
+      <?php if ($facebookUrl !== '' || $instagramUrl !== ''): ?>
       <div class="footer-socials">
-        <a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a>
-=======
-        <ul><li><a href="#about">Contact Us</a></li><li><a href="#faq">FAQ</a></li><?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener">Student Handbook</a></li><?php endif; ?></ul>
-      </div>
-      <div class="footer-col">
-        <h5>Connect</h5>
-        <ul><?php if ($facebookUrl !== ''): ?><li><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener">Facebook</a></li><?php endif; ?><?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener">Instagram</a></li><?php endif; ?><?php if ($facebookUrl === '' && $instagramUrl === ''): ?><li><a href="#about">Contact the office</a></li><?php endif; ?></ul>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      <p>&copy; <?= date('Y') ?> Pangasinan State University · Internationalization Office. All rights reserved.</p>
-      <div class="footer-socials">
-        <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" title="Facebook" target="_blank" rel="noopener">f</a><?php endif; ?><?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" title="Instagram" target="_blank" rel="noopener">ig</a><?php endif; ?>
->>>>>>> 1b75d878caa1073cc7ad5bb7451bfe6f5ba5e249
+        <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a><?php endif; ?>
+        <?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><?= ui_icon('instagram') ?></a><?php endif; ?>
       </div>
       <?php endif; ?>
     </div>
