@@ -305,7 +305,7 @@ $passportNo  = $isApproved ? trim((string)($ppAvailable ? $ppRecord['passport_nu
 $passportExp = $isApproved ? ($ppAvailable ? $ppRecord['expiry_date'] : ($travel['passport_expiry_date'] ?? null)) : null;
 $passportStatusLabel = passportState($ppRecord)[1];
 $passportMasked = $passportNo !== '' ? str_repeat('•', max(0, mb_strlen($passportNo) - 4)) . mb_substr($passportNo, -4) : '';
-$expSoon = $passportExp && strtotime((string)$passportExp) < strtotime('+6 months', strtotime((string)($app['end_date'] ?? 'now')));
+$expSoon = $passportExp && strtotime((string)$passportExp) < strtotime('+' . site_number('portal_passport_months') . ' months', strtotime((string)($app['end_date'] ?? 'now')));
 
 $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' => 'approved', 'rejected' => 'rejected', default => 'pending' };
 ?>
@@ -381,7 +381,7 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
     <div class="page-header">
         <div>
             <h2>Mobility &amp; Travel</h2>
-            <p>Your approved mobility details, travel information, and progress through the mobility process.</p>
+            <p><?= h(site_text('portal_intro_travel')) ?></p>
         </div>
         <?php if ($app): ?>
             <span class="mt-badge <?= h($statusTone) ?>">
@@ -548,7 +548,7 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
                         <?php if ($ppRecord): ?><dt>Status</dt><dd><?= h($passportStatusLabel) ?></dd><?php endif; ?>
                     </dl>
                     <?php if ($expSoon): ?>
-                        <div class="mt-alert warn">Your passport expires within 6 months of your program end date. Many host countries require at least 6 months of validity — consider renewing.</div>
+                        <div class="mt-alert warn">Your passport expires within <?= (int)site_number('portal_passport_months') ?> months of your program end date. Many host countries require at least <?= (int)site_number('portal_passport_months') ?> months of validity — consider renewing.</div>
                     <?php endif; ?>
                 <?php elseif ($ppRecord && $ppRecord['availability'] === 'pending'): ?>
                     <p class="mt-muted">Passport still pending<?= !empty($ppRecord['expected_release_date']) ? ' (expected ' . h($fmtDate($ppRecord['expected_release_date'])) . ')' : '' ?>.

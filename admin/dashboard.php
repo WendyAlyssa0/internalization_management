@@ -3,6 +3,7 @@ require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal
 
 require_once __DIR__ . '/../config/auth_middleware.php';
 require_once __DIR__ . '/role_helpers.php';
+require_once __DIR__ . '/module_map.php';
 
 /*
  * Use requireLogin() instead of requireAdmin() so that
@@ -37,10 +38,13 @@ $validPages = [
     'inbound_students', 'outbound_students', 'student_management', 'approved_students', 'travel_information', 'activity_reports',
 
     // Communication
-    'notifications', 'announcements', 'office_role',
+    'notifications', 'announcements',
+
+    // Website & Portal Content
+    'site_content', 'office_role', 'website_content',
 
     // Administration
-    'users', 'audit_trail', 'settings', 'website_content',
+    'users', 'audit_trail', 'settings',
 ];
 
 // Enforce whitelist ONCE, before any require.
@@ -55,7 +59,7 @@ if (!in_array($page, $validPages, true)) {
 $ajaxPages = [
     'countries_addresses', 'program_category', 'agreement_types', 'degree_programs',
     'partners', 'programs', 'requirements', 'forms', 'users',
-    'program_requirements',
+    'program_requirements', 'site_content',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($page, $ajaxPages, true)) {
@@ -138,6 +142,25 @@ if (!empty($_SESSION['flash'])): ?>
 endif;
 
 /* =========================
+   WHERE THIS APPEARS
+   Tells the staff member who will see the result of this page
+   (admin/module_map.php).
+========================= */
+$appearsIn = adminPageAppearsIn()[$page] ?? [];
+if ($appearsIn): ?>
+    <div class="page-where" role="note">
+        <span class="page-where-title"><i class="fa-solid fa-eye"></i> Where this appears:</span>
+        <?php foreach ($appearsIn as [$aud, $place]):
+            [$audLabel, , $audIcon] = adminAudiences()[$aud]; ?>
+            <span class="page-where-chip aud-<?= htmlspecialchars($aud, ENT_QUOTES, 'UTF-8') ?>">
+                <i class="<?= htmlspecialchars($audIcon, ENT_QUOTES, 'UTF-8') ?>"></i>
+                <span><b><?= htmlspecialchars($audLabel, ENT_QUOTES, 'UTF-8') ?></b> › <?= htmlspecialchars($place, ENT_QUOTES, 'UTF-8') ?></span>
+            </span>
+        <?php endforeach; ?>
+    </div>
+<?php endif;
+
+/* =========================
    PAGE ROUTER
 ========================= */
 switch ($page) {
@@ -166,6 +189,7 @@ switch ($page) {
     case 'audit_trail':          require __DIR__ . '/audit_trail.php'; break;
     case 'settings':             require __DIR__ . '/general_settings.php'; break;
     case 'website_content':      require __DIR__ . '/website_content.php'; break;
+    case 'site_content':         require __DIR__ . '/site_content.php'; break;
     default:                     require __DIR__ . '/reports.php'; break;
 }
 ?>

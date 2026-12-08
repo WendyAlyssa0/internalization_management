@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/program_info.php';
 require_once __DIR__ . '/../config/brand.php';
+require_once __DIR__ . '/../config/site_content.php'; // Admin > Website & Portal Content
 
 $pdo = db();
 
@@ -266,6 +267,12 @@ foreach ([
 if (isset($officeContact['about_contact_facebook']) && !preg_match('#^https?://#i', $officeContact['about_contact_facebook']['value'])) {
     unset($officeContact['about_contact_facebook']);
 }
+
+/* Footer links: Facebook from Role of the Office > Contact; Instagram and handbook from Website & Portal Content */
+$safeUrl = static fn(string $u): string => preg_match('#^https?://#i', $u) ? $u : '';
+$facebookUrl  = $safeUrl((string)($officeContact['about_contact_facebook']['value'] ?? ''));
+$instagramUrl = $safeUrl(site_text('web_instagram_url'));
+$handbookUrl  = $safeUrl(site_text('web_handbook_url'));
 $officeStaff = [];
 foreach ((array)json_decode($about['about_org_staff'] ?: '[]', true) as $person) {
     if (!is_array($person) || trim((string)($person['name'] ?? '')) === '') continue;
@@ -444,9 +451,9 @@ if (!function_exists('ui_icon')) {
   </div>
   <?php endif; ?>
   <div class="hero-content">
-    <div class="hero-eyebrow"><span>Student, Faculty &amp; Staff Mobility Portal</span></div>
-    <h1>Find your next program, <em>abroad.</em></h1>
-    <p class="hero-desc">Discover opportunities for PSU students, faculty, and non-teaching personnel — from internships and exchanges to research collaborations and teaching programs with our partner institutions worldwide.</p>
+    <div class="hero-eyebrow"><span><?= $h(site_text('web_hero_eyebrow')) ?></span></div>
+    <h1><?= $h(site_text('web_hero_title')) ?> <em><?= $h(site_text('web_hero_highlight')) ?></em></h1>
+    <p class="hero-desc"><?= $h(site_text('web_hero_desc')) ?></p>
 
     <div class="search-container">
       <div class="search-bar">
@@ -484,7 +491,7 @@ if (!function_exists('ui_icon')) {
   <div class="section-header">
     <div class="section-eyebrow">About Us</div>
     <h2>PSU <em>Internationalization</em></h2>
-    <p>Building global opportunities for Pangasinan State University students, faculty, and non-teaching personnel.</p>
+    <p><?= $h(site_text('web_about_intro')) ?></p>
   </div>
   <!-- Content is maintained on Admin > General Settings > Public Website: About Us -->
   <div class="about-grid">
@@ -915,21 +922,18 @@ foreach ($audienceSections as $i => $a):
     <h2>Common <em>questions</em></h2>
   </div>
   <div class="faq-list">
-    <details class="faq-item" open><summary>Who can apply?</summary><p>Currently enrolled PSU students, full-time PSU faculty, and PSU non-teaching personnel. Each program lists which groups are eligible.</p></details>
-    <details class="faq-item"><summary>How do I apply?</summary><p>Create an account with your PSU email (pre-registration). The International Affairs office then reviews and approves your application, and once approved you upload your requirements in your portal.</p></details>
-    <details class="faq-item"><summary>Does creating an account mean I am accepted?</summary><p>No. Creating an account is pre-registration only. Your application must be reviewed and approved by the International Affairs office first.</p></details>
-    <details class="faq-item"><summary>Which email should I use?</summary><p>Use your PSU email address when you register.</p></details>
-    <details class="faq-item"><summary>When do I upload my requirements?</summary><p>After your application is approved. The upload option becomes available in your portal.</p></details>
-    <details class="faq-item"><summary>I am a foreign / inbound participant coming to PSU. Do I register here?</summary><p>No. Account registration on this site is for PSU students, faculty, and non-teaching personnel applying to outbound programs. Inbound participants are enrolled by the Office of International Affairs, which creates your portal account and gives you your sign-in details. Use <a href="user_login.php">Log In</a> with those details.</p></details>
+    <?php foreach (site_faq('web_faq') as $fi => $faq): ?>
+    <details class="faq-item"<?= $fi === 0 ? ' open' : '' ?>><summary><?= $h($faq['q']) ?></summary><p><?= $h($faq['a']) ?></p></details>
+    <?php endforeach; ?>
   </div>
 </section>
 
 <section class="cta-band">
   <div class="cta-inner">
     <div>
-      <h2>Ready to take your next step abroad?</h2>
-      <p>PSU students, faculty, and non-teaching personnel: pre-register with your PSU email and the International Affairs office will take it from there.</p>
-      <p style="font-size:.85rem;opacity:.85;margin-top:6px">Inbound (foreign) participants: your account is created by the Office of International Affairs. Log in with the details they gave you.</p>
+      <h2><?= $h(site_text('web_cta_title')) ?></h2>
+      <p><?= $h(site_text('web_cta_text')) ?></p>
+      <p style="font-size:.85rem;opacity:.85;margin-top:6px"><?= $h(site_text('web_cta_inbound')) ?></p>
     </div>
     <div class="cta-actions">
       <a href="register.php" class="cta-btn primary">Create Account</a>
@@ -945,7 +949,7 @@ foreach ($audienceSections as $i => $a):
       <div class="footer-brand">
         <img src="../asset/img/psu_logo.png" alt="PSU logo" width="64" height="64" style="margin-bottom:14px" onerror="this.remove()">
         <h4>PSU Internationalization</h4>
-        <p>The official student and faculty mobility portal of Pangasinan State University's Office of International Affairs.</p>
+        <p><?= $h(site_text('web_footer_about')) ?></p>
       </div>
       <div class="footer-col">
         <h5>Explore</h5>
@@ -962,6 +966,7 @@ foreach ($audienceSections as $i => $a):
       </div>
       <div class="footer-col">
         <h5>Support</h5>
+<<<<<<< HEAD
         <ul>
           <li><a href="<?= $officeContact ? '#officeContactTitle' : '#about' ?>">Contact Us</a></li>
           <li><a href="#faq">FAQ</a></li>
@@ -987,6 +992,19 @@ foreach ($audienceSections as $i => $a):
       <?php if (isset($officeContact['about_contact_facebook'])): ?>
       <div class="footer-socials">
         <a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a>
+=======
+        <ul><li><a href="#about">Contact Us</a></li><li><a href="#faq">FAQ</a></li><?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener">Student Handbook</a></li><?php endif; ?></ul>
+      </div>
+      <div class="footer-col">
+        <h5>Connect</h5>
+        <ul><?php if ($facebookUrl !== ''): ?><li><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener">Facebook</a></li><?php endif; ?><?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener">Instagram</a></li><?php endif; ?><?php if ($facebookUrl === '' && $instagramUrl === ''): ?><li><a href="#about">Contact the office</a></li><?php endif; ?></ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; <?= date('Y') ?> Pangasinan State University · Internationalization Office. All rights reserved.</p>
+      <div class="footer-socials">
+        <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" title="Facebook" target="_blank" rel="noopener">f</a><?php endif; ?><?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" title="Instagram" target="_blank" rel="noopener">ig</a><?php endif; ?>
+>>>>>>> 1b75d878caa1073cc7ad5bb7451bfe6f5ba5e249
       </div>
       <?php endif; ?>
     </div>

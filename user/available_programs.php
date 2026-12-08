@@ -59,7 +59,7 @@ try {
         <div class="ap-header-text">
             <span class="ap-eyebrow"><i class="fa-solid fa-earth-asia"></i> Internationalization</span>
             <h2>Available Programs</h2>
-            <p>Browse programs you can apply to. Open a program to see its requirements and apply.</p>
+            <p><?= h(site_text('portal_intro_programs')) ?></p>
         </div>
         <?php if (!empty($programs)): ?>
         <div class="ap-header-stat" aria-label="Programs open for you">

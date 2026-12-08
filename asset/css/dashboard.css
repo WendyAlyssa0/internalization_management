@@ -981,3 +981,47 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* ============================================================
+   WHERE EACH PAGE SHOWS UP (admin/module_map.php)
+   Badges on the sidebar items, the legend under the menu and the
+   "Where this appears" strip above every admin page.
+   ============================================================ */
+.dropdown-menu a .nav-item-label { flex: 1; min-width: 0; }
+.aud-badges { display: inline-flex; gap: 3px; margin-left: auto; flex-shrink: 0; }
+.aud-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0;
+}
+.aud-badge i,
+.dropdown-menu a .aud-badge i { font-size: 9.5px !important; width: auto !important; margin: 0 !important; color: inherit !important; }
+.aud-admin   { background: rgba(148, 163, 184, 0.28); color: #e2e8f0; }
+.aud-portal  { background: rgba(52, 211, 153, 0.26); color: #a7f3d0; }
+.aud-website { background: rgba(var(--gold-rgb), 0.30); color: #fde68a; }
+
+.aud-legend {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+    margin: 6px 18px 0; padding: 12px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11px; color: rgba(255, 255, 255, 0.62);
+}
+.aud-legend-title { width: 100%; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); }
+.aud-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+
+.page-where {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    margin: 0 0 18px; padding: 10px 14px;
+    background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 12px;
+    font-size: 12.5px; color: var(--text-soft, #64748b);
+}
+.page-where-title { font-weight: 600; color: var(--ink, #0c1f4a); display: inline-flex; align-items: center; gap: 6px; }
+.page-where-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid transparent; line-height: 1.35;
+}
+.page-where-chip b { font-weight: 600; }
+.page-where-chip.aud-admin   { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+.page-where-chip.aud-portal  { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.page-where-chip.aud-website { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+@media (max-width: 640px) {
+    .page-where { padding: 10px 12px; }
+    .page-where-chip { width: 100%; border-radius: 10px; }
+}

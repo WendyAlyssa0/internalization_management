@@ -251,7 +251,7 @@ $docsUnlocked    = wfPassedApproval($applicationStatus);
 $passport = passportLoad($pdo, $user_id);
 [$passportKey, $passportLabel] = passportState($passport);
 $passportExpSoon = $passport && ($passport['availability'] ?? '') === 'available' && !empty($passport['expiry_date'])
-    && strtotime((string)$passport['expiry_date']) < strtotime('+6 months', strtotime((string)($selectedApp['end_date'] ?? 'now')));
+    && strtotime((string)$passport['expiry_date']) < strtotime('+' . site_number('portal_passport_months') . ' months', strtotime((string)($selectedApp['end_date'] ?? 'now')));
 $passportMasked = '';
 if (!empty($passport['passport_number'])) {
     $pn = (string)$passport['passport_number'];
@@ -722,7 +722,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                                 <div><dt>Expires</dt><dd><?= !empty($passport['expiry_date']) ? h(date('M d, Y', strtotime((string)$passport['expiry_date']))) : '—' ?></dd></div>
                             </dl>
                             <?php if ($passportExpSoon): ?>
-                                <div class="pp-warn"><i class="fa-solid fa-triangle-exclamation"></i> Your passport expires within 6 months of the program end date. Many host countries require at least 6 months of validity, so consider renewing it.</div>
+                                <div class="pp-warn"><i class="fa-solid fa-triangle-exclamation"></i> Your passport expires within <?= (int)site_number('portal_passport_months') ?> months of the program end date. Many host countries require at least <?= (int)site_number('portal_passport_months') ?> months of validity, so consider renewing it.</div>
                             <?php endif; ?>
                             <?php if (!empty($passport['file_path'])): ?>
                                 <a class="view-file" style="margin:0 0 14px;" href="dashboard.php?page=<?= h($page) ?>&download_type=passport" target="_blank" rel="noopener"><i class="fa-solid fa-eye"></i> View passport copy</a>

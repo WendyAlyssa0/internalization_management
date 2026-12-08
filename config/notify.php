@@ -16,7 +16,7 @@
  *   - new program open to the applicant (invitation)
  *   - published announcements
  *   - post-program submissions due after the program ends
- *   - passport expiring within 6 months of the program end date
+ *   - passport expiring within N months of the program end date (portal_passport_months)
  *
  * Links are relative to user/dashboard.php, e.g. "?page=documents&application=10".
  */
@@ -278,13 +278,14 @@ if (!function_exists('notifyUser')) {
                         'start_soon:' . $appId);
                 }
 
-                /* Passport expiring within 6 months of the program end */
+                /* Passport expiring within N months of the program end (Admin > Website & Portal Content) */
+                $ppMonths = site_number('portal_passport_months');
                 if ($passport && ($passport['availability'] ?? '') === 'available' && !empty($passport['expiry_date'])
                     && in_array($status, ['approved', 'traveling'], true) && !empty($a['end_date'])
-                    && strtotime((string)$passport['expiry_date']) < strtotime('+6 months', strtotime((string)$a['end_date']))) {
+                    && strtotime((string)$passport['expiry_date']) < strtotime('+' . $ppMonths . ' months', strtotime((string)$a['end_date']))) {
                     notifyUser($pdo, $userId, 'reminder', 'Passport Expiring',
-                        'Your passport expires on ' . $fmt($passport['expiry_date']) . ', within 6 months of the end of ' . $name
-                        . '. Many host countries require 6 months of validity. Consider renewing it.',
+                        'Your passport expires on ' . $fmt($passport['expiry_date']) . ', within ' . $ppMonths . ' months of the end of ' . $name
+                        . '. Many host countries require ' . $ppMonths . ' months of validity. Consider renewing it.',
                         '?page=documents&application=' . $appId . '#passport',
                         'passport_expiry:' . $appId . ':' . $passport['expiry_date']);
                 }

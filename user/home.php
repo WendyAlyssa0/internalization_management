@@ -633,7 +633,7 @@ $unreadCount = (int)$stmt->fetchColumn();
     <!-- Welcome Header -->
     <div class="welcome-header" id="overview">
         <h2>Welcome back, <?= h($user['first_name'] ?? 'Applicant') ?>!</h2>
-        <p>Here's an overview of your international application activity.</p>
+        <p><?= h(site_text('portal_intro_home')) ?></p>
     </div>
 
     <!-- Approved Banner (Moved to top for immediate visibility) -->

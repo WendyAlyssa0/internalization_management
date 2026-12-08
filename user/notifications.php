@@ -394,7 +394,7 @@ $fallbackLink = static function (array $n): ?string {
             <div class="notif-header-icon"><i class="fa-regular fa-bell"></i></div>
             <div>
                 <h3>Notifications</h3>
-                <p>Application decisions, missing requirements, document reviews, announcements and deadlines, and mobility updates.</p>
+                <p><?= h(site_text('portal_intro_notifications')) ?></p>
             </div>
         </div>
         <button class="btn-mark-all" id="markAllBtn" onclick="markAllRead()" <?= $unreadCount === 0 ? 'disabled' : '' ?>>
