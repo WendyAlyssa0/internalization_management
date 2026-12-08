@@ -972,11 +972,11 @@ foreach ($audienceSections as $i => $a):
       </div>
       <div class="footer-col">
         <h5>Support</h5>
-<<<<<<< HEAD
         <ul>
           <li><a href="<?= $officeContact ? '#officeContactTitle' : '#about' ?>">Contact Us</a></li>
           <li><a href="#faq">FAQ</a></li>
           <li><a href="#announcements">Announcements</a></li>
+          <?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener noreferrer">Student Handbook</a></li><?php endif; ?>
         </ul>
       </div>
       <div class="footer-col">
@@ -985,6 +985,7 @@ foreach ($audienceSections as $i => $a):
           <?php if (isset($officeContact['about_contact_facebook'])): ?>
             <li><a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li>
           <?php endif; ?>
+          <?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer">Instagram</a></li><?php endif; ?>
           <?php if (isset($officeContact['about_contact_email'])): ?>
             <?php $footerEmail = preg_split('/[\s,;]+/', $officeContact['about_contact_email']['value'], -1, PREG_SPLIT_NO_EMPTY)[0] ?? ''; ?>
             <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
@@ -998,19 +999,6 @@ foreach ($audienceSections as $i => $a):
       <?php if (isset($officeContact['about_contact_facebook'])): ?>
       <div class="footer-socials">
         <a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a>
-=======
-        <ul><li><a href="#about">Contact Us</a></li><li><a href="#faq">FAQ</a></li><?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener">Student Handbook</a></li><?php endif; ?></ul>
-      </div>
-      <div class="footer-col">
-        <h5>Connect</h5>
-        <ul><?php if ($facebookUrl !== ''): ?><li><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener">Facebook</a></li><?php endif; ?><?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener">Instagram</a></li><?php endif; ?><?php if ($facebookUrl === '' && $instagramUrl === ''): ?><li><a href="#about">Contact the office</a></li><?php endif; ?></ul>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      <p>&copy; <?= date('Y') ?> Pangasinan State University · Internationalization Office. All rights reserved.</p>
-      <div class="footer-socials">
-        <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" title="Facebook" target="_blank" rel="noopener">f</a><?php endif; ?><?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" title="Instagram" target="_blank" rel="noopener">ig</a><?php endif; ?>
->>>>>>> 1b75d878caa1073cc7ad5bb7451bfe6f5ba5e249
       </div>
       <?php endif; ?>
     </div>
