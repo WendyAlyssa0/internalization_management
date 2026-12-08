@@ -10,9 +10,7 @@ requireAdmin();
 
 $pdo = db();
 
-$limit  = 10;
-$page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
-$offset = ($page - 1) * $limit;
+$limit  = 10; // rows per page (paging runs in the browser)
 
 if (!function_exists('h')) {
     function h($value): string {
@@ -36,6 +34,20 @@ function checkCsrf(): void {
 }
 
 /* ===================================================
+   Tabs: program requirements vs travel requirements.
+   Needs program_requirements.requirement_category
+   (config/migration_add_requirement_category.sql).
+   Until it is run, everything shows under the Program tab.
+   =================================================== */
+$categoryReady = false;
+try {
+    $categoryReady = (bool)$pdo->query("SHOW COLUMNS FROM program_requirements LIKE 'requirement_category'")->fetchColumn();
+} catch (Throwable $e) {
+    $categoryReady = false;
+}
+$tab = (($_GET['tab'] ?? '') === 'travel') ? 'travel' : 'program';
+
+/* ===================================================
    AJAX ENDPOINT (switch when a requirement is submitted)
    submit_with_application = 1: uploaded with the application (e.g. letter of intent)
    submit_with_application = 0: uploaded on the Documents page after approval
@@ -51,6 +63,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
         exit();
     }
     try {
+        /* Travel requirements are for approved applicants only: never collected with the application */
+        if ($withApplication === 1 && $categoryReady) {
+            $catStmt = $pdo->prepare("SELECT requirement_category FROM program_requirements WHERE id = ?");
+            $catStmt->execute([$programRequirementId]);
+            if ($catStmt->fetchColumn() === 'travel') {
+                echo json_encode(['ok' => false, 'message' => 'Travel requirements are only collected from approved applicants.']);
+                exit();
+            }
+        }
         $stmt = $pdo->prepare("UPDATE program_requirements SET submit_with_application = ? WHERE id = ?");
         $stmt->execute([$withApplication, $programRequirementId]);
         echo json_encode(['ok' => true, 'message' => $withApplication
@@ -217,7 +238,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $is_required       = isset($_POST['is_required']) ? 1 : 0;
     $withApplication   = isset($_POST['submit_with_application']) ? 1 : 0;
     $formId            = (int)($_POST['form_id'] ?? 0);
+    $category          = (($_POST['requirement_category'] ?? '') === 'travel') ? 'travel' : 'program';
 
+    if ($category === 'travel' && !$categoryReady) {
+        echo json_encode(['ok' => false, 'message' => 'Run config/migration_add_requirement_category.sql first.']);
+        exit();
+    }
+    /* Travel requirements are for approved applicants only */
+    if ($category === 'travel') {
+        $withApplication = 0;
+    }
     if (!$program_id || !$requirement_id || empty($applicantTypes) || !is_array($applicantTypes)) {
         echo json_encode(['ok' => false, 'message' => 'Program, requirement, and at least one applicant type are required.']);
         exit();
@@ -233,9 +263,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     try {
         $check = $pdo->prepare("SELECT id FROM program_requirements WHERE program_id = ? AND requirement_id = ? AND applicant_type = ?");
-        $insert = $formLinkReady
-            ? $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required, submit_with_application, form_id) VALUES (?, ?, ?, ?, ?, ?)")
-            : $pdo->prepare("INSERT INTO program_requirements (program_id, requirement_id, applicant_type, is_required, submit_with_application) VALUES (?, ?, ?, ?, ?)");
+        $columns = ['program_id', 'requirement_id', 'applicant_type', 'is_required', 'submit_with_application'];
+        if ($formLinkReady) $columns[] = 'form_id';
+        if ($categoryReady) $columns[] = 'requirement_category';
+        $insert = $pdo->prepare(
+            "INSERT INTO program_requirements (" . implode(', ', $columns) . ") VALUES ("
+            . implode(', ', array_fill(0, count($columns), '?')) . ")"
+        );
 
         foreach ($applicantTypes as $type) {
             $type = strtolower(trim((string)$type));
@@ -245,15 +279,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if ($check->fetch()) {
                 $skippedCount++;
             } else {
-                $insert->execute($formLinkReady
-                    ? [$program_id, $requirement_id, $type, $is_required, $withApplication, $formId ?: null]
-                    : [$program_id, $requirement_id, $type, $is_required, $withApplication]);
+                $values = [$program_id, $requirement_id, $type, $is_required, $withApplication];
+                if ($formLinkReady) $values[] = $formId ?: null;
+                if ($categoryReady) $values[] = $category;
+                $insert->execute($values);
                 $insertedCount++;
             }
         }
 
         if ($insertedCount === 0) {
-            echo json_encode(['ok' => false, 'message' => 'This requirement is already assigned to the selected program(s) for the chosen applicant type(s).']);
+            echo json_encode(['ok' => false, 'message' => 'This requirement is already assigned to this program for the chosen applicant type(s), on this tab or the other one.']);
         } else {
             $msg = "Requirement assigned to $insertedCount applicant type(s).";
             if ($skippedCount > 0) $msg .= " ($skippedCount skipped as they were already assigned).";
@@ -270,22 +305,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 $programs = $pdo->query("SELECT id, program_name FROM programs ORDER BY program_name")->fetchAll(PDO::FETCH_ASSOC);
 $masterRequirements = $pdo->query("SELECT id, requirement_name FROM requirements ORDER BY requirement_name")->fetchAll(PDO::FETCH_ASSOC);
 
-$totalCount = (int)$pdo->query("SELECT COUNT(*) FROM program_requirements")->fetchColumn();
-$totalPages = max(1, ceil($totalCount / $limit));
-
-$stmt = $pdo->prepare("
+/* All assignments for both tabs. Tabs, filters and paging switch in the browser,
+   so they work however the dashboard router builds the page URL. */
+$stmt = $pdo->query("
     SELECT pr.id, p.program_name, r.requirement_name, pr.applicant_type, pr.is_required, pr.submit_with_application, pr.template_path, pr.created_at,
-           " . ($formLinkReady ? 'pr.form_id' : 'NULL AS form_id') . "
+           " . ($formLinkReady ? 'pr.form_id' : 'NULL AS form_id') . ",
+           " . ($categoryReady ? 'pr.requirement_category' : "'program' AS requirement_category") . "
     FROM program_requirements pr
     INNER JOIN programs p ON pr.program_id = p.id
     INNER JOIN requirements r ON pr.requirement_id = r.id
     ORDER BY pr.created_at DESC
-    LIMIT :limit OFFSET :offset
 ");
-$stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-$stmt->execute();
 $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$tabCounts = ['program' => 0, 'travel' => 0];
+foreach ($requirements as $row) {
+    $cat = $row['requirement_category'] === 'travel' ? 'travel' : 'program';
+    $tabCounts[$cat]++;
+}
+
+/* Tab copy */
+$tabCopy = [
+    'program' => [
+        'label' => 'Program Requirements',
+        'icon'  => 'fa-file-lines',
+        'sub'   => 'Assign documents from your master list to individual programs, choose who submits them and when, and attach the template applicants download.',
+        'modal' => 'Assign Program Requirement',
+        'empty' => 'No program requirements assigned yet',
+        'when'  => 'With the application (e.g. letter of intent). Leave unchecked to collect it after approval.',
+    ],
+    'travel' => [
+        'label' => 'Travel Requirements',
+        'icon'  => 'fa-plane-departure',
+        'sub'   => 'Documents approved applicants need before they travel, such as a passport, visa, travel insurance or medical clearance. Only approved applicants see these. Assign them per program and applicant type, and attach any template applicants download.',
+        'modal' => 'Assign Travel Requirement',
+        'empty' => 'No travel requirements assigned yet',
+        'when'  => 'With the application (e.g. a passport copy). Leave unchecked to collect it after approval, before departure.',
+    ],
+];
+$copy = $tabCopy[$tab];
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
@@ -428,6 +486,16 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
     .pp-page .pagination { flex-direction: column; }
 }
 
+/* Tabs */
+.pp-page .pp-tabs { display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.pp-page .pp-tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; margin: 0 0 -1px; font: inherit; font-size: .875rem; font-weight: 600; color: var(--muted); text-decoration: none; white-space: nowrap; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; cursor: pointer; transition: color .15s, border-color .15s; }
+.pp-page .pp-tab:hover { color: var(--blue-700); }
+.pp-page .pp-tab.is-active { color: var(--brand-900); border-bottom-color: var(--gold); }
+.pp-page .pp-tab:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; border-radius: 6px; }
+.pp-page .pp-tab-count { min-width: 22px; padding: 1px 8px; border-radius: 999px; background: #f1f5f9; color: var(--soft); font-size: .72rem; text-align: center; }
+.pp-page .pp-tab.is-active .pp-tab-count { background: var(--tint); color: var(--blue-700); }
+.pp-page .empty-state code { padding: 2px 6px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); font-size: .8rem; color: var(--brand-900); }
+
 /* ---------- Program Requirements specifics ---------- */
 .pp-page .stage-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: .75rem; color: var(--soft); }
 .pp-page .stage-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px dashed #c7d6f3; background: #fff; color: var(--blue-700); font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
@@ -454,9 +522,21 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <div class="content pp-page">
 
     <header class="pp-head">
-        <h2 class="pp-head-title">Program Requirements</h2>
-        <p class="pp-head-sub">Assign documents from your master list to individual programs, choose who submits them and when, and attach the template applicants download.</p>
+        <h2 class="pp-head-title" id="ppTitle"><?= h($copy['label']) ?></h2>
+        <p class="pp-head-sub" id="ppSub"><?= h($copy['sub']) ?></p>
     </header>
+
+    <nav class="pp-tabs" role="tablist" aria-label="Requirement type">
+        <?php foreach ($tabCopy as $key => $t): ?>
+            <button type="button" class="pp-tab <?= $key === $tab ? 'is-active' : '' ?>" role="tab"
+                    data-tab="<?= h($key) ?>"
+                    aria-selected="<?= $key === $tab ? 'true' : 'false' ?>">
+                <i class="fa-solid <?= h($t['icon']) ?>"></i>
+                <?= h($t['label']) ?>
+                <span class="pp-tab-count"><?= (int)$tabCounts[$key] ?></span>
+            </button>
+        <?php endforeach; ?>
+    </nav>
 
     <div class="toolbar">
         <div class="search-wrap">
@@ -500,13 +580,15 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             $withApp     = !empty($row['submit_with_application']);
                             $hasTpl      = !empty($row['template_path']);
                             $reqName     = (string)$row['requirement_name'];
+                            $rowCat      = $row['requirement_category'] === 'travel' ? 'travel' : 'program';
                         ?>
                         <tr data-name="<?= h(strtolower($row['program_name'] . ' ' . $reqName)) ?>"
                             data-type="<?= h($typeKey) ?>"
-                            data-required="<?= h($requiredKey) ?>">
+                            data-required="<?= h($requiredKey) ?>"
+                            data-category="<?= h($rowCat) ?>">
                             <td>
                                 <div class="name-cell">
-                                    <div class="name-icon"><i class="fa-solid fa-file-lines"></i></div>
+                                    <div class="name-icon"><i class="fa-solid <?= h($tabCopy[$rowCat]['icon']) ?>"></i></div>
                                     <div><strong><?= h($reqName) ?></strong></div>
                                 </div>
                             </td>
@@ -516,6 +598,11 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <?= $row['is_required']
                                     ? '<span class="status-badge is-required">Required</span>'
                                     : '<span class="status-badge is-inactive">Optional</span>' ?>
+                                <?php if ($rowCat === 'travel'): ?>
+                                <div class="stage-line">
+                                    <span class="pill is-green"><i class="fa-solid fa-user-check"></i> Approved applicants only</span>
+                                </div>
+                                <?php else: ?>
                                 <div class="stage-line">
                                     <span><?= $withApp ? '<i class="fa-solid fa-paper-plane"></i> With application' : '<i class="fa-solid fa-lock-open"></i> After approval' ?></span>
                                     <button type="button" class="stage-toggle"
@@ -524,6 +611,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                         <i class="fa-solid fa-arrow-right-arrow-left"></i> <?= $withApp ? 'After approval' : 'With application' ?>
                                     </button>
                                 </div>
+                                <?php endif; ?>
                             </td>
                             <td class="tpl-cell">
                                 <form class="requirement-file-form" enctype="multipart/form-data">
@@ -563,62 +651,47 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <td style="white-space:nowrap;"><?= date('M d, Y', strtotime($row['created_at'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
-                <?php else: ?>
-                    <tr>
-                        <td colspan="6">
-                            <div class="empty-state">
-                                <div class="empty-state-icon">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h6"/>
-                                    </svg>
-                                </div>
-                                <h3>No requirements assigned yet</h3>
-                                <p>Click "Assign Requirement" to attach documents to a program.</p>
-                            </div>
-                        </td>
-                    </tr>
                 <?php endif; ?>
+                <tr id="emptyRow" style="display:none;">
+                    <td colspan="6">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h6"/>
+                                </svg>
+                            </div>
+                            <h3 id="emptyTitle"></h3>
+                            <p id="emptyText"></p>
+                        </div>
+                    </td>
+                </tr>
             </tbody>
         </table>
 
         <div class="pagination">
-            <span>Showing <?= count($requirements) ?> of <?= $totalCount ?> requirement<?= $totalCount === 1 ? '' : 's' ?></span>
-            <div class="pages">
-                <?php $baseQ = array_merge($_GET, []); unset($baseQ['p']); ?>
-                <?php if ($page > 1): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled aria-label="Previous page"><i class="fa fa-angle-left"></i></button>
-                <?php endif; ?>
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
-                <?php endfor; ?>
-                <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa fa-angle-right"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled aria-label="Next page"><i class="fa fa-angle-right"></i></button>
-                <?php endif; ?>
-            </div>
+            <span id="pageInfo"></span>
+            <div class="pages" id="pageButtons"></div>
         </div>
     </div>
 </div>
 
 <!-- ASSIGN REQUIREMENT MODAL -->
-<div id="addModal" class="modal-backdrop pp-modal" role="dialog" aria-modal="true" onclick="closeModalOutside(event)">
+<div id="prAssignModal" class="modal-backdrop pp-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-box">
         <div class="modal-header">
             <div>
-                <h3>Assign Program Requirement</h3>
+                <h3 id="modalTitle"><?= h($copy['modal']) ?></h3>
                 <p>Select a program and a requirement from the master list.</p>
             </div>
-            <button class="modal-close" onclick="closeModal()" aria-label="Close"><i class="fa fa-times"></i></button>
+            <button type="button" class="modal-close" data-pr-close aria-label="Close"><i class="fa fa-times"></i></button>
         </div>
 
         <div class="modal-body">
             <form id="addForm">
                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                 <input type="hidden" name="action" value="add">
+                <input type="hidden" name="requirement_category" id="categoryInput" value="<?= h($tab) ?>">
 
                 <div class="form-section-title">Assignment Details</div>
                 <div class="form-grid">
@@ -673,9 +746,13 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                     <div class="form-group col-12">
                         <label>When is it submitted?</label>
-                        <label class="check-card">
+                        <p class="form-instructions" id="whenTravel" style="display:none;">
+                            <i class="fa-solid fa-user-check"></i>
+                            Only approved applicants see travel requirements. They upload them on the Documents page after approval.
+                        </p>
+                        <label class="check-card" id="whenProgram">
                             <input type="checkbox" name="submit_with_application">
-                            <span>With the application (e.g. letter of intent). Leave unchecked to collect it after approval.</span>
+                            <span><?= h($tabCopy['program']['when']) ?></span>
                         </label>
                     </div>
 
@@ -697,7 +774,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 </div>
 
                 <div class="form-actions">
-                    <button type="button" class="btn-cancel" onclick="closeModal()">Cancel</button>
+                    <button type="button" class="btn-cancel" data-pr-close>Cancel</button>
                     <button type="submit" class="btn-submit">
                         <i class="fa fa-floppy-disk"></i> Save Assignment
                     </button>
@@ -709,42 +786,142 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 <script>
 (function () {
-    /* ---------- Filters ---------- */
+    /* ---------- Tabs, filters and paging (all in the browser) ---------- */
+    var TAB_COPY       = <?= json_encode($tabCopy, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var CATEGORY_READY = <?= $categoryReady ? 'true' : 'false' ?>;
+    var PAGE_SIZE      = <?= (int)$limit ?>;
+    var TAB_KEY        = 'programRequirementsTab';
+
     var searchInput    = document.getElementById('searchInput');
     var typeFilter     = document.getElementById('typeFilter');
     var requiredFilter = document.getElementById('requiredFilter');
+    var tabButtons     = document.querySelectorAll('.pp-tab[data-tab]');
+    var rows           = Array.prototype.slice.call(document.querySelectorAll('#tableBody tr[data-name]'));
+    var emptyRow       = document.getElementById('emptyRow');
+    var pageInfo       = document.getElementById('pageInfo');
+    var pageButtons    = document.getElementById('pageButtons');
+    var assignBtn      = document.getElementById('openModalBtn');
 
-    function filterTable() {
+    var activeTab   = <?= json_encode($tab) ?>;
+    var currentPage = 1;
+    try {
+        var saved = sessionStorage.getItem(TAB_KEY);
+        if (saved === 'program' || saved === 'travel') activeTab = saved;
+    } catch (e) {}
+
+    function travelLocked() { return activeTab === 'travel' && !CATEGORY_READY; }
+
+    function render() {
         var search   = searchInput.value.toLowerCase();
         var type     = typeFilter.value.toLowerCase();
         var required = requiredFilter.value.toLowerCase();
-        document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
-            var name    = row.dataset.name     || '';
-            var rowType = row.dataset.type     || '';
-            var rowReq  = row.dataset.required || '';
-            row.style.display =
-                (!search   || name.includes(search)) &&
-                (!type     || rowType === type) &&
-                (!required || rowReq === required)
-                ? '' : 'none';
+
+        var inTab = rows.filter(function (row) { return row.dataset.category === activeTab; });
+        var matches = inTab.filter(function (row) {
+            return (!search   || (row.dataset.name || '').includes(search)) &&
+                   (!type     || row.dataset.type === type) &&
+                   (!required || row.dataset.required === required);
         });
+
+        var totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        var first = (currentPage - 1) * PAGE_SIZE;
+        var visible = matches.slice(first, first + PAGE_SIZE);
+
+        rows.forEach(function (row) { row.style.display = visible.indexOf(row) !== -1 ? '' : 'none'; });
+
+        /* Empty state */
+        if (matches.length === 0) {
+            var title = document.getElementById('emptyTitle');
+            var text  = document.getElementById('emptyText');
+            if (travelLocked()) {
+                title.textContent = 'Travel requirements need a database update';
+                text.innerHTML = 'Run <code>config/migration_add_requirement_category.sql</code>, then reload this page.';
+            } else if (inTab.length > 0) {
+                title.textContent = 'No matches';
+                text.textContent = 'Try a different search or filter.';
+            } else {
+                title.textContent = TAB_COPY[activeTab].empty;
+                text.textContent = 'Click "Assign Requirement" to attach documents to a program.';
+            }
+            emptyRow.style.display = '';
+        } else {
+            emptyRow.style.display = 'none';
+        }
+
+        /* Pagination */
+        pageInfo.textContent = 'Showing ' + visible.length + ' of ' + matches.length +
+            ' requirement' + (matches.length === 1 ? '' : 's');
+        pageButtons.innerHTML = '';
+        function addButton(label, page, opts) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.innerHTML = label;
+            if (opts.arrow) b.className = 'page-arrow';
+            if (opts.active) b.className = (b.className + ' active').trim();
+            if (opts.aria) b.setAttribute('aria-label', opts.aria);
+            if (opts.disabled) b.disabled = true;
+            else b.addEventListener('click', function () { currentPage = page; render(); });
+            pageButtons.appendChild(b);
+        }
+        addButton('<i class="fa fa-angle-left"></i>', currentPage - 1, { arrow: true, aria: 'Previous page', disabled: currentPage <= 1 });
+        for (var i = 1; i <= totalPages; i++) addButton(String(i), i, { active: i === currentPage });
+        addButton('<i class="fa fa-angle-right"></i>', currentPage + 1, { arrow: true, aria: 'Next page', disabled: currentPage >= totalPages });
     }
-    if (searchInput)    searchInput.addEventListener('input',  filterTable);
-    if (typeFilter)     typeFilter.addEventListener('change', filterTable);
-    if (requiredFilter) requiredFilter.addEventListener('change', filterTable);
+
+    function setTab(tab) {
+        activeTab = tab === 'travel' ? 'travel' : 'program';
+        currentPage = 1;
+        try { sessionStorage.setItem(TAB_KEY, activeTab); } catch (e) {}
+
+        tabButtons.forEach(function (b) {
+            var on = b.dataset.tab === activeTab;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        var copy = TAB_COPY[activeTab];
+        document.getElementById('ppTitle').textContent    = copy.label;
+        document.getElementById('ppSub').textContent      = copy.sub;
+        document.getElementById('modalTitle').textContent = copy.modal;
+        document.getElementById('categoryInput').value    = activeTab;
+        document.getElementById('whenTravel').style.display  = activeTab === 'travel' ? '' : 'none';
+        document.getElementById('whenProgram').style.display = activeTab === 'travel' ? 'none' : '';
+        if (assignBtn) assignBtn.style.display = travelLocked() ? 'none' : '';
+        render();
+    }
+
+    tabButtons.forEach(function (b) {
+        b.addEventListener('click', function () { setTab(b.dataset.tab); });
+    });
+    function refilter() { currentPage = 1; render(); }
+    if (searchInput)    searchInput.addEventListener('input',  refilter);
+    if (typeFilter)     typeFilter.addEventListener('change', refilter);
+    if (requiredFilter) requiredFilter.addEventListener('change', refilter);
 
     /* ---------- Modal ---------- */
-    var modal     = document.getElementById('addModal');
+    var modal     = document.getElementById('prAssignModal');
     var openBtn   = document.getElementById('openModalBtn');
     var form      = document.getElementById('addForm');
 
     function openModal()  { modal.classList.add('open');    document.body.style.overflow = 'hidden'; }
     function closeModal() { modal.classList.remove('open'); document.body.style.overflow = ''; }
 
-    window.closeModal = closeModal;
-    window.closeModalOutside = function (e) { if (e.target === modal) closeModal(); };
+    /* Bound directly (no global onclick) so other dashboard scripts that define
+       their own closeModal() can't take over these buttons. */
+    modal.querySelectorAll('[data-pr-close]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeModal();
+        });
+    });
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
 
-    if (openBtn) openBtn.addEventListener('click', function () { form.reset(); openModal(); });
+    if (openBtn) openBtn.addEventListener('click', function () {
+        form.reset();
+        document.getElementById('categoryInput').value = activeTab;
+        openModal();
+    });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
     });
@@ -892,5 +1069,7 @@ $requirements = $stmt->fetchAll(PDO::FETCH_ASSOC);
             setTimeout(function () { toast.remove(); }, 300);
         }, 3000);
     };
+
+    setTab(activeTab);
 })();
 </script>
