@@ -333,6 +333,15 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
                     <?php $toggle('allow_registration', 'Allow Applicant Registration', 'Applicants can create their own accounts from the public site.', settingBool($settings, 'allow_registration', true)); ?>
                     <?php $toggle('email_verification', 'Require Email Verification', 'New accounts must confirm their email address before logging in.', settingBool($settings, 'email_verification', true)); ?>
                 </div>
+                <?php
+                require_once __DIR__ . '/../config/email_verification.php';
+                if (!ev_ready(db())): ?>
+                    <p class="form-hint" style="margin-top:12px;color:#b45309;">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        Email verification is not active yet: run <code>config/migration_add_email_verification.sql</code> in phpMyAdmin.
+                        Until then new accounts can log in without confirming their email.
+                    </p>
+                <?php endif; ?>
             </div>
         </section>
 

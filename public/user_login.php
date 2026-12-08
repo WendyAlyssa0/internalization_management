@@ -2,6 +2,7 @@
 session_start();
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/registration.php'; // Allow Applicant Registration toggle
+require_once __DIR__ . '/../config/email_verification.php'; // Require Email Verification toggle
 
 $pdo = db();
 
@@ -22,13 +23,24 @@ function e($value): string {
  * STATE VARIABLES
  * ================================================================== */
 $login_error    = '';
+$login_notice   = '';
+$login_unverified = '';   // email of an account that still has to confirm its address
 $login_username = $_COOKIE['remember_user'] ?? '';
 $login_remember = !empty($_COOKIE['remember_user']);
 
 /* ==================================================================
  * POST HANDLING (LOGIN ONLY) — USER PORTAL ONLY
  * ================================================================== */
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'login') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'login' && ($_POST['action'] ?? '') === 'resend_verification') {
+    /* "Send a new link" for an account that has not confirmed its email yet.
+       The answer is the same whether or not the address has such an account. */
+    $resendEmail = trim((string)($_POST['email'] ?? ''));
+    if (filter_var($resendEmail, FILTER_VALIDATE_EMAIL)) {
+        ev_resend($pdo, $resendEmail);
+    }
+    $login_username = $resendEmail;
+    $login_notice = 'If that account is waiting for confirmation, a new link is on its way. Check your inbox and spam folder; the link works for ' . EV_LINK_HOURS . ' hours.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'login') {
 
     $login_username = trim($_POST['username'] ?? '');
     $password       = $_POST['password'] ?? '';
@@ -58,6 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'login') {
                 'admin', 'super admin', 'campus coordinator', 'ovplia staff', 'approving official', 'bor secretary'
             ], true)) {
                 $login_error = 'Invalid email or password. Please try again.';
+            } elseif (in_array($role, ['applicant', 'student', 'faculty', 'user', 'ap'], true) && ev_login_blocked($pdo, $user)) {
+                // Admin > General Settings > Require Email Verification
+                $login_error = 'Please confirm your email address first. Open the link we sent to ' . $user['email'] . ' when you registered.';
+                $login_unverified = (string)$user['email'];
             } elseif (in_array($role, ['applicant', 'student', 'faculty', 'user', 'ap'], true)) {
 
                 session_regenerate_id(true);
@@ -865,6 +881,10 @@ $pageTitle = $pageTitles[$page];
     @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
         /* Shown instead of "Create an Account" while registration is closed (config/registration.php) */
         .login-reg-closed{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fffbea;border:1px solid #f3d36b;color:#5b4a0b;font-size:.88rem;line-height:1.5;text-align:center}
+        /* Email verification (config/email_verification.php) */
+        .verify-resend{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:-12px 0 22px;padding:12px 14px;border-radius:var(--radius-sm,10px);background:#f8fafc;border:1px solid #e2e8f0;font-size:.85rem;color:#475569}
+        .verify-resend button{border:0;background:var(--psu-navy,#0c1f4a);color:#fff;font-weight:600;font-size:.85rem;padding:8px 14px;border-radius:999px;cursor:pointer}
+        .alert-notice{margin-bottom:24px;padding:14px 16px;border-radius:var(--radius-sm,10px);background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:.9rem;line-height:1.5}
 </style>
     <?php else: ?>
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -948,6 +968,17 @@ $pageTitle = $pageTitles[$page];
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                         <div><?= e($login_error) ?></div>
                     </div>
+                    <?php if ($login_unverified !== ''): ?>
+                    <form method="POST" action="?page=login" class="verify-resend">
+                        <input type="hidden" name="action" value="resend_verification">
+                        <input type="hidden" name="email" value="<?= e($login_unverified) ?>">
+                        <span>Didn't get the email, or the link expired?</span>
+                        <button type="submit">Send a new link</button>
+                    </form>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <?php if ($login_notice !== ''): ?>
+                    <div class="alert-notice" role="status"><?= e($login_notice) ?></div>
                 <?php endif; ?>
 
                 <form method="POST" action="?page=login" id="loginForm">

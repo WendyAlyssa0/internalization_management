@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/participant_profile.php';
 require_once __DIR__ . '/../config/brand.php';
 require_once __DIR__ . '/../config/registration.php';
+require_once __DIR__ . '/../config/email_verification.php'; // Require Email Verification toggle
 
 $pdo = db();
 
@@ -40,6 +41,7 @@ try {
  * ================================================================== */
 $reg_errors      = [];
 $reg_success     = false;
+$reg_verify      = null;   // null: no verification; true: link sent; false: link could not be sent
 
 $reg_first_name  = '';
 $reg_middle_name = '';
@@ -267,7 +269,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
 
                 if ($result) {
                     $reg_success = true;
-                    header('refresh:2;url=user_login.php');
+                    $newUserId = (int)$pdo->lastInsertId();
+                    if (ev_required($pdo)) {
+                        // Admin > General Settings > Require Email Verification: the account stays
+                        // closed until the emailed link is opened (config/email_verification.php).
+                        $token = ev_issue_token($pdo, $newUserId);
+                        $reg_verify = ev_send_email($loginEmail, $reg_first_name, $token);
+                    } else {
+                        ev_mark_verified($pdo, $newUserId);
+                        header('refresh:2;url=user_login.php');
+                    }
                 } else {
                     $reg_errors[] = 'Registration failed. Please try again.';
                 }
@@ -1139,6 +1150,8 @@ if ($setupError !== '') {
         .form-input.no-ic{padding-left:14px}
         @media (max-width:1200px){.hero-lion .psu-lion{--lion-size:34vw}.hero-seal{width:88px;height:88px}.hero-seal img{width:74px;height:74px}}
         @media (max-width:900px){.hero-lion{position:relative;right:auto;bottom:auto;margin:24px auto 0}.hero-lion .psu-lion{--lion-size:min(360px,80vw)}.hero-seal{top:24px;right:24px;width:72px;height:72px}.hero-seal img{width:60px;height:60px}}
+        .stepper[hidden],#registerForm[hidden]{display:none!important}
+        .alert-success a{color:inherit;font-weight:700}
         .reg-closed{display:flex;gap:12px;align-items:flex-start;margin:8px 0 20px;padding:16px 18px;border-radius:var(--radius,14px);background:#fffbea;border:1px solid #f3d36b;border-left:4px solid var(--psu-gold,#f0b429);color:#5b4a0b}
         .reg-closed svg{flex-shrink:0;margin-top:2px}
         .reg-closed p{margin:0;font-size:.95rem;line-height:1.55}
@@ -1209,7 +1222,7 @@ if ($setupError !== '') {
             </div>
             <?php else: ?>
             <!-- Stepper -->
-            <div class="stepper" id="stepper">
+            <div class="stepper" id="stepper"<?= $reg_verify !== null ? ' hidden' : '' ?>>
                 <div class="st" data-s="1"><div class="dot"><span>1</span></div><div class="lbl">Personal</div></div>
                 <div class="line"><i></i></div>
                 <div class="st" data-s="2"><div class="dot"><span>2</span></div><div class="lbl">Role &amp; Profile</div></div>
@@ -1232,11 +1245,17 @@ if ($setupError !== '') {
             <?php if ($reg_success): ?>
                 <div class="alert-success" role="status">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                    Registration successful! Redirecting...
+                    <?php if ($reg_verify === true): ?>
+                        <span>Account created. We sent a confirmation link to <strong><?= e($loginEmail) ?></strong>. Open it to activate your account, then <a href="user_login.php">log in</a>. The link works for <?= (int)EV_LINK_HOURS ?> hours.</span>
+                    <?php elseif ($reg_verify === false): ?>
+                        <span>Account created, but we could not send the confirmation email to <strong><?= e($loginEmail) ?></strong>. Go to the <a href="user_login.php">login page</a> and choose <em>Send a new link</em>, or contact the Internationalization Office.</span>
+                    <?php else: ?>
+                        Registration successful! Redirecting...
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
 
-            <form method="POST" action="register.php" id="registerForm" novalidate>
+            <form method="POST" action="register.php" id="registerForm" novalidate<?= $reg_verify !== null ? ' hidden' : '' ?>>
 
                 <!-- STEP 1: PERSONAL INFO -->
                 <div class="form-step <?= ($reg_step === 1) ? 'active' : '' ?>" id="step-1">
