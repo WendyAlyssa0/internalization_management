@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/program_info.php';
 require_once __DIR__ . '/../config/brand.php';
 require_once __DIR__ . '/../config/site_content.php'; // Admin > Website & Portal Content
+require_once __DIR__ . '/../config/registration.php';  // Admin > General Settings > Allow Applicant Registration
+$registrationOpen = registration_open();
 
 $pdo = db();
 
@@ -348,7 +350,7 @@ $personInitials = static function (string $name): string {
     </ul>
 
     <div class="nav-actions">
-      <a href="register.php" class="btn-outline">Create Account</a>
+      <?php if ($registrationOpen): ?><a href="register.php" class="btn-outline">Create Account</a><?php endif; ?>
       <a href="user_login.php" class="btn-solid">
         Log In Now
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
@@ -842,7 +844,11 @@ foreach ($audienceSections as $i => $a):
           <li><strong>Upload requirements</strong><span>Once approved, upload the requirements listed above from your portal.</span></li>
         </ol>
       </div>
+      <?php if ($registrationOpen): ?>
       <a href="register.php" id="applyLink" class="apply-btn">Pre-register for this Program</a>
+      <?php else: ?>
+      <p class="apply-btn apply-closed" role="status"><?= $h(registration_closed_message()) ?></p>
+      <?php endif; ?>
       <p class="apply-note">Creating an account is pre-registration only. The International Affairs office reviews and approves your application before you can upload requirements. Use your PSU email address.</p>
     </div>
   </div>
@@ -892,11 +898,11 @@ foreach ($audienceSections as $i => $a):
   <div class="cta-inner">
     <div>
       <h2><?= $h(site_text('web_cta_title')) ?></h2>
-      <p><?= $h(site_text('web_cta_text')) ?></p>
+      <p><?= $h($registrationOpen ? site_text('web_cta_text') : registration_closed_message()) ?></p>
       <p style="font-size:.85rem;opacity:.85;margin-top:6px"><?= $h(site_text('web_cta_inbound')) ?></p>
     </div>
     <div class="cta-actions">
-      <a href="register.php" class="cta-btn primary">Create Account</a>
+      <?php if ($registrationOpen): ?><a href="register.php" class="cta-btn primary">Create Account</a><?php endif; ?>
       <a href="user_login.php" class="cta-btn ghost">Log In</a>
     </div>
   </div>
@@ -1321,7 +1327,8 @@ foreach ($audienceSections as $i => $a):
     document.getElementById('modalReqs').innerHTML = p.requirements.length
       ? p.requirements.map(r => `<li>${esc(r.name)}${r.required ? '' : ' <small style="color:var(--text-light)">(optional)</small>'}</li>`).join('')
       : '<li>The International Affairs office has not posted requirements for this program yet. They will appear in your portal.</li>';
-    document.getElementById('applyLink').href = 'register.php?program_id=' + encodeURIComponent(p.id) + '&account_type=' + p.audience;
+    const applyLink = document.getElementById('applyLink'); // absent while registration is closed
+    if (applyLink) applyLink.href = 'register.php?program_id=' + encodeURIComponent(p.id) + '&account_type=' + p.audience;
     document.getElementById('modalOverlay').classList.add('open');
     document.body.style.overflow = 'hidden';
   }

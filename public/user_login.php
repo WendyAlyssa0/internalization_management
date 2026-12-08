@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/registration.php'; // Allow Applicant Registration toggle
 
 $pdo = db();
 
@@ -862,6 +863,8 @@ $pageTitle = $pageTitles[$page];
     }
     @media (max-width:480px){.login-card{padding:32px 22px 28px}}
     @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+        /* Shown instead of "Create an Account" while registration is closed (config/registration.php) */
+        .login-reg-closed{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fffbea;border:1px solid #f3d36b;color:#5b4a0b;font-size:.88rem;line-height:1.5;text-align:center}
 </style>
     <?php else: ?>
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -993,10 +996,14 @@ $pageTitle = $pageTitles[$page];
 
                 <div class="divider">OR</div>
 
+                <?php if (!registration_open()): ?>
+                <p class="login-reg-closed" role="status"><?= htmlspecialchars(registration_closed_message(), ENT_QUOTES, 'UTF-8') ?></p>
+                <?php else: ?>
                 <a href="register.php" class="btn-register">
                     Create an Account
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </a>
+                <?php endif; ?>
 
                 <div class="login-footer">
                     By signing in, you agree to our <a href="#">Terms of Service</a> and<br><a href="#">Privacy Policy</a>.
@@ -1074,7 +1081,7 @@ $pageTitle = $pageTitles[$page];
         <li><a href="?page=browse">Browse Programs</a></li>
         <li><a href="partner_ins.php">Partner Institutions</a></li>
         <li><a href="how_it_works.php">How It Works</a></li>
-        <li><a href="register.php" class="nav-cta">Register Now</a></li>
+        <?php if (registration_open()): ?><li><a href="register.php" class="nav-cta">Register Now</a></li><?php endif; ?>
       </ul>
     </nav>
 

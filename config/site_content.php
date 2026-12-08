@@ -76,6 +76,15 @@ if (!function_exists('site_content_registry')) {
                                 'default' => 'Inbound (foreign) participants: your account is created by the Internationalization Office. Log in with the details they gave you.'],
                         ],
                     ],
+                    'web_registration' => [
+                        'title' => 'Registration closed message',
+                        'where' => ['Public Website › Sign-up page, Create Account buttons and the login page (only while registration is closed)'],
+                        'fields' => [
+                            'web_registration_closed' => ['label' => 'Message', 'type' => 'textarea',
+                                'help' => 'Registration is opened and closed in System & Settings › General Settings › Allow Applicant Registration.',
+                                'default' => 'Online registration is closed at the moment. Please check back later or contact the Internationalization Office.'],
+                        ],
+                    ],
                     'web_footer' => [
                         'title' => 'Footer',
                         'where' => ['Public Website › footer'],
