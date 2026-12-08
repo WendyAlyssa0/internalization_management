@@ -307,10 +307,29 @@ $personInitials = static function (string $name): string {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/website.css">
 <link rel="stylesheet" href="../asset/css/psu_lion.css">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+<link rel="stylesheet" href="../asset/css/responsive.css">
+<?php
+  // Layout refresh. The ?v= number changes whenever the file changes, so browsers never keep an old copy.
+  $refreshCss = __DIR__ . '/../asset/css/website-mockup.css';
+  if (is_file($refreshCss)):
+?>
+<link rel="stylesheet" href="../asset/css/website-mockup.css?v=<?= (int)filemtime($refreshCss) ?>">
+<?php else: ?>
+<!-- asset/css/website-mockup.css was not found: upload it to asset/css/. Basic tab styles below keep the page usable. -->
+<style>
+.audience-switch{max-width:1200px;margin:0 auto;padding:64px 24px 0}
+.audience-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-light)}
+.audience-tab{display:inline-flex;align-items:center;gap:10px;padding:14px 20px;margin-bottom:-1px;background:none;border:none;border-bottom:3px solid transparent;cursor:pointer;font:700 .98rem var(--font-heading);color:var(--text-muted)}
+.audience-tab .ic{width:1.15em;height:1.15em}
+.audience-tab[aria-selected="true"]{color:var(--psu-navy);border-bottom-color:var(--psu-gold)}
+.audience-tab-count{min-width:24px;padding:2px 8px;border-radius:9999px;background:var(--bg-alt);font:700 .75rem var(--font-body);text-align:center}
+.audience-tab[aria-selected="true"] .audience-tab-count{background:var(--psu-navy);color:#fff}
+.audience-section[hidden]{display:none}
+</style>
+<?php endif; ?>
 </head>
 <body>
-<a class="skip-link" href="#studentPrograms">Skip to programs</a>
+<a class="skip-link" href="#programs">Skip to programs</a>
 
 <!-- NAV: Overview | Programs (Student / Faculty) | Partner Institutions -->
 <div class="nav-wrapper" id="navWrapper">
@@ -339,7 +358,7 @@ $personInitials = static function (string $name): string {
       </li>
       <li><a href="#announcements" class="nav-link" data-spy="announcements">Announcements</a></li>
       <li class="nav-dropdown">
-        <a href="#studentPrograms" class="nav-link" data-spy="programs">Programs ▾</a>
+        <a href="#programs" class="nav-link" data-spy="programs">Programs ▾</a>
         <ul class="dropdown-menu">
           <li><a href="#studentPrograms" data-spy="studentPrograms">Student Programs</a></li>
           <li><a href="#facultyPrograms" data-spy="facultyPrograms">Faculty Programs</a></li>
@@ -442,7 +461,7 @@ if (!function_exists('ui_icon')) {
       <div class="search-bar">
         <div class="search-input-wrapper">
           <svg class="search-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-          <input type="text" placeholder="Search programs, countries, institutions" id="searchInput"/>
+          <input type="text" placeholder="Search programs or countries" aria-label="Search programs, countries or institutions" id="searchInput"/>
         </div>
         <div class="search-divider"></div>
         <div class="search-select-wrapper">
@@ -683,7 +702,7 @@ if (!function_exists('ui_icon')) {
   <?php elseif (!$announcements): ?>
     <div class="announce-empty"><?= ui_icon('inbox') ?><p>There are no current announcements. Check back soon.</p></div>
   <?php else: ?>
-    <div class="announce-grid">
+    <div class="announce-grid<?= count($announcements) === 1 ? ' is-single' : '' ?>">
       <?php foreach ($announcements as $ai => $announcement):
           $pubTs   = strtotime((string)$announcement['publish_date']);
           $isNew   = $pubTs && (time() - $pubTs) < 7 * 86400;
@@ -693,7 +712,7 @@ if (!function_exists('ui_icon')) {
           $attachmentPath = ltrim((string)($announcement['attachment_path'] ?? ''), '/\\');
           $hasAttachment  = strpos($attachmentPath, 'uploads/announcements/') === 0 && strpos($attachmentPath, '..') === false;
       ?>
-        <article class="announce-card<?= $ai === 0 ? ' is-featured' : '' ?>">
+        <article class="announce-card<?= $ai === 0 ? ' is-featured' : '' ?>"<?= $ai === 0 && count($announcements) > 2 ? ' style="grid-row:span ' . (count($announcements) - 1) . '"' : '' ?>>
           <div class="announce-date" aria-hidden="true">
             <strong><?= $pubTs ? date('d', $pubTs) : '' ?></strong>
             <span><?= $pubTs ? date('M', $pubTs) : '' ?></span>
@@ -742,12 +761,33 @@ $audienceSections = [
      'title' => 'Programs for Non-teaching Personnel', 'list' => 'Available Non-teaching Programs', 'stats' => $nonTeachingStats,
      'text' => 'Training, exchanges, internships, and development opportunities open to PSU non-teaching personnel and staff.'],
 ];
+?>
+<!-- PROGRAMS: one section with a tab per audience (tabs are switched by the script at the end of the page) -->
+<div class="audience-switch" id="programs">
+  <div class="section-header">
+    <div class="section-eyebrow">Programs</div>
+    <h2>Open <em>programs</em></h2>
+    <p>Choose who you are to see the programs you can apply for, then open a program for its requirements and how to apply.</p>
+  </div>
+  <div class="audience-tabs" role="tablist" aria-label="Programs by participant group" hidden>
+    <?php foreach ($audienceSections as $i => $a): ?>
+      <button type="button" class="audience-tab" role="tab" id="tab-<?= $h($a['id']) ?>"
+              aria-controls="<?= $h($a['id']) ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"
+              tabindex="<?= $i === 0 ? '0' : '-1' ?>" data-audience="<?= $h($a['key']) ?>">
+        <?= ui_icon($a['icon']) ?>
+        <?= $h(['student' => 'Students', 'faculty' => 'Faculty', 'non-teaching' => 'Non-teaching'][$a['key']]) ?>
+        <span class="audience-tab-count" data-count-for="<?= $h($a['key']) ?>"><?= (int)$a['stats']['totalPrograms'] ?></span>
+      </button>
+    <?php endforeach; ?>
+  </div>
+</div>
+<?php
 foreach ($audienceSections as $i => $a):
     $k = $a['key']; $s = $a['stats'];
     $camel = lcfirst($a['suffix']);
 ?>
 <!-- <?= $h(strtoupper($a['title'])) ?> -->
-<section class="audience-section<?= $k === 'faculty' ? ' faculty-section' : '' ?>" id="<?= $a['id'] ?>">
+<section class="audience-section<?= $k === 'faculty' ? ' faculty-section' : '' ?>" id="<?= $a['id'] ?>" role="tabpanel" aria-labelledby="tab-<?= $h($a['id']) ?>">
   <div class="audience-banner <?= $a['banner'] ?>">
     <div class="audience-banner-icon"><?= ui_icon($a['icon']) ?></div>
     <div class="audience-banner-text">
@@ -913,7 +953,7 @@ foreach ($audienceSections as $i => $a):
   <div class="footer-inner">
     <div class="footer-grid">
       <div class="footer-brand">
-        <img src="../asset/img/psu_logo.png" alt="PSU logo" width="64" height="64" style="margin-bottom:14px">
+        <img src="../asset/img/psu_logo.png" alt="PSU logo" width="64" height="64" style="margin-bottom:14px" onerror="this.remove()">
         <h4>PSU Internationalization</h4>
         <p><?= $h(site_text('web_footer_about')) ?></p>
       </div>
@@ -932,6 +972,33 @@ foreach ($audienceSections as $i => $a):
       </div>
       <div class="footer-col">
         <h5>Support</h5>
+<<<<<<< HEAD
+        <ul>
+          <li><a href="<?= $officeContact ? '#officeContactTitle' : '#about' ?>">Contact Us</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#announcements">Announcements</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Connect</h5>
+        <ul>
+          <?php if (isset($officeContact['about_contact_facebook'])): ?>
+            <li><a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li>
+          <?php endif; ?>
+          <?php if (isset($officeContact['about_contact_email'])): ?>
+            <?php $footerEmail = preg_split('/[\s,;]+/', $officeContact['about_contact_email']['value'], -1, PREG_SPLIT_NO_EMPTY)[0] ?? ''; ?>
+            <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
+          <?php endif; ?>
+          <li><a href="user_login.php">Log In</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; <?= date('Y') ?> Pangasinan State University · Office of International Affairs. All rights reserved.</p>
+      <?php if (isset($officeContact['about_contact_facebook'])): ?>
+      <div class="footer-socials">
+        <a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a>
+=======
         <ul><li><a href="#about">Contact Us</a></li><li><a href="#faq">FAQ</a></li><?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener">Student Handbook</a></li><?php endif; ?></ul>
       </div>
       <div class="footer-col">
@@ -943,7 +1010,9 @@ foreach ($audienceSections as $i => $a):
       <p>&copy; <?= date('Y') ?> Pangasinan State University · Internationalization Office. All rights reserved.</p>
       <div class="footer-socials">
         <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" title="Facebook" target="_blank" rel="noopener">f</a><?php endif; ?><?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" title="Instagram" target="_blank" rel="noopener">ig</a><?php endif; ?>
+>>>>>>> 1b75d878caa1073cc7ad5bb7451bfe6f5ba5e249
       </div>
+      <?php endif; ?>
     </div>
   </div>
 </footer>
@@ -1116,6 +1185,10 @@ foreach ($audienceSections as $i => $a):
         logo.appendChild(img);
       } else logo.textContent = initials(inst.name);
       logoLink.appendChild(logo);
+      const caption = document.createElement('span');
+      caption.className = 'institution-caption';
+      caption.textContent = inst.name;
+      logoLink.appendChild(caption);
       card.append(logoLink);
       grid.appendChild(card);
     });
@@ -1234,18 +1307,20 @@ foreach ($audienceSections as $i => $a):
               <div class="card-title">${esc(p.title)}</div>
               <a class="card-institution" data-inst="${esc(p.institution)}">${ic('building')} ${esc(p.institution)}${p.country ? ' · ' + esc(p.country) : ''}</a>
             </div>
-            ${p.deadline ? `<span class="card-deadline${p.urgent ? ' urgent' : ''}">Deadline: ${esc(p.deadline)}</span>` : ''}
           </div>
           ${desc ? `<div class="card-desc">${esc(desc)}</div>` : ''}
           <div class="card-tags">
             ${p.types.map((t, i) => `<span class="tag${i === 0 && p.typeClass ? ' type-' + p.typeClass : ''}">${esc(t)}</span>`).join('')}
             ${p.duration ? `<span class="tag">${ic('clock')} ${esc(p.duration)}</span>` : ''}
             <span class="tag"${p.multiGroup ? ' style="font-weight:700"' : ''}>${ic('users')} ${p.multiGroup ? 'Open to: ' : ''}${esc(p.eligible)}</span>
-            <span class="tag">${ic('calendar')} ${esc(p.availability)}</span>
+            ${p.availability.startsWith('Opens') ? `<span class="tag">${ic('calendar')} ${esc(p.availability)}</span>` : ''}
           </div>
           <div class="card-foot">
-            <span class="card-reqs">${ic('clipboard')} ${p.requirements.length ? p.requirements.length + ' requirement' + (p.requirements.length !== 1 ? 's' : '') : 'Requirements to follow'}</span>
-            <span class="card-cta">View details →</span>
+            <div class="card-foot-info">
+              ${p.deadline ? `<span class="card-deadline${p.urgent ? ' urgent' : ''}">${ic('calendar')} Apply by ${esc(p.deadline)}</span>` : ''}
+              <span class="card-reqs">${ic('clipboard')} ${p.requirements.length ? p.requirements.length + ' requirement' + (p.requirements.length !== 1 ? 's' : '') : 'Requirements to follow'}</span>
+            </div>
+            <span class="card-cta">View details</span>
           </div>
         </div>`;
       const instLink = card.querySelector('.card-institution');
@@ -1398,7 +1473,7 @@ foreach ($audienceSections as $i => $a):
     document.getElementById('navToggle').addEventListener('click', () => links.classList.toggle('open'));
     links.addEventListener('click', e => { if (e.target.closest('a')) links.classList.remove('open'); });
 
-    const ids = ['overview', 'about', 'announcements', 'studentPrograms', 'facultyPrograms', 'nonTeachingPrograms', 'institutionsGrid'];
+    const ids = ['overview', 'about', 'announcements', 'programs', 'studentPrograms', 'facultyPrograms', 'nonTeachingPrograms', 'institutionsGrid'];
     const sections = ids.map(id => document.getElementById(id)).filter(Boolean);
     const groupOf = id => (id === 'studentPrograms' || id === 'facultyPrograms' || id === 'nonTeachingPrograms') ? 'programs'
                         : id;
@@ -1435,6 +1510,62 @@ foreach ($audienceSections as $i => $a):
   bindSort('student');
   bindSort('faculty');
   bindSort('non-teaching');
+
+  /* ---------- Program tabs: Students / Faculty / Non-teaching ---------- */
+  (function () {
+    const tabBar = document.querySelector('.audience-tabs');
+    if (!tabBar) return;
+    const tabs = [...tabBar.querySelectorAll('.audience-tab')];
+    const panelIds = tabs.map(t => t.getAttribute('aria-controls'));
+    tabBar.hidden = false;
+
+    function show(id, focus) {
+      if (!panelIds.includes(id)) return;
+      tabs.forEach(t => {
+        const on = t.getAttribute('aria-controls') === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        if (on && focus) t.focus();
+      });
+      panelIds.forEach(pid => { const el = document.getElementById(pid); if (el) el.hidden = pid !== id; });
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t.getAttribute('aria-controls')));
+      t.addEventListener('keydown', e => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        show(tabs[(i + step + tabs.length) % tabs.length].getAttribute('aria-controls'), true);
+      });
+    });
+
+    // Links to #studentPrograms, #facultyPrograms or #nonTeachingPrograms (nav, footer, chips) open that tab first
+    document.addEventListener('click', e => {
+      const a = e.target.closest('a[href^="#"]');
+      if (a && panelIds.includes(a.getAttribute('href').slice(1))) show(a.getAttribute('href').slice(1));
+    }, true);
+    window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+    // Tab counts follow the search box; if the open tab has no matches, move to one that does
+    const baseRender = renderPrograms;
+    renderPrograms = function (audience, page) {
+      baseRender(audience, page);
+      const badge = tabBar.querySelector(`[data-count-for="${audience}"]`);
+      if (badge) badge.textContent = state[audience].filtered.length;
+    };
+    const baseSearch = applySearch;
+    applySearch = function () {
+      baseSearch();
+      const open = tabs.find(t => t.getAttribute('aria-selected') === 'true');
+      const openAud = open && open.dataset.audience;
+      if (openAud && !state[openAud].filtered.length) {
+        const other = tabs.find(t => state[t.dataset.audience].filtered.length);
+        if (other) show(other.getAttribute('aria-controls'));
+      }
+    };
+
+    show(panelIds.includes(location.hash.slice(1)) ? location.hash.slice(1) : panelIds[0]);
+  })();
 </script>
 <script src="../asset/js/website.js"></script>
 <script>
