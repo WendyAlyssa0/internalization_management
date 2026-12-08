@@ -817,6 +817,7 @@ $pageStyles = [
             .notification-bell { width: 38px; height: 38px; }
         }
     </style>
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body class="applicant-portal">
 

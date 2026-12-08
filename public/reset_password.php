@@ -111,6 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         /* (Omitted here for brevity, but simply copy the <style> block from Step 3) */
         <?php include 'forgot_password_styles.css'; /* Or just paste the CSS inline */ ?>
     </style>
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>
     <!-- Use the exact same layout structure as forgot_password.php -->

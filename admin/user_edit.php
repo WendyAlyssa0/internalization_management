@@ -136,6 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_user'])) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../asset/css/user_create.css">
     <link rel="stylesheet" href="../asset/css/admin_fonts.css">
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>
 

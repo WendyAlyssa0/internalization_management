@@ -188,6 +188,7 @@ if ($user && password_verify($password, $user['password_hash'])) {
     <title>PSU Internationalization</title>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../asset/css/login.css">
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>
 

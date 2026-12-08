@@ -298,6 +298,7 @@ $personInitials = static function (string $name): string {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/website.css">
 <link rel="stylesheet" href="../asset/css/psu_lion.css">
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>
 <a class="skip-link" href="#studentPrograms">Skip to programs</a>

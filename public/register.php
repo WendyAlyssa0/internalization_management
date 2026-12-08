@@ -1135,7 +1135,10 @@ if ($setupError !== '') {
         .form-input.no-ic{padding-left:14px}
         @media (max-width:1200px){.hero-lion .psu-lion{--lion-size:34vw}.hero-seal{width:88px;height:88px}.hero-seal img{width:74px;height:74px}}
         @media (max-width:900px){.hero-lion{position:relative;right:auto;bottom:auto;margin:24px auto 0}.hero-lion .psu-lion{--lion-size:min(360px,80vw)}.hero-seal{top:24px;right:24px;width:72px;height:72px}.hero-seal img{width:60px;height:60px}}
+        /* Phones: the brand row already shows the logo, so the seal would sit on top of the title */
+        @media (max-width:600px){.hero-seal{display:none}.hero{padding-top:88px}.hero-top .brand{font-size:1.05rem}.hero-lion .psu-lion{--lion-size:min(240px,62vw)}.hero h2{font-size:2.1rem}}
     </style>
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>
 

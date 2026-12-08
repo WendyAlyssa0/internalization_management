@@ -654,6 +654,7 @@ body {
     .login-right { padding: 32px 24px; }
     .form-title { font-size: 26px; }
     .form-footer { font-size: 11px; }
+    .left-title { font-size: clamp(26px, 8.5vw, 34px); overflow-wrap: break-word; }
 }
 
 /* ============================================================

@@ -752,6 +752,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
         @media (max-width:480px){.otp-box{width:44px;height:54px;font-size:1.4rem}.otp-row{gap:7px}.otp-stepper .lbl{display:none}}
         @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
     </style>
+    <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>
 
