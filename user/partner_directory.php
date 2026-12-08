@@ -31,7 +31,7 @@ $partners = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="page-header">
         <div>
             <h2>Partner Directory</h2>
-            <p>Explore the institutions in our active exchange network.</p>
+            <p><?= h(site_text('portal_intro_partners')) ?></p>
         </div>
     </div>
 

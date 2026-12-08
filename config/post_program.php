@@ -18,6 +18,7 @@
  */
 require_once __DIR__ . '/application_workflow.php';
 require_once __DIR__ . '/application_documents.php';
+require_once __DIR__ . '/site_content.php';
 
 if (!function_exists('ppItems')) {
 
@@ -33,44 +34,28 @@ if (!function_exists('ppItems')) {
         $items = ppAllItems();
         if ($inbound) {
             unset($items['certificate']);
-            $items['narrative_report']['help'] = 'Describe your stay at PSU: your activities, what you learned, and your experience with the university.';
-            $items['evaluation']['help']       = 'Complete the evaluation of the program and your stay at PSU, sign it, and upload it.';
-            $items['documentation']['label']   = 'Photos and other requested documentation';
-            $items['documentation']['help']    = 'Photos of your activities and any other documentation the university asked you for. Add a short caption to each.';
+            $items['narrative_report']['help'] = site_text('pp_in_narrative_report_help');
+            $items['evaluation']['help']       = site_text('pp_in_evaluation_help');
+            $items['documentation']['label']   = site_text('pp_in_documentation_label');
+            $items['documentation']['help']    = site_text('pp_in_documentation_help');
         }
         return $items;
     }
 
+    /** Names and instructions are edited in Admin > Website & Portal Content (config/site_content.php). */
     function ppAllItems(): array {
+        $item = static fn(string $key, string $icon, bool $multiple, bool $images): array => [
+            'label'    => site_text("pp_{$key}_label"),
+            'icon'     => $icon,
+            'help'     => site_text("pp_{$key}_help"),
+            'multiple' => $multiple,
+            'images'   => $images,
+        ];
         return [
-            'narrative_report' => [
-                'label'    => 'Narrative report',
-                'icon'     => 'fa-file-pen',
-                'help'     => 'Describe your activities, what you learned, and how the program benefits you and the university.',
-                'multiple' => false,
-                'images'   => false,
-            ],
-            'evaluation' => [
-                'label'    => 'Program evaluation',
-                'icon'     => 'fa-clipboard-check',
-                'help'     => 'Complete the evaluation form for the program and the host institution, sign it, and upload it.',
-                'multiple' => false,
-                'images'   => false,
-            ],
-            'certificate' => [
-                'label'    => 'Certificate of participation / completion',
-                'icon'     => 'fa-award',
-                'help'     => 'Scan the certificate issued by the host institution.',
-                'multiple' => false,
-                'images'   => false,
-            ],
-            'documentation' => [
-                'label'    => 'Photos and documentation',
-                'icon'     => 'fa-images',
-                'help'     => 'Photos of activities and other documentation requested by the university (attendance sheets, programs, outputs). Add a short caption to each.',
-                'multiple' => true,
-                'images'   => true,
-            ],
+            'narrative_report' => $item('narrative_report', 'fa-file-pen', false, false),
+            'evaluation'       => $item('evaluation', 'fa-clipboard-check', false, false),
+            'certificate'      => $item('certificate', 'fa-award', false, false),
+            'documentation'    => $item('documentation', 'fa-images', true, true),
         ];
     }
 

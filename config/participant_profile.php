@@ -69,12 +69,15 @@ if (!function_exists('participant_types')) {
         return $at !== false && strcasecmp(substr($email, $at + 1), PSU_EMAIL_DOMAIN) === 0;
     }
 
+    /** Admin > Website & Portal Content > Participant detail options (config/site_content.php). */
     function psu_year_levels(): array {
-        return ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', 'Graduate Student'];
+        require_once __DIR__ . '/site_content.php';
+        return site_list('portal_year_levels');
     }
 
     function psu_faculty_ranks(): array {
-        return ['Instructor', 'Assistant Professor', 'Associate Professor', 'Professor', 'Lecturer / Part-time Faculty'];
+        require_once __DIR__ . '/site_content.php';
+        return site_list('portal_faculty_ranks');
     }
 
     /** Active campuses: id => campus_name. */

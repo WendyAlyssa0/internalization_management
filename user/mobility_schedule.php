@@ -240,7 +240,7 @@ $scheduleItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="page-header">
         <div>
             <h2>Mobility Schedule</h2>
-            <p>Review the dates, locations, and progress of your international programs.</p>
+            <p><?= h(site_text('portal_intro_schedule')) ?></p>
         </div>
     </div>
 

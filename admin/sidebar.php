@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 // Ensure roles helper is loaded
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/role_helpers.php';
+require_once __DIR__ . '/module_map.php'; // where each page shows up (badges below)
 
 $currentRole = strtolower(trim((string)($_SESSION['user_role'] ?? '')));
 $currentRole = str_replace('_', ' ', $currentRole);
@@ -29,7 +30,11 @@ function openMenu(array $items, string $page): string {
 /* =========================================
    DEFINE MENUS WITH PERMISSION CHECKS
    Group order = order shown in the sidebar:
-   Program & Location > Applications > Mobility > Communication > Administration
+   Program & Location > Applications > Mobility > Communication >
+   Website & Portal Content > Administration.
+   Each item gets small badges (admin/module_map.php) telling the staff member
+   whether the page's work is seen in the Admin Portal, the User Portal or the
+   Public Website.
 ========================================= */
 $menus = [];
 
@@ -97,17 +102,20 @@ $menus['communication'] = [
         'announcements' => ['icon' => 'fa-solid fa-bullhorn', 'label' => 'Announcements'],
     ],
 ];
+
+// 5. Website & Portal Content: everything visitors and applicants read that staff can edit
 if (canManageSystem()) {
-    // Public website content (About Us)
-    $menus['public_website'] = [
-        'label' => 'Public Website', 'icon' => 'fa-solid fa-globe', 'group' => 'Communication',
+    $menus['site_content'] = [
+        'label' => 'Content Modules', 'icon' => 'fa-solid fa-pen-ruler', 'group' => 'Website & Portal Content',
         'items' => [
-            'office_role' => ['icon' => 'fa-solid fa-sitemap', 'label' => 'Role of the Office', 'title' => 'Role of the Internationalization Office'],
+            'site_content'    => ['icon' => 'fa-solid fa-file-pen', 'label' => 'Texts & Options', 'title' => 'Website & Portal texts and option lists'],
+            'office_role'     => ['icon' => 'fa-solid fa-sitemap', 'label' => 'Role of the Office', 'title' => 'Role of the Internationalization Office'],
+            'website_content' => ['icon' => 'fa-solid fa-images', 'label' => 'Photos, History & Officials'],
         ],
     ];
 }
 
-// 5. Administration
+// 6. Administration
 if (canManageSystem() || adminCurrentRole() === 'campus coordinator') {
     $menus['users'] = [
         'label' => 'Users', 'icon' => 'fa-solid fa-user-gear', 'group' => 'Administration',
@@ -121,7 +129,6 @@ if (canManageSystem()) {
         'label' => 'System & Settings', 'icon' => 'fa-solid fa-gear', 'group' => 'Administration',
         'items' => [
             'settings' => ['icon' => 'fa-solid fa-sliders', 'label' => 'General Settings'],
-            'website_content' => ['icon' => 'fa-solid fa-images', 'label' => 'Website Content'],
         ],
     ];
     $menus['audit_logs'] = [
@@ -178,8 +185,17 @@ if (canManageSystem()) {
                 </div>
                 <div class="dropdown-menu">
                     <?php foreach ($menu['items'] as $key => $item): ?>
-                    <a href="dashboard.php?page=<?= urlencode($key) ?>" class="<?= activePage($key, $page) ?>" title="<?= e($item['title'] ?? $item['label']) ?>">
-                        <i class="<?= e($item['icon']) ?>"></i> <?= e($item['label']) ?>
+                    <?php
+                    $aud = adminPageAudienceKeys($key);
+                    $audTitle = implode(' · ', array_map(static fn($a) => adminAudiences()[$a][0], $aud));
+                    ?>
+                    <a href="dashboard.php?page=<?= urlencode($key) ?>" class="<?= activePage($key, $page) ?>" title="<?= e(($item['title'] ?? $item['label']) . ($audTitle !== '' ? ' (shows in: ' . $audTitle . ')' : '')) ?>">
+                        <i class="<?= e($item['icon']) ?>"></i> <span class="nav-item-label"><?= e($item['label']) ?></span>
+                        <?php if ($aud): ?>
+                        <span class="aud-badges" aria-label="Shows in: <?= e($audTitle) ?>">
+                            <?php foreach ($aud as $a): ?><span class="aud-badge aud-<?= e($a) ?>"><i class="<?= e(adminAudiences()[$a][2]) ?>"></i></span><?php endforeach; ?>
+                        </span>
+                        <?php endif; ?>
                     </a>
                     <?php endforeach; ?>
                 </div>
@@ -187,6 +203,13 @@ if (canManageSystem()) {
             <?php endforeach; ?>
         <?php endforeach; ?>
     </ul>
+
+    <div class="aud-legend" aria-label="What the badges mean">
+        <span class="aud-legend-title">Shows in</span>
+        <?php foreach (adminAudiences() as $a => [$label, $short, $icon]): ?>
+            <span class="aud-legend-item"><span class="aud-badge aud-<?= e($a) ?>"><i class="<?= e($icon) ?>"></i></span><?= e($label) ?></span>
+        <?php endforeach; ?>
+    </div>
 
     <div class="sidebar-footer">
         <a href="../public/logout.php" class="logout-btn">

@@ -264,7 +264,7 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="page-header">
         <div>
             <h2 id="applications-title"><?= $currentPage === 'application_status' ? 'Application Status' : 'My Applications' ?></h2>
-            <p>Track the status of your mobility program applications.</p>
+            <p><?= h(site_text('portal_intro_applications')) ?></p>
         </div>
     </div>
 
