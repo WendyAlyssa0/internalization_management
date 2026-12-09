@@ -72,11 +72,12 @@ $csrfToken = $_SESSION['csrf_token'];
 /* =========================
    LOAD (also needed by the save handler to clean up old photos)
 ========================= */
-$saved = ['role' => '', 'contact' => array_fill_keys(array_keys($OR_CONTACT), ''), 'staff' => [], 'updated_at' => '', 'updated_by' => ''];
+$saved = ['role' => '', 'contact' => array_fill_keys(array_keys($OR_CONTACT), ''), 'staff' => [], 'updated_at' => '', 'updated_by' => '',
+          'vision' => '', 'mission' => ''];
 $loadError = '';
 try {
     $pdo = db();
-    $keys = array_merge([$OR_ROLE_KEY, $OR_STAFF_KEY, $OR_ROLE_KEY . '_updated_at', $OR_ROLE_KEY . '_updated_by'], array_keys($OR_CONTACT));
+    $keys = array_merge([$OR_ROLE_KEY, $OR_STAFF_KEY, $OR_ROLE_KEY . '_updated_at', $OR_ROLE_KEY . '_updated_by', 'about_vision', 'about_mission'], array_keys($OR_CONTACT));
     $st = $pdo->prepare('SELECT setting_key, setting_value FROM settings WHERE setting_key IN (' . implode(',', array_fill(0, count($keys), '?')) . ')');
     $st->execute($keys);
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -86,6 +87,8 @@ try {
         elseif ($k === $OR_STAFF_KEY)                    $saved['staff'] = is_array($j = json_decode($v, true)) ? $j : [];
         elseif ($k === $OR_ROLE_KEY . '_updated_at')     $saved['updated_at'] = $v;
         elseif ($k === $OR_ROLE_KEY . '_updated_by')     $saved['updated_by'] = $v;
+        elseif ($k === 'about_vision')                   $saved['vision'] = trim($v);
+        elseif ($k === 'about_mission')                  $saved['mission'] = trim($v);
         elseif (isset($OR_CONTACT[$k]))                  $saved['contact'][$k] = $v;
     }
     // Keep only well-formed staff entries
@@ -104,6 +107,12 @@ try {
 /* =========================
    SAVE (POST)
 ========================= */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $_SESSION['or_flash'] = ['type' => 'error', 'message' => 'Nothing was saved: the photos are larger than the server allows ('
+        . ini_get('post_max_size') . ' in total). Please upload fewer or smaller photos at a time.'];
+    header('Location: dashboard.php?page=office_role');
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['or_action'] ?? '') === 'save') {
     $errors = [];
 
@@ -128,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['or_action'] ?? '') === 'sa
     if ($contact['about_contact_facebook'] !== '') {
         $fb = $contact['about_contact_facebook'];
         if (!preg_match('#^https?://#i', $fb)) $fb = 'https://' . ltrim($fb, '/');
-        if (!filter_var($fb, FILTER_VALIDATE_URL)) $errors[] = 'Please enter a valid Facebook page link, e.g. https://www.facebook.com/yourpage';
+        if (!filter_var($fb, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $fb)) $errors[] = 'Please enter a valid Facebook page link, e.g. https://www.facebook.com/yourpage';
         $contact['about_contact_facebook'] = $fb;
     }
 
@@ -265,6 +274,12 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
         <p class="pp-head-sub">Set up the office page the way the OVPLIA page is laid out: what the office does, how to reach it, and who is in its functional organization. Everything here appears in the About Us section of the public website.</p>
     </header>
 
+    <details style="margin:0 0 18px;padding:10px 14px;background:#f7f9fc;border:1px solid #e2e8f0;border-radius:12px;font-size:.84rem;color:#475569;">
+        <summary style="cursor:pointer;font-weight:600;color:#17306b;">Where each part of the public website is edited</summary>
+        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Role of the Office (this page)</strong>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><a href="?page=settings" style="font-weight:600;color:#1d3f93;">General Settings</a>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><a href="?page=website_content" style="font-weight:600;color:#1d3f93;">Website Content</a>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><a href="?page=site_content" style="font-weight:600;color:#1d3f93;">Texts &amp; Options</a>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
+        <p style="margin:6px 0 0;">Programs, partner institutions and announcements come from their own admin modules. <a href="../public/website.php" target="_blank" rel="noopener" style="color:#1d3f93;">Open the website ↗</a></p>
+    </details>
+
     <?php if ($flash): ?>
         <div class="or-flash is-<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
             <i class="fa-solid <?= ($flash['type'] ?? '') === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation' ?>"></i>
@@ -294,7 +309,7 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
                 <textarea class="or-textarea is-role" id="orText" name="<?= h($OR_ROLE_KEY) ?>" maxlength="<?= (int)$OR_MAX_CHARS ?>" spellcheck="true"
                           placeholder="The Internationalization Office leads the University's international linkages and mobility programs. It:&#10;• builds and maintains partnerships with institutions abroad&#10;• coordinates student, faculty and staff exchange and internship programs&#10;• guides inbound and outbound participants through requirements and travel"><?= h($form['role']) ?></textarea>
                 <div class="or-meta-row">
-                    <span class="or-hint">Each new line starts a new line on the website. Start a line with &bull; or - to make a list.</span>
+                    <span class="or-hint">The website keeps your line breaks and shows the text exactly as typed. For a list, start each line with &bull;.</span>
                     <span class="or-count" id="orCount"><b>0</b> / <?= number_format($OR_MAX_CHARS) ?></span>
                 </div>
             </section>
@@ -302,7 +317,7 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
             <!-- 2. CONTACT INFORMATION -->
             <section class="or-card" aria-labelledby="orContactTitle">
                 <div class="or-card-head">
-                    <div class="or-card-title" id="orContactTitle"><span class="or-num">2</span><div>Contact Information<small>Leave a field blank to hide it on the website.</small></div></div>
+                    <div class="or-card-title" id="orContactTitle"><span class="or-num">2</span><div>Contact Information<small>Leave a field blank to hide it on the website. The Facebook link and the first email also appear in the website footer.</small></div></div>
                 </div>
                 <div class="or-fields">
                     <div class="is-wide">
@@ -366,8 +381,14 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
                     <div class="or-eyebrow">About Us</div>
                     <article class="pv-card">
                         <h3>Role of the Internationalization Office</h3>
-                        <p class="pv-text" id="pvRole"></p>
+                        <p class="pv-text" id="pvRole" style="white-space:pre-line;"></p>
                     </article>
+                    <?php foreach (['Vision' => $saved['vision'], 'Mission' => $saved['mission']] as $vmLabel => $vmText): ?>
+                    <article class="pv-card" title="Edited in General Settings">
+                        <h3><?= h($vmLabel) ?> <a href="?page=settings" style="font-size:.7rem;font-weight:600;color:#1d3f93;">edit in General Settings</a></h3>
+                        <p class="pv-text<?= $vmText === '' ? ' is-pending' : '' ?>" style="white-space:pre-line;"><?= $vmText !== '' ? h($vmText) : 'To be posted soon by the Office of International Affairs.' ?></p>
+                    </article>
+                    <?php endforeach; ?>
                     <article class="pv-card" id="pvContactCard">
                         <h3>Contact Information</h3>
                         <ul class="pv-contact" id="pvContact"></ul>
@@ -494,8 +515,8 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
     const CONTACT = [
         ['c_address', 'Address', 'fa-location-dot'],
         ['c_email', 'Email', 'fa-envelope'],
-        ['c_hours', 'Office hours', 'fa-clock'],
-        ['c_phone', 'Phone number/s', 'fa-phone'],
+        ['c_hours', 'Office Hours', 'fa-clock'],
+        ['c_phone', 'Phone Number/s', 'fa-phone'],
         ['c_facebook', 'Facebook', 'fa-brands fa-facebook-f'],
     ];
     function preview() {
@@ -503,9 +524,13 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
         $('pvRole').textContent = role || PENDING;
         $('pvRole').classList.toggle('is-pending', !role);
 
-        const items = CONTACT.map(([id, label, icon]) => [label, icon, $(id).value.trim()]).filter(x => x[2]);
-        $('pvContact').innerHTML = items.map(([label, icon, v]) =>
-            `<li><i class="${icon.includes('fa-brands') ? icon : 'fa-solid ' + icon}"></i><span><b>${esc(label)}</b>${esc(v)}</span></li>`).join('');
+        const items = CONTACT.map(([id, label, icon]) => [id, label, icon, $(id).value.trim()]).filter(x => x[3]);
+        $('pvContact').innerHTML = items.map(([id, label, icon, v]) => {
+            let shown = esc(v).replace(/\n/g, '<br>');
+            if (id === 'c_facebook') shown = '<a href="#" onclick="return false">Visit our Facebook page ↗</a>';
+            if (id === 'c_email') shown = v.split(/[\s,;]+/).filter(Boolean).map(em => `<a href="#" onclick="return false">${esc(em)}</a>`).join('<br>');
+            return `<li><i class="${icon.includes('fa-brands') ? icon : 'fa-solid ' + icon}"></i><span><b>${esc(label)}</b>${shown}</span></li>`;
+        }).join('');
         $('pvContactCard').hidden = !items.length;
 
         const people = [...list.querySelectorAll('.or-person')].map(r => ({

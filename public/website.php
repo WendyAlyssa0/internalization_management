@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/program_info.php';
 require_once __DIR__ . '/../config/brand.php';
 require_once __DIR__ . '/../config/site_content.php'; // Admin > Website & Portal Content
+require_once __DIR__ . '/../config/website_texts.php'; // Admin > Texts & Options > Section headings & texts
 require_once __DIR__ . '/../config/registration.php';  // Admin > General Settings > Allow Applicant Registration
 $registrationOpen = registration_open();
 
@@ -250,6 +251,13 @@ try {
 }
 
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+/** Section header from Admin > Texts & Options > Section headings & texts */
+$sectionHeader = static function (string $prefix) use ($h): string {
+    $intro = website_text($prefix . '_intro');
+    return '<div class="section-eyebrow">' . $h(website_text($prefix . '_eyebrow')) . '</div>'
+         . '<h2>' . $h(website_text($prefix . '_title')) . ' <em>' . $h(website_text($prefix . '_highlight')) . '</em></h2>'
+         . ($intro !== '' ? '<p>' . $h($intro) . '</p>' : '');
+};
 $aboutText = static fn(string $key): string => $about[$key] !== ''
     ? nl2br(htmlspecialchars($about[$key], ENT_QUOTES, 'UTF-8'))
     : '<span class="about-pending">To be posted soon by the Office of International Affairs.</span>';
@@ -500,7 +508,7 @@ if (!function_exists('ui_icon')) {
     <h2>PSU <em>Internationalization</em></h2>
     <p><?= $h(site_text('web_about_intro')) ?></p>
   </div>
-  <!-- Content is maintained on Admin > General Settings > Public Website: About Us -->
+  <!-- Role: Admin > Role of the Office. Vision and Mission: Admin > General Settings. -->
   <div class="about-grid">
     <article class="about-card wide">
       <h3>Role of the Internationalization Office</h3>
@@ -674,12 +682,10 @@ if (!function_exists('ui_icon')) {
 <!-- PHOTOS (Website Content > Activity Photos) -->
 <section class="photos-section" id="photos">
   <div class="section-header">
-    <div class="section-eyebrow">Photos</div>
-    <h2>Internationalization <em>in Action</em></h2>
-    <p>Activities, visits and programs of PSU with its partners around the world.</p>
+    <?= $sectionHeader('webx_photos') ?>
   </div>
   <?php if (!$galleryPhotos): ?>
-    <p class="about-pending" style="text-align:center">Photos of our activities will be posted here soon.</p>
+    <p class="about-pending" style="text-align:center"><?= $h(website_text('webx_photos_empty')) ?></p>
   <?php else: ?>
   <div class="photos-grid">
     <?php foreach ($galleryPhotos as $gp): ?>
@@ -698,14 +704,12 @@ if (!function_exists('ui_icon')) {
 <!-- ANNOUNCEMENTS -->
 <section id="announcements" class="announce-section">
   <div class="section-header">
-    <div class="section-eyebrow">Latest updates</div>
-    <h2>Announcements &amp; <em>Invitations</em></h2>
-    <p>News, calls for participants and invitations from the Office of International Affairs.</p>
+    <?= $sectionHeader('webx_announce') ?>
   </div>
   <?php if ($announcementLoadError): ?>
     <div class="announce-empty" role="status"><?= ui_icon('alert') ?><p><?= $h($announcementLoadError) ?></p></div>
   <?php elseif (!$announcements): ?>
-    <div class="announce-empty"><?= ui_icon('inbox') ?><p>There are no current announcements. Check back soon.</p></div>
+    <div class="announce-empty"><?= ui_icon('inbox') ?><p><?= $h(website_text('webx_announce_empty')) ?></p></div>
   <?php else: ?>
     <div class="announce-grid<?= count($announcements) === 1 ? ' is-single' : '' ?>">
       <?php foreach ($announcements as $ai => $announcement):
@@ -757,22 +761,20 @@ if (!function_exists('ui_icon')) {
 <?php
 $audienceSections = [
     ['key' => 'student', 'id' => 'studentPrograms', 'suffix' => 'Student', 'banner' => 'students', 'icon' => 'cap',
-     'title' => 'Programs for Students', 'list' => 'Available Student Programs', 'stats' => $studentStats,
-     'text' => 'Internships, exchanges, research, and training opportunities open to currently enrolled PSU students.'],
+     'title' => website_text('webx_banner_student_title'), 'list' => 'Available Student Programs', 'stats' => $studentStats,
+     'text' => website_text('webx_banner_student_text')],
     ['key' => 'faculty', 'id' => 'facultyPrograms', 'suffix' => 'Faculty', 'banner' => 'faculty', 'icon' => 'teacher',
-     'title' => 'Programs for Faculty', 'list' => 'Available Faculty Programs', 'stats' => $facultyStats,
-     'text' => 'Teaching exchanges, research collaborations, and faculty development opportunities with our partner institutions.'],
+     'title' => website_text('webx_banner_faculty_title'), 'list' => 'Available Faculty Programs', 'stats' => $facultyStats,
+     'text' => website_text('webx_banner_faculty_text')],
     ['key' => 'non-teaching', 'id' => 'nonTeachingPrograms', 'suffix' => 'NonTeaching', 'banner' => 'nonteaching', 'icon' => 'staff',
-     'title' => 'Programs for Non-teaching Personnel', 'list' => 'Available Non-teaching Programs', 'stats' => $nonTeachingStats,
-     'text' => 'Training, exchanges, internships, and development opportunities open to PSU non-teaching personnel and staff.'],
+     'title' => website_text('webx_banner_nonteaching_title'), 'list' => 'Available Non-teaching Programs', 'stats' => $nonTeachingStats,
+     'text' => website_text('webx_banner_nonteaching_text')],
 ];
 ?>
 <!-- PROGRAMS: one section with a tab per audience (tabs are switched by the script at the end of the page) -->
 <div class="audience-switch" id="programs">
   <div class="section-header">
-    <div class="section-eyebrow">Programs</div>
-    <h2>Open <em>programs</em></h2>
-    <p>Choose who you are to see the programs you can apply for, then open a program for its requirements and how to apply.</p>
+    <?= $sectionHeader('webx_programs') ?>
   </div>
   <div class="audience-tabs" role="tablist" aria-label="Programs by participant group" hidden>
     <?php foreach ($audienceSections as $i => $a): ?>
@@ -791,7 +793,7 @@ foreach ($audienceSections as $i => $a):
     $k = $a['key']; $s = $a['stats'];
     $camel = lcfirst($a['suffix']);
 ?>
-<!-- <?= $h(strtoupper($a['title'])) ?> -->
+<!-- <?= $h(strtoupper($k)) ?> PROGRAMS -->
 <section class="audience-section<?= $k === 'faculty' ? ' faculty-section' : '' ?>" id="<?= $a['id'] ?>" role="tabpanel" aria-labelledby="tab-<?= $h($a['id']) ?>">
   <div class="audience-banner <?= $a['banner'] ?>">
     <div class="audience-banner-icon"><?= ui_icon($a['icon']) ?></div>
@@ -857,9 +859,7 @@ foreach ($audienceSections as $i => $a):
 <!-- PARTNER INSTITUTIONS (auto-updates from the partners table; logos link to each partner's site) -->
 <section class="institutions-section" id="institutionsGrid">
   <div class="section-header">
-    <div class="section-eyebrow">Our Partners</div>
-    <h2>Partner <em>Institutions</em></h2>
-    <p>Our partner universities and institutions around the world. Click a logo to visit the partner's website.</p>
+    <?= $sectionHeader('webx_partners') ?>
   </div>
   <div class="institutions-grid" id="institutionsGridContainer"></div>
 </section>
@@ -883,10 +883,9 @@ foreach ($audienceSections as $i => $a):
       <div class="modal-section">
         <h4>How to apply</h4>
         <ol class="apply-steps">
-          <li><strong>Check eligibility</strong><span>Make sure you are an eligible participant and note the application period above.</span></li>
-          <li><strong>Pre-register</strong><span>Create an account with your PSU email and choose this program.</span></li>
-          <li><strong>Wait for review</strong><span>The International Affairs office reviews your application. You are notified in your portal.</span></li>
-          <li><strong>Upload requirements</strong><span>Once approved, upload the requirements listed above from your portal.</span></li>
+          <?php for ($step = 1; $step <= 4; $step++): ?>
+          <li><strong><?= $h(website_text("webx_apply_{$step}_title")) ?></strong><span><?= $h(website_text("webx_apply_{$step}_text")) ?></span></li>
+          <?php endfor; ?>
         </ol>
       </div>
       <?php if ($registrationOpen): ?>
@@ -894,7 +893,7 @@ foreach ($audienceSections as $i => $a):
       <?php else: ?>
       <p class="apply-btn apply-closed" role="status"><?= $h(registration_closed_message()) ?></p>
       <?php endif; ?>
-      <p class="apply-note">Creating an account is pre-registration only. The International Affairs office reviews and approves your application before you can upload requirements. Use your PSU email address.</p>
+      <p class="apply-note"><?= $h(website_text('webx_apply_note')) ?></p>
     </div>
   </div>
 </div>
@@ -990,14 +989,6 @@ foreach ($audienceSections as $i => $a):
           <?php if ($facebookUrl !== ''): ?><li><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li><?php endif; ?>
           <?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer">Instagram</a></li><?php endif; ?>
           <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
-          <?php if (isset($officeContact['about_contact_facebook'])): ?>
-            <li><a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li>
-          <?php endif; ?>
-          <?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer">Instagram</a></li><?php endif; ?>
-          <?php if (isset($officeContact['about_contact_email'])): ?>
-            <?php $footerEmail = preg_split('/[\s,;]+/', $officeContact['about_contact_email']['value'], -1, PREG_SPLIT_NO_EMPTY)[0] ?? ''; ?>
-            <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
-          <?php endif; ?>
           <li><a href="user_login.php">Log In</a></li>
         </ul>
       </div>
@@ -1008,8 +999,6 @@ foreach ($audienceSections as $i => $a):
       <div class="footer-socials">
         <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a><?php endif; ?>
         <?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><?= ui_icon('instagram') ?></a><?php endif; ?>
-
-        <a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a>
       </div>
       <?php endif; ?>
     </div>
@@ -1472,9 +1461,10 @@ foreach ($audienceSections as $i => $a):
     document.getElementById('navToggle').addEventListener('click', () => links.classList.toggle('open'));
     links.addEventListener('click', e => { if (e.target.closest('a')) links.classList.remove('open'); });
 
-    const ids = ['overview', 'about', 'announcements', 'programs', 'studentPrograms', 'facultyPrograms', 'nonTeachingPrograms', 'institutionsGrid'];
+    const ids = ['overview', 'about', 'history', 'photos', 'announcements', 'programs', 'studentPrograms', 'facultyPrograms', 'nonTeachingPrograms', 'institutionsGrid'];
     const sections = ids.map(id => document.getElementById(id)).filter(Boolean);
     const groupOf = id => (id === 'studentPrograms' || id === 'facultyPrograms' || id === 'nonTeachingPrograms') ? 'programs'
+                        : (id === 'history' || id === 'photos') ? 'about'
                         : id;
     function setActive(id) {
       document.querySelectorAll('[data-spy]').forEach(a => a.classList.remove('active'));

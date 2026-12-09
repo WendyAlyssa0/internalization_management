@@ -548,3 +548,181 @@
     .save-buttons { width: 100%; }
     .save-buttons > * { flex: 1; justify-content: center; }
 }
+/* ============================================================
+   Design refresh: status pills, linked settings, units,
+   changed-field markers, maintenance preview
+   ============================================================ */
+
+/* Page header: same title, a bit more breathing room */
+.page-header { margin-bottom: 26px; }
+
+/* Overview: five cards that wrap evenly */
+.settings-overview { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.ov-card { padding: 16px 18px; }
+.ov-card > span:last-child { min-width: 0; }
+.ov-card strong { font-size: 1.02rem; margin: 2px 0 1px; }
+
+/* Card header: text grows, status pill on the right */
+.settings-card-header { padding: 18px 24px; gap: 16px; }
+.card-head-text { flex: 1; min-width: 0; }
+.card-status {
+    flex-shrink: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    background: #f1f5f9;
+    color: #64748b;
+}
+.card-status.is-ok   { background: #dcfce7; color: #15803d; }
+.card-status.is-warn { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.card-status.is-off  { background: #f1f5f9; color: #475569; }
+.settings-card.is-dirty .card-status { display: none; } /* "Unsaved" takes its place */
+.card-dirty { margin-left: 0; }
+
+/* Card that the browser refused to save */
+.settings-card.has-error { border-color: #fecaca; box-shadow: 0 0 0 3px rgba(185,28,28,.12), var(--shadow-md); }
+
+/* Labels with a status chip */
+.form-group label .label-main { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.field-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+.field-status.is-ok    { background: #ecfdf5; color: #047857; }
+.field-status.is-empty { background: #f1f5f9; color: #64748b; }
+.field-where { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.field-where i { color: var(--gold-deep); font-size: .7rem; }
+.field-where a { color: var(--blue-700); font-weight: 600; text-decoration: none; }
+.field-where a:hover { text-decoration: underline; }
+
+/* Field changed since the page loaded: gold marker on the left */
+.form-group, .toggle-switch { position: relative; }
+.form-group.is-changed::before {
+    content: '';
+    position: absolute;
+    left: -12px; top: 2px; bottom: 2px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--gold);
+}
+.form-group.is-changed input,
+.form-group.is-changed select,
+.form-group.is-changed textarea { border-color: #f6d27a; background: #fffdf5; }
+.toggle-switch.is-changed { border-color: #f6d27a; background: #fffdf5; }
+
+/* Number with its unit inside the field */
+.input-unit { position: relative; display: flex; align-items: center; }
+.input-unit input { padding-right: 92px; }
+.input-unit span {
+    position: absolute;
+    right: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    pointer-events: none;
+}
+
+/* Link to a setting that lives on another page */
+.linked-setting {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px dashed #c7d6f3;
+    border-radius: var(--radius-md);
+    background: var(--color-tint);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--transition), background var(--transition);
+}
+.linked-setting:hover { border-style: solid; border-color: var(--blue-700); background: #e6edfb; }
+.linked-setting:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.linked-icon {
+    width: 38px; height: 38px; flex-shrink: 0;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: #fff; color: var(--blue-700);
+    box-shadow: var(--shadow-sm);
+}
+.linked-setting strong { display: block; font-size: 0.86rem; color: var(--brand-900); }
+.linked-setting small  { display: block; font-size: 0.76rem; color: var(--color-text-muted); margin-top: 2px; }
+.linked-arrow { margin-left: auto; color: var(--blue-700); transition: transform var(--transition); }
+.linked-setting:hover .linked-arrow { transform: translateX(3px); }
+
+/* Maintenance: what applicants see */
+.maint-preview { margin-top: 16px; }
+.maint-preview-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--color-text-muted);
+}
+.maint-preview-box {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, #0c1f4a, #17306b);
+    color: #e2e8f0;
+}
+.maint-preview-box > i {
+    width: 38px; height: 38px; flex-shrink: 0;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(240,180,41,.18); color: var(--gold);
+}
+.maint-preview-box strong { display: block; color: #fff; font-size: 0.95rem; margin-bottom: 4px; }
+.maint-preview-box p { margin: 0; font-size: 0.84rem; line-height: 1.5; white-space: pre-line; }
+.maint-preview-box p.is-empty { color: #94a3b8; font-style: italic; }
+.settings-card.is-maintenance:has(input[name="maintenance_mode"]:checked) .maint-preview-box { box-shadow: 0 0 0 3px #fde68a; }
+
+/* SMTP port presets */
+.port-presets button {
+    margin-left: 4px;
+    padding: 2px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--blue-700);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.port-presets button:hover { background: var(--color-tint); border-color: #c7d6f3; }
+
+/* Save button keyboard hint */
+.btn-confirm kbd {
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,.18);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: .03em;
+}
+
+@media (max-width: 800px) {
+    .form-group.is-changed::before { left: -8px; }
+    .settings-card-header { flex-wrap: wrap; }
+    .btn-confirm kbd { display: none; }
+}
+
+/* Number arrows would sit on top of the unit text */
+.input-unit input::-webkit-outer-spin-button,
+.input-unit input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.input-unit input[type=number] { -moz-appearance: textfield; }

@@ -65,8 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'system_name', 'organization', 'academic_year', 'semester',
             'session_timeout', 'password_length', 'login_attempts',
             'maintenance_message', 'smtp_host', 'smtp_port', 'smtp_email', 'smtp_sender',
-            // Public website > About Us
-            'about_history', 'about_office_role', 'about_vision', 'about_mission'
+            // Public website > About Us (the role text is edited on Role of the Office)
+            'about_history', 'about_vision', 'about_mission'
         ];
 
         $updateStmt = $pdo->prepare("
@@ -84,6 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = ucfirst(str_replace('_', ' ', $key)) . " must be a whole number from $min to $max.";
             }
         }
+        $year = is_string($_POST['academic_year'] ?? null) ? trim($_POST['academic_year']) : '';
+        if ($year !== '' && (!preg_match('/^(\d{4})\s*[-–]\s*(\d{4})$/u', $year, $ym) || (int)$ym[2] !== (int)$ym[1] + 1)) {
+            $errors[] = 'Academic year must look like 2026-2027 (the second year right after the first).';
+        }
         $smtpEmail = is_string($_POST['smtp_email'] ?? null) ? trim($_POST['smtp_email']) : '';
         if ($smtpEmail !== '' && !filter_var($smtpEmail, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'SMTP email must be a valid email address.';
@@ -96,7 +100,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         foreach ($fields as $key) {
             if (isset($_POST[$key]) && is_string($_POST[$key])) {
-                $value = mb_substr(trim($_POST[$key]), 0, 5000);
+                $value = mb_substr(trim(str_replace("\r\n", "\n", $_POST[$key])), 0, 5000);
+                if ($key === 'academic_year') $value = preg_replace('/\s*[-–]\s*/u', '-', $value);
                 if (isset(SETTINGS_NUMBERS[$key]) && $value !== '') $value = (string)(int)$value;
                 $updateStmt->execute([$key, $value]);
             }
@@ -159,13 +164,14 @@ unset($_SESSION['settings_flash']);
 
 <?php
 /* One card header: icon tile, title, short description */
-$cardHead = static function (string $icon, string $title, string $desc): void { ?>
+$cardHead = static function (string $icon, string $title, string $desc, string $status = '', string $statusType = ''): void { ?>
             <div class="settings-card-header">
                 <div class="card-icon"><i class="fa-solid <?= h($icon) ?>"></i></div>
-                <div>
+                <div class="card-head-text">
                     <h3><?= h($title) ?></h3>
                     <p><?= h($desc) ?></p>
                 </div>
+                <?php if ($status !== ''): ?><span class="card-status is-<?= h($statusType) ?>"><?= h($status) ?></span><?php endif; ?>
                 <span class="card-dirty" aria-hidden="true"><i class="fa-solid fa-circle"></i> Unsaved</span>
             </div>
 <?php };
@@ -202,8 +208,9 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
         $ovRegistration = settingBool($settings, 'allow_registration', true);
         $ovMaintenance  = settingBool($settings, 'maintenance_mode', false);
         $ovEmailReady   = setting($settings, 'smtp_host') !== '' && setting($settings, 'smtp_email') !== '';
-        $ovAboutFilled  = count(array_filter(['about_history', 'about_office_role', 'about_vision', 'about_mission'],
+        $ovAboutFilled  = count(array_filter(['about_history', 'about_vision', 'about_mission', 'about_office_role'],
                                 static fn($k) => trim(setting($settings, $k)) !== ''));
+        $ovSmtpFrom     = setting($settings, 'smtp_email');
     ?>
     <div class="settings-overview">
         <a class="ov-card" href="#set-system">
@@ -220,7 +227,11 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
         </a>
         <a class="ov-card <?= $ovEmailReady ? 'is-ok' : 'is-warn' ?>" href="#set-email">
             <span class="ov-icon"><i class="fa-solid fa-envelope"></i></span>
-            <span><small>Email (SMTP)</small><strong><?= $ovEmailReady ? 'Configured' : 'Not set up' ?></strong><em><?= $ovAboutFilled ?>/4 About Us sections filled</em></span>
+            <span><small>Email (SMTP)</small><strong><?= $ovEmailReady ? 'Configured' : 'Not set up' ?></strong><em><?= $ovEmailReady ? 'Sends as ' . h($ovSmtpFrom) : 'Notifications are not emailed' ?></em></span>
+        </a>
+        <a class="ov-card <?= $ovAboutFilled === 4 ? 'is-ok' : 'is-warn' ?>" href="#set-about">
+            <span class="ov-icon"><i class="fa-solid fa-globe"></i></span>
+            <span><small>Public website</small><strong><?= $ovAboutFilled ?>/4 About texts</strong><em><?= $ovAboutFilled === 4 ? 'All About Us texts posted' : (4 - $ovAboutFilled) . ' still show "to be posted soon"' ?></em></span>
         </a>
     </div>
 
@@ -280,20 +291,41 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
 
         <!-- Public website: About Us -->
         <section class="settings-card" id="set-about">
-            <?php $cardHead('fa-landmark', 'Public Website: About Us', 'Shown in the About Us section of the public website. Leave a field blank to show "to be posted soon".'); ?>
+            <?php $cardHead('fa-landmark', 'Public Website: About Us', 'Texts shown on the public website. A blank field shows "To be posted soon by the Office of International Affairs."',
+                $ovAboutFilled . '/4 posted', $ovAboutFilled === 4 ? 'ok' : 'warn'); ?>
             <div class="settings-card-body">
                 <div class="form-grid">
                     <?php foreach ([
-                        'about_history'     => 'Background and History of PSU Internationalization',
-                        'about_office_role' => 'Role of the Internationalization Office',
-                        'about_vision'      => 'Vision',
-                        'about_mission'     => 'Mission',
-                    ] as $key => $label): ?>
+                        'about_vision'  => ['Vision', 'Website › About Us', '#about', 3],
+                        'about_mission' => ['Mission', 'Website › About Us', '#about', 3],
+                        'about_history' => ['Background and History of PSU Internationalization', 'Website › History', '#history', 6],
+                    ] as $key => [$label, $where, $anchor, $rows]):
+                        $filled = trim(setting($settings, $key)) !== ''; ?>
                     <div class="form-group col-12">
-                        <label for="<?= h($key) ?>"><?= h($label) ?> <small class="char-count" data-for="<?= h($key) ?>"></small></label>
-                        <textarea id="<?= h($key) ?>" name="<?= h($key) ?>" rows="4" maxlength="5000"><?= h(setting($settings, $key)) ?></textarea>
+                        <label for="<?= h($key) ?>">
+                            <span class="label-main"><?= h($label) ?>
+                                <span class="field-status <?= $filled ? 'is-ok' : 'is-empty' ?>"><?= $filled ? 'Live' : 'Empty' ?></span>
+                            </span>
+                            <small class="char-count" data-for="<?= h($key) ?>"></small>
+                        </label>
+                        <textarea id="<?= h($key) ?>" name="<?= h($key) ?>" rows="<?= (int)$rows ?>" maxlength="5000"><?= h(setting($settings, $key)) ?></textarea>
+                        <p class="form-hint field-where">
+                            <i class="fa-solid fa-location-dot"></i> <?= h($where) ?>
+                            · <a href="../public/website.php<?= h($anchor) ?>" target="_blank" rel="noopener">View on website ↗</a>
+                            · Line breaks are kept.
+                        </p>
                     </div>
                     <?php endforeach; ?>
+                    <div class="form-group col-12">
+                        <a class="linked-setting" href="?page=office_role">
+                            <span class="linked-icon"><i class="fa-solid fa-sitemap"></i></span>
+                            <span>
+                                <strong>Role of the Internationalization Office, Contact Information and Functional Organization</strong>
+                                <small><?= trim(setting($settings, 'about_office_role')) !== '' ? 'Role text is live.' : 'Role text is still empty.' ?> These are edited on the Role of the Office page, with a live preview.</small>
+                            </span>
+                            <i class="fa-solid fa-arrow-right linked-arrow"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
         </section>
@@ -304,22 +336,22 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
             <div class="settings-card-body">
                 <div class="form-grid">
                     <div class="form-group col-4">
-                        <label for="session_timeout">Session Timeout <small>minutes</small></label>
-                        <input type="number" id="session_timeout" name="session_timeout" required
-                               value="<?= h(setting($settings, 'session_timeout', '30')) ?>" min="1" max="1440" step="1">
-                        <p class="form-hint">1 to 1440</p>
+                        <label for="session_timeout">Session Timeout</label>
+                        <div class="input-unit"><input type="number" id="session_timeout" name="session_timeout" required
+                               value="<?= h(setting($settings, 'session_timeout', '30')) ?>" min="1" max="1440" step="1"><span>minutes</span></div>
+                        <p class="form-hint">Signed-out after this long without activity. 1 to 1440.</p>
                     </div>
                     <div class="form-group col-4">
                         <label for="password_length">Password Min Length</label>
-                        <input type="number" id="password_length" name="password_length" required
-                               value="<?= h(setting($settings, 'password_length', '8')) ?>" min="6" max="64" step="1">
-                        <p class="form-hint">6 to 64 characters</p>
+                        <div class="input-unit"><input type="number" id="password_length" name="password_length" required
+                               value="<?= h(setting($settings, 'password_length', '8')) ?>" min="6" max="64" step="1"><span>characters</span></div>
+                        <p class="form-hint">For new and changed passwords. 6 to 64.</p>
                     </div>
                     <div class="form-group col-4">
                         <label for="login_attempts">Max Login Attempts</label>
-                        <input type="number" id="login_attempts" name="login_attempts" required
-                               value="<?= h(setting($settings, 'login_attempts', '5')) ?>" min="1" max="20" step="1">
-                        <p class="form-hint">1 to 20</p>
+                        <div class="input-unit"><input type="number" id="login_attempts" name="login_attempts" required
+                               value="<?= h(setting($settings, 'login_attempts', '5')) ?>" min="1" max="20" step="1"><span>tries</span></div>
+                        <p class="form-hint">Wrong passwords before the account is locked. 1 to 20.</p>
                     </div>
                 </div>
             </div>
@@ -327,7 +359,7 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
 
         <!-- Registration -->
         <section class="settings-card" id="set-registration">
-            <?php $cardHead('fa-user-plus', 'Registration', 'Control who can register and how they verify their accounts.'); ?>
+            <?php $cardHead('fa-user-plus', 'Registration', 'Control who can register and how they verify their accounts.', $ovRegistration ? 'Open' : 'Closed', $ovRegistration ? 'ok' : 'off'); ?>
             <div class="settings-card-body">
                 <div class="toggle-group">
                     <?php $toggle('allow_registration', 'Allow Applicant Registration', 'Applicants can create their own accounts from the public site.', settingBool($settings, 'allow_registration', true)); ?>
@@ -347,7 +379,7 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
 
         <!-- Maintenance -->
         <section class="settings-card is-maintenance" id="set-maintenance">
-            <?php $cardHead('fa-triangle-exclamation', 'Maintenance', 'Temporarily lock the system for applicants. Staff can still sign in.'); ?>
+            <?php $cardHead('fa-triangle-exclamation', 'Maintenance', 'Temporarily lock the system for applicants. Staff can still sign in.', $ovMaintenance ? 'On' : 'Off', $ovMaintenance ? 'warn' : 'ok'); ?>
             <div class="settings-card-body">
                 <div class="toggle-group" style="margin-bottom:16px;">
                     <?php $toggle('maintenance_mode', 'Enable Maintenance Mode', 'Applicants see the message below instead of the portal.', settingBool($settings, 'maintenance_mode', false)); ?>
@@ -358,12 +390,22 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
                               placeholder="E.g., The system is currently undergoing scheduled maintenance. Please check back later."
                               maxlength="1000"><?= h(setting($settings, 'maintenance_message')) ?></textarea>
                 </div>
+                <div class="maint-preview" aria-live="polite">
+                    <span class="maint-preview-label">What applicants see</span>
+                    <div class="maint-preview-box">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                        <div>
+                            <strong>We'll be back soon</strong>
+                            <p id="maintPreviewText"></p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
         <!-- Email -->
         <section class="settings-card" id="set-email">
-            <?php $cardHead('fa-envelope', 'Email (SMTP)', 'Configure the mail server used for system notifications.'); ?>
+            <?php $cardHead('fa-envelope', 'Email (SMTP)', 'Configure the mail server used for system notifications.', $ovEmailReady ? 'Configured' : 'Not set up', $ovEmailReady ? 'ok' : 'warn'); ?>
             <div class="settings-card-body">
                 <div class="form-grid">
                     <div class="form-group col-8">
@@ -375,6 +417,7 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
                         <label for="smtp_port">SMTP Port</label>
                         <input type="number" id="smtp_port" name="smtp_port" placeholder="587"
                                value="<?= h(setting($settings, 'smtp_port')) ?>" min="1" max="65535" step="1">
+                        <p class="form-hint port-presets">Common: <button type="button" data-port="587">587 (TLS)</button> <button type="button" data-port="465">465 (SSL)</button></p>
                     </div>
                     <div class="form-group col-6">
                         <label for="smtp_email">SMTP Email</label>
@@ -387,13 +430,20 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
                                value="<?= h(setting($settings, 'smtp_sender')) ?>" maxlength="150">
                     </div>
                     <div class="form-group col-12">
-                        <label for="smtp_password">SMTP Password <small><?= setting($settings, 'smtp_password') !== '' ? 'A password is saved. Leave blank to keep it.' : 'No password saved yet.' ?></small></label>
+                        <label for="smtp_password">SMTP Password
+                            <?php if (setting($settings, 'smtp_password') !== ''): ?>
+                                <span class="field-status is-ok"><i class="fa-solid fa-lock"></i> Saved</span>
+                            <?php else: ?>
+                                <span class="field-status is-empty">Not saved yet</span>
+                            <?php endif; ?>
+                        </label>
                         <div class="input-with-btn">
                             <input type="password" id="smtp_password" name="smtp_password" placeholder="••••••••" autocomplete="new-password">
                             <button type="button" class="input-btn" id="togglePassword" aria-label="Show password" aria-pressed="false">
                                 <i class="fa-solid fa-eye"></i>
                             </button>
                         </div>
+                        <p class="form-hint"><?= setting($settings, 'smtp_password') !== '' ? 'Leave blank to keep the saved password. For Gmail, use an app password.' : 'For Gmail, use an app password, not your normal password.' ?></p>
                     </div>
                 </div>
             </div>
@@ -405,8 +455,8 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
                 <button type="button" class="btn-ghost" id="discardBtn" disabled>
                     <i class="fa-solid fa-rotate-left"></i> Discard
                 </button>
-                <button type="submit" class="btn-confirm" id="saveBtn">
-                    <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                <button type="submit" class="btn-confirm" id="saveBtn" title="Ctrl + S">
+                    <i class="fa-solid fa-floppy-disk"></i> Save Changes <kbd>Ctrl S</kbd>
                 </button>
             </div>
         </div>
@@ -448,7 +498,10 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
     function refresh() {
         var changedCards = new Set();
         fields.forEach(function (el) {
-            if (valueOf(el) !== start.get(el)) {
+            var changed = valueOf(el) !== start.get(el);
+            var group = el.closest('.form-group, .toggle-switch');
+            if (group) group.classList.toggle('is-changed', changed);
+            if (changed) {
                 var card = el.closest('.settings-card');
                 if (card) changedCards.add(card);
             }
@@ -478,7 +531,48 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
             if (el.type === 'checkbox') el.checked = v === 'true'; else el.value = v;
         });
         counters.forEach(function (fn) { fn(); });
+        updatePreview();
         refresh();
+    });
+
+    /* Maintenance: live preview of the applicant screen */
+    var maintText = document.getElementById('maintenance_message');
+    var maintPrev = document.getElementById('maintPreviewText');
+    function updatePreview() {
+        if (!maintText || !maintPrev) return;
+        var v = maintText.value.trim();
+        maintPrev.textContent = v || 'No message entered yet. Write one above so applicants know when to come back.';
+        maintPrev.classList.toggle('is-empty', !v);
+    }
+    if (maintText) maintText.addEventListener('input', updatePreview);
+    updatePreview();
+
+    /* SMTP port presets */
+    document.querySelectorAll('.port-presets [data-port]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var port = document.getElementById('smtp_port');
+            port.value = b.dataset.port;
+            port.dispatchEvent(new Event('input', { bubbles: true }));
+            port.focus();
+        });
+    });
+
+    /* Ctrl/Cmd + S saves */
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            if (form.requestSubmit) form.requestSubmit(saveBtn); else saveBtn.click();
+        }
+    });
+
+    /* A field the browser rejects: scroll to it and open its section */
+    form.addEventListener('invalid', function (e) {
+        var card = e.target.closest('.settings-card');
+        if (card) card.classList.add('has-error');
+    }, true);
+    form.addEventListener('input', function (e) {
+        var card = e.target.closest('.settings-card');
+        if (card && !card.querySelector(':invalid')) card.classList.remove('has-error');
     });
 
     /* Saving: spinner, and no "leave page?" warning */
