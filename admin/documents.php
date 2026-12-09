@@ -54,13 +54,54 @@ $limit  = 10;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 $offset = ($page - 1) * $limit;
 
-/* ROLE ACCESS: non-admins only see their own uploads */
-$isAdminRole = in_array($role, ['admin', 'super admin', 'ad', 'sa'], true);
+/* ROLE ACCESS: reviewers (approvers, admins, super admins) see everyone's
+   uploads; everyone else only sees their own. Uses the same helpers as the
+   Approve / Mark incomplete buttons, so anyone who can review can see what
+   they review. */
+$isAdminRole = in_array($role, ['admin', 'super admin', 'ad', 'sa'], true)
+    || isApprover() || isAdmin() || isSuperAdmin();
 $like = '%' . addcslashes($search, '%_\\') . '%';
 
 /* S1: a campus coordinator only sees uploads from their own campus.
    ASSUMES $_SESSION['campus_id'] (same key as applications.php). */
 $scopedCampusId = ($isAdminRole && !isSuperAdmin() && !empty($_SESSION['campus_id'])) ? (int)$_SESSION['campus_id'] : 0;
+
+/* =========================================================
+   SCHEMA CHECKS
+   - travel_requirements: travel requirements live in their own table
+     (config/migration_create_travel_requirements.sql)
+   - user_documents.requirement_source: says whether requirement_id points
+     at program_requirements or travel_requirements
+     (config/migration_add_user_documents_source.sql)
+   - program_requirements.requirement_category: older installs kept travel
+     rows here; those are left out of program counts
+   - applications/users.applicant_type: used to count only the requirements
+     for the applicant's own type
+========================================================= */
+$hasColumn = static function (PDO $pdo, string $table, string $column): bool {
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM `$table` LIKE " . $pdo->quote($column));
+        return (bool)($stmt ? $stmt->fetchColumn() : false);
+    } catch (Throwable $e) {
+        return false;
+    }
+};
+$travelTableReady = false;
+try {
+    $travelTableReady = (bool)$pdo->query("SHOW TABLES LIKE 'travel_requirements'")->fetchColumn();
+} catch (Throwable $e) {
+    $travelTableReady = false;
+}
+$udSourceReady  = $hasColumn($pdo, 'user_documents', 'requirement_source');
+$prCategoryCol  = $hasColumn($pdo, 'program_requirements', 'requirement_category');
+$travelReady    = $travelTableReady && $udSourceReady;
+
+/* An upload counts as done unless it was sent back */
+$udNotReturned = "LOWER(COALESCE(ud.status, 'pending')) NOT IN ('rejected', 'incomplete')";
+/* Which table an upload's requirement_id points at */
+$udIsProgram = $udSourceReady ? "COALESCE(ud.requirement_source, 'program') = 'program'" : '1=1';
+$udIsTravel  = "ud.requirement_source = 'travel'";
+$prIsProgram = $prCategoryCol ? "COALESCE(pr.requirement_category, 'program') = 'program'" : '1=1';
 
 /* =========================================================
    SOURCE A: documents table (general uploaded documents)
@@ -130,10 +171,22 @@ foreach ($stmtA->fetchAll(PDO::FETCH_ASSOC) as $row) {
 ========================================================= */
 $docsFromApplicants = [];
 
-if ($view !== 'new') {
+/* Program requirement uploads, then travel requirement uploads */
+$requirementSources = [
+    ['table' => 'program_requirements', 'kind' => 'applicant', 'match' => $udIsProgram . ' AND ' . $prIsProgram],
+];
+if ($travelReady) {
+    $requirementSources[] = ['table' => 'travel_requirements', 'kind' => 'travel', 'match' => $udIsTravel];
+}
+
+foreach ($requirementSources as $reqSource) {
     $extExpr = "LOWER(SUBSTRING_INDEX(ud.file_path, '.', -1))";
-    $whereB  = "WHERE 1=1";
+    $whereB  = "WHERE " . $reqSource['match'];
     $paramsB = [];
+
+    if ($view === 'new') {
+        $whereB .= " AND LOWER(COALESCE(ud.status, 'pending')) = 'pending'";
+    }
 
     if (!$isAdminRole) {
         $whereB .= " AND ud.user_id = :user_id";
@@ -184,7 +237,7 @@ if ($view !== 'new') {
                 ud.uploaded_at AS created_at,
                 COALESCE(CONCAT(u.first_name,' ',u.last_name), 'Unknown') AS uploader
             FROM user_documents ud
-            INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
+            INNER JOIN {$reqSource['table']} pr ON pr.id = ud.requirement_id
             INNER JOIN requirements r          ON r.id  = pr.requirement_id
             LEFT JOIN programs p               ON p.id  = pr.program_id
             LEFT JOIN users u                  ON u.id  = ud.user_id
@@ -194,11 +247,12 @@ if ($view !== 'new') {
         ");
         $stmtB->execute($paramsB);
         foreach ($stmtB->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $row['source'] = 'applicant';
+            $row['source'] = 'applicant';          // endpoints act on user_documents
+            $row['kind']   = $reqSource['kind'];   // display only: program or travel
             $docsFromApplicants[] = $row;
         }
     } catch (PDOException $e) {
-        error_log('documents page: applicant uploads query failed: ' . $e->getMessage());
+        error_log('documents page: ' . $reqSource['kind'] . ' uploads query failed: ' . $e->getMessage());
     }
 }
 
@@ -207,9 +261,13 @@ if ($view !== 'new') {
 ========================================================= */
 $docsFromPassports = [];
 
-if ($view !== 'new' && ($type === '' || strtolower($type) === 'pdf')) {
+if ($type === '' || strtolower($type) === 'pdf') {
     $whereC  = "WHERE ap.file_path IS NOT NULL AND ap.file_path <> ''";
     $paramsC = [];
+
+    if ($view === 'new') {
+        $whereC .= " AND LOWER(COALESCE(ap.status, 'pending')) = 'pending'";
+    }
 
     if (!$isAdminRole) {
         $whereC .= " AND ap.user_id = :user_id";
@@ -269,10 +327,14 @@ $ppLabels = [
     'documentation'    => 'Photos and documentation',
 ];
 
-if ($view !== 'new') {
+{
     $extExprD = "LOWER(SUBSTRING_INDEX(pp.file_path, '.', -1))";
     $whereD  = "WHERE 1=1";
     $paramsD = [];
+
+    if ($view === 'new') {
+        $whereD .= " AND LOWER(COALESCE(pp.status, 'pending')) = 'pending'";
+    }
 
     if (!$isAdminRole) {
         $whereD .= " AND pp.user_id = :user_id";
@@ -358,27 +420,48 @@ $canDelete = canManageSystem() || isAdmin() || isSuperAdmin();
 
 $applicationReviews = [];
 if ($isAdminRole) {
-$reviewWhere = $scopedCampusId > 0 ? 'WHERE u.campus_id = ?' : '';
-$stmtR = $pdo->prepare("
-    SELECT a.id, a.applicant_id, a.program_id, a.status,
-           CONCAT_WS(' ', u.first_name, u.last_name) AS applicant,
-           p.program_name,
-           COUNT(DISTINCT CASE WHEN pr.is_required = 1 THEN pr.id END) AS required_count,
-           COUNT(DISTINCT CASE WHEN pr.is_required = 1 AND ud.id IS NOT NULL THEN pr.id END) AS uploaded_count
-    FROM applications a
-    LEFT JOIN users u ON u.id = a.applicant_id
-    LEFT JOIN programs p ON p.id = a.program_id
-    LEFT JOIN program_requirements pr ON pr.program_id = a.program_id
-    LEFT JOIN user_documents ud
-        ON ud.user_id = a.applicant_id
-       AND ud.requirement_id = pr.id
-    $reviewWhere
-    GROUP BY a.id, a.applicant_id, a.program_id, a.status, u.first_name, u.last_name, p.program_name
-    ORDER BY a.created_at DESC
-    LIMIT 100
-");
-$stmtR->execute($scopedCampusId > 0 ? [$scopedCampusId] : []);
-$applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
+    /* Only count requirements for the applicant's own type (student / faculty /
+       non-teaching). Uses applications.applicant_type, else users.applicant_type;
+       if neither exists, every type is counted as before. */
+    $applicantTypeExpr = $hasColumn($pdo, 'applications', 'applicant_type') ? 'a.applicant_type'
+                       : ($hasColumn($pdo, 'users', 'applicant_type') ? 'u.applicant_type' : null);
+    $typeMatch = $applicantTypeExpr
+        ? " AND REPLACE(LOWER(pr.applicant_type), '_', '-') = REPLACE(LOWER(COALESCE($applicantTypeExpr, pr.applicant_type)), '_', '-')"
+        : '';
+
+    $countSql = static function (string $table, string $prMatch, string $udMatch, bool $uploaded) use ($typeMatch, $udNotReturned): string {
+        $exists = $uploaded
+            ? " AND EXISTS (SELECT 1 FROM user_documents ud
+                            WHERE ud.user_id = a.applicant_id AND ud.requirement_id = pr.id
+                              AND $udMatch AND $udNotReturned)"
+            : '';
+        return "(SELECT COUNT(*) FROM $table pr
+                 WHERE pr.program_id = a.program_id AND pr.is_required = 1
+                   AND $prMatch $typeMatch $exists)";
+    };
+
+    $travelCols = $travelReady
+        ? $countSql('travel_requirements', '1=1', $udIsTravel, false) . " AS travel_required_count,
+           " . $countSql('travel_requirements', '1=1', $udIsTravel, true) . " AS travel_uploaded_count"
+        : "0 AS travel_required_count, 0 AS travel_uploaded_count";
+
+    $reviewWhere = $scopedCampusId > 0 ? 'WHERE u.campus_id = ?' : '';
+    $stmtR = $pdo->prepare("
+        SELECT a.id, a.applicant_id, a.program_id, a.status,
+               CONCAT_WS(' ', u.first_name, u.last_name) AS applicant,
+               p.program_name,
+               " . $countSql('program_requirements', $prIsProgram, $udIsProgram, false) . " AS required_count,
+               " . $countSql('program_requirements', $prIsProgram, $udIsProgram, true) . " AS uploaded_count,
+               $travelCols
+        FROM applications a
+        LEFT JOIN users u ON u.id = a.applicant_id
+        LEFT JOIN programs p ON p.id = a.program_id
+        $reviewWhere
+        ORDER BY a.created_at DESC
+        LIMIT 100
+    ");
+    $stmtR->execute($scopedCampusId > 0 ? [$scopedCampusId] : []);
+    $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
 }
 ?>
 <link rel="stylesheet" href="../asset/css/applications.css">
@@ -462,6 +545,11 @@ $applicationReviews = $stmtR->fetchAll(PDO::FETCH_ASSOC);
 .docs-page .doc-icon { width: 38px; height: 38px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--tint); color: var(--blue-700); font-size: .95rem; }
 .docs-page .doc-icon.is-passport    { background: #fdf6e3; color: var(--gold-deep); }
 .docs-page .doc-icon.is-postprogram { background: #ecfdf5; color: #047857; }
+.docs-page .doc-icon.is-travel      { background: #f0f9ff; color: #0369a1; }
+.docs-page .progress-cell .progress-sub { margin-top: 10px; }
+.docs-page .progress-cell .progress-sub span { font-weight: 500; color: var(--soft); }
+.docs-page .progress-cell .progress-sub .mini-bar i { background: linear-gradient(90deg, #38bdf8, #0369a1); }
+.docs-page .progress-cell .progress-sub .mini-bar i.is-full { background: #16a34a; }
 .docs-page .doc-cell strong { display: block; font-size: .875rem; font-weight: 600; color: var(--brand-900); line-height: 1.35; }
 .docs-page .doc-cell small { display: block; font-size: .75rem; color: var(--muted); }
 .docs-page .type-pill { display: inline-flex; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: var(--soft); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -570,7 +658,8 @@ $initialsOf = static function (string $name): string {
 };
 $sourceInfo = [
     'document'    => ['General document',        'fa-file-lines',     ''],
-    'applicant'   => ['Applicant requirement',   'fa-clipboard-check', ''],
+    'applicant'   => ['Program requirement',     'fa-clipboard-check', ''],
+    'travel'      => ['Travel requirement',      'fa-plane-departure', 'is-travel'],
     'passport'    => ['Applicant passport',      'fa-passport',       'is-passport'],
     'postprogram' => ['Post-program submission', 'fa-flag-checkered', 'is-postprogram'],
 ];
@@ -583,7 +672,7 @@ unset($keepParams['type'], $keepParams['p']);
 
     <header class="pp-head">
         <h2 class="pp-head-title">Document Management</h2>
-        <p class="pp-head-sub">Handles all uploaded documents, including applicant requirement uploads, passports and post-program submissions.</p>
+        <p class="pp-head-sub">Handles all uploaded documents, including program and travel requirement uploads, passports and post-program submissions.</p>
     </header>
 
     <?php if ($isAdminRole): ?>
@@ -609,6 +698,9 @@ unset($keepParams['type'], $keepParams['p']);
                         $req  = (int)$review['required_count'];
                         $done = (int)$review['uploaded_count'];
                         $pct  = $req > 0 ? (int)round(min($done, $req) / $req * 100) : 0;
+                        $tReq  = (int)$review['travel_required_count'];
+                        $tDone = (int)$review['travel_uploaded_count'];
+                        $tPct  = $tReq > 0 ? (int)round(min($tDone, $tReq) / $tReq * 100) : 0;
                         $appStatus = strtolower(str_replace(' ', '_', (string)$review['status']));
                         $who  = trim((string)$review['applicant']) ?: 'Unknown applicant';
                     ?>
@@ -626,6 +718,12 @@ unset($keepParams['type'], $keepParams['p']);
                                 <div class="mini-bar"><i class="<?= $done >= $req ? 'is-full' : '' ?>" style="width: <?= $pct ?>%;"></i></div>
                             <?php else: ?>
                                 <span style="color:var(--muted);font-weight:500;">No required uploads</span>
+                            <?php endif; ?>
+                            <?php if ($tReq > 0): ?>
+                                <div class="progress-sub" title="Collected from approved applicants before travel">
+                                    <span><i class="fa-solid fa-plane-departure"></i> Travel: <?= $tDone ?> / <?= $tReq ?></span>
+                                    <div class="mini-bar"><i class="<?= $tDone >= $tReq ? 'is-full' : '' ?>" style="width: <?= $tPct ?>%;"></i></div>
+                                </div>
                             <?php endif; ?>
                         </td>
                         <td><span class="status-badge status-<?= h($appStatus) ?>"><?= h(ucwords(str_replace('_', ' ', (string)$review['status']))) ?></span></td>
@@ -701,7 +799,7 @@ unset($keepParams['type'], $keepParams['p']);
                                 && str_starts_with($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR)
                                 && is_file($absolutePath);
                             $href = 'file.php?path=' . rawurlencode($safePath); // private uploads are not served directly
-                            [$srcLabel, $srcIcon, $srcClass] = $sourceInfo[$d['source']] ?? $sourceInfo['document'];
+                            [$srcLabel, $srcIcon, $srcClass] = $sourceInfo[$d['kind'] ?? $d['source']] ?? $sourceInfo['document'];
                             $uploader = (string)$d['uploader'];
                             $docTitle = (string)$d['title'];
                         ?>

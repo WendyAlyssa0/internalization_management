@@ -76,6 +76,7 @@ if (canManageActivities() || isApprover() || isAdmin()) {
             'documents'            => ['icon' => 'fa-solid fa-folder-open', 'label' => 'Submitted Documents'],
             'requirements'         => ['icon' => 'fa-solid fa-list-check', 'label' => 'Master Requirements'],
             'program_requirements' => ['icon' => 'fa-solid fa-link', 'label' => 'Program Requirements'],
+            'travel_requirements'  => ['icon' => 'fa-solid fa-plane', 'label' => 'Travel Requirements'],
         ],
     ];
 }

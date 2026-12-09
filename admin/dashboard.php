@@ -29,7 +29,7 @@ $validPages = [
     'countries', 'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs',
 
     // Program Management
-    'programs', 'requirements', 'forms', 'program_requirements',
+    'programs', 'requirements', 'forms', 'program_requirements', 'tavel_requirements',
 
     // Applications
     'applications', 'documents',
@@ -175,6 +175,7 @@ switch ($page) {
     case 'requirements':         require __DIR__ . '/requirements.php'; break;
     case 'forms':                require __DIR__ . '/forms.php'; break;
     case 'program_requirements': require __DIR__ . '/program_requirements.php'; break;
+    case 'travel_requirements':  require __DIR__ . '/travel_requirements.php'; break;
     case 'applications':         require __DIR__ . '/applications.php'; break;
     case 'documents':            require __DIR__ . '/documents.php'; break;
     case 'inbound_students':     require __DIR__ . '/inbound_students.php'; break;

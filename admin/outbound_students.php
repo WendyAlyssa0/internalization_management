@@ -11,19 +11,36 @@ if (empty($_SESSION['user_id']) || (!canManageActivities() && !isApprover() && !
 }
 
 $search = trim((string)($_GET['search'] ?? ''));
+
+/* Mobility Program = the program's category on the programs table.
+   Uses the first of these columns that exists (same as Program Requirements). */
+$programCategoryCol = null;
+foreach (['category', 'program_category', 'program_type', 'type'] as $candidate) {
+    try {
+        if (db()->query("SHOW COLUMNS FROM programs LIKE " . db()->quote($candidate))->fetchColumn()) {
+            $programCategoryCol = $candidate;
+            break;
+        }
+    } catch (Throwable $e) {
+        break;
+    }
+}
+$programCategorySel = $programCategoryCol ? "p.`{$programCategoryCol}`" : "NULL";
 $where = "WHERE LOWER(a.mobility_type) LIKE 'outbound%'";
 $params = [];
 if ($search !== '') {
-    $where .= " AND (CONCAT_WS(' ', u.first_name, u.last_name) LIKE ? OR u.email LIKE ? OR p.program_name LIKE ?)";
+    $where .= " AND (CONCAT_WS(' ', u.first_name, u.last_name) LIKE ? OR u.email LIKE ? OR p.program_name LIKE ?"
+            . ($programCategoryCol ? " OR $programCategorySel LIKE ?" : '') . ")";
     $like = '%' . $search . '%';
-    $params = [$like, $like, $like];
+    $params = $programCategoryCol ? [$like, $like, $like, $like] : [$like, $like, $like];
 }
 
 $stmt = db()->prepare("
     SELECT a.id, a.mobility_type, a.status, a.created_at, a.institution,
            CONCAT_WS(' ', u.first_name, u.last_name) AS applicant,
            COALESCE(NULLIF(u.account_type, ''), u.user_role) AS participant_type,
-           u.program AS degree_program, c.campus_name, p.program_name
+           u.program AS degree_program, c.campus_name, p.program_name,
+           $programCategorySel AS mobility_program
     FROM applications a
     LEFT JOIN users u ON u.id = a.applicant_id
     LEFT JOIN campuses c ON c.id = u.campus_id
@@ -34,6 +51,14 @@ $stmt = db()->prepare("
 ");
 $stmt->execute($params);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/* Mobility programs for the filter */
+$mobilityPrograms = [];
+foreach ($applications as $row) {
+    $c = trim((string)($row['mobility_program'] ?? ''));
+    if ($c !== '') $mobilityPrograms[strtolower($c)] = ucwords($c);
+}
+ksort($mobilityPrograms);
 
 function outboundEscape($value): string
 {
@@ -73,7 +98,7 @@ function outboundStatusClass(string $status): string
     <div class="toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by name, email, or program..." value="<?= outboundEscape($search) ?>">
+            <input type="text" id="searchInput" placeholder="Search by name, email, program or mobility program..." value="<?= outboundEscape($search) ?>">
         </div>
         <select class="filter-select" id="typeFilter">
             <option value="">All Types</option>
@@ -82,6 +107,14 @@ function outboundStatusClass(string $status): string
             <option value="non-teaching">Non-teaching</option>
             <option value="applicant">Applicant</option>
         </select>
+        <?php if ($programCategoryCol): ?>
+        <select class="filter-select" id="mobilityFilter" aria-label="Mobility program">
+            <option value="">All Mobility Programs</option>
+            <?php foreach ($mobilityPrograms as $key => $label): ?>
+                <option value="<?= outboundEscape($key) ?>"><?= outboundEscape($label) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?php endif; ?>
         <select class="filter-select" id="statusFilter">
             <option value="">All Statuses</option>
             <option value="pending">Pending</option>
@@ -114,11 +147,13 @@ function outboundStatusClass(string $status): string
                         $participantKey = strtolower(str_replace(' ', '-', $participantRaw));
                         $statusRaw      = (string)$application['status'];
                         $statusKey      = strtolower(str_replace(' ', '_', $statusRaw));
-                        $mobilityLabel  = $application['program_name'] ?? $application['institution'] ?? '—';
+                        $programLabel   = $application['program_name'] ?? $application['institution'] ?? '';
+                        $mobilityRaw    = trim((string)($application['mobility_program'] ?? ''));
                     ?>
-                    <tr data-name="<?= outboundEscape(strtolower($applicantName)) ?>"
+                    <tr data-name="<?= outboundEscape(strtolower($applicantName . ' ' . $programLabel . ' ' . $mobilityRaw)) ?>"
                         data-type="<?= outboundEscape($participantKey) ?>"
-                        data-status="<?= outboundEscape($statusKey) ?>">
+                        data-status="<?= outboundEscape($statusKey) ?>"
+                        data-mobility="<?= outboundEscape(strtolower($mobilityRaw)) ?>">
                         <td>
                             <div class="user-name-cell">
                                 <div class="user-avatar"><?= outboundEscape(outboundInitials($applicantName)) ?></div>
@@ -130,7 +165,18 @@ function outboundStatusClass(string $status): string
                         </td>
                         <td><?= outboundEscape($application['campus_name'] ?? '—') ?></td>
                         <td><?= outboundEscape($application['degree_program'] ?? '—') ?></td>
-                        <td><?= outboundEscape($mobilityLabel) ?></td>
+                        <td>
+                            <?php if ($mobilityRaw !== ''): ?>
+                                <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:#fdf6e3;color:#b98512;font-size:.74rem;font-weight:600;white-space:nowrap;">
+                                    <i class="fa-solid fa-tag"></i> <?= outboundEscape(ucwords($mobilityRaw)) ?>
+                                </span>
+                            <?php else: ?>
+                                <span style="color:#94a3b8;">—</span>
+                            <?php endif; ?>
+                            <?php if ($programLabel !== ''): ?>
+                                <small style="display:block;margin-top:4px;font-size:.75rem;color:#64748b;"><?= outboundEscape($programLabel) ?></small>
+                            <?php endif; ?>
+                        </td>
                         <td>
                             <span class="status-badge <?= outboundEscape(outboundStatusClass($statusRaw)) ?>">
                                 <?= outboundEscape(ucwords(str_replace('_', ' ', $statusRaw))) ?>
@@ -166,19 +212,23 @@ function outboundStatusClass(string $status): string
     var searchInput  = document.getElementById('searchInput');
     var typeFilter   = document.getElementById('typeFilter');
     var statusFilter = document.getElementById('statusFilter');
+    var mobilityFilter = document.getElementById('mobilityFilter');
 
     function filterTable() {
         var search = searchInput.value.toLowerCase();
         var type   = typeFilter.value.toLowerCase();
         var status = statusFilter.value.toLowerCase();
+        var mobility = mobilityFilter ? mobilityFilter.value : '';
         document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
             var name    = row.dataset.name   || '';
             var rowType = row.dataset.type   || '';
             var rowSt   = row.dataset.status || '';
+            var rowMob  = row.dataset.mobility || '';
             row.style.display =
                 (!search || name.includes(search)) &&
                 (!type   || rowType === type) &&
-                (!status || rowSt === status)
+                (!status || rowSt === status) &&
+                (!mobility || rowMob === mobility)
                 ? '' : 'none';
         });
     }
@@ -186,6 +236,7 @@ function outboundStatusClass(string $status): string
     if (searchInput)  searchInput.addEventListener('input',  filterTable);
     if (typeFilter)   typeFilter.addEventListener('change', filterTable);
     if (statusFilter) statusFilter.addEventListener('change', filterTable);
+    if (mobilityFilter) mobilityFilter.addEventListener('change', filterTable);
 
     // Preserve the existing server-side search: submit on Enter
     if (searchInput) {

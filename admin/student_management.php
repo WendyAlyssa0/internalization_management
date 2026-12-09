@@ -34,6 +34,23 @@ $departmentOptions = require __DIR__ . '/../config/academic_departments.php';
 ========================= */
 $search     = trim($_GET['search'] ?? '');
 $department = $_GET['department'] ?? '';
+$mobilityProgram = trim((string)($_GET['mobility_program'] ?? ''));
+
+/* Mobility Program = the program's category on the programs table.
+   Uses the first of these columns that exists (same as Program Requirements
+   and Outbound Participants). */
+$programCategoryCol = null;
+foreach (['category', 'program_category', 'program_type', 'type'] as $candidate) {
+    try {
+        if ($pdo->query("SHOW COLUMNS FROM programs LIKE " . $pdo->quote($candidate))->fetchColumn()) {
+            $programCategoryCol = $candidate;
+            break;
+        }
+    } catch (Throwable $e) {
+        break;
+    }
+}
+$programCategorySel = $programCategoryCol ? "p.`{$programCategoryCol}`" : "NULL";
 
 $limit  = 10;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
@@ -52,10 +69,17 @@ if ($search !== '') {
         OR a.department LIKE ?
         OR a.mobility_type LIKE ?
         OR a.institution LIKE ?
-        OR c.country_name LIKE ?
+        OR c.country_name LIKE ?"
+        . ($programCategoryCol ? " OR $programCategorySel LIKE ?" : '') . "
     )";
     $like = "%{$search}%";
     array_push($params, $like, $like, $like, $like, $like, $like);
+    if ($programCategoryCol) $params[] = $like;
+}
+
+if ($mobilityProgram !== '' && $programCategoryCol) {
+    $where .= " AND LOWER($programCategorySel) = LOWER(?)";
+    $params[] = $mobilityProgram;
 }
 
 if ($department !== '') {
@@ -81,6 +105,7 @@ $sql = "
 SELECT
     a.id,
     p.program_name AS program,
+    $programCategorySel AS mobility_program,
     a.department,
     a.mobility_type,
     a.institution,
@@ -100,6 +125,16 @@ LIMIT $limit OFFSET $offset
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/* Mobility programs for the filter: every category a program has */
+$mobilityPrograms = [];
+if ($programCategoryCol) {
+    $rows = $pdo->query("SELECT DISTINCT TRIM(p.`{$programCategoryCol}`) FROM programs p
+                         WHERE p.`{$programCategoryCol}` IS NOT NULL AND TRIM(p.`{$programCategoryCol}`) <> ''")
+                ->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($rows as $c) $mobilityPrograms[strtolower((string)$c)] = ucwords((string)$c);
+    ksort($mobilityPrograms);
+}
 ?>
 
 <link rel="stylesheet" href="../asset/css/applications.css">
@@ -125,6 +160,7 @@ $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
     .toolbar-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .toolbar-filters select { min-width: 200px; }
     .student-email { display: block; font-size: 0.78rem; color: #64748b; font-weight: 400; }
+    .mobility-program-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #fdf6e3; color: #b98512; font-size: .74rem; font-weight: 600; white-space: nowrap; }
 </style>
 
 <div class="content">
@@ -151,6 +187,14 @@ $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </option>
                 <?php endforeach; ?>
             </select>
+            <?php if ($programCategoryCol): ?>
+            <select name="mobility_program" class="form-input" aria-label="Mobility program">
+                <option value="">All Mobility Programs</option>
+                <?php foreach ($mobilityPrograms as $mpKey => $mpLabel): ?>
+                    <option value="<?= h($mpKey) ?>" <?= strtolower($mobilityProgram) === $mpKey ? 'selected' : '' ?>><?= h($mpLabel) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php endif; ?>
             <button type="submit" class="create-btn">
                 <i class="fa fa-filter"></i> Filter
             </button>
@@ -163,6 +207,7 @@ $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <tr>
                     <th>Student</th>
                     <th>Program</th>
+                    <th>Mobility Program</th>
                     <th>Department</th>
                     <th>Mobility</th>
                     <th>Institution</th>
@@ -185,6 +230,12 @@ $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         </div>
                     </td>
                     <td><?= h($s['program']) ?></td>
+                    <td>
+                        <?php $mp = trim((string)($s['mobility_program'] ?? '')); ?>
+                        <?= $mp !== ''
+                            ? '<span class="mobility-program-pill"><i class="fa-solid fa-tag"></i> ' . h(ucwords($mp)) . '</span>'
+                            : '<span style="color:#94a3b8;">—</span>' ?>
+                    </td>
                     <td><?= h($s['department']) ?></td>
                     <td>
                         <span class="mobility-badge mobility-<?= strtolower(h($s['mobility_type'])) ?>">
@@ -207,7 +258,7 @@ $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <?php endforeach; ?>
             <?php else: ?>
                 <tr>
-                    <td colspan="8">
+                    <td colspan="9">
                         <div class="empty-state">
                             <div class="empty-state-icon">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -281,6 +332,7 @@ $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <div class="modal-section">
                 <h4><i class="fa fa-plane"></i> Mobility Details</h4>
                 <div class="modal-grid">
+                    <div class="modal-field"><label>Mobility Program</label><span id="m-mobility-program"></span></div>
                     <div class="modal-field"><label>Mobility Type</label><span id="m-mobility"></span></div>
                     <div class="modal-field"><label>Institution</label><span id="m-institution"></span></div>
                     <div class="modal-field"><label>Country</label><span id="m-country"></span></div>
@@ -330,6 +382,8 @@ function openStudentModal(data) {
     document.getElementById('m-department').textContent = fmt(data.department);
 
     /* Mobility */
+    document.getElementById('m-mobility-program').textContent = data.mobility_program
+        ? String(data.mobility_program).replace(/\b\w/g, c => c.toUpperCase()) : '—';
     document.getElementById('m-mobility').innerHTML      = badgeHtml(data.mobility_type, 'mobility');
     document.getElementById('m-institution').textContent = fmt(data.institution);
     document.getElementById('m-country').textContent     = fmt(data.country);
