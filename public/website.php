@@ -987,11 +987,9 @@ foreach ($audienceSections as $i => $a):
       <div class="footer-col">
         <h5>Connect</h5>
         <ul>
-<<<<<<< HEAD
           <?php if ($facebookUrl !== ''): ?><li><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li><?php endif; ?>
           <?php if ($instagramUrl !== ''): ?><li><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer">Instagram</a></li><?php endif; ?>
           <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
-=======
           <?php if (isset($officeContact['about_contact_facebook'])): ?>
             <li><a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer">Facebook</a></li>
           <?php endif; ?>
@@ -1000,7 +998,6 @@ foreach ($audienceSections as $i => $a):
             <?php $footerEmail = preg_split('/[\s,;]+/', $officeContact['about_contact_email']['value'], -1, PREG_SPLIT_NO_EMPTY)[0] ?? ''; ?>
             <?php if ($footerEmail !== ''): ?><li><a href="mailto:<?= $h($footerEmail) ?>">Email the office</a></li><?php endif; ?>
           <?php endif; ?>
->>>>>>> a7f905866c80a036002ca5e5492f1a79c23889f2
           <li><a href="user_login.php">Log In</a></li>
         </ul>
       </div>
@@ -1009,12 +1006,10 @@ foreach ($audienceSections as $i => $a):
       <p>&copy; <?= date('Y') ?> Pangasinan State University · Office of International Affairs. All rights reserved.</p>
       <?php if ($facebookUrl !== '' || $instagramUrl !== ''): ?>
       <div class="footer-socials">
-<<<<<<< HEAD
         <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a><?php endif; ?>
         <?php if ($instagramUrl !== ''): ?><a href="<?= $h($instagramUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><?= ui_icon('instagram') ?></a><?php endif; ?>
-=======
+
         <a href="<?= $h($officeContact['about_contact_facebook']['value']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a>
->>>>>>> a7f905866c80a036002ca5e5492f1a79c23889f2
       </div>
       <?php endif; ?>
     </div>
