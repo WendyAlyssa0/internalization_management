@@ -51,8 +51,19 @@ foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $st => $n) {   // "Approved" an
 }
 $pendingCount = (int)($statusCounts['pending'] ?? 0) + (int)($statusCounts['submitted'] ?? 0);
 $underReviewCount = (int)($statusCounts['under_review'] ?? 0);
-// Approved includes applications that have moved on to traveling.
-$approvedCount = (int)($statusCounts['approved'] ?? 0) + (int)($statusCounts['traveling'] ?? 0);
+// Approved includes applications that have moved on to traveling or completed.
+$approvedCount = (int)($statusCounts['approved'] ?? 0) + (int)($statusCounts['traveling'] ?? 0)
+               + (int)($statusCounts['completed'] ?? 0);
+
+/* Unread notifications: counted here, before the layout renders the sidebar badge */
+$unreadCount = 0;
+try {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+    $stmt->execute([$userId]);
+    $unreadCount = (int)$stmt->fetchColumn();
+} catch (PDOException $e) {
+    error_log('home unread count error: ' . $e->getMessage());
+}
 
 /* =====================================================
    MY PROGRESS — the logged-in user's own data only
@@ -103,7 +114,7 @@ try {
     }
     unset($pa);
 
-    /* Travel details entered by the office: the next upcoming flight, or else the latest one */
+    /* The user's travel record: the next upcoming flight, or else the latest one */
     $stmt = $pdo->prepare("
         SELECT *
         FROM travel_information
@@ -125,6 +136,9 @@ try {
    Same rules as the Documents page: the checklist opens once an application
    is approved; an upload counts for this application (or is unassigned), and
    a rejected file has to be uploaded again.
+   "Unassigned" (application_id IS NULL) is only a fallback for files uploaded
+   before uploads were tied to an application. New uploads must always save
+   application_id, otherwise an old file counts again on a re-application.
    ===================================================== */
 $pendingReqs = [];   // application id => ['app' => row, 'items' => [...]]
 // Every item says what to do: "Please upload this", or the office's feedback ("Incomplete – please comply ...").
@@ -195,13 +209,19 @@ try {
     error_log('home requirements query error: ' . $e->getMessage());
 }
 
+/* Helpers are guarded with function_exists so a page or config file that
+   declares the same name cannot cause a "Cannot redeclare" fatal error.
+   They can later move into a shared config file. */
+
 /** Requirement state -> [label, pill tone, icon] */
-function reqStateBadge(string $state): array {
-    return match ($state) {
-        'missing'  => ['Please upload this',         'red',  'fa-circle-exclamation'],
-        'rejected' => ['Incomplete – please comply', 'red',  'fa-rotate-right'],
-        default    => ['Submitted, for review',      'gold', 'fa-hourglass-half'],
-    };
+if (!function_exists('reqStateBadge')) {
+    function reqStateBadge(string $state): array {
+        return match ($state) {
+            'missing'  => ['Please upload this',         'red',  'fa-circle-exclamation'],
+            'rejected' => ['Incomplete – please comply', 'red',  'fa-rotate-right'],
+            default    => ['Submitted, for review',      'gold', 'fa-hourglass-half'],
+        };
+    }
 }
 
 /* =====================================================
@@ -223,49 +243,45 @@ try {
 }
 
 /** Notification type -> [pill tone, icon] */
-function alertTypeStyle(string $type): array {
-    return match ($type) {
-        'approval'     => ['green', 'fa-circle-check'],
-        'rejected'     => ['red',   'fa-circle-xmark'],
-        'document'     => ['gold',  'fa-file-circle-exclamation'],
-        'reminder'     => ['gold',  'fa-bell'],
-        'announcement' => ['blue',  'fa-bullhorn'],
-        default        => ['navy',  'fa-circle-info'],
-    };
+if (!function_exists('alertTypeStyle')) {
+    function alertTypeStyle(string $type): array {
+        return match ($type) {
+            'approval'     => ['green', 'fa-circle-check'],
+            'rejected'     => ['red',   'fa-circle-xmark'],
+            'document'     => ['gold',  'fa-file-circle-exclamation'],
+            'reminder'     => ['gold',  'fa-bell'],
+            'announcement' => ['blue',  'fa-bullhorn'],
+            default        => ['navy',  'fa-circle-info'],
+        };
+    }
 }
 
 /* Simple status indicators (label, color tone, icon) */
-function appStatusBadge(string $status): array {
-    return match ($status) {
-        'submitted'    => ['Pending',    'gold',  'fa-clock'],
-        'under_review' => ['For Review', 'blue',  'fa-magnifying-glass'],
-        'approved'     => ['Approved',   'green', 'fa-circle-check'],
-        'rejected'     => ['Rejected',   'red',   'fa-circle-xmark'],
-        'traveling'    => ['Traveling',  'blue',  'fa-plane-departure'],
-        'completed'    => ['Completed',  'navy',  'fa-flag-checkered'],
-        default        => [ucwords(str_replace('_', ' ', $status ?: 'pending')), 'gray', 'fa-circle-info'],
-    };
+if (!function_exists('appStatusBadge')) {
+    function appStatusBadge(string $status): array {
+        return match ($status) {
+            'submitted', 'pending' => ['Pending',    'gold',  'fa-clock'],
+            'under_review'         => ['For Review', 'blue',  'fa-magnifying-glass'],
+            'approved'             => ['Approved',   'green', 'fa-circle-check'],
+            'rejected'             => ['Rejected',   'red',   'fa-circle-xmark'],
+            'traveling'            => ['Traveling',  'blue',  'fa-plane-departure'],
+            'completed'            => ['Completed',  'navy',  'fa-flag-checkered'],
+            default                => [ucwords(str_replace('_', ' ', $status ?: 'pending')), 'gray', 'fa-circle-info'],
+        };
+    }
 }
-function docStatusBadge(string $status): array {
-    return match ($status) {
-        'complete'   => ['Documents complete',   'green', 'fa-circle-check'],
-        'incomplete' => ['Documents incomplete', 'red',   'fa-triangle-exclamation'],
-        default      => ['Documents pending',    'gold',  'fa-clock'],
-    };
-}
-
-/* Application pipeline: step index per status */
-$appSteps = ['Submitted', 'Under Review', 'Decision', 'Completed'];
-function appStepIndex(string $status): int {
-    return match ($status) {
-        'under_review'          => 1,
-        'approved', 'rejected'  => 2,
-        'traveling', 'completed' => 3,
-        default                 => 0,
-    };
+if (!function_exists('docStatusBadge')) {
+    function docStatusBadge(string $status): array {
+        return match ($status) {
+            'complete'   => ['Documents complete',   'green', 'fa-circle-check'],
+            'incomplete' => ['Documents incomplete', 'red',   'fa-triangle-exclamation'],
+            default      => ['Documents pending',    'gold',  'fa-clock'],
+        };
+    }
 }
 
 /* Mobility progress derived from program dates + status */
+if (!function_exists('mobilityProgress')) {
 function mobilityProgress(array $a): array {
     $status = (string)($a['status'] ?? '');
     $today  = new DateTimeImmutable('today');
@@ -275,8 +291,10 @@ function mobilityProgress(array $a): array {
     if ($status === 'rejected')  return ['label' => 'Not proceeding', 'pct' => 0,   'tone' => 'red',   'note' => 'This application was not approved.'];
     if (!in_array($status, ['approved', 'traveling', 'completed'], true))
                                  return ['label' => 'Awaiting approval', 'pct' => 0, 'tone' => 'gold',  'note' => 'Mobility starts once your application is approved.'];
-    if ($status === 'completed' || ($end && $today > $end))
-                                 return ['label' => 'Completed', 'pct' => 100, 'tone' => 'green', 'note' => 'Your mobility period has ended.'];
+    if ($status === 'completed')
+                                 return ['label' => 'Completed', 'pct' => 100, 'tone' => 'green', 'note' => 'Your mobility is complete.'];
+    if ($end && $today > $end)   // dates are over, but post-program requirements may still be open
+                                 return ['label' => 'Program ended', 'pct' => 100, 'tone' => 'blue', 'note' => 'The program period has ended. Finish your post-program requirements.'];
     if (!$start || !$end)        return $status === 'traveling'
                                      ? ['label' => 'Traveling', 'pct' => 0, 'tone' => 'green', 'note' => 'You are on your mobility. Program dates have not been set yet.']
                                      : ['label' => 'Approved — dates pending', 'pct' => 0, 'tone' => 'blue', 'note' => 'Program dates have not been set yet.'];
@@ -293,8 +311,10 @@ function mobilityProgress(array $a): array {
     return ['label' => 'Ongoing', 'pct' => (int)min(100, round($done / $total * 100)), 'tone' => 'green',
             'note' => "{$left} day" . ($left === 1 ? '' : 's') . ' remaining.'];
 }
+}
 
 /* Travel card helpers */
+if (!function_exists('travelWhen')) {
 function travelWhen($date, $time = ''): string {
     $date = trim((string)$date);
     $time = trim((string)$time);
@@ -302,6 +322,8 @@ function travelWhen($date, $time = ''): string {
     $ts = strtotime($date . ($time !== '' ? ' ' . $time : ''));
     return date('D, M j, Y', $ts) . ($time !== '' ? ' · ' . date('g:i A', $ts) : '');
 }
+}
+if (!function_exists('travelCountdown')) {
 function travelCountdown(?array $t): array {
     if (!$t) return ['', ''];
     $status = strtolower(trim((string)($t['travel_status'] ?? '')));
@@ -323,11 +345,8 @@ function travelCountdown(?array $t): array {
     if ($d === 1) return ['You fly tomorrow', 'gold'];
     return ['Departs in ' . $d . ' days', $d <= 14 ? 'gold' : 'green'];
 }
+}
 [$travelCountText, $travelCountTone] = travelCountdown($travelInfo);
-
-$stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
-$stmt->execute([$userId]);
-$unreadCount = (int)$stmt->fetchColumn();
 ?>
 
 <style>
@@ -526,25 +545,6 @@ $unreadCount = (int)$stmt->fetchColumn();
         .journey-step::before { display: none; }
         .journey-dot { margin: 0; flex: 0 0 36px; }
     }
-    .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 20px; }
-    .step { text-align: center; position: relative; font-size: .78rem; font-weight: 600; color: var(--text-light); }
-    .step::before { content: ''; position: absolute; top: 11px; left: -50%; width: 100%; height: 3px; background: var(--border-light); z-index: 0; }
-    .step:first-child::before { display: none; }
-    .step-dot {
-        position: relative; z-index: 1; width: 24px; height: 24px; margin: 0 auto 8px;
-        border-radius: 50%; background: var(--white); border: 3px solid var(--border-light);
-        display: flex; align-items: center; justify-content: center; font-size: .6rem;
-    }
-    .step.done { color: var(--psu-navy); }
-    .step.done::before { background: #16a34a; }
-    .step.done .step-dot { background: #16a34a; border-color: #16a34a; color: #fff; }
-    .step.current { color: var(--psu-navy); }
-    .step.current::before { background: #16a34a; }
-    .step.current .step-dot { border-color: var(--psu-gold); background: #fffbeb; }
-    .step.rejected { color: #b91c1c; }
-    .step.rejected::before { background: #fecaca; }
-    .step.rejected .step-dot { background: #dc2626; border-color: #dc2626; color: #fff; }
-
     .bar { height: 10px; background: var(--border-light); border-radius: 999px; overflow: hidden; }
     .bar > span { display: block; height: 100%; border-radius: 999px; background: var(--psu-blue); }
     .bar.green > span { background: #16a34a; }
@@ -590,7 +590,6 @@ $unreadCount = (int)$stmt->fetchColumn();
     .alert-body span { color: var(--text-muted); font-size: .84rem; overflow-wrap: anywhere; }
     .alert-body small { color: var(--text-light); font-size: .75rem; }
     @media (max-width: 900px) { .action-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 600px) { .step { font-size: .68rem; } }
 
     /* My flight (from Travel Information) */
     .travel-pass { background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius-lg, 18px); box-shadow: var(--shadow-sm); overflow: hidden; }
@@ -700,7 +699,7 @@ $unreadCount = (int)$stmt->fetchColumn();
             <?php if (!empty($travelInfo['remarks'])): ?>
                 <p><i class="fa-solid fa-circle-info"></i><?= h($travelInfo['remarks']) ?></p>
             <?php else: ?>
-                <p><i class="fa-solid fa-circle-info"></i>Flight details are set by the Internationalization Office. Contact them if anything is wrong.</p>
+                <p><i class="fa-solid fa-circle-info"></i>Keep these details up to date under Mobility &amp; travel. The Internationalization Office reviews them.</p>
             <?php endif; ?>
             <a class="progress-link" href="?page=travel_information">Mobility &amp; travel &rarr;</a>
         </div>
@@ -813,15 +812,19 @@ $unreadCount = (int)$stmt->fetchColumn();
 
         <?php if (!$progressApps): ?>
             <div class="progress-empty">
-                You haven't applied to a program yet.
-                <a class="progress-link" href="?page=available_programs">Browse programs</a>
+                <?php if (!empty($isInbound)): ?>
+                    <!-- Inbound participants do not pre-register; the office assigns their PSU program -->
+                    Your PSU program has not been assigned yet. The Internationalization Office will add it for you.
+                <?php else: ?>
+                    You haven't applied to a program yet.
+                    <a class="progress-link" href="?page=available_programs">Browse programs</a>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
 
         <?php foreach ($progressApps as $pa):
             $status  = strtolower(trim((string)$pa['status']));
             $pa['status'] = $status;
-            $idx     = appStepIndex($status);
             $mob     = mobilityProgress($pa);
             $reqTot  = (int)$pa['req_total'];
             $reqDone = min((int)$pa['req_done'], $reqTot);

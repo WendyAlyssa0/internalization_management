@@ -68,7 +68,24 @@ try {
 } catch (Throwable $e) {
     error_log('travel programs: ' . $e->getMessage());
 }
-$approvedSql = "LOWER(TRIM(COALESCE(%s.status,''))) = 'approved'";
+/* Program start / end dates (programs.start_date, programs.end_date) */
+$hasProgDates = false;
+if ($hasApps) {
+    try {
+        $pdo->query("SELECT start_date, end_date FROM programs LIMIT 0");
+        $hasProgDates = true;
+    } catch (Throwable $e) {
+        error_log('travel program dates: ' . $e->getMessage());
+    }
+}
+$progDateCols = $hasProgDates
+    ? "p.start_date AS program_start, p.end_date AS program_end"
+    : "NULL AS program_start, NULL AS program_end";
+
+/* "Past approval": approved, plus applications that moved on to traveling or completed.
+   Marking a trip as traveling changes the application to 'traveling', so the office
+   must still be able to edit that trip's flight details afterwards. */
+$approvedSql = "LOWER(TRIM(COALESCE(%s.status,''))) IN ('approved', 'traveling', 'completed')";
 
 /* Form fields: name => [label, type, max length] */
 $tvFields = [
@@ -168,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
                                 WHERE a.id = ? AND " . sprintf($approvedSql, 'a'));
             $u->execute([$appIdIn]);
             $userIdIn = (int)$u->fetchColumn();
-            if ($userIdIn <= 0) $errors['application_id'] = 'This application is not approved, so travel can’t be added for it.';
+            if ($userIdIn <= 0) $errors['application_id'] = 'This application has not been approved, so travel can’t be added for it.';
         }
     } else {
         $userIdIn = (int)($_POST['user_id'] ?? 0);
@@ -302,7 +319,7 @@ $pageNo  = max(1, (int)($_GET['p'] ?? 1));
 
 $statusSql = $has('travel_status') ? "LOWER(COALESCE(NULLIF(t.travel_status,''),'pending'))" : "'pending'";
 $from = " FROM travel_information t LEFT JOIN users u ON t.user_id = u.id ";
-$progCols = ", NULL AS program_id, NULL AS program_name, NULL AS program_country, NULL AS program_partner, NULL AS app_id";
+$progCols = ", NULL AS program_id, NULL AS program_name, NULL AS program_country, NULL AS program_partner, NULL AS app_id, NULL AS program_start, NULL AS program_end";
 if ($hasApps) {
     // The trip's own application, or else the person's latest approved application
     $latestApp = "(SELECT MAX(a2.id) FROM applications a2 WHERE a2.applicant_id = t.user_id AND " . sprintf($approvedSql, 'a2') . ")";
@@ -311,7 +328,7 @@ if ($hasApps) {
     if ($hasGeo) {
         $from .= " LEFT JOIN countries c ON c.id = p.country_id LEFT JOIN partners pr ON pr.id = p.partner_id ";
     }
-    $progCols = ", p.id AS program_id, p.program_name, " . ($hasGeo ? "c.country_name AS program_country, pr.institution_name AS program_partner" : "NULL AS program_country, NULL AS program_partner") . ", a.id AS app_id";
+    $progCols = ", p.id AS program_id, p.program_name, " . ($hasGeo ? "c.country_name AS program_country, pr.institution_name AS program_partner" : "NULL AS program_country, NULL AS program_partner") . ", a.id AS app_id, " . $progDateCols;
 }
 
 $where = [];
@@ -380,7 +397,7 @@ try {
     $programs = [];
     if ($hasApps) {
         $st = $pdo->query("SELECT a.id AS app_id, a.applicant_id, u.first_name, u.last_name, u.email,
-                                  p.id AS program_id, p.program_name"
+                                  p.id AS program_id, p.program_name, " . $progDateCols
                           . ($hasGeo ? ", c.country_name, pr.institution_name" : ", NULL AS country_name, NULL AS institution_name") . "
                            FROM applications a
                            JOIN users u ON u.id = a.applicant_id
@@ -395,7 +412,8 @@ try {
         asort($programs, SORT_NATURAL | SORT_FLAG_CASE);
     } else {
         $participants = $pdo->query("SELECT NULL AS app_id, id AS applicant_id, first_name, last_name, email, NULL AS program_id,
-                                            NULL AS program_name, NULL AS country_name, NULL AS institution_name
+                                            NULL AS program_name, NULL AS country_name, NULL AS institution_name,
+                                            NULL AS program_start, NULL AS program_end
                                      FROM users ORDER BY last_name, first_name LIMIT 2000")->fetchAll(PDO::FETCH_ASSOC);
     }
 } catch (Throwable $e) {
@@ -414,6 +432,24 @@ $tiWhen = static function ($date, $time): string {
     $ts = strtotime($date . ($time !== '' ? ' ' . $time : ''));
     if (!$ts) return trim($date . ' ' . $time);
     return date('M j, Y', $ts) . ($time !== '' ? ' · ' . date('g:i A', $ts) : '');
+};
+/** Program period: "Jan 5 – Feb 20, 2027", "Dec 1, 2026 – Jan 15, 2027", "Starts Jan 5, 2027", or "" */
+$tvRange = static function ($start, $end): string {
+    $ok = static function ($d): ?int {
+        $d = trim((string)$d);
+        if ($d === '' || $d === '0000-00-00') return null;
+        $ts = strtotime($d);
+        return $ts ?: null;
+    };
+    $s = $ok($start);
+    $e = $ok($end);
+    if ($s && $e) {
+        if (date('Y-m-d', $s) === date('Y-m-d', $e)) return date('M j, Y', $s);
+        return (date('Y', $s) === date('Y', $e) ? date('M j', $s) : date('M j, Y', $s)) . ' – ' . date('M j, Y', $e);
+    }
+    if ($s) return 'Starts ' . date('M j, Y', $s);
+    if ($e) return 'Ends ' . date('M j, Y', $e);
+    return '';
 };
 /** Days from today to a date (null if no date) */
 $tvDays = static function ($date): ?int {
@@ -455,7 +491,7 @@ $tvPlace = static function (array $t): string {
     return implode(', ', array_filter([trim((string)($t['destination_city'] ?? '')), $country]));
 };
 /* Details used by the windows (one per trip) */
-$tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPlace, $tvFields): array {
+$tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPlace, $tvFields, $tvRange): array {
     $status = strtolower(trim((string)($t['travel_status'] ?? '')));
     if (!isset($tiStatuses[$status])) $status = 'pending';
     $raw = ['application_id' => (string)($t['app_id'] ?? ''), 'user_id' => (string)($t['user_id'] ?? '')];
@@ -469,6 +505,7 @@ $tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPl
         'id' => (int)$t['id'], 'name' => $tvName($t), 'email' => (string)($t['user_email'] ?? ''),
         'place' => $tvPlace($t), 'host' => (string)(($t['host_institution'] ?? '') ?: ($t['program_partner'] ?? '')),
         'program' => (string)($t['program_name'] ?? ''),
+        'progDates' => $tvRange($t['program_start'] ?? '', $t['program_end'] ?? ''),
         'flight' => (string)($t['flight_number'] ?? ''), 'airline' => (string)($t['airline'] ?? ''),
         'booking' => (string)($t['booking_reference'] ?? ''),
         'from' => (string)($t['departure_airport'] ?? ''), 'dep' => $tiWhen($t['departure_date'] ?? '', $t['departure_time'] ?? ''),
@@ -557,6 +594,9 @@ $tiUrl = static function (array $changes): string {
 .tv-person small{color:#94a3b8;font-size:12px;overflow-wrap:anywhere}
 .tv-prog-tag{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:2px 8px;border-radius:999px;background:#fdf6e3;color:#92400e;font-size:11.5px;font-weight:600;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tv-prog-tag i{font-size:13px;color:#b98512}
+.tv-prog-dates{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:11.5px;color:#64748b;white-space:nowrap}
+.tv-prog-dates i{font-size:13px;color:#1d3f93}
+.tv-up-card em.dates{color:#e2e8f0;font-size:11.5px}
 .tv-up-card em.prog{color:#f0b429;font-weight:600}
 .tv-prog{max-width:240px}
 .tv-picked{display:flex;align-items:center;gap:6px;margin-top:8px;padding:8px 11px;border-radius:10px;background:#fdf6e3;color:#92400e;font-size:12.5px;font-weight:600}
@@ -706,6 +746,7 @@ $tiUrl = static function (array $changes): string {
                     <span>
                         <strong><?= h($d['name']) ?></strong>
                         <?php if ($d['program'] !== ''): ?><em class="prog"><?= h($d['program']) ?></em><?php endif; ?>
+                        <?php if ($d['progDates'] !== ''): ?><em class="dates"><i class="ti ti-calendar-event" aria-hidden="true"></i> Program <?= h($d['progDates']) ?></em><?php endif; ?>
                         <em><?= h($d['place'] ?: ($d['to'] ?: 'Destination not set')) ?><?= !empty($t['departure_time']) ? ' · ' . h(date('g:i A', (int)strtotime((string)$t['departure_time']))) : '' ?></em>
                         <i class="tag"><?= h($cd) ?></i>
                     </span>
@@ -770,7 +811,11 @@ $tiUrl = static function (array $changes): string {
                         <td>
                             <div class="tv-person">
                                 <span class="tv-avatar"><?= h($tvInitials($d['name'])) ?></span>
-                                <div><b><?= h($d['name']) ?></b><?php if ($d['program'] !== ''): ?><span class="tv-prog-tag"><i class="ti ti-school"></i><?= h($d['program']) ?></span><?php elseif ($d['email'] !== ''): ?><small><?= h($d['email']) ?></small><?php endif; ?></div>
+                                <div>
+                                    <b><?= h($d['name']) ?></b>
+                                    <?php if ($d['program'] !== ''): ?><span class="tv-prog-tag"><i class="ti ti-school"></i><?= h($d['program']) ?></span><?php elseif ($d['email'] !== ''): ?><small><?= h($d['email']) ?></small><?php endif; ?>
+                                    <?php if ($d['progDates'] !== ''): ?><span class="tv-prog-dates" title="Program start and end"><i class="ti ti-calendar-event" aria-hidden="true"></i><?= h($d['progDates']) ?></span><?php endif; ?>
+                                </div>
                             </div>
                         </td>
                         <td>
@@ -920,7 +965,8 @@ $tiUrl = static function (array $changes): string {
                                     $lastProg = $prog;
                                 endif; ?>
                                 <option value="<?= (int)($hasApps ? $u['app_id'] : $u['applicant_id']) ?>"
-                                        data-country="<?= h($u['country_name'] ?? '') ?>" data-host="<?= h($u['institution_name'] ?? '') ?>" data-program="<?= h($prog) ?>"><?= h(($nm !== '' ? $nm : 'User #' . $u['applicant_id']) . (!empty($u['email']) ? ' — ' . $u['email'] : '')) ?></option>
+                                        data-country="<?= h($u['country_name'] ?? '') ?>" data-host="<?= h($u['institution_name'] ?? '') ?>" data-program="<?= h($prog) ?>"
+                                        data-dates="<?= h($tvRange($u['program_start'] ?? '', $u['program_end'] ?? '')) ?>"><?= h(($nm !== '' ? $nm : 'User #' . $u['applicant_id']) . (!empty($u['email']) ? ' — ' . $u['email'] : '')) ?></option>
                             <?php endforeach;
                             if ($hasApps && $lastProg !== null) echo '</optgroup>'; ?>
                         </select>
@@ -1073,6 +1119,7 @@ $tiUrl = static function (array $changes): string {
         $('tvvDest').querySelector('span').textContent = dest;
         const facts = [];
         if (d.program) facts.push(['Program', d.program, true]);
+        if (d.progDates) facts.push(['Program dates', d.progDates, true]);
         facts.push(['Status', d.label], ['Flight number', d.flight || 'Not set']);
         if (d.airline) facts.push(['Airline', d.airline]);
         if (d.booking) facts.push(['Booking reference', d.booking]);
@@ -1127,8 +1174,9 @@ $tiUrl = static function (array $changes): string {
     const showPicked = () => {
         const opt = $('tvf_user').selectedOptions[0];
         const prog = opt && opt.value ? opt.dataset.program : '';
+        const dates = opt && opt.value ? (opt.dataset.dates || '') : '';
         $('tvfPicked').hidden = !prog;
-        $('tvfPicked').querySelector('span').textContent = prog ? 'Program: ' + prog : '';
+        $('tvfPicked').querySelector('span').textContent = prog ? 'Program: ' + prog + (dates ? ' · ' + dates : '') : '';
     };
     $('tvf_user').addEventListener('change', () => {
         const opt = $('tvf_user').selectedOptions[0];

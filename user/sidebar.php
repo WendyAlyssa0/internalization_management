@@ -43,29 +43,63 @@ $gDocs      = ['documents'];
 $gForms     = ['forms_requirements'];
 $gTravel    = ['travel_information'];
 
-/* Mobility pages open only after an application is approved.
-   A page that already knows this can set $hasApprovedApplication before including the sidebar. */
-$sbUserId = (int)($_SESSION['user_id'] ?? 0);
+/* Same approval rule as the dashboard (config/journey.php): approved, traveling and
+   completed applications all count as "past approval". The fallback list is used only
+   if journey.php could not be loaded. */
+if (!function_exists('wfPassedApproval') && is_file(__DIR__ . '/../config/journey.php')) {
+    require_once __DIR__ . '/../config/journey.php';
+}
+$sbPassedApproval = static function (string $status): bool {
+    if (function_exists('wfPassedApproval')) {
+        return (bool)wfPassedApproval($status);
+    }
+    return in_array(strtolower(trim($status)), ['approved', 'traveling', 'completed'], true);
+};
+
+$sbUserId    = (int)($_SESSION['user_id'] ?? 0);
+$sbIsInbound = !empty($isInbound);
+$sbHasDb     = $sbUserId > 0 && function_exists('db');
 $sbNextFlight = null;   // days until the next departure in travel_information
+
+/* Mobility pages open only after an application is approved.
+   A page that already knows this can set $hasApprovedApplication before including the sidebar.
+   NOTE: this only decides how the menu looks. Each mobility page must check approval itself. */
 if (!isset($hasApprovedApplication)) {
     $hasApprovedApplication = false;
-    if ($sbUserId > 0 && function_exists('db')) {
+    if ($sbHasDb && !$sbIsInbound) {
         try {
-            $sbStmt = db()->prepare("SELECT COUNT(*) FROM applications
-                                     WHERE applicant_id = ? AND LOWER(TRIM(COALESCE(status,''))) = 'approved'");
+            $sbStmt = db()->prepare("SELECT status FROM applications WHERE applicant_id = ?");
             $sbStmt->execute([$sbUserId]);
-            $hasApprovedApplication = (int)$sbStmt->fetchColumn() > 0;
+            foreach ($sbStmt->fetchAll(PDO::FETCH_COLUMN) as $sbStatus) {
+                if ($sbPassedApproval((string)$sbStatus)) {
+                    $hasApprovedApplication = true;
+                    break;
+                }
+            }
         } catch (Throwable $e) {
             error_log('sidebar approved check: ' . $e->getMessage());
-            $hasApprovedApplication = true;   // never lock people out because of a query problem
+            $hasApprovedApplication = true;   // never lock people out of the menu because of a query problem
         }
     }
 }
-if ($hasApprovedApplication && $sbUserId > 0 && function_exists('db')) {
+
+/* Next departure, shown as a countdown on "Mobility & travel" (outbound only).
+   Cancelled ('rejected') and completed trips are skipped. If travel_status has not been
+   added yet (travel_information_columns.sql), every upcoming trip counts. */
+if (!$sbIsInbound && $hasApprovedApplication && $sbHasDb) {
+    $sbFlightSql = "SELECT MIN(departure_date) FROM travel_information
+                    WHERE user_id = ? AND departure_date >= ?";
+    $sbFlightArgs = [$sbUserId, date('Y-m-d')];
     try {
-        $sbStmt = db()->prepare("SELECT MIN(departure_date) FROM travel_information
-                                 WHERE user_id = ? AND departure_date >= ?");
-        $sbStmt->execute([$sbUserId, date('Y-m-d')]);
+        try {
+            $sbStmt = db()->prepare($sbFlightSql . " AND LOWER(COALESCE(travel_status, '')) NOT IN ('rejected', 'completed')");
+            if (!$sbStmt || !$sbStmt->execute($sbFlightArgs)) {
+                throw new RuntimeException('travel_status filter unavailable');
+            }
+        } catch (Throwable $e) {
+            $sbStmt = db()->prepare($sbFlightSql);   // older table without travel_status
+            $sbStmt->execute($sbFlightArgs);
+        }
         $sbDate = $sbStmt->fetchColumn();
         if ($sbDate) {
             $sbNextFlight = (int)round((strtotime((string)$sbDate) - strtotime(date('Y-m-d'))) / 86400);
@@ -75,6 +109,18 @@ if ($hasApprovedApplication && $sbUserId > 0 && function_exists('db')) {
     }
 }
 $sbFlightLabel = $sbNextFlight === null ? '' : ($sbNextFlight === 0 ? 'Today' : ($sbNextFlight === 1 ? '1 day' : $sbNextFlight . ' days'));
+
+/* Unread notifications badge: works whether or not the page counted them before including the sidebar */
+if (!isset($unreadCount) && $sbHasDb) {
+    try {
+        $sbStmt = db()->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+        $sbStmt->execute([$sbUserId]);
+        $unreadCount = (int)$sbStmt->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('sidebar unread count: ' . $e->getMessage());
+        $unreadCount = 0;
+    }
+}
 
 /* A locked menu item: visible, but it explains why it can't be opened yet */
 $lockedLink = static function (string $icon, string $label): void {
@@ -86,6 +132,7 @@ $lockedLink = static function (string $icon, string $label): void {
        . '<span class="sr-only"> (opens after your application is approved)</span></span>';
 };
 ?>
+<?php /* These styles can move into sidebar-theme.css / the layout <head> to avoid a flash of unstyled content */ ?>
 <style>
 .sidebar .nav-link.is-locked{opacity:.55;cursor:not-allowed}
 .sidebar .nav-link.is-locked:hover{background:transparent}
@@ -101,7 +148,7 @@ $lockedLink = static function (string $icon, string $label): void {
         <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
         <span class="brand-text">
             <b>Internationalization</b>
-            <small><?= !empty($isInbound) ? 'Inbound participant portal' : 'Applicant portal' ?></small>
+            <small><?= $sbIsInbound ? 'Inbound participant portal' : 'Applicant portal' ?></small>
         </span>
     </a>
 
@@ -111,28 +158,28 @@ $lockedLink = static function (string $icon, string $label): void {
             <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Dashboard</span>
         </a>
         <?php $renderSubnav($gHome); ?>
-        <?php if (!empty($isInbound)): ?>
+        <?php if ($sbIsInbound): ?>
         <!-- Inbound participant: no pre-registration; the office assigned the PSU program -->
         <div class="nav-section">My PSU stay</div>
         <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
         <?php else: ?>
-        <a href="?page=available_programs" class="nav-link <?= in_array($currentPage, $gPrograms) ? 'active' : '' ?>"<?= $ariaCurrent($gPrograms) ?>>
+        <a href="?page=available_programs" class="nav-link <?= in_array($currentPage, $gPrograms, true) ? 'active' : '' ?>"<?= $ariaCurrent($gPrograms) ?>>
             <i class="fa-solid fa-globe" aria-hidden="true"></i> <span>Available programs</span>
         </a>
-        
         <?php $renderSubnav($gPrograms); ?>
+
         <div class="nav-section">My application</div>
-        <a href="?page=my_applications" class="nav-link <?= in_array($currentPage, $gApps) ? 'active' : '' ?>"<?= $ariaCurrent($gApps) ?>>
+        <a href="?page=my_applications" class="nav-link <?= in_array($currentPage, $gApps, true) ? 'active' : '' ?>"<?= $ariaCurrent($gApps) ?>>
             <i class="fa-regular fa-file-lines" aria-hidden="true"></i> <span>My applications</span>
         </a>
         <?php $renderSubnav($gApps); ?>
-        <a href="?page=documents" class="nav-link <?= in_array($currentPage, $gDocs) ? 'active' : '' ?>"<?= $ariaCurrent($gDocs) ?>>
+        <a href="?page=documents" class="nav-link <?= in_array($currentPage, $gDocs, true) ? 'active' : '' ?>"<?= $ariaCurrent($gDocs) ?>>
             <i class="fa-solid fa-folder-open" aria-hidden="true"></i> <span>Documents</span>
         </a>
         <?php $renderSubnav($gDocs); ?>
-        <a href="?page=forms_requirements" class="nav-link <?= in_array($currentPage, $gForms) ? 'active' : '' ?>"<?= $ariaCurrent($gForms) ?>>
+        <a href="?page=forms_requirements" class="nav-link <?= in_array($currentPage, $gForms, true) ? 'active' : '' ?>"<?= $ariaCurrent($gForms) ?>>
             <i class="fa-solid fa-file-signature" aria-hidden="true"></i> <span>Forms &amp; templates</span>
         </a>
         <?php $renderSubnav($gForms); ?>
@@ -144,7 +191,9 @@ $lockedLink = static function (string $icon, string $label): void {
         </a>
         <a href="?page=travel_information" class="nav-link <?= $currentPage === 'travel_information' ? 'active' : '' ?>"<?= $ariaCurrent($gTravel) ?>>
             <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
-            <?php if ($sbFlightLabel !== ''): ?><em class="nav-countdown" title="Your flight departs <?= $sbNextFlight === 0 ? 'today' : 'in ' . htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?>" aria-label="Flight <?= $sbNextFlight === 0 ? 'today' : 'in ' . htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?></em><?php endif; ?>
+            <?php if ($sbFlightLabel !== ''): $sbFlightText = $sbNextFlight === 0 ? 'today' : 'in ' . $sbFlightLabel; ?>
+                <em class="nav-countdown" title="Your flight departs <?= htmlspecialchars($sbFlightText, ENT_QUOTES, 'UTF-8') ?>" aria-label="Flight <?= htmlspecialchars($sbFlightText, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?></em>
+            <?php endif; ?>
         </a>
         <?php $renderSubnav($gTravel); ?>
         <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
@@ -156,8 +205,8 @@ $lockedLink = static function (string $icon, string $label): void {
         <?php $lockedLink('fa-solid fa-flag-checkered', 'Post-program'); ?>
         <p class="nav-locked-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> These open once your application is approved.</p>
         <?php endif; ?>
-
         <?php endif; ?>
+
         <div class="nav-section">Updates</div>
         <a href="?page=notifications" class="nav-link <?= $currentPage === 'notifications' ? 'active' : '' ?>"<?= $ariaCurrent(['notifications']) ?>>
             <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>Notifications</span>
