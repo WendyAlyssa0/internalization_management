@@ -1,0 +1,668 @@
+/* =====================================================================
+   PSU Internationalization · Applicant Portal: design pass (Dec 2026)
+   ---------------------------------------------------------------------
+   Presentation only. No PHP, data, routes or JavaScript behaviour are
+   touched. Loaded LAST by user/dashboard.php, after applicant_portal.css,
+   and scoped under body.applicant-portal so it wins over earlier rules.
+   Delete the <link> to this file to go back to the previous look.
+
+   Direction (from the reviewed mockup)
+     - Sidebar is left exactly as it was
+     - Welcome hero with the PSU campus photo
+     - Flat, bordered cards; status always shown as a colored pill
+     - Journey stepper reads left to right: done / now / next
+
+   Sections
+     1. Tokens
+     2. (Sidebar intentionally not touched)
+     3. Top bar
+     4. Hero & approval banner
+     5. Stat cards
+     6. Journey stepper & progress cards
+     7. Available programs
+     8. My applications
+     9. Documents & forms
+    10. Shared pills / buttons
+    11. Responsive
+    12. Reduced motion
+   ===================================================================== */
+
+/* 1. Tokens ----------------------------------------------------------- */
+body.applicant-portal {
+    --rd-navy: #0b1a30;
+    --rd-navy-2: #12294f;
+    --rd-blue: #1c3d6e;
+    --rd-gold: #f4b934;
+    --rd-gold-deep: #9a6b00;
+    --rd-gold-soft: #fff6dc;
+    --rd-canvas: #f3f5f9;
+    --rd-card: #ffffff;
+    --rd-line: #e3e8f0;
+    --rd-line-2: #cfd7e4;
+    --rd-ink: #0f1b2d;
+    --rd-ink-2: #3b4a60;
+    --rd-muted: #66758b;
+
+    --rd-ok: #15803d;   --rd-ok-bg: #e8f7ee;   --rd-ok-line: #b7e4c7;
+    --rd-wait: #a15c07; --rd-wait-bg: #fff3d6; --rd-wait-line: #f6d98d;
+    --rd-info: #1d4ed8; --rd-info-bg: #e8f0ff; --rd-info-line: #bcd0fb;
+    --rd-bad: #b42318;  --rd-bad-bg: #fdeceb;  --rd-bad-line: #f6c4c0;
+    --rd-idle: #475569; --rd-idle-bg: #eef1f6; --rd-idle-line: #dbe1ea;
+
+    --rd-r: 14px;
+    --rd-r-sm: 10px;
+    --rd-ease: cubic-bezier(.2, .8, .2, 1);
+
+    /* feed the variables older stylesheets already read */
+    --ap-canvas: var(--rd-canvas);
+    --bg-main: var(--rd-canvas);
+    --topbar-h: 64px;
+}
+html body.applicant-portal {
+    background-color: var(--rd-canvas);
+    background-image: none;
+}
+
+/* 3. Top bar ---------------------------------------------------------- */
+body.applicant-portal .topbar {
+    height: 64px;
+    padding: 0 32px;
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--rd-line);
+    box-shadow: none;
+}
+body.applicant-portal .topbar-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--rd-navy);
+}
+body.applicant-portal .notification-bell,
+body.applicant-portal .sidebar-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    box-shadow: none;
+    border: 1px solid var(--rd-line);
+}
+body.applicant-portal .notification-bell:hover { transform: none; background: var(--rd-canvas); box-shadow: none; }
+body.applicant-portal .notification-bell .badge { background: #e5484d; }
+body.applicant-portal .topbar .user {
+    padding: 4px 12px 4px 4px;
+    box-shadow: none;
+}
+body.applicant-portal .topbar .user:hover { transform: none; box-shadow: none; background: var(--rd-canvas); }
+body.applicant-portal .user-avatar {
+    width: 34px;
+    height: 34px;
+    background: var(--rd-navy);
+    color: #fff;
+    box-shadow: none;
+}
+body.applicant-portal .page-body { max-width: 1280px; padding: 28px 32px 56px; }
+
+/* 4. Hero & approval banner ------------------------------------------ */
+body.applicant-portal .home-dashboard { gap: 22px; }
+
+body.applicant-portal .home-dashboard .welcome-header {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 168px;
+    padding: 34px 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--rd-r);
+    color: #fff;
+    background: var(--rd-navy);
+    box-shadow: 0 18px 36px -24px rgba(11, 26, 48, .7);
+}
+/* photo layer (blurred a touch: the campus image is small) */
+body.applicant-portal .home-dashboard .welcome-header::before {
+    content: "";
+    display: block;
+    position: absolute;
+    z-index: -2;
+    inset: -8px;
+    right: -8px;
+    left: 30%;
+    width: auto; height: auto;
+    transform: none;
+    border-radius: 0;
+    background: url("../img/psu_campus.png") center 45% / cover no-repeat;
+    filter: blur(1.6px) saturate(1.05);
+}
+/* navy wash that carries the text */
+body.applicant-portal .home-dashboard .welcome-header::after {
+    content: "";
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: auto; height: auto;
+    border-radius: 0;
+    background: linear-gradient(90deg, #0b1a30 0%, #0b1a30 34%, rgba(11, 26, 48, .78) 62%, rgba(11, 26, 48, .35) 100%);
+}
+body.applicant-portal .home-dashboard .welcome-header h2 {
+    margin: 0 0 8px;
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    color: #fff;
+}
+body.applicant-portal .home-dashboard .welcome-header h2::after { content: " \1F44B"; }
+body.applicant-portal .home-dashboard .welcome-header p {
+    max-width: 52ch;
+    margin: 0;
+    font-size: .95rem;
+    color: rgba(255, 255, 255, .82);
+}
+
+body.applicant-portal .home-dashboard .approval-banner {
+    padding: 22px 26px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-ok-line);
+    background: var(--rd-ok-bg);
+    box-shadow: none;
+}
+body.applicant-portal .home-dashboard .approval-banner .banner-icon {
+    background: var(--rd-ok);
+    color: #fff;
+}
+body.applicant-portal .home-dashboard .approval-banner h3 { color: var(--rd-navy); }
+
+/* 5. Stat cards ------------------------------------------------------- */
+body.applicant-portal .home-dashboard .stat-grid { gap: 16px; }
+body.applicant-portal .home-dashboard .stat-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "icon label" "value value";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 6px;
+    padding: 18px 20px 20px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    box-shadow: none;
+}
+body.applicant-portal .home-dashboard .stat-card:hover {
+    transform: none;
+    border-color: var(--rd-line-2);
+    box-shadow: 0 10px 24px -18px rgba(11, 26, 48, .35);
+}
+/* label sits beside the icon, number below: label comes second in the HTML */
+body.applicant-portal .home-dashboard .stat-content { display: contents; }
+body.applicant-portal .home-dashboard .stat-icon {
+    grid-area: icon;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: .9rem;
+    box-shadow: none;
+}
+body.applicant-portal .home-dashboard .stat-label {
+    grid-area: label;
+    margin: 0;
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--rd-ink-2);
+}
+body.applicant-portal .home-dashboard .stat-value {
+    grid-area: value;
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--rd-navy);
+}
+body.applicant-portal .home-dashboard .stat-icon.blue  { background: var(--rd-info-bg); color: var(--rd-info); }
+body.applicant-portal .home-dashboard .stat-icon.gold  { background: var(--rd-wait-bg); color: var(--rd-wait); }
+body.applicant-portal .home-dashboard .stat-icon.green { background: var(--rd-ok-bg); color: var(--rd-ok); }
+body.applicant-portal .home-dashboard .stat-icon.red   { background: var(--rd-bad-bg); color: var(--rd-bad); }
+
+/* 6. Journey stepper & progress cards -------------------------------- */
+body.applicant-portal .home-dashboard .progress-card,
+body.applicant-portal .home-dashboard .travel-pass {
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    box-shadow: none;
+    background: var(--rd-card);
+}
+body.applicant-portal .home-dashboard .progress-section > .progress-card::before { display: none; }
+body.applicant-portal .home-dashboard .progress-section > h3::before { background: var(--rd-gold); width: 5px; }
+body.applicant-portal .home-dashboard .progress-section > .progress-card { padding: 24px 26px; }
+
+body.applicant-portal .journey {
+    list-style: none;
+    margin: 6px 0 22px;
+    padding: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+}
+body.applicant-portal .journey-step { text-align: center; font-size: .78rem; }
+body.applicant-portal .journey-step::before {
+    top: 17px;
+    height: 2px;
+    background: var(--rd-line-2);
+}
+body.applicant-portal .journey-dot {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto 8px;
+    border-radius: 50%;
+    border: 2px solid var(--rd-line-2);
+    background: #fff;
+    color: var(--rd-muted);
+    font-size: .8rem;
+}
+body.applicant-portal .journey-text strong { display: block; font-size: .8rem; font-weight: 700; color: var(--rd-ink); }
+body.applicant-portal .journey-text small { display: block; margin-top: 1px; font-size: .72rem; color: var(--rd-muted); }
+body.applicant-portal .journey-step.j-done::before,
+body.applicant-portal .journey-step.j-current::before { background: var(--rd-ok); }
+body.applicant-portal .journey-step.j-done .journey-dot { background: var(--rd-ok); border-color: var(--rd-ok); color: #fff; }
+body.applicant-portal .journey-step.j-current .journey-dot {
+    background: #fff;
+    border-color: var(--rd-info);
+    color: var(--rd-info);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, .14);
+}
+body.applicant-portal .journey-step.j-error .journey-dot { background: var(--rd-bad); border-color: var(--rd-bad); color: #fff; }
+
+/* thin bars */
+body.applicant-portal .home-dashboard .bar { height: 8px; border-radius: 99px; background: var(--rd-idle-bg); }
+body.applicant-portal .home-dashboard .bar > span { border-radius: 99px; }
+
+/* 7. Available programs ---------------------------------------------- */
+body.applicant-portal .content-card.ap-page {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+body.applicant-portal .ap-header { padding-bottom: 6px; margin-bottom: 14px; border-bottom: 0; }
+
+body.applicant-portal .ap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    margin-bottom: 14px;
+    border: 1px solid var(--rd-line);
+    border-radius: var(--rd-r);
+    background: #fff;
+}
+body.applicant-portal .ap-search { flex: 1 1 260px; min-width: 0; }
+body.applicant-portal .ap-search input {
+    height: 42px;
+    border-radius: var(--rd-r-sm);
+    border: 1px solid var(--rd-line);
+    background: var(--rd-canvas);
+}
+body.applicant-portal .ap-search input:focus { background: #fff; border-color: var(--rd-blue); }
+body.applicant-portal .ap-filter { display: inline-flex; gap: 6px; }
+body.applicant-portal .ap-filter-btn {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--rd-line);
+    background: #fff;
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--rd-ink-2);
+}
+body.applicant-portal .ap-filter-btn:hover { border-color: var(--rd-line-2); }
+body.applicant-portal .ap-filter-btn.is-active {
+    background: var(--rd-navy);
+    border-color: var(--rd-navy);
+    color: #fff;
+}
+
+body.applicant-portal .ap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+}
+body.applicant-portal .ap-card {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 20px;
+    overflow: hidden;
+    border: 1px solid var(--rd-line);
+    border-radius: var(--rd-r);
+    background: #fff;
+    box-shadow: none;
+    transition: border-color .2s var(--rd-ease), box-shadow .2s var(--rd-ease);
+}
+body.applicant-portal .ap-card:hover {
+    transform: none;
+    border-color: var(--rd-line-2);
+    box-shadow: 0 16px 30px -22px rgba(11, 26, 48, .45);
+}
+/* The card header is the picture area: campus photo wash, country and status sit on it */
+body.applicant-portal .ap-card-top {
+    position: relative;
+    isolation: isolate;
+    min-height: 112px;
+    padding: 14px 16px;
+    margin: 0 0 16px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    background:
+        linear-gradient(160deg, rgba(11, 26, 48, .92) 10%, rgba(18, 41, 79, .74) 100%),
+        url("../img/psu_campus.png") center / cover no-repeat,
+        var(--rd-navy);
+}
+body.applicant-portal .ap-card:nth-child(3n+2) .ap-card-top { background-position: center, 20% 60%, center; }
+body.applicant-portal .ap-card:nth-child(3n) .ap-card-top   { background-position: center, 80% 30%, center; }
+body.applicant-portal .ap-card-top .ap-chip {
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .28);
+    color: #fff;
+    backdrop-filter: blur(4px);
+}
+body.applicant-portal .ap-badge {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: .76rem;
+    font-weight: 700;
+}
+body.applicant-portal .ap-badge-open    { background: #e5484d; color: #fff; border: 0; }
+body.applicant-portal .ap-badge-success { background: var(--rd-ok); color: #fff; border: 0; }
+body.applicant-portal .ap-badge-full    { background: var(--rd-idle-bg); color: var(--rd-idle); border: 0; }
+
+body.applicant-portal .ap-card > *:not(.ap-card-top) { margin-left: 20px; margin-right: 20px; }
+body.applicant-portal .ap-card-title {
+    margin-top: 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--rd-navy);
+}
+body.applicant-portal .ap-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+body.applicant-portal .ap-card-tags .ap-chip {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--rd-info-bg);
+    border: 0;
+    color: var(--rd-info);
+    font-size: .74rem;
+    font-weight: 600;
+}
+body.applicant-portal .ap-card-desc { margin-top: 10px; font-size: .88rem; color: var(--rd-muted); }
+body.applicant-portal .ap-facts { margin-top: 14px; display: grid; gap: 8px; }
+body.applicant-portal .ap-fact i { color: var(--rd-blue); }
+body.applicant-portal .ap-fact small { color: var(--rd-muted); }
+body.applicant-portal .ap-card-actions { margin-top: auto; padding-top: 18px; }
+body.applicant-portal .ap-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 11px 16px;
+    border-radius: var(--rd-r-sm);
+    font-weight: 700;
+}
+body.applicant-portal .ap-btn-primary { background: var(--rd-navy); border-color: var(--rd-navy); color: #fff; }
+body.applicant-portal .ap-btn-primary:hover { background: var(--rd-blue); border-color: var(--rd-blue); }
+body.applicant-portal .ap-btn-soft { background: var(--rd-ok-bg); color: var(--rd-ok); border: 1px solid var(--rd-ok-line); }
+body.applicant-portal .ap-card.is-applied .ap-card-top { filter: saturate(.7); }
+
+/* 8. My applications -------------------------------------------------- */
+body.applicant-portal .app-list { display: grid; gap: 14px; }
+body.applicant-portal .app-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 24px;
+    align-items: center;
+    padding: 20px 22px 18px 28px;
+    position: relative;
+    border: 1px solid var(--rd-line);
+    border-radius: var(--rd-r);
+    background: #fff;
+    box-shadow: none;
+    overflow: hidden;
+}
+/* status stripe: always visible, colored by the state of the application */
+body.applicant-portal .app-card::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 5px;
+    opacity: 1;
+    background: var(--rd-wait);
+}
+body.applicant-portal .app-card:has(.badge-approved)::before { background: var(--rd-ok); }
+body.applicant-portal .app-card:has(.badge-rejected)::before { background: var(--rd-bad); }
+body.applicant-portal .app-card:hover {
+    transform: none;
+    border-color: var(--rd-line-2);
+    box-shadow: 0 14px 28px -22px rgba(11, 26, 48, .45);
+}
+body.applicant-portal .app-title { font-size: 1.08rem; font-weight: 800; color: var(--rd-navy); }
+body.applicant-portal .app-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--rd-muted); }
+body.applicant-portal .app-meta span { background: none; padding: 0; border-radius: 0; }
+body.applicant-portal .app-meta i { color: var(--rd-blue); margin-right: 5px; }
+body.applicant-portal .app-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+body.applicant-portal .app-card .wf-stepper {
+    grid-column: 1 / -1;
+    margin: 14px 0 4px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rd-line);
+}
+body.applicant-portal .app-next {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: .84rem;
+    color: var(--rd-muted);
+}
+body.applicant-portal .btn-view {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: var(--rd-r-sm);
+    background: var(--rd-navy);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 0;
+}
+body.applicant-portal .btn-view:hover { background: var(--rd-blue); }
+
+/* Application stepper (list, detail and documents pages): small dots, green = done, blue ring = now */
+body.applicant-portal .wf-stepper { margin: 16px 0 6px; }
+body.applicant-portal .wf-step::before { top: 16px; height: 2px; background: var(--rd-line-2); }
+body.applicant-portal .wf-dot {
+    width: 34px;
+    height: 34px;
+    font-size: .8rem;
+    border: 2px solid var(--rd-line-2);
+    color: var(--rd-muted);
+}
+body.applicant-portal .wf-done::before,
+body.applicant-portal .wf-current::before { background: var(--rd-ok); }
+body.applicant-portal .wf-done .wf-dot { background: var(--rd-ok); border-color: var(--rd-ok); color: #fff; }
+body.applicant-portal .wf-current .wf-dot {
+    background: #fff;
+    border-color: var(--rd-info);
+    color: var(--rd-info);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, .14);
+}
+body.applicant-portal .wf-error .wf-dot { background: var(--rd-bad); border-color: var(--rd-bad); color: #fff; }
+body.applicant-portal .wf-text strong { font-size: .82rem; color: var(--rd-ink); }
+body.applicant-portal .wf-text small { font-size: .74rem; }
+body.applicant-portal .wf-locked .wf-text strong { color: var(--rd-muted); }
+
+/* 9. Documents & forms ------------------------------------------------ */
+body.applicant-portal .content-card { border-radius: var(--rd-r); box-shadow: none; border: 1px solid var(--rd-line); }
+body.applicant-portal .page-header { align-items: center; }
+body.applicant-portal .page-header-icon { background: var(--rd-navy); color: var(--rd-gold); border-radius: 12px; }
+
+/* Application picker tabs */
+body.applicant-portal .wf-apps { gap: 10px; }
+body.applicant-portal .wf-app-tab { border-radius: var(--rd-r-sm); border: 1px solid var(--rd-line); }
+body.applicant-portal .wf-app-tab.is-active { border-color: var(--rd-navy); box-shadow: inset 0 -3px 0 var(--rd-gold); }
+
+/* Progress summary: the bar becomes the headline, stat tiles become a quiet row */
+body.applicant-portal .requirements-summary {
+    padding: 22px 24px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    background: #fff;
+}
+body.applicant-portal .progress-bar-bg { height: 10px; border-radius: 99px; background: var(--rd-idle-bg); }
+body.applicant-portal .progress-bar-fill { border-radius: 99px; background: linear-gradient(90deg, var(--rd-ok), #34c26b); }
+body.applicant-portal .doc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+body.applicant-portal .doc-stat {
+    padding: 12px 14px;
+    border-radius: var(--rd-r-sm);
+    border: 1px solid var(--rd-idle-line);
+    background: var(--rd-idle-bg);
+}
+body.applicant-portal .doc-stat strong { display: block; font-size: 1.4rem; line-height: 1.1; color: var(--rd-navy); }
+body.applicant-portal .doc-stat span { font-size: .8rem; color: var(--rd-muted); text-transform: none; letter-spacing: 0; }
+body.applicant-portal .doc-stat.ok   { background: var(--rd-ok-bg);   border-color: var(--rd-ok-line); }
+body.applicant-portal .doc-stat.ok strong   { color: var(--rd-ok); }
+body.applicant-portal .doc-stat.wait { background: var(--rd-wait-bg); border-color: var(--rd-wait-line); }
+body.applicant-portal .doc-stat.wait strong { color: var(--rd-wait); }
+body.applicant-portal .doc-stat.bad  { background: var(--rd-bad-bg);  border-color: var(--rd-bad-line); }
+body.applicant-portal .doc-stat.bad strong  { color: var(--rd-bad); }
+
+/* Requirement rows */
+body.applicant-portal .checklist-grid { display: grid; gap: 10px; }
+body.applicant-portal .checklist-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 18px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    background: #fff;
+    box-shadow: none;
+}
+body.applicant-portal .checklist-item:hover { border-color: var(--rd-line-2); box-shadow: none; transform: none; }
+body.applicant-portal .checklist-icon {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: 10px;
+    background: var(--rd-idle-bg);
+    color: var(--rd-idle);
+}
+body.applicant-portal .checklist-item.state-approved .checklist-icon { background: var(--rd-ok-bg); color: var(--rd-ok); }
+body.applicant-portal .checklist-item.state-rejected .checklist-icon { background: var(--rd-bad-bg); color: var(--rd-bad); }
+body.applicant-portal .checklist-item.state-rejected { border-color: var(--rd-bad-line); }
+body.applicant-portal .checklist-info strong { color: var(--rd-navy); }
+body.applicant-portal .doc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+body.applicant-portal .view-file { font-size: .82rem; font-weight: 600; color: var(--rd-blue); }
+body.applicant-portal .view-file:hover { color: var(--rd-navy); text-decoration: underline; }
+body.applicant-portal .admin-feedback {
+    display: block;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--rd-bad-bg);
+    color: var(--rd-bad);
+}
+body.applicant-portal .upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: var(--rd-r-sm);
+    background: var(--rd-info);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 700;
+    border: 0;
+    cursor: pointer;
+}
+body.applicant-portal .upload-btn:hover { background: #1740b8; }
+
+body.applicant-portal .passport-card,
+body.applicant-portal .missing-box { border-radius: var(--rd-r); border: 1px solid var(--rd-line); box-shadow: none; }
+body.applicant-portal .missing-box { background: var(--rd-wait-bg); border-color: var(--rd-wait-line); }
+body.applicant-portal .missing-box.ok { background: var(--rd-ok-bg); border-color: var(--rd-ok-line); }
+
+/* 10. Shared pills / buttons ----------------------------------------- */
+body.applicant-portal .pill,
+body.applicant-portal .status-badge,
+body.applicant-portal .wf-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--rd-idle-line);
+    background: var(--rd-idle-bg);
+    color: var(--rd-idle);
+    font-size: .76rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-transform: none;
+    letter-spacing: 0;
+}
+body.applicant-portal .pill.green,  body.applicant-portal .wf-chip.approved, body.applicant-portal .badge-approved { background: var(--rd-ok-bg);   border-color: var(--rd-ok-line);   color: var(--rd-ok); }
+body.applicant-portal .pill.gold,   body.applicant-portal .pill.amber, body.applicant-portal .wf-chip.pending, body.applicant-portal .wf-chip.review, body.applicant-portal .badge-pending { background: var(--rd-wait-bg); border-color: var(--rd-wait-line); color: var(--rd-wait); }
+body.applicant-portal .pill.blue,   body.applicant-portal .status-badge.traveling { background: var(--rd-info-bg); border-color: var(--rd-info-line); color: var(--rd-info); }
+body.applicant-portal .pill.navy { background: #e4eaf6; border-color: #c9d5ec; color: var(--rd-navy); }
+body.applicant-portal .pill.red,    body.applicant-portal .wf-chip.rejected, body.applicant-portal .badge-rejected { background: var(--rd-bad-bg);  border-color: var(--rd-bad-line);  color: var(--rd-bad); }
+
+body.applicant-portal .btn-gold,
+body.applicant-portal .wf-btn.wf-btn-gold {
+    background: var(--rd-gold);
+    border-color: var(--rd-gold);
+    color: var(--rd-navy);
+    border-radius: var(--rd-r-sm);
+    font-weight: 700;
+}
+body.applicant-portal .btn-gold:hover,
+body.applicant-portal .wf-btn.wf-btn-gold:hover { background: #ffc94d; border-color: #ffc94d; }
+body.applicant-portal .wf-btn { border-radius: var(--rd-r-sm); }
+body.applicant-portal .progress-link { color: var(--rd-blue); font-weight: 700; }
+body.applicant-portal .progress-link:hover { color: var(--rd-navy); }
+body.applicant-portal .empty-state { border-radius: var(--rd-r); border: 1px dashed var(--rd-line-2); background: #fff; }
+
+/* 11. Responsive ------------------------------------------------------ */
+@media (max-width: 1100px) {
+    body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.applicant-portal .doc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+    body.applicant-portal .page-body { padding: 20px 16px 44px; }
+    body.applicant-portal .topbar { padding: 0 16px; }
+    body.applicant-portal .home-dashboard .welcome-header { padding: 26px 22px; min-height: 140px; }
+    body.applicant-portal .app-card { grid-template-columns: 1fr; }
+    body.applicant-portal .app-status { justify-content: flex-start; }
+    body.applicant-portal .checklist-item { grid-template-columns: auto 1fr; }
+    body.applicant-portal .checklist-action { grid-column: 1 / -1; }
+    body.applicant-portal .journey {
+        grid-auto-flow: row;
+        grid-auto-columns: auto;
+        gap: 14px;
+    }
+    body.applicant-portal .journey-step { display: flex; align-items: center; gap: 12px; text-align: left; }
+    body.applicant-portal .journey-step::before { display: none; }
+    body.applicant-portal .journey-dot { margin: 0; flex-shrink: 0; }
+}
+@media (max-width: 520px) {
+    body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: 1fr; }
+    body.applicant-portal .ap-grid { grid-template-columns: 1fr; }
+    body.applicant-portal .ap-filter { width: 100%; overflow-x: auto; }
+}
+
+/* 12. Reduced motion -------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    body.applicant-portal *,
+    body.applicant-portal *::before,
+    body.applicant-portal *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+    }
+}

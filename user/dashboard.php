@@ -283,6 +283,8 @@ $pageStyles = [
     <?php endforeach; ?>
     <!-- Applicant portal visual refresh (presentation only; loaded last so it styles the shell and home page) -->
     <link rel="stylesheet" href="../asset/css/applicant_portal.css">
+    <!-- Design pass matching the reviewed mockup (presentation only; must stay last) -->
+    <link rel="stylesheet" href="../asset/css/applicant_redesign.css">
 
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
