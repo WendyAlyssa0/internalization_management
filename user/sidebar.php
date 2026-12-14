@@ -132,17 +132,96 @@ $lockedLink = static function (string $icon, string $label): void {
        . '<span class="sr-only"> (opens after your application is approved)</span></span>';
 };
 ?>
-<?php /* These styles can move into sidebar-theme.css / the layout <head> to avoid a flash of unstyled content */ ?>
+<link rel="stylesheet" href="../asset/css/sidebar_theme.css">
+<?php /* Sidebar look, loaded after sidebar_theme.css and scoped to #mainSidebar so it wins.
+         Colours follow the sign-in / forgot-password pages: navy #0c1f4a blending to
+         PSU blue #1d3f93, gold #f0b429, glass icon tiles.
+         These rules can move into sidebar_theme.css later to avoid a flash of unstyled content. */ ?>
 <style>
-.sidebar .nav-link.is-locked{opacity:.55;cursor:not-allowed}
-.sidebar .nav-link.is-locked:hover{background:transparent}
-.sidebar .nav-link .nav-lock{margin-left:auto;font-size:11px;width:auto}
-.sidebar .nav-link em.nav-countdown{background:#f0b429;color:#0c1f4a;font-style:normal;white-space:nowrap}
-.sidebar .nav-locked-note{margin:6px 12px 4px;padding:8px 10px;border-radius:8px;background:rgba(240,180,41,.14);color:inherit;font-size:11.5px;line-height:1.45}
-.sidebar .nav-locked-note i{color:#f0b429;margin-right:4px}
-.sidebar .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+#mainSidebar{
+  --sb-navy:var(--psu-navy,#0c1f4a);--sb-mid:#12296b;--sb-blue:var(--psu-blue,#1d3f93);
+  --sb-gold:var(--psu-gold,#f0b429);--sb-gold-light:var(--psu-gold-light,#f6cf6b);
+  --sb-text:rgba(255,255,255,.86);--sb-muted:rgba(255,255,255,.66);--sb-line:rgba(255,255,255,.12);
+  --sb-glass:rgba(255,255,255,.08);--sb-glass-line:rgba(255,255,255,.16);
+  background:
+    radial-gradient(360px 240px at 100% 0%,rgba(240,180,41,.16),transparent 60%),
+    radial-gradient(420px 420px at 0% 100%,rgba(29,63,147,.65),transparent 70%),
+    linear-gradient(170deg,var(--sb-navy) 0%,var(--sb-mid) 55%,var(--sb-blue) 120%) !important;
+  color:var(--sb-text);
+  border-right:1px solid rgba(255,255,255,.06);
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;
+}
+#mainSidebar::-webkit-scrollbar{width:6px}
+#mainSidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:999px}
+
+/* ---------- Brand ---------- */
+#mainSidebar .brand{display:flex;align-items:center;gap:12px;padding:4px 6px 20px;margin-bottom:14px;color:#fff;border-bottom:1px solid var(--sb-line);text-decoration:none}
+#mainSidebar .brand-logo{width:46px;height:46px;flex-shrink:0;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 3px rgba(255,255,255,.14),0 0 0 4px var(--sb-gold),0 10px 22px -10px rgba(0,0,0,.6);transition:transform .25s}
+#mainSidebar .brand:hover .brand-logo{transform:rotate(-6deg) scale(1.04)}
+#mainSidebar .brand-text{min-width:0}
+#mainSidebar .brand-text b{display:block;color:#fff;font:800 1rem/1.2 var(--font-heading,'Plus Jakarta Sans',sans-serif);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainSidebar .brand-text small{display:block;margin-top:4px;color:var(--sb-gold);font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+
+/* ---------- Section labels: gold, with a fading rule ---------- */
+#mainSidebar .nav-section{display:flex;align-items:center;gap:10px;margin:18px 10px 6px;color:var(--sb-gold);
+  font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+#mainSidebar .nav-section::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--sb-line),transparent)}
+#mainSidebar .nav-section:first-child{margin-top:4px}
+
+/* ---------- Links ---------- */
+#mainSidebar .sidebar-nav{gap:3px}
+#mainSidebar .nav-link{position:relative;display:flex;align-items:center;gap:12px;padding:7px 10px;border:1px solid transparent;border-radius:12px;
+  color:var(--sb-text);font-size:.9rem;font-weight:500;line-height:1.3;text-decoration:none;transition:background .2s,border-color .2s,color .2s}
+#mainSidebar .nav-link > span{flex:1;min-width:0}
+/* Icon tiles: same size everywhere, glass like the sign-in step cards */
+#mainSidebar .nav-link > i:first-child{width:34px;height:34px;flex:0 0 34px;display:inline-grid;place-items:center;border-radius:10px;
+  font-size:.9rem;color:#fff;background-color:var(--sb-glass);box-shadow:inset 0 0 0 1px var(--sb-glass-line);transition:background .2s,color .2s,transform .2s}
+#mainSidebar .nav-link:hover{background:var(--sb-glass);border-color:var(--sb-glass-line);color:#fff}
+#mainSidebar .nav-link:hover > i:first-child{color:var(--sb-gold);transform:translateX(2px)}
+/* Active: brighter glass card, gold bar on the edge, gold tile with a navy icon */
+#mainSidebar .nav-link.active{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.22);color:#fff;font-weight:700;box-shadow:0 12px 26px -16px rgba(0,0,0,.7)}
+#mainSidebar .nav-link.active::before{content:"";position:absolute;left:-16px;top:50%;width:4px;height:60%;transform:translateY(-50%);background:var(--sb-gold);border-radius:0 4px 4px 0}
+#mainSidebar .nav-link.active > i:first-child{background-color:var(--sb-gold);color:var(--sb-navy);box-shadow:0 8px 18px -8px rgba(240,180,41,.8);transform:none}
+
+/* Badges: unread count and flight countdown */
+#mainSidebar .nav-link em{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 8px;border-radius:999px;
+  background:var(--sb-gold);color:var(--sb-navy);font:800 .7rem var(--font-heading,'Plus Jakarta Sans',sans-serif);font-style:normal;white-space:nowrap;
+  box-shadow:0 4px 12px -4px rgba(240,180,41,.7)}
+#mainSidebar .nav-link em.nav-countdown{background:rgba(240,180,41,.16);color:var(--sb-gold-light);box-shadow:inset 0 0 0 1px rgba(240,180,41,.45)}
+
+/* ---------- "On this page" sub-links ---------- */
+#mainSidebar .nav-subnav{display:flex;flex-direction:column;gap:2px;list-style:none;margin:4px 0 8px 27px;padding:0 0 0 14px;border-left:1px dashed rgba(255,255,255,.22)}
+#mainSidebar .nav-subnav[hidden],#mainSidebar .nav-subnav li[hidden]{display:none}
+#mainSidebar .nav-sublink{position:relative;display:block;padding:6px 10px;border-radius:8px;color:var(--sb-muted);font-size:.8rem;font-weight:500;text-decoration:none;transition:background .2s,color .2s}
+#mainSidebar .nav-sublink::before{content:"";position:absolute;left:-18px;top:50%;width:7px;height:7px;transform:translateY(-50%);border-radius:50%;
+  background:var(--sb-navy);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
+#mainSidebar .nav-sublink:hover{color:#fff;background:var(--sb-glass)}
+#mainSidebar .nav-sublink.is-current{color:var(--sb-gold);background:rgba(240,180,41,.12);font-weight:700}
+#mainSidebar .nav-sublink.is-current::before{background:var(--sb-gold);box-shadow:0 0 0 3px rgba(240,180,41,.25)}
+
+/* ---------- Locked items until approval ---------- */
+#mainSidebar .nav-link.is-locked{opacity:.6;cursor:not-allowed}
+#mainSidebar .nav-link.is-locked:hover{background:transparent;border-color:transparent;color:var(--sb-text)}
+#mainSidebar .nav-link.is-locked:hover > i:first-child{color:#fff;transform:none}
+#mainSidebar .nav-link .nav-lock{margin-left:auto;width:auto;height:auto;font-size:11px;color:var(--sb-gold-light);background:none;box-shadow:none}
+#mainSidebar .nav-locked-note{display:flex;gap:8px;align-items:flex-start;margin:6px 4px 4px;padding:10px 12px;border-radius:10px;
+  background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.28);color:#fff;font-size:.74rem;line-height:1.45}
+#mainSidebar .nav-locked-note i{margin-top:2px;color:var(--sb-gold);background:none;box-shadow:none}
+
+/* ---------- Footer and bottom strip ---------- */
+#mainSidebar .sidebar-foot{margin-top:18px;padding:14px 8px 4px;border-top:1px solid var(--sb-line);color:var(--sb-muted);font-size:.7rem;line-height:1.55}
+#mainSidebar::after{background:linear-gradient(90deg,var(--sb-gold),var(--sb-gold-light),var(--sb-gold))}
+
+/* ---------- Keyboard focus ---------- */
+#mainSidebar a:focus-visible,#mainSidebar .nav-link.is-locked:focus-visible{outline:3px solid var(--sb-gold);outline-offset:2px}
+#mainSidebar .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+
+@media (prefers-reduced-motion:reduce){
+  #mainSidebar .nav-link,#mainSidebar .nav-link > i:first-child,#mainSidebar .brand-logo,#mainSidebar .nav-sublink{transition:none}
+  #mainSidebar .nav-link:hover > i:first-child,#mainSidebar .brand:hover .brand-logo{transform:none}
+}
 </style>
-<link rel="stylesheet" href="../asset/css/sidebar-theme.css">
 <aside class="sidebar" id="mainSidebar" aria-label="Applicant navigation">
     <a class="brand" href="?page=home">
         <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
@@ -155,7 +234,7 @@ $lockedLink = static function (string $icon, string $label): void {
     <nav class="sidebar-nav" aria-label="Main">
         <div class="nav-section">Main</div>
         <a href="?page=home" class="nav-link <?= $currentPage === 'home' ? 'active' : '' ?>"<?= $ariaCurrent($gHome) ?>>
-            <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Dashboard</span>
+            <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Home</span>
         </a>
         <?php $renderSubnav($gHome); ?>
         <?php if ($sbIsInbound): ?>
@@ -186,9 +265,6 @@ $lockedLink = static function (string $icon, string $label): void {
 
         <div class="nav-section">My mobility</div>
         <?php if ($hasApprovedApplication): ?>
-        <a href="?page=mobility_schedule" class="nav-link <?= $currentPage === 'mobility_schedule' ? 'active' : '' ?>"<?= $ariaCurrent(['mobility_schedule']) ?>>
-            <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> <span>Mobility schedule</span>
-        </a>
         <a href="?page=travel_information" class="nav-link <?= $currentPage === 'travel_information' ? 'active' : '' ?>"<?= $ariaCurrent($gTravel) ?>>
             <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
             <?php if ($sbFlightLabel !== ''): $sbFlightText = $sbNextFlight === 0 ? 'today' : 'in ' . $sbFlightLabel; ?>

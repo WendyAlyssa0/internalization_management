@@ -536,18 +536,216 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 </style>
 
 <link rel="stylesheet" href="../asset/css/approval_stepper.css">
-<div class="content-card">
-    <div class="page-header">
+<?php /* Look for this page, matching the sign-in page, sidebar and dashboard:
+         navy #0c1f4a to PSU blue #1d3f93, gold #f0b429.
+         Scoped under .docs-page and loaded after the base styles above, so it only changes this page. */ ?>
+<style>
+    .content-card.docs-page {
+        --dc-navy: #0c1f4a; --dc-mid: #12296b; --dc-blue: #1d3f93;
+        --dc-gold: #f0b429; --dc-gold-light: #f6cf6b; --dc-gold-deep: #b98512;
+        --dc-tint: #f3f6fc; --dc-line: var(--border-light, #e2e8f0); --dc-muted: var(--text-muted, #475569);
+        --dc-shadow: 0 1px 2px rgba(12, 31, 74, .05), 0 14px 32px -20px rgba(12, 31, 74, .28);
+        padding: 0; overflow: hidden; border-top: 0;
+    }
+
+    /* ---------- Header banner ---------- */
+    .docs-page .docs-header {
+        position: relative; overflow: hidden;
+        display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+        padding: 32px 32px 36px; color: #fff;
+        background:
+            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .18), transparent 60%),
+            radial-gradient(480px 380px at 0% 100%, rgba(29, 63, 147, .6), transparent 70%),
+            linear-gradient(160deg, var(--dc-navy) 0%, var(--dc-mid) 55%, var(--dc-blue) 120%);
+    }
+    .docs-page .docs-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--dc-gold), var(--dc-gold-deep)); }
+    .docs-page .docs-eyebrow {
+        display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 6px 14px; border-radius: 999px;
+        background: var(--dc-gold); color: var(--dc-navy); font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        box-shadow: 0 8px 20px -8px rgba(240, 180, 41, .7);
+    }
+    .docs-page .docs-header h2 { margin: 0 0 8px; color: #fff; font-family: var(--font-heading); font-size: clamp(1.6rem, 2.6vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; }
+    .docs-page .docs-header p { margin: 0; max-width: 64ch; color: rgba(255, 255, 255, .82); line-height: 1.6; }
+    .docs-page .docs-header-stat {
+        display: flex; flex-direction: column; align-items: center; min-width: 140px; padding: 14px 20px; border-radius: 16px; text-align: center;
+        background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(8px);
+    }
+    .docs-page .docs-header-stat strong { font: 800 2rem/1 var(--font-heading); color: var(--dc-gold); font-variant-numeric: tabular-nums; }
+    .docs-page .docs-header-stat strong small { font-size: .55em; color: rgba(255, 255, 255, .7); }
+    .docs-page .docs-header-stat span { margin-top: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
+
+    .docs-page .docs-body { padding: 24px 28px 30px; }
+    .docs-page .docs-body > .wf-panel, .docs-page .docs-body > .wf-stepper { margin-bottom: 20px; }
+
+    /* ---------- Alert after a save ---------- */
+    .docs-page .program-alert { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; padding: 14px 16px; border-radius: 12px; font-size: .9rem; font-weight: 600; }
+    .docs-page .program-alert.success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .docs-page .program-alert.error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    /* ---------- Application tabs ---------- */
+    .docs-page .wf-label { margin: 0 0 8px; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dc-gold-deep); }
+    .docs-page .wf-apps { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .docs-page .wf-app-tab {
+        display: flex; flex-direction: column; gap: 2px; min-width: 200px; padding: 12px 16px; border-radius: 12px; text-decoration: none;
+        background: var(--dc-tint); border: 1px solid var(--dc-line); transition: background .2s, border-color .2s, transform .2s;
+    }
+    .docs-page .wf-app-tab strong { color: var(--dc-navy); font-size: .92rem; }
+    .docs-page .wf-app-tab small { color: var(--dc-muted); font-size: .78rem; }
+    .docs-page .wf-app-tab:hover { border-color: var(--dc-gold); transform: translateY(-1px); }
+    .docs-page .wf-app-tab.is-active { background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); border-color: transparent; box-shadow: 0 12px 24px -14px rgba(12, 31, 74, .8); }
+    .docs-page .wf-app-tab.is-active strong { color: #fff; }
+    .docs-page .wf-app-tab.is-active small { color: var(--dc-gold-light); }
+
+    /* ---------- Buttons ---------- */
+    .docs-page .wf-btn-gold, .docs-page .docs-btn-gold {
+        display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; border: 0; text-decoration: none;
+        background: var(--dc-gold); color: var(--dc-navy); font-family: var(--font-heading); font-weight: 700; font-size: .88rem;
+        box-shadow: 0 10px 22px -10px rgba(240, 180, 41, .8); transition: background .2s, transform .2s;
+    }
+    .docs-page .wf-btn-gold:hover, .docs-page .docs-btn-gold:hover { background: var(--dc-gold-light); transform: translateY(-1px); }
+    .docs-page .upload-btn {
+        background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); color: #fff; border: 0; border-radius: 10px;
+        box-shadow: 0 10px 22px -12px rgba(12, 31, 74, .8); transition: transform .2s, box-shadow .2s;
+    }
+    .docs-page .upload-btn i { color: var(--dc-gold); }
+    .docs-page .upload-btn:hover { background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); transform: translateY(-1px); box-shadow: 0 14px 26px -12px rgba(12, 31, 74, .85); }
+    .docs-page .checklist-item.completed .upload-btn { background: #fff; color: var(--dc-navy); border: 1.5px solid var(--dc-line); box-shadow: none; }
+    .docs-page .checklist-item.completed .upload-btn i { color: var(--dc-blue); }
+    .docs-page .checklist-item.completed .upload-btn:hover { border-color: var(--dc-navy); }
+    .docs-page .upload-btn:focus-within { outline: 3px solid var(--dc-gold); outline-offset: 2px; }
+
+    /* ---------- Forms & Templates link strip ---------- */
+    .docs-page .ft-link { background: var(--dc-tint); border: 1px solid #dfe6f3; border-left: 4px solid var(--dc-blue); border-radius: 12px; }
+    .docs-page .ft-link i { color: var(--dc-blue); margin-right: 6px; }
+    .docs-page .ft-link a { color: var(--dc-blue); }
+    .docs-page .ft-link a i { color: inherit; margin: 0 0 0 4px; }
+
+    /* ---------- Summary card ---------- */
+    .docs-page .requirements-summary {
+        background: #fff; border: 1px solid var(--dc-line); border-top: 4px solid var(--dc-gold);
+        border-radius: 16px; padding: 24px 26px; margin-bottom: 30px; box-shadow: var(--dc-shadow);
+    }
+    .docs-page .progress-title { color: var(--dc-navy); }
+    .docs-page .progress-text { background: var(--dc-navy); color: #fff; border: 0; border-radius: 999px; padding: 7px 16px; font-size: .86rem; box-shadow: none; }
+    .docs-page .progress-bar-bg { height: 12px; background: #e8edf6; }
+    .docs-page .progress-bar-fill { background: linear-gradient(90deg, var(--dc-gold-deep), var(--dc-gold)); }
+    .docs-page .doc-stat { position: relative; overflow: hidden; padding: 12px 14px 12px 18px; border-radius: 12px; background: var(--dc-tint); border: 1px solid transparent; }
+    .docs-page .doc-stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #cbd5e1; }
+    .docs-page .doc-stat.ok::before   { background: #16a34a; }
+    .docs-page .doc-stat.wait::before { background: var(--dc-gold); }
+    .docs-page .doc-stat.bad::before  { background: #dc2626; }
+    .docs-page .doc-stat strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+    .docs-page .doc-stat span { font-size: .7rem; letter-spacing: .08em; }
+    .docs-page .missing-box { border-radius: 12px; border-left: 4px solid #f59e0b; }
+    .docs-page .missing-box.ok { border-left-color: #16a34a; }
+    .docs-page .missing-box a { color: var(--dc-blue); font-weight: 700; }
+
+    /* ---------- Checklist groups ---------- */
+    .docs-page .doc-group h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-weight: 800; }
+    .docs-page .doc-group h3 > i,
+    .docs-page .passport-head h3 > i {
+        width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 50%; font-size: .85rem;
+        background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); color: var(--dc-gold); box-shadow: 0 8px 18px -8px rgba(12, 31, 74, .6);
+    }
+    .docs-page .doc-group > p { margin-left: 44px; }
+
+    /* ---------- Checklist items ---------- */
+    .docs-page .checklist-grid { gap: 12px; }
+    .docs-page .checklist-item { padding: 18px 20px 18px 24px; border-radius: 14px; box-shadow: var(--dc-shadow); }
+    .docs-page .checklist-item:hover { border-color: #d5def0; box-shadow: 0 18px 36px -20px rgba(12, 31, 74, .4); }
+    .docs-page .checklist-item::before { width: 5px; background: #cbd5e1; }
+    .docs-page .checklist-item.state-missing::before { background: var(--dc-blue); }
+    .docs-page .checklist-icon { width: 44px; height: 44px; background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); color: var(--dc-gold); font-size: 1.05rem; }
+    .docs-page .checklist-item.completed { background: #fff; }
+    .docs-page .checklist-item.completed .checklist-icon { background: #ecfdf5; color: #16a34a; box-shadow: inset 0 0 0 1px #a7f3d0; }
+    .docs-page .checklist-item.state-pending .checklist-icon { background: #fffbeb; color: var(--dc-gold-deep); box-shadow: inset 0 0 0 1px #fde68a; }
+    .docs-page .checklist-item.state-rejected { background: #fffafa; }
+    .docs-page .checklist-item.state-rejected .checklist-icon { background: #fef2f2; color: #dc2626; box-shadow: inset 0 0 0 1px #fecaca; }
+    .docs-page .admin-feedback { border-radius: 8px; border-left: 3px solid #dc2626; }
+    .docs-page .checklist-info .admin-feedback strong { display: inline; font: inherit; font-weight: 700; color: inherit; }
+    .docs-page .doc-links { gap: 8px; margin-top: 4px; }
+    .docs-page .view-file {
+        margin-top: 4px; padding: 5px 12px; border-radius: 999px; background: #eef2fb; color: var(--dc-blue); border: 1px solid #d5def0;
+        transition: background .2s, color .2s;
+    }
+    .docs-page .view-file:hover { background: var(--dc-blue); color: #fff; text-decoration: none; }
+    .docs-page .checklist-info small.uploaded-date { color: #047857; }
+    .docs-page .wf-lock-note { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--dc-tint); color: var(--dc-muted); font-size: .8rem; font-weight: 600; }
+    .docs-page .wf-lock-note i { color: var(--dc-gold-deep); }
+
+    /* ---------- Empty states ---------- */
+    .docs-page .empty-state { padding: 52px 24px; border-radius: 16px; background: var(--dc-tint); border: 2px dashed #cbd5e1; }
+    .docs-page .empty-icon { background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); color: var(--dc-gold); box-shadow: 0 0 0 8px rgba(240, 180, 41, .14); }
+    .docs-page .empty-state h4 { font-size: 1.25rem; font-family: var(--font-heading); color: var(--dc-navy); margin: 0 0 8px; }
+    .docs-page .empty-state p { color: var(--dc-muted); font-size: .95rem; max-width: 440px; margin: 0 auto 22px; }
+    .docs-page .empty-state p:last-child { margin-bottom: 0; }
+
+    /* ---------- Passport ---------- */
+    .docs-page .passport-card { border-top: 4px solid var(--dc-gold); border-radius: 16px; padding: 24px 26px; box-shadow: var(--dc-shadow); }
+    .docs-page .passport-head h3 { display: flex; align-items: center; gap: 10px; }
+    .docs-page .passport-facts div { background: var(--dc-tint); border-left: 3px solid var(--dc-gold); }
+    .docs-page .passport-facts dt { color: var(--dc-muted); }
+    .docs-page .passport-note { color: var(--dc-muted); margin: 0 0 14px; }
+    .docs-page .passport-form summary {
+        display: inline-flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; border-radius: 999px;
+        background: #eef2fb; color: var(--dc-blue); list-style: none;
+    }
+    .docs-page .passport-form summary::-webkit-details-marker { display: none; }
+    .docs-page .passport-form summary::before { content: "+"; font-weight: 800; }
+    .docs-page .passport-form[open] summary::before { content: "–"; }
+    .docs-page .pp-choice label { border-radius: 12px; transition: border-color .2s, background .2s; }
+    .docs-page .pp-choice label:hover { border-color: #c9d6f2; }
+    .docs-page .pp-choice label:has(input:checked) { border-color: var(--dc-blue); background: #eef2fb; box-shadow: inset 0 0 0 1px var(--dc-blue); }
+    .docs-page .pp-choice input { accent-color: var(--dc-blue); margin-top: 3px; }
+    .docs-page .pp-field input { border-radius: 10px; transition: border-color .2s, box-shadow .2s; }
+    .docs-page .pp-field input:focus { outline: none; border-color: var(--dc-blue); box-shadow: 0 0 0 4px rgba(29, 63, 147, .12); }
+    .docs-page .pp-warn { border-radius: 10px; border-left: 4px solid #f59e0b; }
+
+    /* ---------- Forms & Templates view ---------- */
+    .docs-page .ft-steps li { background: var(--dc-tint); border-color: transparent; border-radius: 12px; }
+    .docs-page .ft-steps li > span { background: linear-gradient(135deg, var(--dc-navy), var(--dc-blue)); color: var(--dc-gold); }
+    .docs-page .form-download-item { border-radius: 12px; }
+    .docs-page .form-download-item:hover { border-color: var(--dc-gold); }
+    .docs-page .form-download-item a { color: var(--dc-blue); }
+
+    .docs-page a:focus-visible { outline: 3px solid var(--dc-gold); outline-offset: 2px; }
+
+    @media (max-width: 760px) {
+        .docs-page .docs-header { padding: 24px 20px 28px; }
+        .docs-page .docs-header-stat { flex-direction: row; gap: 10px; min-width: 0; padding: 10px 14px; }
+        .docs-page .docs-header-stat strong { font-size: 1.5rem; }
+        .docs-page .docs-header-stat span { margin-top: 0; }
+        .docs-page .docs-body { padding: 18px 16px 22px; }
+        .docs-page .doc-group > p { margin-left: 0; }
+        .docs-page .wf-app-tab { flex: 1 1 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .docs-page .upload-btn, .docs-page .wf-btn-gold, .docs-page .docs-btn-gold, .docs-page .wf-app-tab { transition: none; }
+        .docs-page .upload-btn:hover, .docs-page .wf-btn-gold:hover, .docs-page .docs-btn-gold:hover, .docs-page .wf-app-tab:hover { transform: none; }
+    }
+</style>
+
+<div class="content-card docs-page">
+    <div class="docs-header">
         <div>
             <?php if ($isFormsView): ?>
+                <span class="docs-eyebrow"><i class="fa-solid fa-file-signature" aria-hidden="true"></i> My application</span>
                 <h2>Forms &amp; Templates</h2>
                 <p>Forms and templates required for your program. Download, complete and sign them, then upload the signed PDF copy.</p>
             <?php else: ?>
+                <span class="docs-eyebrow"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> My application</span>
                 <h2>Requirements &amp; Documents</h2>
                 <p>Your document checklist for each application, based on the program and your participant type (<?= h($typeLabel) ?>). PDF files only.</p>
             <?php endif; ?>
         </div>
+        <?php if ($isFormsView && $formsSummary['total'] > 0): ?>
+            <div class="docs-header-stat"><strong><?= (int)$formsSummary['approved'] ?><small> / <?= (int)$formsSummary['total'] ?></small></strong><span>Forms verified</span></div>
+        <?php elseif (!$isFormsView && $selectedApp && !$isRejectedApp && $totalReqs > 0): ?>
+            <div class="docs-header-stat"><strong><?= (int)$uploadedReqs ?><small> / <?= (int)$totalReqs ?></small></strong><span>Required submitted</span></div>
+        <?php endif; ?>
     </div>
+
+    <div class="docs-body">
 
     <?php if ($message): ?>
         <div class="program-alert <?= h($msgType) ?>" role="<?= $msgType === 'success' ? 'status' : 'alert' ?>">
@@ -565,18 +763,18 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
         <!-- No application yet -->
         <div class="empty-state">
             <div class="empty-icon"><i class="fa-solid fa-folder-open"></i></div>
-            <h4 style="font-size:1.25rem; font-family:var(--font-heading); color:var(--psu-navy); margin-bottom:8px;">No application on file</h4>
-            <p style="color:var(--text-muted); font-size:0.95rem; max-width:420px; margin:0 auto 24px;">
+            <h4>No application on file</h4>
+            <p>
                 Apply to a program first. Its document checklist will appear here, and each file you upload is saved against that application.
             </p>
-            <a href="?page=available_programs" style="display:inline-flex; padding:12px 24px; background:var(--psu-gold); color:var(--psu-navy); border-radius:var(--radius-sm); font-family:var(--font-heading); font-weight:700; text-decoration:none;">
-                <i class="fa-solid fa-globe" style="margin-right:8px;"></i> Browse Programs
+            <a href="?page=available_programs" class="docs-btn-gold">
+                <i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs
             </a>
         </div>
     <?php else: ?>
 
         <?php if (count($myApps) > 1): ?>
-            <div class="wf-label" style="margin-top:8px;">Documents for</div>
+            <div class="wf-label">Documents for</div>
             <nav class="wf-apps" aria-label="Choose application">
                 <?php foreach ($myApps as $ma): ?>
                     <a class="wf-app-tab <?= (int)$ma['id'] === $selectedAppId ? 'is-active' : '' ?>"
@@ -612,8 +810,8 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
         <?php if ($isRejectedApp): ?>
             <div class="empty-state" id="required-documents">
                 <div class="empty-icon"><i class="fa-solid fa-ban"></i></div>
-                <h4 style="font-size:1.25rem; font-family:var(--font-heading); color:var(--psu-navy); margin-bottom:8px;">No documents needed</h4>
-                <p style="color:var(--text-muted); font-size:0.95rem; max-width:460px; margin:0 auto;">This application was not approved, so there is nothing to upload for it.</p>
+                <h4>No documents needed</h4>
+                <p>This application was not approved, so there is nothing to upload for it.</p>
             </div>
         <?php else: ?>
 
@@ -680,7 +878,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 
             <?php if ($withApplication): ?>
                 <section class="doc-group">
-                    <h3>Submitted with the application</h3>
+                    <h3><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submitted with the application</h3>
                     <p>Initial materials (for example a letter of intent). You can replace a file while your application is being reviewed or if it was rejected.</p>
                     <div class="checklist-grid">
                         <?php foreach ($withApplication as $req) $renderReq($req); ?>
@@ -690,7 +888,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 
             <?php if ($afterApproval): ?>
                 <section class="doc-group">
-                    <h3>Required documents<?= $docsUnlocked ? '' : ' (after approval)' ?></h3>
+                    <h3><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Required documents<?= $docsUnlocked ? '' : ' (after approval)' ?></h3>
                     <p>
                         <?= $docsUnlocked
                             ? 'Download a template where one is provided, complete and sign it, then upload the completed copy. PDF only, up to 5 MB each. Each file is saved against this application only.'
@@ -711,7 +909,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                     </div>
 
                     <?php if (!$passportReady): ?>
-                        <p style="color:var(--text-muted);">Passport submission is not available yet. Please ask the administrator to run <code>config/migration_add_applicant_passports.sql</code>.</p>
+                        <p class="passport-note">Passport submission is not available yet. Please ask the administrator to run <code>config/migration_add_applicant_passports.sql</code>.</p>
                     <?php else: ?>
 
                         <?php if ($passport && $passport['availability'] === 'available'): ?>
@@ -728,12 +926,12 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                                 <a class="view-file" style="margin:0 0 14px;" href="dashboard.php?page=<?= h($page) ?>&download_type=passport" target="_blank" rel="noopener"><i class="fa-solid fa-eye"></i> View passport copy</a>
                             <?php endif; ?>
                         <?php elseif ($passport): ?>
-                            <p style="color:var(--text-muted); margin:0 0 14px;">
+                            <p class="passport-note">
                                 You told us your passport is still being processed<?= !empty($passport['expected_release_date']) ? ', expected on <strong>' . h(date('M d, Y', strtotime((string)$passport['expected_release_date']))) . '</strong>' : '' ?>.
                                 Update this section once you receive it.
                             </p>
                         <?php else: ?>
-                            <p style="color:var(--text-muted); margin:0 0 14px;">Let the office know whether you already have a valid passport or are still waiting for one. The same passport record is used for all your applications.</p>
+                            <p class="passport-note">Let the office know whether you already have a valid passport or are still waiting for one. The same passport record is used for all your applications.</p>
                         <?php endif; ?>
 
                         <?php
@@ -783,6 +981,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
         <?php endif; ?>
     <?php endif; ?>
     <?php endif; /* checklist view */ ?>
+    </div>
 </div>
 
 <script>

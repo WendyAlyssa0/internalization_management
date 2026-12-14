@@ -131,357 +131,297 @@ $fallbackLink = static function (array $n): ?string {
         default    => null,
     };
 };
+/* Group by day for the list headings: Today, Yesterday, This week, Earlier */
+$dayGroup = static function (array $n): string {
+    $ts = strtotime((string)$n['created_at']);
+    if ($ts === false) return 'Earlier';
+    $d = (int)floor((strtotime('today') - strtotime(date('Y-m-d', $ts))) / 86400);
+    return match (true) {
+        $d <= 0 => 'Today',
+        $d === 1 => 'Yesterday',
+        $d < 7  => 'This week',
+        default => 'Earlier',
+    };
+};
+$grouped = [];
+foreach ($notifications as $n) {
+    $grouped[$dayGroup($n)][] = $n;
+}
 ?>
 
 <style>
     /* =====================================================
-       NOTIFICATIONS STYLES
+       NOTIFICATIONS PAGE
+       Everything is scoped under .np-page: the top bar's bell menu (dashboard.php) uses the
+       same class names (.notif-list, .notif-item, .notif-icon), and unscoped rules here were
+       restyling that menu while its 320px height limit was squeezing this list.
+       Colours: navy #0c1f4a, PSU blue #1d3f93, gold #f0b429.
        ===================================================== */
-    .notif-page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 32px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid var(--border-light);
+    .content-card.np-page {
+        --np-navy: #0c1f4a; --np-mid: #12296b; --np-blue: #1d3f93;
+        --np-gold: #f0b429; --np-gold-light: #f6cf6b; --np-gold-deep: #b98512;
+        --np-tint: #f3f6fc; --np-line: var(--border-light, #e2e8f0); --np-muted: var(--text-muted, #475569);
+        padding: 0; overflow: hidden; border-top: 0;
     }
 
-    .notif-header-left {
-        display: flex;
-        align-items: center;
-        gap: 16px;
+    /* ---------- Header banner ---------- */
+    .np-page .np-header {
+        position: relative; overflow: hidden;
+        display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+        padding: 30px 32px 34px; color: #fff;
+        background:
+            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .18), transparent 60%),
+            radial-gradient(480px 380px at 0% 100%, rgba(29, 63, 147, .6), transparent 70%),
+            linear-gradient(160deg, var(--np-navy) 0%, var(--np-mid) 55%, var(--np-blue) 120%);
     }
+    .np-page .np-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--np-gold), var(--np-gold-deep)); }
+    .np-page .np-header-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+    .np-page .np-header-icon {
+        position: relative; width: 58px; height: 58px; flex: 0 0 58px; display: grid; place-items: center; border-radius: 50%;
+        background: var(--np-gold); color: var(--np-navy); font-size: 1.4rem;
+        box-shadow: 0 0 0 6px rgba(240, 180, 41, .18), 0 10px 22px -8px rgba(240, 180, 41, .7);
+    }
+    .np-page .np-header-icon b {
+        position: absolute; top: -4px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center;
+        border-radius: 999px; background: #dc2626; color: #fff; font: 800 .7rem var(--font-heading); border: 2px solid #fff;
+    }
+    .np-page .np-header h2 { margin: 0 0 4px; color: #fff; font-family: var(--font-heading); font-size: clamp(1.5rem, 2.4vw, 1.9rem); font-weight: 800; letter-spacing: -.02em; }
+    .np-page .np-header p { margin: 0; color: rgba(255, 255, 255, .82); }
+    .np-page .np-header p strong { color: var(--np-gold-light); }
+    .np-page .btn-mark-all {
+        display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; cursor: pointer;
+        background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .3); color: #fff;
+        font: 700 .86rem var(--font-heading); transition: background .2s, border-color .2s;
+    }
+    .np-page .btn-mark-all i { color: var(--np-gold); }
+    .np-page .btn-mark-all:hover:not(:disabled) { background: rgba(255, 255, 255, .2); border-color: #fff; }
+    .np-page .btn-mark-all:disabled { opacity: .5; cursor: not-allowed; }
 
-    .notif-header-icon {
-        width: 56px;
-        height: 56px;
-        background: var(--bg-main);
-        color: var(--psu-navy);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-    }
+    .np-page .np-body { padding: 22px 28px 28px; }
 
-    .notif-header-left h3 { 
-        font-family: var(--font-heading);
-        font-size: 1.5rem; 
-        font-weight: 800;
-        color: var(--psu-navy); 
+    /* ---------- Filters ---------- */
+    .np-page .np-filters { display: flex; gap: 8px; margin-bottom: 22px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+    .np-page .np-filters::-webkit-scrollbar { height: 0; }
+    .np-page .np-filter-btn {
+        display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+        background: var(--np-tint); border: 1px solid #e3e9f5; color: var(--np-muted); font: 600 .84rem var(--font-body, inherit);
+        transition: background .2s, color .2s, border-color .2s;
     }
-    .notif-header-left p { 
-        font-size: 0.95rem; 
-        color: var(--text-muted); 
-    }
+    .np-page .np-filter-btn i { color: var(--np-gold-deep); }
+    .np-page .np-filter-btn:hover { color: var(--np-navy); border-color: #c9d6f2; background: #eef2fb; }
+    .np-page .np-filter-btn.active { background: linear-gradient(135deg, var(--np-navy), var(--np-blue)); color: #fff; border-color: transparent; box-shadow: 0 8px 18px -10px rgba(12, 31, 74, .8); }
+    .np-page .np-filter-btn.active i { color: var(--np-gold); }
+    .np-page .filter-count { min-width: 22px; padding: 1px 8px; border-radius: 999px; background: #fff; color: var(--np-navy); font-size: .72rem; font-weight: 800; text-align: center; }
+    .np-page .np-filter-btn.active .filter-count { background: var(--np-gold); color: var(--np-navy); }
 
-    .btn-mark-all {
-        background: var(--white);
-        border: 1px solid var(--border-light);
-        padding: 10px 20px;
-        border-radius: var(--radius-sm);
-        font-family: var(--font-heading);
-        font-size: 0.85rem;
-        font-weight: 700;
-        color: var(--psu-navy);
-        cursor: pointer;
-        transition: var(--transition);
-        display: flex;
-        align-items: center;
-        gap: 8px;
+    /* ---------- Day groups ---------- */
+    .np-page .np-group + .np-group { margin-top: 22px; }
+    .np-page .np-group-title {
+        display: flex; align-items: center; gap: 10px; margin: 0 0 10px;
+        font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--np-gold-deep);
     }
+    .np-page .np-group-title::after { content: ""; flex: 1; height: 1px; background: var(--np-line); }
 
-    .btn-mark-all:hover:not(:disabled) {
-        background: var(--bg-main);
-        border-color: var(--psu-navy);
+    /* ---------- List items ---------- */
+    .np-page .notif-list { display: flex; flex-direction: column; gap: 10px; max-height: none; overflow: visible; padding: 0; }
+    .np-page .notif-item {
+        position: relative; display: flex; gap: 16px; padding: 16px 18px 16px 20px; border-radius: 14px; cursor: pointer;
+        background: #fff; border: 1px solid var(--np-line); overflow: hidden;
+        box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 10px 24px -22px rgba(12, 31, 74, .35);
+        transition: border-color .2s, box-shadow .2s, transform .2s, background .2s;
     }
-    .btn-mark-all:disabled { opacity: 0.5; cursor: not-allowed; }
+    .np-page .notif-item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: transparent; }
+    .np-page .notif-item:hover { border-color: #d5def0; transform: translateY(-1px); box-shadow: 0 16px 32px -20px rgba(12, 31, 74, .4); }
+    .np-page .notif-item:focus-visible { outline: 3px solid var(--np-gold); outline-offset: 2px; }
+    .np-page .notif-item.unread { background: #fffdf5; border-color: #f6e3a8; border-left: 1px solid #f6e3a8; }
+    .np-page .notif-item.unread::before { background: var(--np-gold); }
 
-    /* Filters */
-    .notif-filters {
-        display: flex;
-        gap: 12px;
-        margin-bottom: 24px;
-        overflow-x: auto;
-        padding-bottom: 8px;
+    .np-page .notif-icon {
+        width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 50%; font-size: 1.05rem;
+        background: linear-gradient(135deg, var(--np-navy), var(--np-blue)); color: var(--np-gold);
     }
-    .notif-filters::-webkit-scrollbar { height: 0; }
+    .np-page .notif-icon.icon-approval     { background: #ecfdf5; color: #047857; box-shadow: inset 0 0 0 1px #a7f3d0; }
+    .np-page .notif-icon.icon-rejected     { background: #fef2f2; color: #b91c1c; box-shadow: inset 0 0 0 1px #fecaca; }
+    .np-page .notif-icon.icon-announcement { background: #eef2fb; color: var(--np-blue); box-shadow: inset 0 0 0 1px #c9d6f2; }
+    .np-page .notif-icon.icon-reminder     { background: #fffbeb; color: var(--np-gold-deep); box-shadow: inset 0 0 0 1px #fde68a; }
+    .np-page .notif-icon.icon-mobility     { background: linear-gradient(135deg, var(--np-navy), var(--np-blue)); color: var(--np-gold); }
 
-    .notif-filter-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 16px;
-        background: var(--white);
-        border: 1px solid var(--border-light);
-        border-radius: var(--radius-full);
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--text-muted);
-        cursor: pointer;
-        white-space: nowrap;
-        transition: var(--transition);
+    .np-page .notif-content { flex: 1; min-width: 0; }
+    .np-page .notif-title { margin-bottom: 4px; font-family: var(--font-heading); font-weight: 700; font-size: .98rem; color: var(--np-navy); }
+    .np-page .notif-item.unread .notif-title { font-weight: 800; }
+    .np-page .notif-message { margin-bottom: 10px; font-size: .88rem; line-height: 1.55; color: var(--np-muted); overflow-wrap: anywhere; }
+    .np-page .notif-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .np-page .notif-tag {
+        display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+        background: var(--np-tint); border: 1px solid #e3e9f5; color: var(--np-navy);
+        font-size: .72rem; font-weight: 700; text-transform: none; letter-spacing: 0;
     }
+    .np-page .notif-tag i { color: var(--np-gold-deep); font-size: .9em; }
+    .np-page .notif-open {
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; text-decoration: none;
+        background: var(--np-navy); color: #fff; font-size: .76rem; font-weight: 700; transition: background .2s;
+    }
+    .np-page .notif-open i { color: var(--np-gold); transition: transform .2s; }
+    .np-page .notif-open:hover { background: var(--np-blue); color: #fff; text-decoration: none; }
+    .np-page .notif-open:hover i { transform: translateX(2px); }
+    .np-page .notif-open:focus-visible { outline: 3px solid var(--np-gold); outline-offset: 2px; }
 
-    .notif-filter-btn:hover { 
-        background: var(--bg-main); 
-        color: var(--psu-navy); 
-        border-color: var(--psu-navy);
-    }
-    
-    .notif-filter-btn.active {
-        background: var(--psu-navy);
-        color: var(--white);
-        border-color: var(--psu-navy);
-        box-shadow: 0 4px 12px rgba(11, 26, 48, 0.15);
-    }
+    .np-page .notif-meta { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    .np-page .notif-time { font-size: .74rem; font-weight: 600; color: #64748b; white-space: nowrap; }
+    .np-page .notif-status-dot { width: 10px; height: 10px; border-radius: 50%; background: transparent; transition: background .2s; }
+    .np-page .notif-item.unread .notif-status-dot { background: var(--np-gold); box-shadow: 0 0 0 4px rgba(240, 180, 41, .2); }
 
-    .filter-count {
-        background: var(--bg-main);
-        color: var(--text-muted);
-        padding: 2px 8px;
-        border-radius: var(--radius-full);
-        font-size: 0.75rem;
+    /* ---------- Empty states ---------- */
+    .np-page .notif-empty { text-align: center; padding: 48px 20px; border-radius: 16px; background: var(--np-tint); border: 2px dashed #cbd5e1; }
+    .np-page .notif-empty .np-empty-icon {
+        width: 68px; height: 68px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 50%; font-size: 1.6rem;
+        background: linear-gradient(135deg, var(--np-navy), var(--np-blue)); color: var(--np-gold); box-shadow: 0 0 0 8px rgba(240, 180, 41, .14);
     }
-    .notif-filter-btn.active .filter-count { 
-        background: rgba(255,255,255,0.2); 
-        color: var(--white); 
-    }
-
-    /* List Items */
-    .notif-list { display: flex; flex-direction: column; gap: 16px; }
-
-    .notif-item {
-        display: flex;
-        gap: 20px;
-        padding: 20px 24px;
-        background: var(--white);
-        border: 1px solid var(--border-light);
-        border-radius: var(--radius);
-        transition: var(--transition);
-        cursor: pointer;
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .notif-item:hover { 
-        border-color: var(--psu-gold); 
-        box-shadow: var(--shadow-sm); 
-        transform: translateY(-1px);
-    }
-    
-    /* Unread left accent */
-    .notif-item.unread { 
-        background: #fcfdfd; 
-        border-left: 4px solid var(--psu-gold); 
-    }
-
-    .notif-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.1rem;
-        flex-shrink: 0;
-        background: var(--bg-main);
-        color: var(--psu-navy);
-    }
-
-    /* Icon Color Modifiers */
-    .notif-icon.icon-approval { background: #ecfdf5; color: #047857; }
-    .notif-icon.icon-rejected { background: #fef2f2; color: #b91c1c; }
-    .notif-icon.icon-announcement { background: #eff6ff; color: #2563eb; }
-    .notif-icon.icon-reminder { background: #fefce8; color: #ca8a04; }
-    .notif-icon.icon-mobility { background: #f0f9ff; color: #0369a1; }
-    .notif-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .notif-open { font-size: .8rem; font-weight: 700; color: var(--psu-navy); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-    .notif-open:hover { text-decoration: underline; }
-
-    .notif-content { flex: 1; }
-    .notif-title { 
-        font-family: var(--font-heading);
-        font-weight: 700; 
-        font-size: 1rem; 
-        color: var(--psu-navy); 
-        margin-bottom: 6px; 
-    }
-    .notif-message { 
-        font-size: 0.9rem; 
-        color: var(--text-muted); 
-        line-height: 1.5; 
-        margin-bottom: 12px; 
-    }
-    
-    .notif-tag {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: var(--radius-sm);
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        background: var(--bg-main);
-        color: var(--text-light);
-    }
-
-    .notif-meta {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-shrink: 0;
-    }
-    
-    .notif-time { 
-        font-size: 0.75rem; 
-        color: var(--text-light); 
-        font-weight: 600; 
-    }
-    
-    .notif-status-dot { 
-        width: 10px; 
-        height: 10px; 
-        border-radius: 50%; 
-        background: transparent; 
-        transition: var(--transition);
-    }
-    .notif-item.unread .notif-status-dot { 
-        background: var(--psu-gold); 
-        box-shadow: 0 0 0 4px rgba(228, 177, 52, 0.15); 
-    }
-
-    /* Empty State */
-    .notif-empty { 
-        text-align: center; 
-        padding: 60px 20px; 
-        background: var(--bg-main);
-        border-radius: var(--radius-lg);
-        border: 2px dashed var(--border-light);
-    }
-    .notif-empty i { 
-        font-size: 3rem; 
-        color: var(--text-light); 
-        margin-bottom: 16px; 
-    }
-    .notif-empty h3 { 
-        font-family: var(--font-heading);
-        font-size: 1.25rem; 
-        color: var(--psu-navy); 
-        margin-bottom: 8px; 
-    }
-    .notif-empty p { 
-        color: var(--text-muted); 
-        font-size: 0.95rem; 
-    }
+    .np-page .notif-empty h3 { margin: 0 0 6px; font: 800 1.15rem var(--font-heading); color: var(--np-navy); }
+    .np-page .notif-empty p { margin: 0; color: var(--np-muted); font-size: .92rem; }
+    .np-page .notif-empty[hidden] { display: none; }
 
     @media (max-width: 640px) {
-        .notif-page-header {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 16px;
-        }
-        .btn-mark-all { width: 100%; justify-content: center; }
-        .notif-item { padding: 16px; gap: 16px; }
-        .notif-icon { width: 40px; height: 40px; font-size: 1rem; }
+        .np-page .np-header { padding: 22px 20px 26px; }
+        .np-page .btn-mark-all { width: 100%; justify-content: center; }
+        .np-page .np-body { padding: 18px 14px 22px; }
+        .np-page .notif-item { padding: 14px; gap: 12px; flex-wrap: wrap; }
+        .np-page .notif-icon { width: 38px; height: 38px; flex-basis: 38px; font-size: .95rem; }
+        .np-page .notif-content { flex-basis: calc(100% - 50px); }
+        .np-page .notif-meta { flex-direction: row; align-items: center; width: 100%; padding-left: 50px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .np-page .notif-item, .np-page .notif-open i { transition: none; }
+        .np-page .notif-item:hover { transform: none; }
     }
 </style>
 
-<div class="content-card">
-    <div class="notif-page-header">
-        <div class="notif-header-left">
-            <div class="notif-header-icon"><i class="fa-regular fa-bell"></i></div>
+<div class="content-card np-page">
+    <div class="np-header">
+        <div class="np-header-left">
+            <div class="np-header-icon" aria-hidden="true">
+                <i class="fa-solid fa-bell"></i>
+                <b id="npHeaderBadge" <?= $unreadCount === 0 ? 'hidden' : '' ?>><?= $unreadCount > 99 ? '99+' : $unreadCount ?></b>
+            </div>
             <div>
-                <h3>Notifications</h3>
-                <p><?= h(site_text('portal_intro_notifications')) ?></p>
+                <h2>Notifications</h2>
+                <p id="npSummary">
+                    <?php if ($unreadCount > 0): ?>
+                        You have <strong><?= $unreadCount ?> unread</strong> of <?= $totalCount ?>. <?= h(site_text('portal_intro_notifications')) ?>
+                    <?php else: ?>
+                        You're all caught up. <?= h(site_text('portal_intro_notifications')) ?>
+                    <?php endif; ?>
+                </p>
             </div>
         </div>
-        <button class="btn-mark-all" id="markAllBtn" onclick="markAllRead()" <?= $unreadCount === 0 ? 'disabled' : '' ?>>
-            <i class="fa-solid fa-check-double"></i> Mark all read
+        <button type="button" class="btn-mark-all" id="markAllBtn" onclick="markAllRead()" <?= $unreadCount === 0 ? 'disabled' : '' ?>>
+            <i class="fa-solid fa-check-double" aria-hidden="true"></i> Mark all as read
         </button>
     </div>
 
-    <div class="notif-filters">
-        <button class="notif-filter-btn active" data-filter="all" onclick="filter('all', this)">
-            <i class="fa-solid fa-layer-group"></i> All <span class="filter-count"><?= $totalCount ?></span>
-        </button>
-        <button class="notif-filter-btn" data-filter="unread" onclick="filter('unread', this)">
-            <i class="fa-solid fa-envelope"></i> Unread <span class="filter-count"><?= $unreadCount ?></span>
-        </button>
-        <?php foreach ($tagLabels as $key => $label): ?>
-            <button class="notif-filter-btn" data-filter="<?= h($key) ?>" onclick="filter('<?= h($key) ?>', this)">
-                <i class="fa-solid <?= h($filterIcons[$key]) ?>"></i> <?= h($label) ?> <span class="filter-count"><?= (int)$typeCounts[$key] ?></span>
-            </button>
-        <?php endforeach; ?>
-    </div>
-
-    <div class="notif-list" id="notifList">
+    <div class="np-body">
         <?php if (!empty($notifications)): ?>
-            <?php foreach ($notifications as $n):
-                [$icon, $mod] = $iconFor($n);
-                $cat      = $categoryOf($n);
-                $tagLabel = $tagLabels[$cat];
-                $isUnread = !$n['is_read'];
-                $hasLink  = !empty($n['link']) || $fallbackLink($n) !== null;
-                $openHref = !empty($n['link']) ? '?page=notifications&open=' . (int)$n['id'] : $fallbackLink($n);
-            ?>
-            <div class="notif-item <?= $isUnread ? 'unread' : '' ?>"
-                 data-id="<?= (int)$n['id'] ?>"
-                 data-type="<?= h($cat) ?>"
-                 data-read="<?= $isUnread ? 'unread' : 'read' ?>"
-                 onclick="markRead(this)">
-
-                <div class="notif-icon <?= $mod ? 'icon-' . h($mod) : '' ?>">
-                    <i class="fa-solid <?= h($icon) ?>"></i>
-                </div>
-
-                <div class="notif-content">
-                    <div class="notif-title"><?= h($n['title']) ?></div>
-                    <div class="notif-message"><?= h($n['message']) ?></div>
-                    <div class="notif-foot">
-                        <span class="notif-tag"><?= h($tagLabel) ?></span>
-                        <?php if ($hasLink): ?>
-                            <a class="notif-open" href="<?= h($openHref) ?>" onclick="event.stopPropagation()">
-                                <?= $cat === 'announcements' && str_starts_with((string)$n['title'], 'Announcement') ? 'Read announcement' : 'Open' ?> <i class="fa-solid fa-arrow-right"></i>
-                            </a>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-                <div class="notif-meta">
-                    <span class="notif-time"><?= date('M d, g:i A', strtotime($n['created_at'])) ?></span>
-                    <span class="notif-status-dot"></span>
-                </div>
-            </div>
+        <div class="np-filters" role="group" aria-label="Filter notifications">
+            <button type="button" class="np-filter-btn active" data-filter="all" aria-pressed="true" onclick="filter('all', this)">
+                <i class="fa-solid fa-layer-group" aria-hidden="true"></i> All <span class="filter-count"><?= $totalCount ?></span>
+            </button>
+            <button type="button" class="np-filter-btn" data-filter="unread" aria-pressed="false" onclick="filter('unread', this)">
+                <i class="fa-solid fa-envelope" aria-hidden="true"></i> Unread <span class="filter-count"><?= $unreadCount ?></span>
+            </button>
+            <?php foreach ($tagLabels as $key => $label):
+                if ((int)$typeCounts[$key] === 0) continue;   // hide empty categories ?>
+                <button type="button" class="np-filter-btn" data-filter="<?= h($key) ?>" aria-pressed="false" onclick="filter('<?= h($key) ?>', this)">
+                    <i class="fa-solid <?= h($filterIcons[$key]) ?>" aria-hidden="true"></i> <?= h($label) ?> <span class="filter-count"><?= (int)$typeCounts[$key] ?></span>
+                </button>
             <?php endforeach; ?>
-        <?php else: ?>
-            <div class="notif-empty">
-                <i class="fa-regular fa-bell-slash"></i>
-                <h3>No notifications yet</h3>
-                <p>You're all caught up. New alerts will appear here.</p>
-            </div>
+        </div>
         <?php endif; ?>
+
+        <div id="notifList">
+            <?php if (!empty($notifications)): ?>
+                <?php foreach ($grouped as $groupLabel => $items): ?>
+                <section class="np-group" aria-label="<?= h($groupLabel) ?>">
+                    <h3 class="np-group-title"><?= h($groupLabel) ?></h3>
+                    <div class="notif-list">
+                    <?php foreach ($items as $n):
+                        [$icon, $mod] = $iconFor($n);
+                        $cat      = $categoryOf($n);
+                        $tagLabel = $tagLabels[$cat];
+                        $isUnread = !$n['is_read'];
+                        $hasLink  = !empty($n['link']) || $fallbackLink($n) !== null;
+                        $openHref = !empty($n['link']) ? '?page=notifications&open=' . (int)$n['id'] : $fallbackLink($n);
+                        $when     = strtotime((string)$n['created_at']);
+                    ?>
+                    <div class="notif-item <?= $isUnread ? 'unread' : '' ?>"
+                         data-id="<?= (int)$n['id'] ?>"
+                         data-type="<?= h($cat) ?>"
+                         data-read="<?= $isUnread ? 'unread' : 'read' ?>"
+                         tabindex="0"
+                         aria-label="<?= $isUnread ? 'Unread: ' : '' ?><?= h($n['title']) ?>"
+                         onclick="markRead(this)"
+                         onkeydown="if (event.target === this && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); markRead(this); }">
+
+                        <div class="notif-icon <?= $mod ? 'icon-' . h($mod) : '' ?>" aria-hidden="true">
+                            <i class="fa-solid <?= h($icon) ?>"></i>
+                        </div>
+
+                        <div class="notif-content">
+                            <div class="notif-title"><?= h($n['title']) ?></div>
+                            <div class="notif-message"><?= h($n['message']) ?></div>
+                            <div class="notif-foot">
+                                <span class="notif-tag"><i class="fa-solid <?= h($filterIcons[$cat]) ?>" aria-hidden="true"></i> <?= h($tagLabel) ?></span>
+                                <?php if ($hasLink): ?>
+                                    <a class="notif-open" href="<?= h($openHref) ?>" onclick="event.stopPropagation()">
+                                        <?= $cat === 'announcements' && str_starts_with((string)$n['title'], 'Announcement') ? 'Read announcement' : 'Open' ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="notif-meta">
+                            <time class="notif-time" datetime="<?= $when ? h(date('c', $when)) : '' ?>"><?= $when ? h(date('M d, g:i A', $when)) : '' ?></time>
+                            <span class="notif-status-dot" aria-hidden="true"></span>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                    </div>
+                </section>
+                <?php endforeach; ?>
+
+                <!-- Shown by the filter script when a filter has no matches -->
+                <div class="notif-empty" id="npNoMatch" hidden>
+                    <div class="np-empty-icon" aria-hidden="true"><i class="fa-regular fa-envelope-open"></i></div>
+                    <h3>Nothing here</h3>
+                    <p>No notifications match this filter.</p>
+                </div>
+            <?php else: ?>
+                <div class="notif-empty">
+                    <div class="np-empty-icon" aria-hidden="true"><i class="fa-regular fa-bell-slash"></i></div>
+                    <h3>No notifications yet</h3>
+                    <p>You're all caught up. New alerts will appear here.</p>
+                </div>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
 
 <script>
     const CSRF_TOKEN = <?= json_encode($_SESSION['csrf_token'] ?? '') ?>;
+    let currentFilter = 'all';
+
+    function postAction(data) {
+        const formData = new FormData();
+        Object.keys(data).forEach(k => formData.append(k, data[k]));
+        formData.append('csrf_token', CSRF_TOKEN);
+        return fetch('', { method: 'POST', body: formData, credentials: 'same-origin' }).then(res => res.json());
+    }
 
     function markRead(el) {
         if (el.dataset.read === 'read') return;
-
-        const formData = new FormData();
-        formData.append('action', 'mark_read');
-        formData.append('id', el.dataset.id);
-        formData.append('csrf_token', CSRF_TOKEN);
-
-        fetch('', { method: 'POST', body: formData })
-            .then(res => res.json())
+        postAction({ action: 'mark_read', id: el.dataset.id })
             .then(res => {
                 if (res.success) {
-                    el.classList.remove('unread');
-                    el.dataset.read = 'read';
+                    setRead(el);
                     updateCounts();
                 }
             })
@@ -489,55 +429,84 @@ $fallbackLink = static function (array $n): ?string {
     }
 
     function markAllRead() {
-        const formData = new FormData();
-        formData.append('action', 'mark_all_read');
-        formData.append('csrf_token', CSRF_TOKEN);
-
-        fetch('', { method: 'POST', body: formData })
-            .then(res => res.json())
+        const btn = document.getElementById('markAllBtn');
+        if (btn) btn.disabled = true;
+        postAction({ action: 'mark_all_read' })
             .then(res => {
                 if (res.success) {
-                    document.querySelectorAll('.notif-item').forEach(el => {
-                        el.classList.remove('unread');
-                        el.dataset.read = 'read';
-                    });
+                    document.querySelectorAll('.np-page .notif-item').forEach(setRead);
                     updateCounts();
+                } else if (btn) {
+                    btn.disabled = false;
                 }
             })
-            .catch(() => alert('Error marking all as read.'));
+            .catch(() => { if (btn) btn.disabled = false; alert('Error marking all as read.'); });
+    }
+
+    function setRead(el) {
+        el.classList.remove('unread');
+        el.dataset.read = 'read';
+        el.setAttribute('aria-label', el.querySelector('.notif-title').textContent.trim());
     }
 
     function updateCounts() {
-        const items = document.querySelectorAll('.notif-item');
+        const items = document.querySelectorAll('.np-page .notif-item');
         const counts = { all: items.length, unread: 0 };
-        
         items.forEach(el => {
             if (el.dataset.read === 'unread') counts.unread++;
             counts[el.dataset.type] = (counts[el.dataset.type] || 0) + 1;
         });
 
-        document.querySelectorAll('.notif-filter-btn').forEach(btn => {
-            const key = btn.dataset.filter;
+        document.querySelectorAll('.np-filter-btn').forEach(btn => {
             const span = btn.querySelector('.filter-count');
-            if (span && counts[key] !== undefined) {
-                span.textContent = counts[key];
-            }
+            if (span && counts[btn.dataset.filter] !== undefined) span.textContent = counts[btn.dataset.filter];
         });
 
         const markAllBtn = document.getElementById('markAllBtn');
         if (markAllBtn) markAllBtn.disabled = counts.unread === 0;
+
+        /* Header badge and summary on this page */
+        const badge = document.getElementById('npHeaderBadge');
+        if (badge) { badge.textContent = counts.unread > 99 ? '99+' : counts.unread; badge.hidden = counts.unread === 0; }
+        const summary = document.getElementById('npSummary');
+        const strong = summary ? summary.querySelector('strong') : null;
+        if (summary && counts.unread === 0) {
+            summary.textContent = "You're all caught up.";
+        } else if (strong) {
+            strong.textContent = counts.unread + ' unread';
+        }
+
+        /* Bell in the top bar (dashboard.php) so both stay in step */
+        const bellBadge = document.querySelector('.notification-bell .badge');
+        if (bellBadge) {
+            if (counts.unread === 0) bellBadge.remove();
+            else bellBadge.textContent = counts.unread > 9 ? '9+' : counts.unread;
+        }
+
+        if (currentFilter === 'unread') applyFilter('unread');
+    }
+
+    function applyFilter(type) {
+        let shown = 0;
+        document.querySelectorAll('.np-page .notif-item').forEach(el => {
+            let show = type === 'all' || (type === 'unread' ? el.dataset.read === 'unread' : el.dataset.type === type);
+            el.style.display = show ? '' : 'none';
+            if (show) shown++;
+        });
+        /* Hide day headings with nothing left under them */
+        document.querySelectorAll('.np-page .np-group').forEach(g => {
+            const any = Array.from(g.querySelectorAll('.notif-item')).some(el => el.style.display !== 'none');
+            g.hidden = !any;
+        });
+        const empty = document.getElementById('npNoMatch');
+        if (empty) empty.hidden = shown > 0;
     }
 
     function filter(type, btn) {
-        document.querySelectorAll('.notif-item').forEach(el => {
-            let show = false;
-            if (type === 'all')         show = true;
-            else if (type === 'unread') show = el.dataset.read === 'unread';
-            else                        show = el.dataset.type === type;
-            el.style.display = show ? '' : 'none';
-        });
-
-        document.querySelectorAll('.notif-filter-btn').forEach(b => b.classList.remove('active'));
+        currentFilter = type;
+        applyFilter(type);
+        document.querySelectorAll('.np-filter-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
     }
 </script>

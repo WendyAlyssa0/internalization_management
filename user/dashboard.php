@@ -248,6 +248,40 @@ $stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND 
 $stmt->execute([$userId]);
 $unreadCount = (int)$stmt->fetchColumn();
 
+/* Top bar title and icon for each page (falls back to the page key in words) */
+$pageMeta = [
+    'home'                  => ['Home', 'fa-house'],
+    'available_programs'    => ['Available Programs', 'fa-globe'],
+    'program_detail'        => ['Program Details', 'fa-globe'],
+    'apply'                 => ['Apply', 'fa-pen-to-square'],
+    'my_applications'       => ['My Applications', 'fa-file-lines'],
+    'application_status'    => ['Application Status', 'fa-file-lines'],
+    'my_application_detail' => ['Application Details', 'fa-file-lines'],
+    'documents'             => ['Requirements & Documents', 'fa-folder-open'],
+    'forms_requirements'    => ['Forms & Templates', 'fa-file-signature'],
+    'partner_directory'     => ['Partner Directory', 'fa-building-columns'],
+    'mobility_schedule'     => ['Mobility Schedule', 'fa-calendar-days'],
+    'travel_information'    => ['Mobility & Travel', 'fa-plane-departure'],
+    'post_program'          => ['Post-program', 'fa-flag-checkered'],
+    'notifications'         => ['Notifications', 'fa-bell'],
+    'profile'               => ['My Profile', 'fa-user'],
+    'settings'              => ['Account Settings', 'fa-gear'],
+];
+[$pageTitle, $pageIcon] = $pageMeta[$page] ?? [ucwords(str_replace('_', ' ', $page)), 'fa-circle'];
+$userRole = $isInbound ? 'Inbound participant' : 'Applicant';
+
+/* Notification type -> [icon tone, icon] (same mapping as the home page) */
+$notifStyle = static function (string $type): array {
+    return match ($type) {
+        'approval'     => ['green', 'fa-circle-check'],
+        'rejected'     => ['red',   'fa-circle-xmark'],
+        'document'     => ['gold',  'fa-file-circle-exclamation'],
+        'reminder'     => ['gold',  'fa-bell'],
+        'announcement' => ['blue',  'fa-bullhorn'],
+        default        => ['navy',  'fa-circle-info'],
+    };
+};
+
 $pageStyles = [
     'available_programs' => ['available_programs.css'],
     'program_detail' => ['apply.css'],
@@ -264,7 +298,7 @@ $pageStyles = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PSU Internationalization — Applicant Portal</title>
+    <title><?= h($pageTitle) ?> · PSU Internationalization</title>
     
     <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -294,9 +328,14 @@ $pageStyles = [
            1. CORE VARIABLES & RESET (Matched to Auth Pages)
            ===================================================== */
         :root {
-            --psu-navy: #0b1a30;
-            --psu-blue: #1c3d6e;
-            --psu-gold: #e4b134;
+            /* Same palette as the sign-in pages and asset/css/applicant_portal.css.
+               This block loads after the stylesheets, so older values here overrode them. */
+            --psu-navy: #0c1f4a;
+            --psu-navy-light: #17306b;
+            --psu-blue: #1d3f93;
+            --psu-gold: #f0b429;
+            --psu-gold-light: #f6cf6b;
+            --psu-gold-deep: #b98512;
             
             --bg-main: #eef2f7;
             --white: #ffffff;
@@ -310,7 +349,8 @@ $pageStyles = [
             --radius-lg: 20px;
             
             --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-            --shadow-card: 0 20px 40px -10px rgba(11, 26, 48, 0.1), 0 0 0 1px rgba(11, 26, 48, 0.02);
+            --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, 0.12), 0 0 0 1px rgba(12, 31, 74, 0.03);
+            --shadow-lg: 0 24px 48px -12px rgba(12, 31, 74, 0.28);
             
             --font-heading: 'Plus Jakarta Sans', sans-serif;
             --font-body: 'Inter', sans-serif;
@@ -408,7 +448,7 @@ $pageStyles = [
         .nav-subnav[hidden], .nav-subnav li[hidden] { display: none; }
         .nav-sublink { position: relative; display: block; padding: 6px 12px; border-radius: 6px; font-size: .8rem; font-weight: 500; color: #94a3b8; transition: var(--transition); }
         .nav-sublink:hover { color: var(--white); background: rgba(255,255,255,.05); }
-        .nav-sublink.is-current { color: var(--psu-gold); background: rgba(228,177,52,.12); font-weight: 600; }
+        .nav-sublink.is-current { color: var(--psu-gold); background: rgba(240,180,41,.12); font-weight: 600; }
         .nav-sublink.is-current::before { content: ""; position: absolute; left: -13px; top: 50%; width: 2px; height: 60%; transform: translateY(-50%); background: var(--psu-gold); border-radius: 2px; }
         @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
@@ -431,13 +471,20 @@ $pageStyles = [
             display: flex; align-items: center; justify-content: space-between;
             gap: 16px;
             padding: 0 32px;
-            background: rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.88);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--border-light);
+            box-shadow: 0 6px 20px -16px rgba(12, 31, 74, .5);
+        }
+        /* Thin navy-blue-gold line under the top bar, like the sign-in pages */
+        .topbar::after {
+            content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+            background: linear-gradient(90deg, var(--psu-navy), var(--psu-blue) 55%, var(--psu-gold));
+            opacity: .85;
         }
         
-        .topbar-left { display: flex; align-items: center; gap: 16px; }
+        .topbar-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
         
         .sidebar-toggle {
             display: none;
@@ -451,12 +498,20 @@ $pageStyles = [
         .sidebar-toggle:hover { background: var(--border-light); }
 
         .topbar-title {
+            display: flex; align-items: center; gap: 12px; min-width: 0;
             font-family: var(--font-heading);
             font-weight: 800;
             font-size: 1.15rem;
             color: var(--psu-navy);
             letter-spacing: -0.01em;
         }
+        .topbar-title-icon {
+            width: 36px; height: 36px; flex: 0 0 36px; display: inline-grid; place-items: center;
+            border-radius: 10px; font-size: .9rem;
+            background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue)); color: var(--psu-gold);
+            box-shadow: 0 8px 18px -10px rgba(12, 31, 74, .7);
+        }
+        .topbar-title-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         .topbar-actions {
             display: flex;
@@ -480,18 +535,19 @@ $pageStyles = [
             font-size: 1.1rem;
             transition: var(--transition);
         }
-        .notification-bell:hover {
+        .notification-bell:hover, .notif-wrapper.open .notification-bell {
             background: var(--bg-main);
             color: var(--psu-navy);
-            border-color: var(--psu-navy);
+            border-color: var(--psu-blue);
         }
+        .notification-bell.has-unread i { color: var(--psu-navy); }
         .notification-bell .badge {
             position: absolute;
             top: -4px; right: -4px;
             min-width: 20px; height: 20px;
             padding: 0 6px;
             border-radius: 999px;
-            background: #ef4444;
+            background: #dc2626;
             color: #fff;
             font-size: 0.65rem;
             font-weight: 700;
@@ -524,15 +580,17 @@ $pageStyles = [
             transform: translateY(0);
         }
         .notif-header {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border-light);
+            padding: 14px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: var(--bg-main);
+            background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue));
+            border-bottom: 3px solid var(--psu-gold);
         }
-        .notif-header h4 { font-size: 0.95rem; font-weight: 700; color: var(--psu-navy); }
-        .notif-header a { font-size: 0.75rem; font-weight: 600; color: var(--psu-gold); }
+        .notif-header h4 { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; font-weight: 700; color: #fff; }
+        .notif-header h4 span { padding: 1px 8px; border-radius: 999px; background: var(--psu-gold); color: var(--psu-navy); font-size: .7rem; font-weight: 800; }
+        /* Gold text on white was hard to read; the link now sits on the navy header */
+        .notif-header a { font-size: 0.78rem; font-weight: 700; color: var(--psu-gold-light); }
         .notif-header a:hover { text-decoration: underline; }
         
         .notif-list { max-height: 320px; overflow-y: auto; padding: 8px; }
@@ -541,7 +599,7 @@ $pageStyles = [
             transition: background 0.2s;
         }
         .notif-item:hover { background: var(--bg-main); }
-        .notif-item.unread { background: rgba(228, 177, 52, 0.05); }
+        .notif-item.unread { background: rgba(240, 180, 41, 0.08); box-shadow: inset 3px 0 0 var(--psu-gold); }
         .notif-icon {
             width: 36px; height: 36px;
             border-radius: 50%;
@@ -550,8 +608,9 @@ $pageStyles = [
         }
         .notif-icon.blue { background: #eff6ff; color: #2563eb; }
         .notif-icon.green { background: #f0fdf4; color: #16a34a; }
-        .notif-icon.gold { background: #fefce8; color: var(--psu-gold); }
+        .notif-icon.gold { background: #fffbeb; color: var(--psu-gold-deep); }
         .notif-icon.red { background: #fef2f2; color: #dc2626; }
+        .notif-icon.navy { background: #e8edf6; color: var(--psu-navy); }
         
         .notif-body { flex: 1; min-width: 0; }
         .notif-body strong { display: block; font-size: 0.85rem; font-weight: 600; color: var(--psu-navy); margin-bottom: 2px; }
@@ -581,8 +640,8 @@ $pageStyles = [
             font-family: var(--font-body);
             text-align: left;
         }
-        .topbar .user:hover { 
-            border-color: var(--psu-navy); 
+        .topbar .user:hover, .user-dropdown-wrapper.open .user { 
+            border-color: var(--psu-blue); 
             box-shadow: var(--shadow-sm); 
         }
 
@@ -592,8 +651,9 @@ $pageStyles = [
             border-radius: 50%;
             display: grid; 
             place-items: center;
-            background: var(--psu-gold);
-            color: var(--psu-navy);
+            background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue));
+            color: var(--psu-gold);
+            box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--psu-gold);
             font-family: var(--font-heading);
             font-weight: 800;
             font-size: 0.95rem;
@@ -657,6 +717,8 @@ $pageStyles = [
             margin-bottom: 6px;
             display: flex;
             flex-direction: column;
+            border-radius: var(--radius-sm);
+            background: var(--bg-main);
         }
         .dropdown-header strong {
             font-size: 0.9rem;
@@ -695,7 +757,7 @@ $pageStyles = [
             color: var(--psu-navy);
         }
         .dropdown-item:hover i {
-            color: var(--psu-navy);
+            color: var(--psu-blue);
         }
 
         .dropdown-item.text-danger { color: #dc2626; }
@@ -813,6 +875,7 @@ $pageStyles = [
         }
 
         @media (max-width: 520px) {
+            .topbar-title-icon { display: none; }
             .user-info { display: none; }
             .topbar .user { padding: 6px; }
             .dropdown-chevron { display: none; }
@@ -833,13 +896,17 @@ $pageStyles = [
             <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Open menu" aria-controls="mainSidebar" aria-expanded="false">
                 <i class="fa-solid fa-bars"></i>
             </button>
-            <div class="topbar-title"><?= h(ucwords(str_replace('_', ' ', $page))) ?></div>
+            <h1 class="topbar-title">
+                <span class="topbar-title-icon" aria-hidden="true"><i class="fa-solid <?= h($pageIcon) ?>"></i></span>
+                <span class="topbar-title-text"><?= h($pageTitle) ?></span>
+            </h1>
         </div>
         
         <div class="topbar-actions">
             <!-- Notification Bell -->
             <div class="notif-wrapper" id="notifWrapper">
-                <button class="notification-bell" id="notifToggle" type="button" aria-label="View notifications" aria-expanded="false">
+                <button class="notification-bell<?= $unreadCount > 0 ? ' has-unread' : '' ?>" id="notifToggle" type="button"
+                        aria-label="View notifications<?= $unreadCount > 0 ? ' (' . $unreadCount . ' unread)' : '' ?>" aria-expanded="false" aria-controls="notifDropdown">
                     <i class="fa-regular fa-bell"></i>
                     <?php if ($unreadCount > 0): ?>
                         <span class="badge"><?= $unreadCount > 9 ? '9+' : $unreadCount ?></span>
@@ -848,15 +915,15 @@ $pageStyles = [
                 
                 <div class="notif-dropdown" id="notifDropdown">
                     <div class="notif-header">
-                        <h4>Notifications</h4>
+                        <h4>Notifications<?php if ($unreadCount > 0): ?> <span><?= $unreadCount ?> new</span><?php endif; ?></h4>
                         <a href="?page=notifications">View all</a>
                     </div>
                     <div class="notif-list">
                         <?php if (!empty($recentNotifs)): ?>
-                            <?php foreach ($recentNotifs as $n): ?>
+                            <?php foreach ($recentNotifs as $n): [$nTone, $nIcon] = $notifStyle((string)($n['type'] ?? '')); ?>
                                 <a href="?page=notifications<?= !empty($n['link']) ? '&open=' . (int)$n['id'] : '' ?>" class="notif-item <?= empty($n['is_read']) ? 'unread' : '' ?>">
-                                    <div class="notif-icon <?= !empty($n['is_read']) ? 'blue' : 'gold' ?>">
-                                        <i class="fa-regular fa-bell"></i>
+                                    <div class="notif-icon <?= h($nTone) ?>" aria-hidden="true">
+                                        <i class="fa-solid <?= h($nIcon) ?>"></i>
                                     </div>
                                     <div class="notif-body">
                                         <strong><?= h($n['title']) ?></strong>
@@ -877,11 +944,11 @@ $pageStyles = [
 
             <!-- User Profile Dropdown -->
             <div class="user-dropdown-wrapper" id="userDropdownWrapper">
-                <button class="user" id="userDropdownToggle" type="button" aria-expanded="false">
+                <button class="user" id="userDropdownToggle" type="button" aria-expanded="false" aria-controls="userDropdownMenu" aria-label="Account menu for <?= h($userName) ?>">
                     <span class="user-avatar" aria-hidden="true"><?= h(strtoupper(substr($userName, 0, 1))) ?></span>
                     <span class="user-info">
                         <span class="user-name"><?= h($userName) ?></span>
-                        <span class="user-role">Applicant</span>
+                        <span class="user-role"><?= h($userRole) ?></span>
                     </span>
                     <i class="fa-solid fa-chevron-down dropdown-chevron"></i>
                 </button>
@@ -889,7 +956,7 @@ $pageStyles = [
                 <div class="user-dropdown-menu" id="userDropdownMenu">
                     <div class="dropdown-header">
                         <strong><?= h($userName) ?></strong>
-                        <small><?= h($user['email'] ?? 'Applicant') ?></small>
+                        <small><?= h($user['email'] ?? $userRole) ?></small>
                     </div>
                     
                     <a href="?page=profile&tab=profile" class="dropdown-item">

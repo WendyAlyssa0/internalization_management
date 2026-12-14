@@ -220,64 +220,182 @@ $canSubmit = !$missingProfile && !$slotsFull;
 $defaultYear = (int)date('Y');
 ?>
 <style>
-    .apply-page { padding: 32px; background: var(--white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-    .apply-page h2 { font-family: var(--font-heading); color: var(--psu-navy); margin-bottom: 6px; }
-    .apply-page .lead { color: var(--text-muted); margin-bottom: 20px; }
-    .apply-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
-    .apply-summary div { padding: 12px 14px; background: var(--bg-main); border-radius: var(--radius-sm); }
-    .apply-summary small, .apply-field small.label { display: block; text-transform: uppercase; font-size: 0.68rem; color: var(--text-light); font-weight: 700; letter-spacing: .05em; margin-bottom: 4px; }
-    .apply-summary strong { color: var(--psu-navy); font-size: .9rem; }
-    .apply-section { border: 1px solid var(--border-light); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; }
-    .apply-section h3 { font-family: var(--font-heading); font-size: 1.02rem; color: var(--psu-navy); margin: 0 0 4px; }
-    .apply-section h3 span { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--psu-navy); color: #fff; font-size: .75rem; align-items: center; justify-content: center; margin-right: 8px; }
-    .apply-section > p { color: var(--text-muted); font-size: .86rem; margin: 0 0 16px; }
-    .apply-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    .apply-field strong { color: var(--psu-navy); font-size: .92rem; overflow-wrap: anywhere; }
+    /* Apply form. Colours follow the sign-in page, sidebar and dashboard:
+       navy #0c1f4a to PSU blue #1d3f93, gold #f0b429. Scoped under .apply-page. */
+    .apply-page {
+        --ap-navy: #0c1f4a; --ap-mid: #12296b; --ap-blue: #1d3f93;
+        --ap-gold: #f0b429; --ap-gold-light: #f6cf6b; --ap-gold-deep: #b98512;
+        --ap-tint: #f3f6fc; --ap-line: var(--border-light, #e2e8f0); --ap-muted: var(--text-muted, #475569);
+        background: var(--white); border: 1px solid var(--ap-line); border-radius: var(--radius-lg, 20px);
+        box-shadow: var(--shadow-card); overflow: hidden;
+    }
+
+    /* ---------- Header banner ---------- */
+    .apply-page .apply-hero {
+        position: relative; overflow: hidden; padding: 26px 32px 34px; color: #fff;
+        background:
+            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .18), transparent 60%),
+            radial-gradient(480px 380px at 0% 100%, rgba(29, 63, 147, .6), transparent 70%),
+            linear-gradient(160deg, var(--ap-navy) 0%, var(--ap-mid) 55%, var(--ap-blue) 120%);
+    }
+    .apply-page .apply-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--ap-gold), var(--ap-gold-deep)); }
+    .apply-page .apply-back {
+        display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px; padding: 7px 14px; border-radius: 999px;
+        background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .2); color: #fff; font-size: .82rem; font-weight: 600; text-decoration: none;
+        transition: background .2s;
+    }
+    .apply-page .apply-back:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+    .apply-page .apply-eyebrow {
+        display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px 10px; padding: 6px 14px; border-radius: 999px;
+        background: var(--ap-gold); color: var(--ap-navy); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        box-shadow: 0 8px 20px -8px rgba(240, 180, 41, .7);
+    }
+    .apply-page h2 { margin: 0 0 8px; color: #fff; font-family: var(--font-heading); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 800; letter-spacing: -.02em; }
+    .apply-page h2 em { font-style: normal; color: var(--ap-gold); }
+    .apply-page .lead { margin: 0; max-width: 64ch; color: rgba(255, 255, 255, .82); line-height: 1.6; }
+
+    /* Program facts as glass tiles */
+    .apply-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+    .apply-summary div {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(8px);
+    }
+    .apply-summary div > i { width: 30px; height: 30px; flex: 0 0 30px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(240, 180, 41, .16); color: var(--ap-gold); font-size: .8rem; }
+    .apply-summary small { display: block; margin-bottom: 2px; font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+    .apply-summary strong { display: block; color: #fff; font-size: .88rem; overflow-wrap: anywhere; }
+    .apply-summary .is-full strong { color: #fecaca; }
+
+    .apply-body { padding: 24px 28px 28px; }
+
+    /* ---------- Alerts ---------- */
+    .apply-page .program-alert { display: block; padding: 14px 18px; border-radius: 12px; margin-bottom: 20px; border: 1px solid; border-left-width: 4px; font-size: .9rem; font-weight: 500; }
+    .apply-page .program-alert ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+    .apply-page .program-alert.error   { color: #b91c1c; background: #fef2f2; border-color: #fecaca; border-left-color: #dc2626; }
+    .apply-page .program-alert.warning { color: #92400e; background: #fffbeb; border-color: #fde68a; border-left-color: #f59e0b; }
+    .apply-page .program-alert a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+    /* ---------- Sections ---------- */
+    .apply-section { border: 1px solid var(--ap-line); border-radius: 16px; padding: 22px 24px; margin-bottom: 18px; background: #fff;
+        box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 12px 28px -22px rgba(12, 31, 74, .3); transition: border-color .2s; }
+    .apply-section:focus-within { border-color: #c9d6f2; }
+    .apply-section h3 { display: flex; align-items: center; gap: 10px; font-family: var(--font-heading); font-size: 1.05rem; font-weight: 800; color: var(--ap-navy); margin: 0 0 6px; }
+    .apply-section h3 span {
+        width: 30px; height: 30px; flex: 0 0 30px; display: inline-grid; place-items: center; margin: 0; border-radius: 50%;
+        background: linear-gradient(135deg, var(--ap-navy), var(--ap-blue)); color: var(--ap-gold); font-size: .82rem; font-weight: 800;
+        box-shadow: 0 8px 18px -8px rgba(12, 31, 74, .6);
+    }
+    .apply-section > p { color: var(--ap-muted); font-size: .86rem; margin: 0 0 16px 40px; }
+    .apply-section a { color: var(--ap-blue); font-weight: 700; }
+
+    .apply-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
+    /* Read-only profile facts */
+    .apply-field:not(.apply-input) { padding: 10px 12px; border-radius: 10px; background: var(--ap-tint); border-left: 3px solid var(--ap-gold); }
+    .apply-field small.label { display: block; margin-bottom: 3px; text-transform: uppercase; font-size: .64rem; color: var(--ap-muted); font-weight: 800; letter-spacing: .08em; }
+    .apply-field strong { color: var(--ap-navy); font-size: .92rem; overflow-wrap: anywhere; }
     .apply-field.wide { grid-column: 1 / -1; }
-    .apply-input label { display: block; font-weight: 700; font-size: .85rem; color: var(--psu-navy); margin-bottom: 6px; }
+
+    /* Inputs */
+    .apply-input label { display: block; font-weight: 700; font-size: .84rem; color: var(--ap-navy); margin-bottom: 6px; }
     .apply-input input[type=text], .apply-input select, .apply-input textarea {
-        width: 100%; padding: 11px 13px; border: 1px solid var(--border-light); border-radius: var(--radius-sm);
-        font: inherit; font-size: .92rem; background: #fff; color: var(--text-main, #0f172a); box-sizing: border-box; }
-    .apply-input textarea { min-height: 130px; resize: vertical; }
-    .apply-input .hint { font-size: .78rem; color: var(--text-muted); margin-top: 4px; display: flex; justify-content: space-between; }
-    .apply-material { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--border-light); }
-    .apply-material:first-of-type { border-top: 0; padding-top: 0; }
-    .apply-material strong { color: var(--psu-navy); }
-    .apply-material small { display: block; color: var(--text-muted); }
-    .apply-material a { font-size: .82rem; font-weight: 700; }
-    .apply-certify { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; margin: 8px 0 4px; }
-    .apply-certify input { margin-top: 3px; width: 16px; height: 16px; }
-    .apply-actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
-    .btn-apply { padding: 12px 24px; background: var(--psu-navy); color: #fff; border: 1px solid var(--psu-navy); border-radius: var(--radius-sm); font-weight: 700; cursor: pointer; }
-    .btn-apply:hover { background: var(--psu-blue); border-color: var(--psu-blue); }
-    .btn-apply:disabled { opacity: .5; cursor: not-allowed; }
-    .btn-back { padding: 12px 24px; background: var(--white); color: var(--psu-navy); border: 1px solid var(--border-light); border-radius: var(--radius-sm); text-decoration: none; font-weight: 600; }
-    .program-alert { padding: 14px 18px; border-radius: var(--radius-sm); margin-bottom: 20px; border: 1px solid; font-size: .9rem; }
-    .program-alert ul { margin: 6px 0 0; padding-left: 18px; }
-    .program-alert.error { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
-    .program-alert.warning { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+        width: 100%; padding: 11px 13px; border: 1.5px solid var(--ap-line); border-radius: 10px;
+        font: inherit; font-size: .92rem; background: #fff; color: var(--text-main, #0f172a); box-sizing: border-box;
+        transition: border-color .2s, box-shadow .2s;
+    }
+    .apply-input input[type=text]::placeholder, .apply-input textarea::placeholder { color: #94a3b8; }
+    .apply-input input[type=text]:focus, .apply-input select:focus, .apply-input textarea:focus {
+        outline: none; border-color: var(--ap-blue); box-shadow: 0 0 0 4px rgba(29, 63, 147, .12);
+    }
+    .apply-input input:user-invalid, .apply-input select:user-invalid, .apply-input textarea:user-invalid { border-color: #dc2626; }
+    .apply-input textarea { min-height: 140px; resize: vertical; line-height: 1.6; }
+    .apply-input .hint { font-size: .78rem; color: var(--ap-muted); margin-top: 6px; display: flex; justify-content: space-between; gap: 12px; }
+    #reasonCount { font-weight: 700; font-variant-numeric: tabular-nums; }
+    #reasonCount.is-short { color: #b45309; }
+    #reasonCount.is-ok { color: #047857; }
+
+    /* Participant type cards */
     .apply-ptype { border: 0; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-    .apply-ptype legend { font-weight: 700; font-size: .85rem; color: var(--psu-navy); margin-bottom: 8px; padding: 0; }
-    .apply-ptype-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--border-light); border-radius: var(--radius-sm); cursor: pointer; background: #fff; }
-    .apply-ptype-opt:has(input:checked) { border-color: var(--psu-navy); background: #f5f7ff; box-shadow: inset 4px 0 0 var(--psu-gold); }
-    .apply-ptype-opt input { margin-top: 3px; }
-    .apply-ptype-opt strong { display: block; color: var(--psu-navy); font-size: .9rem; }
-    .apply-ptype-opt small { color: var(--text-muted); font-size: .78rem; }
-    @media (max-width: 800px) { .apply-summary, .apply-grid { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 520px) { .apply-summary, .apply-grid { grid-template-columns: 1fr; } .apply-page { padding: 20px; } }
+    .apply-ptype legend { font-weight: 700; font-size: .84rem; color: var(--ap-navy); margin-bottom: 8px; padding: 0; }
+    .apply-ptype-opt {
+        display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--ap-line); border-radius: 12px; cursor: pointer; background: #fff;
+        transition: border-color .2s, background .2s;
+    }
+    .apply-ptype-opt:hover { border-color: #c9d6f2; }
+    .apply-ptype-opt:has(input:checked) { border-color: var(--ap-blue); background: #eef2fb; box-shadow: inset 4px 0 0 var(--ap-gold); }
+    .apply-ptype-opt:has(input:focus-visible) { outline: 3px solid var(--ap-gold); outline-offset: 2px; }
+    .apply-ptype-opt input { margin-top: 3px; accent-color: var(--ap-blue); }
+    .apply-ptype-opt strong { display: block; color: var(--ap-navy); font-size: .9rem; }
+    .apply-ptype-opt small { color: var(--ap-muted); font-size: .78rem; }
+
+    /* Initial materials: each one a tile with a file picker */
+    .apply-material {
+        display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+        padding: 14px 16px; margin-top: 10px; border-radius: 12px; background: var(--ap-tint); border: 1px dashed #c9d6f2;
+    }
+    .apply-section > .apply-material:first-of-type { margin-top: 0; }
+    .apply-material strong { color: var(--ap-navy); }
+    .apply-material small { display: block; margin-top: 2px; color: var(--ap-muted); font-size: .82rem; }
+    .apply-material a {
+        display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 11px; border-radius: 999px;
+        background: #eef2fb; border: 1px solid #c9d6f2; color: var(--ap-blue); font-size: .78rem; font-weight: 700; text-decoration: none;
+    }
+    .apply-material a:hover { background: var(--ap-blue); color: #fff; }
+    .apply-material input[type=file] { font: inherit; font-size: .82rem; color: var(--ap-muted); max-width: 100%; }
+    .apply-material input[type=file]::file-selector-button {
+        margin-right: 10px; padding: 9px 16px; border: 0; border-radius: 10px; cursor: pointer;
+        background: linear-gradient(135deg, var(--ap-navy), var(--ap-blue)); color: #fff; font: 700 .82rem var(--font-heading);
+    }
+
+    .apply-later { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 16px; padding: 12px 14px; border-radius: 12px;
+        background: #eef2fb; border-left: 4px solid var(--ap-blue); color: var(--ap-navy); font-size: .86rem; line-height: 1.55; }
+    .apply-later i { margin-top: 3px; color: var(--ap-blue); }
+
+    /* ---------- Certify + actions ---------- */
+    .apply-certify { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 4px; padding: 14px 16px; border-radius: 12px;
+        background: #fffbeb; border: 1px solid #fde68a; font-size: .9rem; color: var(--ap-navy); cursor: pointer; }
+    .apply-certify input { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--ap-blue); flex-shrink: 0; }
+    .apply-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--ap-line); }
+    .btn-apply {
+        display: inline-flex; align-items: center; gap: 10px; padding: 13px 26px; border: 0; border-radius: 10px; cursor: pointer;
+        background: linear-gradient(135deg, var(--ap-navy), var(--ap-blue)); color: #fff; font: 700 .95rem var(--font-heading);
+        box-shadow: 0 12px 26px -12px rgba(12, 31, 74, .8); transition: transform .2s, box-shadow .2s;
+    }
+    .btn-apply i { color: var(--ap-gold); }
+    .btn-apply:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 16px 30px -12px rgba(12, 31, 74, .85); }
+    .btn-apply:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+    .btn-back { display: inline-flex; align-items: center; padding: 13px 24px; background: #fff; color: var(--ap-navy); border: 1.5px solid var(--ap-line);
+        border-radius: 10px; text-decoration: none; font-weight: 700; transition: border-color .2s; }
+    .btn-back:hover { border-color: var(--ap-navy); }
+    .apply-page a:focus-visible, .btn-apply:focus-visible { outline: 3px solid var(--ap-gold); outline-offset: 2px; }
+
+    @media (max-width: 900px) { .apply-summary { grid-template-columns: 1fr 1fr; } .apply-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) {
+        .apply-page .apply-hero { padding: 20px 20px 26px; }
+        .apply-body { padding: 18px 16px 22px; }
+        .apply-summary, .apply-grid { grid-template-columns: 1fr; }
+        .apply-section { padding: 18px 16px; }
+        .apply-section > p { margin-left: 0; }
+        .apply-actions { flex-direction: column-reverse; }
+        .btn-apply, .btn-back { width: 100%; justify-content: center; }
+    }
+    @media (prefers-reduced-motion: reduce) { .btn-apply, .apply-input input, .apply-ptype-opt { transition: none; } .btn-apply:hover:not(:disabled) { transform: none; } }
 </style>
 
 <div class="apply-page">
-    <a href="?page=available_programs" style="display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; font-weight: 600; margin-bottom: 10px;"><i class="fa-solid fa-arrow-left"></i> Back to Programs</a>
-    <h2>Apply to <?= h($info['program_name']) ?></h2>
+  <div class="apply-hero">
+    <a href="?page=available_programs" class="apply-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Programs</a>
+    <span class="apply-eyebrow"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Pre-registration</span>
+    <h2>Apply to <em><?= h($info['program_name']) ?></em></h2>
     <p class="lead">Complete your pre-registration. The Internationalization Office reviews it and notifies you of the decision.</p>
 
     <div class="apply-summary">
-        <div><small>Partner Institution</small><strong><?= h($info['partner_institution'] ?? 'Not specified') ?></strong></div>
-        <div><small>Location</small><strong><?= h($info['country_name'] ?? 'TBA') ?></strong></div>
-        <div><small>Program Dates</small><strong><?= h($fmt($info['start_date'])) ?> – <?= h($fmt($info['end_date'])) ?></strong></div>
-        <div><small>Available Slots</small><strong><?= $info['slots'] ? (int)$info['slots']['left'] . ' of ' . (int)$info['slots']['total'] : 'Not limited' ?></strong></div>
+        <div><i class="fa-solid fa-building-columns" aria-hidden="true"></i><span><small>Partner Institution</small><strong><?= h($info['partner_institution'] ?? 'Not specified') ?></strong></span></div>
+        <div><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span><small>Location</small><strong><?= h($info['country_name'] ?? 'TBA') ?></strong></span></div>
+        <div><i class="fa-regular fa-calendar" aria-hidden="true"></i><span><small>Program Dates</small><strong><?= h($fmt($info['start_date'])) ?> – <?= h($fmt($info['end_date'])) ?></strong></span></div>
+        <div class="<?= $slotsFull ? 'is-full' : '' ?>"><i class="fa-solid fa-chair" aria-hidden="true"></i><span><small>Available Slots</small><strong><?= $info['slots'] ? (int)$info['slots']['left'] . ' of ' . (int)$info['slots']['total'] : 'Not limited' ?></strong></span></div>
     </div>
+  </div>
+
+  <div class="apply-body">
 
     <?php if ($errors): ?>
         <div class="program-alert error" role="alert"><strong>Please fix the following:</strong>
@@ -407,9 +525,10 @@ $defaultYear = (int)date('Y');
 
         <?php $laterReqs = array_filter($info['requirements'], static fn($r) => !$r['submit_with_application']); ?>
         <?php if ($laterReqs): ?>
-            <p style="color: var(--text-muted); font-size: .85rem;">
-                <i class="fa-solid fa-circle-info"></i> After approval you will also upload:
-                <?= h(implode(', ', array_map(static fn($r) => $r['requirement_name'], $laterReqs))) ?>.
+            <p class="apply-later">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <span><strong>After approval</strong> you will also upload:
+                <?= h(implode(', ', array_map(static fn($r) => $r['requirement_name'], $laterReqs))) ?>.</span>
             </p>
         <?php endif; ?>
 
@@ -420,14 +539,24 @@ $defaultYear = (int)date('Y');
 
         <div class="apply-actions">
             <a class="btn-back" href="?page=available_programs">Cancel</a>
-            <button type="submit" name="submit_application" class="btn-apply" <?= $canSubmit ? '' : 'disabled' ?>>Submit Application</button>
+            <button type="submit" name="submit_application" class="btn-apply" <?= $canSubmit ? '' : 'disabled' ?>>
+                Submit Application <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+            </button>
         </div>
     </form>
+  </div>
 </div>
 <script>
     (function () {
         var r = document.getElementById('reason'), c = document.getElementById('reasonCount');
-        if (r && c) r.addEventListener('input', function () { c.textContent = r.value.length + ' / 500'; });
+        // Character counter turns amber below 30 and green once the length is valid
+        function count() {
+            var n = r.value.length;
+            c.textContent = n + ' / 500';
+            c.classList.toggle('is-short', n > 0 && n < 30);
+            c.classList.toggle('is-ok', n >= 30 && n <= 500);
+        }
+        if (r && c) { r.addEventListener('input', count); count(); }
 
         // Which typed details are required depends on what the applicant participates as.
         function req(id, label, on) {

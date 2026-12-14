@@ -42,231 +42,185 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$userId]);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/* Header counts */
+$appsTotal  = count($applications);
+$appsActive = count(array_filter($applications, static fn($a) =>
+    in_array(strtolower((string)($a['status'] ?? '')), ['approved', 'traveling'], true)));
+$appsWaiting = count(array_filter($applications, static fn($a) =>
+    in_array(strtolower((string)($a['status'] ?? 'submitted')), ['submitted', 'pending', 'under_review', ''], true)));
 ?>
 
 <style>
     /* =====================================================
-       APPLICATIONS LIST STYLES
+       MY APPLICATIONS
+       Colours follow the sign-in page, sidebar and home dashboard:
+       navy #0c1f4a to PSU blue #1d3f93, gold #f0b429.
+       Everything is scoped under .apps-page so other pages are not affected.
        ===================================================== */
-    .app-list {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-        margin-top: 24px;
+    .content-card.apps-page {
+        --ma-navy: #0c1f4a; --ma-mid: #12296b; --ma-blue: #1d3f93;
+        --ma-gold: #f0b429; --ma-gold-light: #f6cf6b; --ma-gold-deep: #b98512;
+        --ma-tint: #f3f6fc; --ma-line: var(--border-light, #e2e8f0); --ma-muted: var(--text-muted, #475569);
+        --ma-shadow: 0 1px 2px rgba(12, 31, 74, .05), 0 14px 32px -20px rgba(12, 31, 74, .28);
+        padding: 0; overflow: hidden; border-top: 0;
     }
 
-    .app-card {
-        background: var(--white);
-        border: 1px solid var(--border-light);
-        border-radius: var(--radius);
-        padding: 24px 32px;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        transition: var(--transition);
-        position: relative;
-        overflow: hidden;
+    /* ---------- Header banner ---------- */
+    .apps-page .apps-header {
+        position: relative; overflow: hidden;
+        display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+        margin: 0; padding: 32px 32px 36px; color: #fff;
+        background:
+            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .18), transparent 60%),
+            radial-gradient(480px 380px at 0% 100%, rgba(29, 63, 147, .6), transparent 70%),
+            linear-gradient(160deg, var(--ma-navy) 0%, var(--ma-mid) 55%, var(--ma-blue) 120%);
     }
+    .apps-page .apps-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--ma-gold), var(--ma-gold-deep)); }
+    .apps-page .apps-eyebrow {
+        display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 6px 14px; border-radius: 999px;
+        background: var(--ma-gold); color: var(--ma-navy);
+        font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        box-shadow: 0 8px 20px -8px rgba(240, 180, 41, .7);
+    }
+    .apps-page .apps-header h2 { margin: 0 0 8px; color: #fff; font-family: var(--font-heading); font-size: clamp(1.6rem, 2.6vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; }
+    .apps-page .apps-header p { margin: 0; max-width: 62ch; color: rgba(255, 255, 255, .82); line-height: 1.6; }
+    .apps-page .apps-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+    .apps-page .apps-stat {
+        display: flex; flex-direction: column; align-items: center; min-width: 104px; padding: 14px 18px; border-radius: 16px; text-align: center;
+        background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(8px);
+    }
+    .apps-page .apps-stat strong { font: 800 2rem/1 var(--font-heading); color: var(--ma-gold); font-variant-numeric: tabular-nums; }
+    .apps-page .apps-stat span { margin-top: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
 
-    .app-card:hover {
-        border-color: var(--psu-gold);
-        box-shadow: var(--shadow-card);
-        transform: translateY(-2px);
-    }
+    .apps-page .apps-body { padding: 24px 28px 28px; }
+    .apps-page .apps-body > .wf-panel { margin-bottom: 20px; }
 
-    /* Top accent line on hover */
-    .app-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 4px;
-        height: 100%;
-        background: var(--psu-gold);
-        opacity: 0;
-        transition: var(--transition);
+    /* ---------- Application cards ---------- */
+    .apps-page .app-list { display: flex; flex-direction: column; gap: 18px; margin-top: 0; }
+    .apps-page .app-card {
+        --edge: var(--ma-gold);
+        position: relative; overflow: hidden;
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px 24px;
+        padding: 22px 26px 22px 30px; border-radius: 16px;
+        background: #fff; border: 1px solid var(--ma-line); box-shadow: var(--ma-shadow);
+        transition: transform .25s, box-shadow .25s, border-color .25s;
     }
-    .app-card:hover::before {
-        opacity: 1;
-    }
+    /* Coloured edge shows the status at a glance (always visible, not only on hover) */
+    .apps-page .app-card::before { content: ''; position: absolute; top: 0; left: 0; width: 5px; height: 100%; background: var(--edge); opacity: 1; }
+    .apps-page .app-card.is-approved  { --edge: #16a34a; }
+    .apps-page .app-card.is-review    { --edge: var(--ma-blue); }
+    .apps-page .app-card.is-traveling { --edge: var(--ma-blue); }
+    .apps-page .app-card.is-completed { --edge: var(--ma-navy); }
+    .apps-page .app-card.is-rejected  { --edge: #dc2626; }
+    .apps-page .app-card:hover { transform: translateY(-3px); border-color: #d5def0; box-shadow: 0 22px 44px -22px rgba(12, 31, 74, .4); }
 
-    .app-info {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
+    .apps-page .app-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 360px; }
+    .apps-page .app-title { font-family: var(--font-heading); font-size: 1.2rem; font-weight: 800; color: var(--ma-navy); letter-spacing: -.01em; }
+    .apps-page .app-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: .82rem; font-weight: 600; color: var(--ma-navy); }
+    .apps-page .app-meta span {
+        display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+        background: var(--ma-tint); border: 1px solid #e3e9f5;
     }
+    .apps-page .app-meta i { color: var(--ma-gold-deep); opacity: 1; font-size: .9em; }
+    .apps-page .app-applied { font-size: .8rem; color: var(--ma-muted); }
 
-    .app-title {
-        font-family: var(--font-heading);
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: var(--psu-navy);
-    }
+    .apps-page .app-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
 
-    .app-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 20px;
-        font-size: 0.85rem;
-        color: var(--text-muted);
-        font-weight: 500;
+    /* Status badges: sentence case with an icon, easier to read than all caps */
+    .apps-page .status-badge {
+        display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px;
+        font-size: .8rem; font-weight: 700; letter-spacing: 0; text-transform: none; border: 1px solid transparent;
     }
+    .apps-page .badge-pending   { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .apps-page .badge-review    { background: #eef2fb; color: var(--ma-blue); border-color: #c9d6f2; }
+    .apps-page .badge-approved  { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .apps-page .badge-traveling { background: #eef2fb; color: var(--ma-blue); border-color: #c9d6f2; }
+    .apps-page .badge-completed { background: var(--ma-navy); color: #fff; }
+    .apps-page .badge-rejected  { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 
-    .app-meta span {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        background: var(--bg-main);
-        padding: 6px 12px;
-        border-radius: var(--radius-sm);
+    /* Buttons */
+    .apps-page .btn-view {
+        display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px;
+        background: linear-gradient(135deg, var(--ma-navy), var(--ma-blue)); color: #fff;
+        font-family: var(--font-heading); font-weight: 700; font-size: .86rem; text-decoration: none;
+        box-shadow: 0 10px 22px -12px rgba(12, 31, 74, .8);
+        transition: transform .2s, box-shadow .2s;
     }
+    .apps-page .btn-view i { color: var(--ma-gold); font-size: .75rem; transition: transform .2s; }
+    .apps-page .btn-view:hover { color: #fff; background: linear-gradient(135deg, var(--ma-navy), var(--ma-blue)); transform: translateY(-1px); box-shadow: 0 14px 26px -12px rgba(12, 31, 74, .85); }
+    .apps-page .btn-view:hover i { transform: translateX(3px); }
+    .apps-page .app-status .wf-btn-gold {
+        display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px;
+        background: var(--ma-gold); color: var(--ma-navy); border: 0;
+        font-family: var(--font-heading); font-weight: 700; font-size: .86rem; text-decoration: none;
+        box-shadow: 0 10px 22px -10px rgba(240, 180, 41, .8);
+        transition: background .2s, transform .2s;
+    }
+    .apps-page .app-status .wf-btn-gold:hover { background: var(--ma-gold-light); transform: translateY(-1px); }
 
-    .app-meta i {
-        color: var(--psu-navy);
-        opacity: 0.7;
+    /* Stepper and next step */
+    .apps-page .app-card .wf-stepper { flex: 1 1 100%; margin: 4px 0 0; padding-top: 18px; border-top: 1px dashed var(--ma-line); }
+    .apps-page .app-next {
+        flex: 1 1 100%; display: flex; align-items: flex-start; gap: 10px; margin: 0;
+        padding: 10px 14px; border-radius: 10px; background: var(--ma-tint); border-left: 3px solid var(--edge);
+        font-size: .86rem; color: var(--ma-navy); line-height: 1.5;
     }
+    .apps-page .app-next i { margin-top: 3px; color: var(--ma-blue); }
+    .apps-page .app-next strong { font-weight: 700; }
 
-    .app-status {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        flex-shrink: 0;
+    /* ---------- Empty state ---------- */
+    .apps-page .empty-state { text-align: center; padding: 52px 24px; background: var(--ma-tint); border-radius: 16px; border: 2px dashed #cbd5e1; }
+    .apps-page .empty-icon {
+        width: 72px; height: 72px; margin: 0 auto 18px; display: grid; place-items: center; border-radius: 50%;
+        background: linear-gradient(135deg, var(--ma-navy), var(--ma-blue)); color: var(--ma-gold); font-size: 1.6rem;
+        box-shadow: 0 0 0 8px rgba(240, 180, 41, .14);
     }
+    .apps-page .empty-state h4 { font-family: var(--font-heading); font-size: 1.2rem; color: var(--ma-navy); margin: 0 0 8px; }
+    .apps-page .empty-state p { color: var(--ma-muted); font-size: .95rem; max-width: 420px; margin: 0 auto 22px; }
+    .apps-page .btn-gold {
+        display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 10px;
+        background: var(--ma-gold); color: var(--ma-navy); font-family: var(--font-heading); font-weight: 700; text-decoration: none;
+        box-shadow: 0 10px 24px -8px rgba(240, 180, 41, .7); transition: background .2s, transform .2s;
+    }
+    .apps-page .btn-gold:hover { background: var(--ma-gold-light); transform: translateY(-1px); }
 
-    /* Status Badges */
-    .status-badge {
-        padding: 8px 16px;
-        border-radius: var(--radius-full);
-        font-size: 0.75rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    
-    .badge-pending {
-        background: #fffbeb;
-        color: #92400e;
-        border: 1px solid #fde68a;
-    }
-    
-    .badge-approved {
-        background: #ecfdf5;
-        color: #047857;
-        border: 1px solid #a7f3d0;
-    }
-    
-    .badge-rejected {
-        background: #fef2f2;
-        color: #b91c1c;
-        border: 1px solid #fecaca;
-    }
+    /* Keyboard focus */
+    .apps-page a:focus-visible { outline: 3px solid var(--ma-gold); outline-offset: 2px; }
 
-    .btn-view {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 20px;
-        background: var(--bg-main);
-        color: var(--psu-navy);
-        border-radius: var(--radius-sm);
-        font-family: var(--font-heading);
-        font-weight: 700;
-        font-size: 0.85rem;
-        transition: var(--transition);
-        text-decoration: none;
-    }
-
-    .app-card .wf-stepper { flex: 1 1 100%; margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--border-light); }
-    .app-next { flex: 1 1 100%; margin-top: 4px; font-size: .85rem; color: var(--text-muted); }
-
-    .btn-view:hover {
-        background: var(--psu-navy);
-        color: var(--white);
-        box-shadow: 0 4px 12px rgba(11, 26, 48, 0.15);
-    }
-
-    /* Empty State */
-    .empty-state {
-        text-align: center;
-        padding: 60px 24px;
-        background: var(--bg-main);
-        border-radius: var(--radius-lg);
-        border: 2px dashed var(--border-light);
-    }
-
-    .empty-icon {
-        width: 72px;
-        height: 72px;
-        background: var(--white);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 20px;
-        box-shadow: var(--shadow-sm);
-        color: var(--psu-navy);
-        font-size: 1.75rem;
-    }
-
-    .empty-state h4 {
-        font-family: var(--font-heading);
-        font-size: 1.25rem;
-        color: var(--psu-navy);
-        margin-bottom: 8px;
-    }
-
-    .empty-state p {
-        color: var(--text-muted);
-        font-size: 0.95rem;
-        max-width: 400px;
-        margin: 0 auto 24px;
-    }
-
-    .btn-gold {
-        display: inline-flex;
-        padding: 12px 24px;
-        background: var(--psu-gold);
-        color: var(--psu-navy);
-        border-radius: var(--radius-sm);
-        font-family: var(--font-heading);
-        font-weight: 700;
-        transition: var(--transition);
-        text-decoration: none;
-    }
-    .btn-gold:hover {
-        background: var(--psu-gold-light);
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(228, 177, 52, 0.3);
-    }
-
-    /* Responsive */
+    /* ---------- Responsive ---------- */
     @media (max-width: 768px) {
-        .app-card {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 24px;
-            padding: 24px;
-        }
-        .app-status {
-            width: 100%;
-            justify-content: space-between;
-            padding-top: 20px;
-            border-top: 1px solid var(--border-light);
-        }
+        .apps-page .apps-header { padding: 24px 20px 28px; }
+        .apps-page .apps-stat { min-width: 0; flex: 1; padding: 10px 12px; }
+        .apps-page .apps-stat strong { font-size: 1.5rem; }
+        .apps-page .apps-body { padding: 18px 16px 20px; }
+        .apps-page .app-card { flex-direction: column; align-items: stretch; gap: 16px; padding: 20px 18px 20px 22px; }
+        .apps-page .app-status { width: 100%; padding-top: 14px; border-top: 1px solid var(--ma-line); }
+        .apps-page .app-status .status-badge { margin-right: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .apps-page .app-card, .apps-page .btn-view, .apps-page .btn-gold, .apps-page .wf-btn-gold { transition: none; }
+        .apps-page .app-card:hover, .apps-page .btn-view:hover, .apps-page .btn-gold:hover { transform: none; }
     }
 </style>
 
-<section class="content-card" aria-labelledby="applications-title">
-    <div class="page-header">
+<section class="content-card apps-page" aria-labelledby="applications-title">
+    <div class="apps-header">
         <div>
+            <span class="apps-eyebrow"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> My application</span>
             <h2 id="applications-title"><?= $currentPage === 'application_status' ? 'Application Status' : 'My Applications' ?></h2>
             <p><?= h(site_text('portal_intro_applications')) ?></p>
         </div>
+        <?php if ($applications): ?>
+        <div class="apps-stats">
+            <div class="apps-stat"><strong><?= $appsTotal ?></strong><span>Total</span></div>
+            <div class="apps-stat"><strong><?= $appsWaiting ?></strong><span>In review</span></div>
+            <div class="apps-stat"><strong><?= $appsActive ?></strong><span>Approved</span></div>
+        </div>
+        <?php endif; ?>
     </div>
+
+    <div class="apps-body">
 
     <?php
     $listFlash = $_SESSION['apply_flash'] ?? null;
@@ -286,23 +240,27 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <h4>No applications yet</h4>
             <p>You haven't applied for any programs yet. Browse our available programs to get started!</p>
             <a href="?page=available_programs" class="btn-gold">
-                Browse Programs
+                Browse Programs <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>
         </div>
     <?php else: ?>
         <div class="app-list">
             <?php foreach ($applications as $application):
                 $status = strtolower((string)($application['status'] ?? 'submitted'));
-                $badgeClass = match ($status) {
-                    'approved', 'completed' => 'badge-approved',
-                    'rejected' => 'badge-rejected',
-                    default => 'badge-pending',
+                /* Status -> [badge class, card class, icon] */
+                [$badgeClass, $cardClass, $badgeIcon] = match ($status) {
+                    'approved'     => ['badge-approved',  'is-approved',  'fa-circle-check'],
+                    'traveling'    => ['badge-traveling', 'is-traveling', 'fa-plane-departure'],
+                    'completed'    => ['badge-completed', 'is-completed', 'fa-flag-checkered'],
+                    'rejected'     => ['badge-rejected',  'is-rejected',  'fa-circle-xmark'],
+                    'under_review' => ['badge-review',    'is-review',    'fa-magnifying-glass'],
+                    default        => ['badge-pending',   'is-pending',   'fa-clock'],
                 };
 
                 $partnerInst = $application['partner_institution'] ?? null;
                 $countryName = $application['country_name'] ?? null;
             ?>
-                <div class="app-card">
+                <div class="app-card <?= $cardClass ?>">
                     <div class="app-info">
                         <div class="app-title"><?= h($application['program_name'] ?? 'Program unavailable') ?></div>
                         
@@ -322,15 +280,19 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 </span>
                             <?php endif; ?>
                         </div>
+                        <?php if (!empty($application['created_at'])): ?>
+                            <span class="app-applied">Applied <?= h(date('M j, Y', strtotime((string)$application['created_at']))) ?></span>
+                        <?php endif; ?>
                     </div>
                     
                     <div class="app-status">
                         <span class="status-badge <?= $badgeClass ?>">
-                            <?= h(ucwords(str_replace('_', ' ', $status))) ?>
+                            <i class="fa-solid <?= $badgeIcon ?>" aria-hidden="true"></i>
+                            <?= h(ucfirst(str_replace('_', ' ', $status))) ?>
                         </span>
                         
                         <a class="btn-view" href="?page=my_application_detail&id=<?= (int)$application['id'] ?>">
-                            View Details <i class="fa-solid fa-chevron-right" style="font-size: 0.75rem;"></i>
+                            View Details <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                         </a>
                         <?php if (wfDocumentsUnlocked($status)): ?>
                             <a class="wf-btn wf-btn-gold" href="?page=documents&application=<?= (int)$application['id'] ?>">
@@ -340,9 +302,10 @@ $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
 
                     <?= wfRenderStepper($status, ['done' => (int)$application['req_done'], 'total' => (int)$application['req_total']]) ?>
-                    <p class="app-next"><?= h(wfBanner($status)[2]) ?>.</p>
+                    <p class="app-next"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Next:</strong> <?= h(wfBanner($status)[2]) ?>.</span></p>
                 </div>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+    </div>
 </section>
