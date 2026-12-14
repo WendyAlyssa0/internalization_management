@@ -29,7 +29,7 @@ $validPages = [
     'countries', 'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs',
 
     // Program Management
-    'programs', 'requirements', 'forms', 'program_requirements', 'tavel_requirements',
+    'programs', 'requirements', 'forms', 'program_requirements', 'travel_requirements',
 
     // Applications
     'applications', 'documents',

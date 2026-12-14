@@ -43,7 +43,7 @@ $tiStatuses = [
 
 /* Columns that really exist in travel_information.
    New fields (destination, airline, return flight…) are only used
-   after travel_information_columns.sql has been run. */
+   after config/migration_travel_information_columns.sql has been run. */
 $tvCols = [];
 try {
     $meta = $pdo->query("SELECT * FROM travel_information LIMIT 0");
@@ -93,15 +93,15 @@ $tvFields = [
     'destination_city'      => ['City', 'text', 100],
     'host_institution'      => ['Host institution / partner', 'text', 191],
     'airline'               => ['Airline', 'text', 100],
-    'flight_number'         => ['Flight number', 'text', 30],
+    'flight_number'         => ['Flight number', 'text', 50],
     'booking_reference'     => ['Booking reference', 'text', 30],
-    'departure_airport'     => ['Departure airport', 'text', 120],
+    'departure_airport'     => ['Departure airport', 'text', 150],
     'departure_date'        => ['Departure date', 'date', 10],
     'departure_time'        => ['Departure time', 'time', 8],
-    'arrival_airport'       => ['Arrival airport', 'text', 120],
+    'arrival_airport'       => ['Arrival airport', 'text', 150],
     'arrival_date'          => ['Arrival date', 'date', 10],
     'arrival_time'          => ['Arrival time', 'time', 8],
-    'return_flight_number'  => ['Return flight number', 'text', 30],
+    'return_flight_number'  => ['Return flight number', 'text', 50],
     'return_date'           => ['Return date', 'date', 10],
     'return_time'           => ['Return time', 'time', 8],
     'remarks'               => ['Notes', 'textarea', 1000],
@@ -129,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
         $tvJson(['success' => false, 'message' => 'Your session expired. Please refresh the page.']);
     }
     if (!$has('travel_status')) {
-        $tvJson(['success' => false, 'message' => 'Run travel_information_columns.sql first to turn on travel statuses.']);
+        $tvJson(['success' => false, 'message' => 'Run config/migration_travel_information_columns.sql first to turn on travel statuses.']);
     }
     $id = (int)($_POST['id'] ?? 0);
     $status = (string)($_POST['status'] ?? '');
@@ -237,6 +237,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             $nm->execute([$userIdIn]);
             $values['applicant_name'] = trim((string)$nm->fetchColumn()) ?: null;
         }
+        // One trip record per application: if the applicant already submitted their travel
+        // details from the Mobility & Travel page, "Add" completes that record instead of making a second one.
+        if ($id <= 0 && $has('application_id') && $appIdIn > 0) {
+            $ex = $pdo->prepare("SELECT id FROM travel_information WHERE application_id = ? ORDER BY id DESC LIMIT 1");
+            $ex->execute([$appIdIn]);
+            $id = (int)$ex->fetchColumn();
+        }
+        $isNew = $id <= 0;
         if ($id > 0) {
             $chk = $pdo->prepare("SELECT COUNT(*) FROM travel_information WHERE id = ?");
             $chk->execute([$id]);
@@ -262,6 +270,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             $id = (int)$pdo->lastInsertId();
             $tvAudit('add_travel_info', 'Added travel details #' . $id);
         }
+        // Tell the participant: it shows on their Mobility & Travel page
+        try {
+            require_once __DIR__ . '/../config/notify.php';
+            notifyTravelUpdate($pdo, $id, $isNew ? 'created' : 'updated');
+        } catch (Throwable $e) { error_log('travel notify: ' . $e->getMessage()); }
         $tvJson(['success' => true, 'id' => $id]);
     } catch (PDOException $e) {
         error_log('travel save failed: ' . $e->getMessage());
@@ -319,7 +332,7 @@ $pageNo  = max(1, (int)($_GET['p'] ?? 1));
 
 $statusSql = $has('travel_status') ? "LOWER(COALESCE(NULLIF(t.travel_status,''),'pending'))" : "'pending'";
 $from = " FROM travel_information t LEFT JOIN users u ON t.user_id = u.id ";
-$progCols = ", NULL AS program_id, NULL AS program_name, NULL AS program_country, NULL AS program_partner, NULL AS app_id, NULL AS program_start, NULL AS program_end";
+$progCols = ", NULL AS program_id, NULL AS program_name, NULL AS program_country, NULL AS program_partner, NULL AS app_id, NULL AS program_start, NULL AS program_end, NULL AS app_mobility_type, NULL AS app_term";
 if ($hasApps) {
     // The trip's own application, or else the person's latest approved application
     $latestApp = "(SELECT MAX(a2.id) FROM applications a2 WHERE a2.applicant_id = t.user_id AND " . sprintf($approvedSql, 'a2') . ")";
@@ -328,7 +341,8 @@ if ($hasApps) {
     if ($hasGeo) {
         $from .= " LEFT JOIN countries c ON c.id = p.country_id LEFT JOIN partners pr ON pr.id = p.partner_id ";
     }
-    $progCols = ", p.id AS program_id, p.program_name, " . ($hasGeo ? "c.country_name AS program_country, pr.institution_name AS program_partner" : "NULL AS program_country, NULL AS program_partner") . ", a.id AS app_id, " . $progDateCols;
+    $progCols = ", p.id AS program_id, p.program_name, " . ($hasGeo ? "c.country_name AS program_country, pr.institution_name AS program_partner" : "NULL AS program_country, NULL AS program_partner") . ", a.id AS app_id, " . $progDateCols
+              . ", a.mobility_type AS app_mobility_type, TRIM(CONCAT(COALESCE(a.semester,''),' ',COALESCE(a.school_year,''))) AS app_term";
 }
 
 $where = [];
@@ -491,7 +505,7 @@ $tvPlace = static function (array $t): string {
     return implode(', ', array_filter([trim((string)($t['destination_city'] ?? '')), $country]));
 };
 /* Details used by the windows (one per trip) */
-$tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPlace, $tvFields, $tvRange): array {
+$tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPlace, $tvFields, $tvRange, $reviewOn): array {
     $status = strtolower(trim((string)($t['travel_status'] ?? '')));
     if (!isset($tiStatuses[$status])) $status = 'pending';
     $raw = ['application_id' => (string)($t['app_id'] ?? ''), 'user_id' => (string)($t['user_id'] ?? '')];
@@ -513,6 +527,11 @@ $tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPl
         'retFlight' => (string)($t['return_flight_number'] ?? ''), 'ret' => $tiWhen($t['return_date'] ?? '', $t['return_time'] ?? ''),
         'status' => $status, 'label' => $tiStatuses[$status][0],
         'notes' => (string)($t['remarks'] ?? ''),
+        // From the participant's Mobility & Travel page
+        'mobility' => (string)($t['app_mobility_type'] ?? ''), 'term' => (string)($t['app_term'] ?? ''),
+        'source' => !empty($t['submitted_by_applicant']) ? 'Submitted by the participant' : 'Entered by the office',
+        'review' => $reviewOn ? travelReviewState($t)[1] : '', 'reviewNote' => (string)($t['review_remark'] ?? ''),
+        'doc' => !empty($t['itinerary_path']) ? 'file.php?path=' . rawurlencode((string)$t['itinerary_path']) : '',
         'added' => !empty($t['created_at']) && strtotime((string)$t['created_at']) ? date('M j, Y', strtotime((string)$t['created_at'])) : '',
         'raw' => $raw,
     ];
@@ -725,7 +744,7 @@ $tiUrl = static function (array $changes): string {
     <?php if ($loadError): ?>
         <div class="tv-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
     <?php elseif ($needsSql): ?>
-        <div class="tv-error is-warn" role="status"><i class="ti ti-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
+        <div class="tv-error is-warn" role="status"><i class="ti ti-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>config/migration_travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
     <?php endif; ?>
 
     <div class="tv-stats">
@@ -945,7 +964,7 @@ $tiUrl = static function (array $changes): string {
         </div>
         <div class="tv-mbody">
             <input type="hidden" name="id" value="0">
-            <?php if ($needsSql): ?><p class="tv-hint">Only the flight fields can be saved until <b>travel_information_columns.sql</b> is run.</p><?php endif; ?>
+            <?php if ($needsSql): ?><p class="tv-hint">Only the flight fields can be saved until <b>config/migration_travel_information_columns.sql</b> is run.</p><?php endif; ?>
 
             <fieldset class="tv-fs">
                 <legend><i class="ti ti-map-pin"></i> Participant &amp; destination</legend>
@@ -991,14 +1010,14 @@ $tiUrl = static function (array $changes): string {
                     <?php if ($has('airline')): ?>
                     <div class="tv-f" data-f="airline"><label for="tvf_airline">Airline</label><input id="tvf_airline" name="airline" maxlength="100" placeholder="e.g. Philippine Airlines"><span class="err"></span></div>
                     <?php endif; ?>
-                    <div class="tv-f" data-f="flight_number"><label for="tvf_flight">Flight number</label><input id="tvf_flight" name="flight_number" maxlength="30" placeholder="e.g. PR 732" style="text-transform:uppercase"><span class="err"></span></div>
+                    <div class="tv-f" data-f="flight_number"><label for="tvf_flight">Flight number</label><input id="tvf_flight" name="flight_number" maxlength="50" placeholder="e.g. PR 732" style="text-transform:uppercase"><span class="err"></span></div>
                     <?php if ($has('booking_reference')): ?>
                     <div class="tv-f" data-f="booking_reference"><label for="tvf_booking">Booking reference</label><input id="tvf_booking" name="booking_reference" maxlength="30" placeholder="e.g. X7K2LM" style="text-transform:uppercase"><span class="err"></span></div>
                     <?php endif; ?>
-                    <div class="tv-f" data-f="departure_airport"><label for="tvf_from">Leaving from (airport)</label><input id="tvf_from" name="departure_airport" maxlength="120" placeholder="e.g. Manila (MNL)"><span class="err"></span></div>
+                    <div class="tv-f" data-f="departure_airport"><label for="tvf_from">Leaving from (airport)</label><input id="tvf_from" name="departure_airport" maxlength="150" placeholder="e.g. Manila (MNL)"><span class="err"></span></div>
                     <div class="tv-f" data-f="departure_date"><label for="tvf_depdate">Departure date <em>*</em></label><input id="tvf_depdate" type="date" name="departure_date" required><span class="err"></span></div>
                     <div class="tv-f" data-f="departure_time"><label for="tvf_deptime">Departure time</label><input id="tvf_deptime" type="time" name="departure_time"><span class="err"></span></div>
-                    <div class="tv-f" data-f="arrival_airport"><label for="tvf_to">Arriving at (airport)</label><input id="tvf_to" name="arrival_airport" maxlength="120" placeholder="e.g. Bangkok (BKK)"><span class="err"></span></div>
+                    <div class="tv-f" data-f="arrival_airport"><label for="tvf_to">Arriving at (airport)</label><input id="tvf_to" name="arrival_airport" maxlength="150" placeholder="e.g. Bangkok (BKK)"><span class="err"></span></div>
                     <div class="tv-f" data-f="arrival_date"><label for="tvf_arrdate">Arrival date</label><input id="tvf_arrdate" type="date" name="arrival_date"><span class="err"></span></div>
                     <div class="tv-f" data-f="arrival_time"><label for="tvf_arrtime">Arrival time</label><input id="tvf_arrtime" type="time" name="arrival_time"><span class="err"></span></div>
                 </div>
@@ -1008,7 +1027,7 @@ $tiUrl = static function (array $changes): string {
             <fieldset class="tv-fs">
                 <legend><i class="ti ti-plane-arrival"></i> Return flight</legend>
                 <div class="tv-grid">
-                    <div class="tv-f" data-f="return_flight_number"><label for="tvf_retflight">Return flight number</label><input id="tvf_retflight" name="return_flight_number" maxlength="30" placeholder="e.g. PR 733" style="text-transform:uppercase"><span class="err"></span></div>
+                    <div class="tv-f" data-f="return_flight_number"><label for="tvf_retflight">Return flight number</label><input id="tvf_retflight" name="return_flight_number" maxlength="50" placeholder="e.g. PR 733" style="text-transform:uppercase"><span class="err"></span></div>
                     <div class="tv-f" data-f="return_date"><label for="tvf_retdate">Return date</label><input id="tvf_retdate" type="date" name="return_date"><span class="err"></span></div>
                     <div class="tv-f" data-f="return_time"><label for="tvf_rettime">Return time</label><input id="tvf_rettime" type="time" name="return_time"><span class="err"></span></div>
                 </div>
@@ -1120,6 +1139,10 @@ $tiUrl = static function (array $changes): string {
         const facts = [];
         if (d.program) facts.push(['Program', d.program, true]);
         if (d.progDates) facts.push(['Program dates', d.progDates, true]);
+        if (d.mobility) facts.push(['Mobility type', d.mobility]);
+        if (d.term) facts.push(['Term', d.term]);
+        facts.push(['Travel details', d.source]);
+        if (d.review) facts.push(['Requirements review', d.review + (d.reviewNote ? ' – ' + d.reviewNote : '')]);
         facts.push(['Status', d.label], ['Flight number', d.flight || 'Not set']);
         if (d.airline) facts.push(['Airline', d.airline]);
         if (d.booking) facts.push(['Booking reference', d.booking]);
@@ -1134,6 +1157,13 @@ $tiUrl = static function (array $changes): string {
             const b = document.createElement('b'); b.textContent = v;
             div.append(s, b); box.append(div);
         });
+        if (d.doc) {
+            const div = document.createElement('div'); div.className = 'tv-fact is-wide';
+            const s = document.createElement('small'); s.textContent = 'Travel document';
+            const a = document.createElement('a'); a.className = 'tv-doc'; a.href = d.doc; a.target = '_blank'; a.rel = 'noopener';
+            a.textContent = 'Open the uploaded e-ticket / itinerary';
+            div.append(s, a); box.append(div);
+        }
         open($('tvViewWin'));
     };
     $('tvvEdit').addEventListener('click', () => { const d = current; close($('tvViewWin')); tvForm(d); });

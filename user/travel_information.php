@@ -487,14 +487,31 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
                     <div class="mt-alert error" role="alert" style="margin:0 0 10px"><?= h($te) ?></div>
                 <?php endforeach; ?>
                 <?php if ($travel): ?>
+                    <?php
+                    /* Details the Internationalization Office adds on its Travel Information page */
+                    $tDest = implode(', ', array_filter([trim((string)($travel['destination_city'] ?? '')), trim((string)($travel['destination_country'] ?? ''))]));
+                    $tRet  = trim(($fmtDate($travel['return_date'] ?? null) ?? '') . ' ' . ($fmtTime($travel['return_time'] ?? null) ?? ''));
+                    ?>
                     <dl class="mt-dl">
+                        <?php if ($tDest !== ''): ?><dt>Destination</dt><dd><?= h($tDest) ?></dd><?php endif; ?>
+                        <?php if (!empty($travel['host_institution'])): ?><dt>Host institution</dt><dd><?= h($travel['host_institution']) ?></dd><?php endif; ?>
+                        <?php if (!empty($travel['airline'])): ?><dt>Airline</dt><dd><?= h($travel['airline']) ?></dd><?php endif; ?>
                         <dt>Flight number</dt><dd><?= h(($travel['flight_number'] ?? '') ?: 'Not provided (optional)') ?></dd>
+                        <?php if (!empty($travel['booking_reference'])): ?><dt>Booking reference</dt><dd><?= h($travel['booking_reference']) ?></dd><?php endif; ?>
                         <dt>Departure</dt>
                         <dd><?= h(trim(($fmtDate($travel['departure_date']) ?? '—') . ' ' . ($fmtTime($travel['departure_time']) ?? ''))) ?><br>
                             <span class="mt-muted"><?= h($travel['departure_airport'] ?: 'Airport not specified') ?></span></dd>
                         <dt>Arrival</dt>
                         <dd><?= h(trim(($fmtDate($travel['arrival_date']) ?? '—') . ' ' . ($fmtTime($travel['arrival_time']) ?? ''))) ?><br>
                             <span class="mt-muted"><?= h($travel['arrival_airport'] ?: 'Airport not specified') ?></span></dd>
+                        <?php if ($tRet !== '' || !empty($travel['return_flight_number'])): ?>
+                            <dt>Return</dt>
+                            <dd><?= h($tRet !== '' ? $tRet : 'Date to be confirmed') ?><?php if (!empty($travel['return_flight_number'])): ?><br>
+                                <span class="mt-muted">Flight <?= h($travel['return_flight_number']) ?></span><?php endif; ?></dd>
+                        <?php endif; ?>
+                        <?php if (!empty($travel['remarks'])): ?>
+                            <dt>Notes from the office</dt><dd style="white-space:pre-line"><?= h($travel['remarks']) ?></dd>
+                        <?php endif; ?>
                         <?php if (isset($travel['travel_status'])): ?>
                             <dt>Travel status</dt>
                             <dd><span class="mt-badge <?= $docTone((string)$travel['travel_status'] === 'rejected' ? 'rejected' : ($travel['travel_status'] === 'pending' ? 'pending' : 'approved')) ?>">
