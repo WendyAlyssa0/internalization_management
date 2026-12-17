@@ -190,7 +190,7 @@ if (!function_exists('h')) {
             <?php if (!empty($programs)): ?>
                 <?php foreach ($programs as $program): ?>
                     <?php
-                        $status = strtolower($program['status']);
+                        $status = strtolower((string)($program['status'] ?? ''));
                         $campusName = $program['campus_name'];
                         $programName = $program['program_name'];
                     ?>
@@ -203,7 +203,7 @@ if (!function_exists('h')) {
                         </td>
                         <td>
                             <span class="status-badge status-<?= h($status) ?>">
-                                <?= h(ucfirst($program['status'])) ?>
+                                <?= h(ucfirst($status)) ?>
                             </span>
                         </td>
                         <td class="actions-cell">
@@ -250,8 +250,19 @@ if (!function_exists('h')) {
                     </td>
                 </tr>
             <?php endif; ?>
+                <tr id="noMatchRow" style="display:none;">
+                    <td colspan="4" style="text-align:center; padding:32px; color:#64748b;">
+                        No degree programs match your search or filters.
+                    </td>
+                </tr>
             </tbody>
         </table>
+
+        <!-- Same paging bar as User Management -->
+        <div class="pagination">
+            <span id="pageInfo">Showing <?= min(10, count($programs)) ?> of <?= count($programs) ?> degree program<?= count($programs) === 1 ? '' : 's' ?></span>
+            <div class="pages" id="pageButtons"></div>
+        </div>
     </div>
 </div>
 
@@ -309,25 +320,79 @@ if (!function_exists('h')) {
     var campusFilter = document.getElementById('campusFilter');
     var statusFilter = document.getElementById('statusFilter');
 
-    function filterTable() {
-        var search = searchInput.value.toLowerCase();
+    /* ---------- Filters + paging (10 per page, same bar as User Management) ---------- */
+    var PAGE_SIZE   = 10;
+    var currentPage = 1;
+    var rows        = Array.prototype.slice.call(document.querySelectorAll('#tableBody tr[data-name]'));
+    var noMatchRow  = document.getElementById('noMatchRow');
+    var pageInfo    = document.getElementById('pageInfo');
+    var pageButtons = document.getElementById('pageButtons');
+
+    /* Remember the page across the reload that follows a save / status change */
+    try {
+        var saved = parseInt(sessionStorage.getItem('degreeProgramsPage') || '1', 10);
+        if (saved > 0) currentPage = saved;
+    } catch (e) {}
+
+    function render() {
+        var search = searchInput.value.toLowerCase().trim();
         var campus = campusFilter.value.toLowerCase();
         var status = statusFilter.value.toLowerCase();
-        document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
-            var name   = row.dataset.name   || '';
-            var rowCmp = row.dataset.campus || '';
-            var rowSt  = row.dataset.status || '';
-            row.style.display =
-                (!search || name.includes(search)) &&
-                (!campus || rowCmp === campus) &&
-                (!status || rowSt === status)
-                ? '' : 'none';
+
+        var matches = rows.filter(function (row) {
+            return (!search || (row.dataset.name || '').includes(search) || (row.dataset.campus || '').includes(search)) &&
+                   (!campus || row.dataset.campus === campus) &&
+                   (!status || row.dataset.status === status);
         });
+
+        var totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        var first   = (currentPage - 1) * PAGE_SIZE;
+        var visible = matches.slice(first, first + PAGE_SIZE);
+
+        rows.forEach(function (row) { row.style.display = visible.indexOf(row) !== -1 ? '' : 'none'; });
+        if (noMatchRow) noMatchRow.style.display = (rows.length > 0 && matches.length === 0) ? '' : 'none';
+
+        pageInfo.textContent = 'Showing ' + visible.length + ' of ' + matches.length +
+            ' degree program' + (matches.length === 1 ? '' : 's');
+
+        pageButtons.innerHTML = '';
+        function addButton(html, page, opts) {
+            var el;
+            if (opts.disabled) {
+                el = document.createElement('button');
+                el.disabled = true;
+            } else {
+                el = document.createElement('a');
+                el.href = '#';
+                el.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    currentPage = page;
+                    try { sessionStorage.setItem('degreeProgramsPage', String(page)); } catch (err) {}
+                    render();
+                });
+            }
+            el.innerHTML = html;
+            if (opts.arrow) el.classList.add('page-arrow');
+            if (opts.active) el.classList.add('active');
+            if (opts.label) el.setAttribute('aria-label', opts.label);
+            pageButtons.appendChild(el);
+        }
+        addButton('<i class="fa fa-angle-left"></i>', currentPage - 1, { arrow: true, label: 'Previous page', disabled: currentPage <= 1 });
+        for (var i = 1; i <= totalPages; i++) addButton(String(i), i, { active: i === currentPage, label: 'Page ' + i });
+        addButton('<i class="fa fa-angle-right"></i>', currentPage + 1, { arrow: true, label: 'Next page', disabled: currentPage >= totalPages });
     }
 
-    if (searchInput)  searchInput.addEventListener('input',  filterTable);
-    if (campusFilter) campusFilter.addEventListener('change', filterTable);
-    if (statusFilter) statusFilter.addEventListener('change', filterTable);
+    function refilter() {
+        currentPage = 1;
+        try { sessionStorage.setItem('degreeProgramsPage', '1'); } catch (e) {}
+        render();
+    }
+
+    if (searchInput)  searchInput.addEventListener('input',  refilter);
+    if (campusFilter) campusFilter.addEventListener('change', refilter);
+    if (statusFilter) statusFilter.addEventListener('change', refilter);
+    render();
 
     function openModal(modal)  { modal.classList.add('open');    document.body.style.overflow = 'hidden'; }
     function closeModal(modal) { modal.classList.remove('open'); document.body.style.overflow = ''; }

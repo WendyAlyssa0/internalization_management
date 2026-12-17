@@ -26,6 +26,8 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrfToken = $_SESSION['csrf_token'];
 
+$limit  = 6; // rows per page (paging runs in the browser)
+
 if (!function_exists('h')) {
     function h($value): string {
         return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -152,7 +154,14 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
 .an-empty h3{margin:0 0 6px;font-size:16px;color:#0c1f4a}
 .an-empty p{margin:0 0 14px;font-size:13.5px}
 .an-empty[hidden]{display:none}
-.an-foot{padding:12px 16px;font-size:12.5px;color:#64748b;background:#fbfcfe;border-top:1px solid #eef2f7}
+.an-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 16px;font-size:12.5px;color:#64748b;background:#fff;border-top:1px solid #eef2f7}
+.an-foot[hidden]{display:none}
+.an-pages{display:flex;align-items:center;gap:6px}
+.an-pages a,.an-pages button{min-width:34px;height:34px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid transparent;background:transparent;color:#475569;font:inherit;font-size:13px;font-weight:500;text-decoration:none;cursor:pointer;transition:all .2s}
+.an-pages a:hover:not(.active){background:#eef3fc;border-color:#e2e8f0;color:#1d3f93}
+.an-pages a.active{background:linear-gradient(135deg,#2f62c9,#1d3f93);color:#fff;border-color:#1d3f93}
+.an-pages .page-arrow{border-color:#e2e8f0;background:#fff}
+.an-pages button:disabled{opacity:.35;cursor:not-allowed}
 .an-error{display:flex;gap:10px;align-items:center;padding:12px 16px;margin-bottom:16px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:14px}
 
 /* ---- Modal ---- */
@@ -295,7 +304,7 @@ textarea.an-input{min-height:150px;resize:vertical;line-height:1.6}
                         <td>
                             <div class="an-actions">
                                 <button type="button" class="an-icon edit" title="Edit" aria-label="Edit <?= h($row['title']) ?>"
-                                        onclick='openEditModal(<?= json_encode($editData, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'>
+                                        onclick='openEditModal(<?= json_encode($editData, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}' ?>)'>
                                     <i class="ti ti-pencil"></i>
                                 </button>
                             </div>
@@ -312,7 +321,11 @@ textarea.an-input{min-height:150px;resize:vertical;line-height:1.6}
             <p id="anEmptyText"><?= $announcements ? 'Try another filter or search word.' : 'Post your first announcement and it will appear on the public website.' ?></p>
             <?php if (!$announcements): ?><button type="button" class="an-btn is-primary" onclick="openAddModal()"><i class="ti ti-plus"></i> New Announcement</button><?php endif; ?>
         </div>
-        <div class="an-foot" id="anFoot"></div>
+        <!-- Same paging bar as User Management -->
+        <div class="an-foot" id="anFoot">
+            <span id="anPageInfo"></span>
+            <div class="an-pages" id="anPageButtons"></div>
+        </div>
     </div>
 </div>
 
@@ -393,7 +406,8 @@ textarea.an-input{min-height:150px;resize:vertical;line-height:1.6}
   const $ = id => document.getElementById(id);
   const modal = $('announcementModal'), form = $('announcementForm');
   const titleIn = $('title'), contentIn = $('announcement'), pubIn = $('publish_date'), expIn = $('expiry_date'), statusIn = $('status'), fileIn = $('attachment');
-  let lastFocus = null, toastTimer = null, filter = 'all', query = '';
+  let lastFocus = null, toastTimer = null, filter = 'all', query = '', page = 1;
+  const PAGE_SIZE = <?= max(1, (int)$limit) ?>;
 
   const pad = n => String(n).padStart(2, '0');
   const localToday = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -412,23 +426,46 @@ textarea.an-input{min-height:150px;resize:vertical;line-height:1.6}
   /* ---------- filter + search ---------- */
   const rows = () => [...document.querySelectorAll('#announcementTable tr')];
   function applyFilter() {
-    let shown = 0;
-    rows().forEach(r => {
-      const ok = (filter === 'all' || r.dataset.state === filter) && (!query || r.dataset.search.includes(query));
-      r.hidden = !ok; if (ok) shown++;
-    });
-    const total = rows().length;
-    $('anEmpty').hidden = shown > 0;
+    const all = rows();
+    const matches = all.filter(r => (filter === 'all' || r.dataset.state === filter) && (!query || (r.dataset.search || '').includes(query)));
+    const total = all.length;
+
+    const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+    if (page > totalPages) page = totalPages;
+    const first = (page - 1) * PAGE_SIZE;
+    const onPage = matches.slice(first, first + PAGE_SIZE);
+    all.forEach(r => { r.hidden = !onPage.includes(r); });
+
+    $('anEmpty').hidden = matches.length > 0;
     if (total) { $('anEmptyTitle').textContent = 'Nothing matches'; $('anEmptyText').textContent = 'Try another filter or search word.'; }
-    $('anFoot').textContent = total ? (shown === total ? `${total} announcement${total === 1 ? '' : 's'}` : `${shown} of ${total} announcements shown`) : '';
-    $('anFoot').hidden = !total;
+
+    $('anFoot').hidden = !total || matches.length === 0;
+    $('anPageInfo').textContent = `Showing ${onPage.length} of ${matches.length} announcement${matches.length === 1 ? '' : 's'}`;
+    const btns = $('anPageButtons');
+    btns.innerHTML = '';
+    const add = (html, target, o) => {
+      let el;
+      if (o.disabled) { el = document.createElement('button'); el.type = 'button'; el.disabled = true; }
+      else {
+        el = document.createElement('a'); el.href = '#';
+        el.addEventListener('click', e => { e.preventDefault(); page = target; applyFilter(); });
+      }
+      el.innerHTML = html;
+      if (o.arrow) el.classList.add('page-arrow');
+      if (o.active) el.classList.add('active');
+      if (o.label) el.setAttribute('aria-label', o.label);
+      btns.append(el);
+    };
+    add('<i class="ti ti-chevron-left"></i>', page - 1, { arrow: true, label: 'Previous page', disabled: page <= 1 });
+    for (let i = 1; i <= totalPages; i++) add(String(i), i, { active: i === page, label: 'Page ' + i });
+    add('<i class="ti ti-chevron-right"></i>', page + 1, { arrow: true, label: 'Next page', disabled: page >= totalPages });
   }
   document.querySelectorAll('.an-tab').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('.an-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
     tab.classList.add('active'); tab.setAttribute('aria-selected', 'true');
-    filter = tab.dataset.filter; applyFilter();
+    filter = tab.dataset.filter; page = 1; applyFilter();
   }));
-  $('searchAnnouncement').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); applyFilter(); });
+  $('searchAnnouncement').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); page = 1; applyFilter(); });
 
   /* ---------- modal ---------- */
   function openModal() {

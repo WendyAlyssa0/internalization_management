@@ -24,6 +24,8 @@ if (!canManageActivities() && !isApprover() && !isAdmin()) {
 
 $pdo = db();
 
+$limit  = 6; // rows per page (paging runs in the browser)
+
 if (!function_exists('h')) {
     function h($value): string
     {
@@ -93,6 +95,21 @@ ksort($countryNames);
         background: #fff; font-size: 0.9rem; min-width: 180px;
     }
     .filter-row button { min-width: 0; cursor: pointer; }
+
+    /* Paging bar: same look as User Management */
+    .as-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+        padding: 16px 20px; background: #fff; border: 1px solid #e2e8f0; border-top: 0; border-radius: 0 0 16px 16px; }
+    .as-pagination > span { font-size: .85rem; color: #64748b; }
+    .as-pages { display: flex; align-items: center; gap: 6px; }
+    .as-pages a, .as-pages button {
+        min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 8px; border: 1px solid transparent; background: transparent; color: #475569;
+        font: inherit; font-size: .85rem; font-weight: 500; text-decoration: none; cursor: pointer; transition: all .2s;
+    }
+    .as-pages a:hover:not(.active) { background: #eef3fc; border-color: #e2e8f0; color: #1d3f93; }
+    .as-pages a.active { background: linear-gradient(135deg, #2f62c9, #1d3f93); color: #fff; border-color: #1d3f93; }
+    .as-pages .page-arrow { border-color: #e2e8f0; background: #fff; }
+    .as-pages button:disabled { opacity: .35; cursor: not-allowed; }
 </style>
 
 <div class="content">
@@ -248,6 +265,12 @@ ksort($countryNames);
             <?php endif; ?>
             </tbody>
         </table>
+
+        <!-- Same paging bar as User Management -->
+        <div class="pagination as-pagination">
+            <span id="pageInfo">Showing <?= min((int)$limit, count($students)) ?> of <?= count($students) ?> student<?= count($students) === 1 ? '' : 's' ?></span>
+            <div class="pages as-pages" id="pageButtons"></div>
+        </div>
     </div>
 </div>
 
@@ -260,6 +283,44 @@ ksort($countryNames);
     const resetBtn       = document.getElementById('resetFilters');
     const rows           = Array.from(document.querySelectorAll('#tableBody tr[data-search]'));
     const noMatchRow     = document.getElementById('noMatchRow');
+    const pageInfo       = document.getElementById('pageInfo');
+    const pageButtons    = document.getElementById('pageButtons');
+    const PAGE_SIZE      = <?= max(1, (int)$limit) ?>;
+    let currentPage      = 1;
+
+    function renderPage(matches) {
+        const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        const first   = (currentPage - 1) * PAGE_SIZE;
+        const onPage  = matches.slice(first, first + PAGE_SIZE);
+        rows.forEach(function (row) { row.style.display = onPage.indexOf(row) !== -1 ? '' : 'none'; });
+
+        pageInfo.textContent = 'Showing ' + onPage.length + ' of ' + matches.length + ' student' + (matches.length === 1 ? '' : 's');
+        pageButtons.innerHTML = '';
+        function addButton(html, page, opts) {
+            let el;
+            if (opts.disabled) {
+                el = document.createElement('button');
+                el.disabled = true;
+            } else {
+                el = document.createElement('a');
+                el.href = '#';
+                el.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    currentPage = page;
+                    renderPage(matches);
+                });
+            }
+            el.innerHTML = html;
+            if (opts.arrow) el.classList.add('page-arrow');
+            if (opts.active) el.classList.add('active');
+            if (opts.label) el.setAttribute('aria-label', opts.label);
+            pageButtons.appendChild(el);
+        }
+        addButton('<i class="fa fa-angle-left"></i>', currentPage - 1, { arrow: true, label: 'Previous page', disabled: currentPage <= 1 });
+        for (let i = 1; i <= totalPages; i++) addButton(String(i), i, { active: i === currentPage, label: 'Page ' + i });
+        addButton('<i class="fa fa-angle-right"></i>', currentPage + 1, { arrow: true, label: 'Next page', disabled: currentPage >= totalPages });
+    }
 
     function applyFilters() {
         const keyword  = searchInput.value.toLowerCase().trim();
@@ -269,6 +330,7 @@ ksort($countryNames);
 
         let visible = 0;
         const perMobility = {};
+        const matches = [];
 
         rows.forEach(function (row) {
             const matchText     = (row.dataset.search || '').includes(keyword);
@@ -279,8 +341,8 @@ ksort($countryNames);
                 || (docs === 'incomplete' && row.dataset.docs !== 'complete');
             const show = matchText && matchMobility && matchCountry && matchDocs;
 
-            row.style.display = show ? '' : 'none';
             if (show) {
+                matches.push(row);
                 visible++;
                 perMobility[row.dataset.mobility] = (perMobility[row.dataset.mobility] || 0) + 1;
             }
@@ -292,18 +354,20 @@ ksort($countryNames);
         });
 
         if (noMatchRow) noMatchRow.style.display = (visible === 0 && rows.length > 0) ? '' : 'none';
+        renderPage(matches);
     }
 
-    searchInput.addEventListener('input', applyFilters);
-    mobilityFilter.addEventListener('change', applyFilters);
-    countryFilter.addEventListener('change', applyFilters);
-    docsFilter.addEventListener('change', applyFilters);
+    function refilter() { currentPage = 1; applyFilters(); }
+    searchInput.addEventListener('input', refilter);
+    mobilityFilter.addEventListener('change', refilter);
+    countryFilter.addEventListener('change', refilter);
+    docsFilter.addEventListener('change', refilter);
     resetBtn.addEventListener('click', function () {
         searchInput.value = '';
         mobilityFilter.value = '';
         countryFilter.value = '';
         docsFilter.value = '';
-        applyFilters();
+        refilter();
     });
 
     applyFilters();

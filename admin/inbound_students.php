@@ -7,6 +7,9 @@ require_once __DIR__ . '/role_helpers.php';
 require_once __DIR__ . '/../config/inbound.php';
 require_once __DIR__ . '/../config/notify.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 if (empty($_SESSION['user_id'])) {
     header('Location: ../public/login.php');
     exit;
@@ -17,6 +20,9 @@ if (!canManageActivities() && !canManageSystem()) {
 }
 
 $pdo = db();
+
+$limit  = 6; // rows per page (paging runs in the browser)
+
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -27,6 +33,34 @@ unset($_SESSION['inbound_error']);
 function inboundEscape($value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+/** True when $table has $column (lets the page work on older databases). */
+function inboundHasColumn(PDO $pdo, string $table, string $column): bool
+{
+    static $cache = [];
+    $key = $table . '.' . $column;
+    if (!array_key_exists($key, $cache)) {
+        try {
+            $cache[$key] = (bool)$pdo->query("SHOW COLUMNS FROM `$table` LIKE " . $pdo->quote($column))->fetchColumn();
+        } catch (Throwable $e) {
+            $cache[$key] = false;
+        }
+    }
+    return $cache[$key];
+}
+
+/** Short, readable reason for a database error (admin-only page). */
+function inboundDbReason(Throwable $e): string
+{
+    $msg = $e->getMessage();
+    if (preg_match("/Unknown column '([^']+)'/", $msg, $m))          return 'the database is missing the column "' . $m[1] . '". Run the latest migrations in config/.';
+    if (preg_match("/Table '(?:[^'.]*\\.)?([^']+)' doesn't exist/", $msg, $m)) return 'the table "' . $m[1] . '" does not exist yet. Run config/migration_inbound_portal.sql (and the inbound migration).';
+    if (preg_match("/Field '([^']+)' doesn't have a default value/", $msg, $m)) return 'the field "' . $m[1] . '" must be filled but this form does not set it.';
+    if (stripos($msg, 'foreign key') !== false)                       return 'other records still point to this participant (for example post-program submissions).';
+    if (stripos($msg, 'Duplicate entry') !== false)                   return 'that value is already used by another record.';
+    if (stripos($msg, 'Data truncated') !== false || stripos($msg, 'Incorrect') !== false) return 'one of the values does not fit its database column (' . mb_substr($msg, 0, 160) . ').';
+    return mb_substr($msg, 0, 200);
 }
 
 function inboundUpload(string $field, string $kind, ?string $existing = null): ?string
@@ -80,6 +114,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
             if ($action === 'delete' && $id > 0) {
+                if (inboundPortalReady($pdo)) {
+                    $subs = $pdo->prepare('SELECT COUNT(*) FROM post_program_submissions WHERE inbound_id = ?');
+                    $subs->execute([$id]);
+                    if ((int)$subs->fetchColumn() > 0) {
+                        throw new RuntimeException('This participant already has post-program submissions, so the record cannot be removed. Review or remove the submissions on the Documents page first.');
+                    }
+                }
                 $stmt = $pdo->prepare('DELETE FROM inbound_participants WHERE id = ?');
                 $stmt->execute([$id]);
                 $_SESSION['flash'] = 'Inbound participant removed.';
@@ -110,10 +151,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('A participant field exceeds its maximum length.');
                 }
                 if ($participant['program_id'] !== null) {
-                    $programCheck = $pdo->prepare("SELECT id FROM programs WHERE id = ? AND mobility_direction = 'inbound' AND status = 'Active'");
+                    $programCheck = $pdo->prepare("SELECT id FROM programs WHERE id = ?"
+                        . (inboundHasColumn($pdo, 'programs', 'mobility_direction') ? " AND LOWER(mobility_direction) = 'inbound'" : '')
+                        . (inboundHasColumn($pdo, 'programs', 'status') ? " AND LOWER(status) = 'active'" : ''));
                     $programCheck->execute([$participant['program_id']]);
                     if (!$programCheck->fetchColumn()) {
                         throw new RuntimeException('Choose an active inbound program.');
+                    }
+                }
+                foreach (['arrival_date' => 'arrival', 'departure_date' => 'departure'] as $dk => $dl) {
+                    if ($participant[$dk] !== null) {
+                        $dt = DateTime::createFromFormat('!Y-m-d', (string)$participant[$dk]);
+                        if (!$dt || $dt->format('Y-m-d') !== $participant[$dk]) {
+                            throw new RuntimeException('Enter a valid ' . $dl . ' date.');
+                        }
                     }
                 }
                 if ($participant['arrival_date'] && $participant['departure_date'] &&
@@ -200,14 +251,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
                             $tempPassword = '';
                             for ($i = 0; $i < 12; $i++) $tempPassword .= $alphabet[random_int(0, strlen($alphabet) - 1)];
-                            $pdo->prepare("
-                                INSERT INTO users (first_name, last_name, email, user_role, account_type, institution, status, password_hash)
-                                VALUES (?, ?, ?, 'applicant', ?, ?, 'active', ?)
-                            ")->execute([
-                                mb_substr($participant['first_name'], 0, 100), mb_substr($participant['last_name'], 0, 100),
-                                $portalEmail, INBOUND_ACCOUNT_TYPE, mb_substr($participant['home_institution'], 0, 150),
-                                password_hash($tempPassword, PASSWORD_DEFAULT),
-                            ]);
+                            $userCols = [
+                                'first_name'    => mb_substr($participant['first_name'], 0, 100),
+                                'last_name'     => mb_substr($participant['last_name'], 0, 100),
+                                'email'         => $portalEmail,
+                                'user_role'     => 'applicant',
+                                'account_type'  => INBOUND_ACCOUNT_TYPE,
+                                'status'        => 'active',
+                                'password_hash' => password_hash($tempPassword, PASSWORD_DEFAULT),
+                            ];
+                            if (inboundHasColumn($pdo, 'users', 'institution')) {
+                                $userCols['institution'] = mb_substr($participant['home_institution'], 0, 150);
+                            }
+                            $pdo->prepare('INSERT INTO users (' . implode(', ', array_keys($userCols)) . ') VALUES ('
+                                . implode(', ', array_fill(0, count($userCols), '?')) . ')')
+                                ->execute(array_values($userCols));
                             $portalUserId = (int)$pdo->lastInsertId();
                             $accountNote = ' Portal account created for ' . $portalEmail . '. Temporary password: ' . $tempPassword
                                          . ' (shown only once). Share it securely; the participant can change it under My profile > Security.';
@@ -247,7 +305,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('inbound participant save failed: ' . $exception->getMessage());
             $_SESSION['inbound_error'] = $exception instanceof RuntimeException
                 ? $exception->getMessage()
-                : 'Unable to save the inbound participant. Check the database and try again.';
+                : 'Unable to ' . ($action === 'delete' ? 'remove' : 'save') . ' the inbound participant: ' . inboundDbReason($exception);
             header('Location: dashboard.php?page=inbound_students');
             exit;
         }
@@ -255,6 +313,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $portalReady = inboundPortalReady($pdo);
+$participants = $programs = $countries = [];
+try {
 $participants = $pdo->query("
     SELECT i.*, p.program_name" . ($portalReady ? ",
            (SELECT COUNT(*) FROM post_program_submissions pp WHERE pp.inbound_id = i.id) AS pp_total,
@@ -264,18 +324,37 @@ $participants = $pdo->query("
     LEFT JOIN programs p ON p.id = i.program_id
     ORDER BY i.created_at DESC, i.id DESC
 ")->fetchAll(PDO::FETCH_ASSOC);
-$programs = $pdo->query("
-    SELECT id, program_name
-    FROM programs
-    WHERE mobility_direction = 'inbound' AND status = 'Active'
-    ORDER BY program_name
-")->fetchAll(PDO::FETCH_ASSOC);
-$countries = $pdo->query("
-    SELECT country_name FROM countries
-    UNION
-    SELECT DISTINCT country_name FROM countries_addresses WHERE country_name <> ''
-    ORDER BY country_name
-")->fetchAll(PDO::FETCH_COLUMN);
+} catch (Throwable $e) {
+    error_log('inbound list: ' . $e->getMessage());
+    $error = trim($error . ' Could not load inbound participants: ' . inboundDbReason($e));
+}
+try {
+    $programs = $pdo->query("
+        SELECT id, program_name
+        FROM programs
+        WHERE 1 = 1"
+        . (inboundHasColumn($pdo, 'programs', 'mobility_direction') ? " AND LOWER(mobility_direction) = 'inbound'" : '')
+        . (inboundHasColumn($pdo, 'programs', 'status') ? " AND LOWER(status) = 'active'" : '') . "
+        ORDER BY program_name
+    ")->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {
+    error_log('inbound programs: ' . $e->getMessage());
+}
+/* Countries: saved ones, plus every country already used by a participant */
+$countrySet = [];
+foreach (["SELECT country_name FROM countries", "SELECT DISTINCT country_name FROM countries_addresses",
+          "SELECT DISTINCT country_name FROM inbound_participants"] as $sql) {
+    try {
+        foreach ($pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN) as $c) {
+            $c = trim((string)$c);
+            if ($c !== '') $countrySet[mb_strtolower($c)] = $c;
+        }
+    } catch (Throwable $e) {
+        // table not there on this install
+    }
+}
+natcasesort($countrySet);
+$countries = array_values($countrySet);
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
@@ -298,7 +377,7 @@ $countries = $pdo->query("
     <div class="toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search participants...">
+            <input type="text" id="searchInput" placeholder="Search by name, institution, country or email...">
         </div>
         <select class="filter-select" id="typeFilter">
             <option value="">All Types</option>
@@ -336,40 +415,44 @@ $countries = $pdo->query("
             <?php if (!empty($participants)): ?>
                 <?php foreach ($participants as $participant): ?>
                     <?php
-                        $fullname = trim($participant['first_name'] . ' ' . $participant['last_name']);
-                        $ptype    = strtolower($participant['participant_type']);
+                        $fn       = (string)($participant['first_name'] ?? '');
+                        $ln       = (string)($participant['last_name'] ?? '');
+                        $fullname = trim($fn . ' ' . $ln);
+                        $ptype    = strtolower((string)($participant['participant_type'] ?? ''));
+                        $editJson = json_encode($participant, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP
+                                    | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}';
                         $progName = $participant['program_name'] ?? '';
                     ?>
-                    <tr data-name="<?= inboundEscape(strtolower($fullname)) ?>"
+                    <tr data-name="<?= inboundEscape(mb_strtolower($fullname . ' ' . ($participant['home_institution'] ?? '') . ' ' . ($participant['country_name'] ?? '') . ' ' . ($participant['email'] ?? ''))) ?>"
                         data-type="<?= inboundEscape($ptype) ?>"
                         data-program="<?= inboundEscape(strtolower($progName)) ?>">
                         <td>
                             <div class="user-name-cell">
                                 <div class="user-avatar">
-                                    <?= inboundEscape(strtoupper(substr($participant['first_name'], 0, 1) . substr($participant['last_name'], 0, 1))) ?>
+                                    <?= inboundEscape(mb_strtoupper(mb_substr($fn, 0, 1) . mb_substr($ln, 0, 1)) ?: '?') ?>
                                 </div>
                                 <span style="font-weight:600; color:#0f172a;"><?= inboundEscape($fullname) ?></span>
                             </div>
                         </td>
                         <td>
-                            <span class="badge"><?= inboundEscape(ucwords($participant['participant_type'])) ?></span>
+                            <span class="badge"><?= inboundEscape(ucwords($ptype) ?: '—') ?></span>
                         </td>
                         <td><?= inboundEscape($participant['home_institution']) ?></td>
                         <td><?= inboundEscape($participant['country_name']) ?></td>
                         <td><?= inboundEscape($progName ?: '—') ?></td>
                         <td>
-                            <?= inboundEscape($participant['arrival_date'] ?? '—') ?>
+                            <?= !empty($participant['arrival_date']) ? inboundEscape(date('M d, Y', strtotime((string)$participant['arrival_date']))) : '—' ?>
                             &nbsp;–&nbsp;
-                            <?= inboundEscape($participant['departure_date'] ?? '—') ?>
+                            <?= !empty($participant['departure_date']) ? inboundEscape(date('M d, Y', strtotime((string)$participant['departure_date']))) : '—' ?>
                         </td>
                         <td>
-                            <?php if ($participant['narrative_report_path'] || $participant['evaluation_path']): ?>
-                                <?php if ($participant['narrative_report_path']): ?>
+                            <?php if (!empty($participant['narrative_report_path']) || !empty($participant['evaluation_path'])): ?>
+                                <?php if (!empty($participant['narrative_report_path'])): ?>
                                     <a href="file.php?path=<?= inboundEscape(rawurlencode((string)$participant['narrative_report_path'])) ?>" target="_blank" rel="noopener" class="badge" style="text-decoration:none;">
                                         <i class="fa-regular fa-file-lines"></i> Narrative
                                     </a>
                                 <?php endif; ?>
-                                <?php if ($participant['evaluation_path']): ?>
+                                <?php if (!empty($participant['evaluation_path'])): ?>
                                     <a href="file.php?path=<?= inboundEscape(rawurlencode((string)$participant['evaluation_path'])) ?>" target="_blank" rel="noopener" class="badge" style="text-decoration:none;">
                                         <i class="fa-regular fa-clipboard"></i> Evaluation
                                     </a>
@@ -381,9 +464,9 @@ $countries = $pdo->query("
                         <td>
                             <?php if (!empty($participant['user_id'])): ?>
                                 <div style="font-size:.8rem; color:#0f172a;"><i class="fa-regular fa-user"></i> <?= inboundEscape($participant['email'] ?? '') ?></div>
-                                <?php if ((int)$participant['pp_total'] > 0): ?>
+                                <?php if ((int)($participant['pp_total'] ?? 0) > 0): ?>
                                     <a href="dashboard.php?page=documents&amp;search=<?= rawurlencode($fullname) ?>" style="font-size:.75rem;">
-                                        <?= (int)$participant['pp_total'] ?> submitted<?= (int)$participant['pp_pending'] ? ' · ' . (int)$participant['pp_pending'] . ' to review' : '' ?>
+                                        <?= (int)$participant['pp_total'] ?> submitted<?= (int)($participant['pp_pending'] ?? 0) ? ' · ' . (int)$participant['pp_pending'] . ' to review' : '' ?>
                                     </a>
                                 <?php else: ?>
                                     <span style="font-size:.75rem; color:#94a3b8;">No submissions yet</span>
@@ -397,7 +480,7 @@ $countries = $pdo->query("
                                 <button type="button"
                                         class="action-btn edit-btn"
                                         title="Edit participant"
-                                        onclick='editInboundParticipant(<?= json_encode($participant, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'>
+                                        data-participant="<?= inboundEscape($editJson) ?>">
                                     <i class="fa fa-pen"></i>
                                 </button>
                                 <form method="post" action="inbound_students.php" style="display:inline;"
@@ -431,8 +514,19 @@ $countries = $pdo->query("
                     </td>
                 </tr>
             <?php endif; ?>
+                <tr id="noMatchRow" style="display:none;">
+                    <td colspan="9" style="text-align:center; padding:32px; color:#64748b;">
+                        No inbound participants match your search or filters.
+                    </td>
+                </tr>
             </tbody>
         </table>
+
+        <!-- Same paging bar as User Management -->
+        <div class="pagination">
+            <span id="pageInfo">Showing <?= min((int)$limit, count($participants)) ?> of <?= count($participants) ?> participant<?= count($participants) === 1 ? '' : 's' ?></span>
+            <div class="pages" id="pageButtons"></div>
+        </div>
     </div>
 </div>
 
@@ -482,7 +576,7 @@ $countries = $pdo->query("
                         <select name="country_name" required>
                             <option value="">Select country</option>
                             <?php foreach ($countries as $country): ?>
-                                <option><?= inboundEscape($country) ?></option>
+                                <option value="<?= inboundEscape($country) ?>"><?= inboundEscape($country) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -562,25 +656,79 @@ $countries = $pdo->query("
     var typeFilter    = document.getElementById('typeFilter');
     var programFilter = document.getElementById('programFilter');
 
-    function filterTable() {
-        var search  = searchInput.value.toLowerCase();
+    /* ---------- Filters + paging ($limit per page, same bar as User Management) ---------- */
+    var PAGE_SIZE   = <?= max(1, (int)$limit) ?>;
+    var currentPage = 1;
+    var rows        = Array.prototype.slice.call(document.querySelectorAll('#tableBody tr[data-name]'));
+    var noMatchRow  = document.getElementById('noMatchRow');
+    var pageInfo    = document.getElementById('pageInfo');
+    var pageButtons = document.getElementById('pageButtons');
+
+    /* Stay on the same page after the reload that follows a save or removal */
+    try {
+        var saved = parseInt(sessionStorage.getItem('inboundPage') || '1', 10);
+        if (saved > 0) currentPage = saved;
+    } catch (e) {}
+
+    function render() {
+        var search  = searchInput.value.toLowerCase().trim();
         var type    = typeFilter.value.toLowerCase();
         var program = programFilter.value.toLowerCase();
-        document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
-            var name    = row.dataset.name    || '';
-            var rowType = row.dataset.type    || '';
-            var rowProg = row.dataset.program || '';
-            row.style.display =
-                (!search  || name.includes(search)) &&
-                (!type    || rowType === type) &&
-                (!program || rowProg === program)
-                ? '' : 'none';
+
+        var matches = rows.filter(function (row) {
+            return (!search  || (row.dataset.name || '').includes(search)) &&
+                   (!type    || row.dataset.type === type) &&
+                   (!program || row.dataset.program === program);
         });
+
+        var totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        var first   = (currentPage - 1) * PAGE_SIZE;
+        var visible = matches.slice(first, first + PAGE_SIZE);
+
+        rows.forEach(function (row) { row.style.display = visible.indexOf(row) !== -1 ? '' : 'none'; });
+        if (noMatchRow) noMatchRow.style.display = (rows.length > 0 && matches.length === 0) ? '' : 'none';
+
+        pageInfo.textContent = 'Showing ' + visible.length + ' of ' + matches.length +
+            ' participant' + (matches.length === 1 ? '' : 's');
+
+        pageButtons.innerHTML = '';
+        function addButton(html, page, opts) {
+            var el;
+            if (opts.disabled) {
+                el = document.createElement('button');
+                el.disabled = true;
+            } else {
+                el = document.createElement('a');
+                el.href = '#';
+                el.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    currentPage = page;
+                    try { sessionStorage.setItem('inboundPage', String(page)); } catch (err) {}
+                    render();
+                });
+            }
+            el.innerHTML = html;
+            if (opts.arrow) el.classList.add('page-arrow');
+            if (opts.active) el.classList.add('active');
+            if (opts.label) el.setAttribute('aria-label', opts.label);
+            pageButtons.appendChild(el);
+        }
+        addButton('<i class="fa fa-angle-left"></i>', currentPage - 1, { arrow: true, label: 'Previous page', disabled: currentPage <= 1 });
+        for (var i = 1; i <= totalPages; i++) addButton(String(i), i, { active: i === currentPage, label: 'Page ' + i });
+        addButton('<i class="fa fa-angle-right"></i>', currentPage + 1, { arrow: true, label: 'Next page', disabled: currentPage >= totalPages });
     }
 
-    if (searchInput)   searchInput.addEventListener('input',  filterTable);
-    if (typeFilter)    typeFilter.addEventListener('change',  filterTable);
-    if (programFilter) programFilter.addEventListener('change', filterTable);
+    function refilter() {
+        currentPage = 1;
+        try { sessionStorage.setItem('inboundPage', '1'); } catch (e) {}
+        render();
+    }
+
+    if (searchInput)   searchInput.addEventListener('input',  refilter);
+    if (typeFilter)    typeFilter.addEventListener('change',  refilter);
+    if (programFilter) programFilter.addEventListener('change', refilter);
+    render();
 
     var modal         = document.getElementById('participantModal');
     var openBtn       = document.getElementById('openModalBtn');
@@ -608,10 +756,32 @@ $countries = $pdo->query("
         if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
     });
 
+    function setField(name, value) {
+        var el = form.elements[name];
+        if (!el || el.type === 'file') return;
+        value = value == null ? '' : String(value);
+        if (el.type === 'date') value = value.slice(0, 10);           // "2026-05-01 00:00:00" -> "2026-05-01"
+        if (el.tagName === 'SELECT' && value !== '') {
+            var match = Array.prototype.find.call(el.options, function (o) { return o.value.toLowerCase() === value.toLowerCase(); });
+            if (match) value = match.value;
+            else el.add(new Option(value + (name === 'program_id' ? ' (inactive program)' : ''), value)); // keep what was saved
+        }
+        el.value = value;
+    }
+
+    document.getElementById('tableBody').addEventListener('click', function (e) {
+        var btn = e.target.closest('.edit-btn[data-participant]');
+        if (!btn) return;
+        var data;
+        try { data = JSON.parse(btn.getAttribute('data-participant') || '{}'); }
+        catch (err) { alert('This participant record could not be opened.'); return; }
+        window.editInboundParticipant(data);
+    });
+
     window.editInboundParticipant = function (participant) {
         resetForm();
-        Object.keys(participant).forEach(function (key) {
-            if (form.elements[key]) form.elements[key].value = participant[key] ?? '';
+        Object.keys(participant || {}).forEach(function (key) {
+            if (key !== 'id') setField(key, participant[key]);
         });
         form.elements.id.value = participant.id;
         submitBtn.innerHTML = '<i class="fa-solid fa-user-check"></i> Update Participant';

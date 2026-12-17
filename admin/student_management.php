@@ -251,7 +251,7 @@ if ($programCategoryCol) {
                         <button type="button" class="action-btn view-btn"
                                 onclick="openStudentModal(<?= htmlspecialchars(json_encode($s), ENT_QUOTES, 'UTF-8') ?>)"
                                 title="View Details">
-                            <i class="fa fa-eye"></i>
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
                         </button>
                     </td>
                 </tr>

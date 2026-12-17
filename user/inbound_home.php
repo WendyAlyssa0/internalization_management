@@ -28,7 +28,7 @@ $stateLabels = [
 ];
 
 $unread = [];
-$st = $pdo->prepare("SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 AND type <> 'system' ORDER BY created_at DESC, id DESC LIMIT 4");
+$st = $pdo->prepare("SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 AND type <> 'system' ORDER BY created_at DESC, id DESC LIMIT 100");
 $st->execute([(int)$userId]);
 $unread = $st->fetchAll(PDO::FETCH_ASSOC);
 ?>
@@ -121,6 +121,21 @@ $unread = $st->fetchAll(PDO::FETCH_ASSOC);
     .ib-notifs a:hover { border-left-color: #f0b429; background: #eef2fb; }
     .ib-notifs strong { display: block; color: var(--psu-navy); font-size: .88rem; }
     .ib-notifs small { color: var(--text-muted); font-size: .8rem; }
+    /* Paging bar: same look as User Management */
+    .ib-pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+        margin-top: 12px; padding-top: 12px; border-top: 1px solid #edf0f6; }
+    .ib-pager[hidden] { display: none; }
+    .ib-pager-info { font-size: .78rem; color: var(--text-muted); }
+    .ib-pager-pages { display: flex; align-items: center; gap: 4px; }
+    .ib-pager-pages button {
+        min-width: 30px; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid transparent;
+        background: transparent; color: #475569; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s;
+    }
+    .ib-pager-pages button:hover:not(:disabled):not(.active) { background: #eef2fb; color: #1d3f93; border-color: #e2e8f0; }
+    .ib-pager-pages button.active { background: linear-gradient(135deg, #2f62c9, #1d3f93); color: #fff; }
+    .ib-pager-pages button.arrow { border-color: #e2e8f0; background: #fff; }
+    .ib-pager-pages button:disabled { opacity: .35; cursor: not-allowed; }
     .ib-empty-card { border: 1px dashed #cbd5e1; border-top: 4px solid #f0b429; background: #f8fafc; }
     @media (max-width: 980px) {
         .ib-grid { grid-template-columns: 1fr; }
@@ -192,13 +207,14 @@ $unread = $st->fetchAll(PDO::FETCH_ASSOC);
         <div class="ib-side-column">
             <section class="ib-card" id="action-needed">
                 <h3><i class="fa-solid fa-flag-checkered"></i> To submit</h3>
-                <ul class="ib-todo">
+                <ul class="ib-todo" data-page-size="5" data-noun="item">
                     <?php foreach ($items as $key => $def):
                         [$sKey, $sLabel] = ppItemStatus($subs[$key], $open);
                     ?>
                         <li><strong><?= h($def['label']) ?></strong><span class="wf-chip <?= h($sKey) ?>"><?= h($sLabel) ?></span></li>
                     <?php endforeach; ?>
                 </ul>
+                <div class="ib-pager" hidden></div>
                 <?php if (!$open): ?>
                     <p class="ib-note" style="margin-top:0;"><?= h($closedReason) ?></p>
                 <?php endif; ?>
@@ -206,9 +222,9 @@ $unread = $st->fetchAll(PDO::FETCH_ASSOC);
             </section>
 
             <section class="ib-card">
-                <h3><i class="fa-regular fa-bell"></i> New notifications</h3>
+                <h3><i class="fa-regular fa-bell"></i> New notifications<?= $unread ? ' <small style="font-weight:600;color:var(--text-muted);font-size:.8rem;">(' . count($unread) . ')</small>' : '' ?></h3>
                 <?php if ($unread): ?>
-                    <ul class="ib-notifs">
+                    <ul class="ib-notifs" data-page-size="4" data-noun="notification">
                         <?php foreach ($unread as $n): ?>
                             <li><a href="?page=notifications<?= !empty($n['link']) ? '&open=' . (int)$n['id'] : '' ?>">
                                 <strong><?= h($n['title']) ?></strong>
@@ -216,6 +232,7 @@ $unread = $st->fetchAll(PDO::FETCH_ASSOC);
                             </a></li>
                         <?php endforeach; ?>
                     </ul>
+                    <div class="ib-pager" hidden></div>
                 <?php else: ?>
                     <p class="muted-note">You're all caught up.</p>
                 <?php endif; ?>
@@ -223,3 +240,47 @@ $unread = $st->fetchAll(PDO::FETCH_ASSOC);
         </div>
     </div>
 <?php endif; ?>
+
+<script>
+/* Paging for the lists on this page (same bar as User Management). Pages appear only when a list is longer than its page size. */
+(function () {
+    document.querySelectorAll('ul[data-page-size]').forEach(function (list) {
+        var size  = parseInt(list.dataset.pageSize, 10) || 5;
+        var noun  = list.dataset.noun || 'item';
+        var items = Array.prototype.slice.call(list.children);
+        var bar   = list.nextElementSibling && list.nextElementSibling.classList.contains('ib-pager') ? list.nextElementSibling : null;
+        if (!bar || items.length <= size) return;            // short list: no paging needed
+
+        var total = Math.ceil(items.length / size);
+        var page  = 1;
+        bar.hidden = false;
+        bar.innerHTML = '<span class="ib-pager-info"></span><div class="ib-pager-pages" role="navigation" aria-label="' + noun + ' pages"></div>';
+        var info  = bar.querySelector('.ib-pager-info');
+        var pages = bar.querySelector('.ib-pager-pages');
+
+        function button(html, target, opts) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.innerHTML = html;
+            if (opts.arrow) b.classList.add('arrow');
+            if (opts.active) { b.classList.add('active'); b.setAttribute('aria-current', 'page'); }
+            if (opts.label) b.setAttribute('aria-label', opts.label);
+            if (opts.disabled) b.disabled = true;
+            else b.addEventListener('click', function () { page = target; render(); });
+            pages.appendChild(b);
+        }
+
+        function render() {
+            var first = (page - 1) * size;
+            items.forEach(function (li, i) { li.style.display = (i >= first && i < first + size) ? '' : 'none'; });
+            var shown = Math.min(size, items.length - first);
+            info.textContent = 'Showing ' + shown + ' of ' + items.length + ' ' + noun + (items.length === 1 ? '' : 's');
+            pages.innerHTML = '';
+            button('<i class="fa fa-angle-left"></i>', page - 1, { arrow: true, label: 'Previous page', disabled: page <= 1 });
+            for (var i = 1; i <= total; i++) button(String(i), i, { active: i === page, label: 'Page ' + i });
+            button('<i class="fa fa-angle-right"></i>', page + 1, { arrow: true, label: 'Next page', disabled: page >= total });
+        }
+        render();
+    });
+})();
+</script>

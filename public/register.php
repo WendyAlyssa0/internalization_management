@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
     $reg_program        = post_str('program');
     $reg_department     = post_str('department');
     $reg_office         = post_str('office');
-    $reg_id_number      = post_str('id_number');
+    $reg_id_number      = strtoupper(preg_replace('/\s+/', '', post_str('id_number'))); // "21-ur-0001 " -> "21-UR-0001"
     $reg_position       = post_str('position');
     $reg_year_level     = post_str('year_level');
     $reg_faculty_rank   = post_str('faculty_rank');
@@ -166,8 +166,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
     if (!$isStudent && $reg_position === '') {
         $failAt('Please type your position/role.', 2);
     }
-    if ($reg_id_number === '' || mb_strlen($reg_id_number) > 30) {
-        $failAt('Please enter your ' . strtolower(psu_id_label($reg_account_type)) . ' (30 characters max).', 2);
+    $idWord = $isStudent ? 'student number' : 'employee number';
+    if ($reg_id_number === '') {
+        $failAt('Please enter your ' . $idWord . '.', 2);
+    } elseif (!preg_match('/^[A-Z0-9][A-Z0-9-]{3,29}$/', $reg_id_number)) {
+        $failAt('Your ' . $idWord . ' should be 4 to 30 letters, numbers and dashes only (for example ' . ($isStudent ? '21-UR-0001' : 'PSU-2015-0123') . ').', 2);
     }
     if ($isStudent && !in_array($reg_year_level, $yearLevels, true)) {
         $failAt('Please select your year level.', 2);
@@ -220,7 +223,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
             if ($check->fetchColumn()) $taken[] = $addr;
         }
 
-        if ($taken) {
+        /* One account per student / employee number */
+        $idTaken = false;
+        if ($reg_id_number !== '') {
+            $idCheck = $pdo->prepare("SELECT 1 FROM users
+                WHERE UPPER(TRIM(student_id_number)) = ? OR UPPER(TRIM(employee_id_number)) = ? LIMIT 1");
+            $idCheck->execute([$reg_id_number, $reg_id_number]);
+            $idTaken = (bool)$idCheck->fetchColumn();
+        }
+
+        if ($idTaken) {
+            $failAt('An account with ' . ($isStudent ? 'student' : 'employee') . ' number ' . $reg_id_number
+                . ' already exists. Log in instead, or contact the Internationalization Office if this is not your account.', 2);
+        } elseif ($taken) {
             $failAt('Already registered: ' . implode(', ', $taken) . '. Log in instead, or use a different address.', 3);
         } else {
             try {
@@ -1319,6 +1334,18 @@ if ($setupError !== '') {
                         <div class="type-hint" id="typeHint"></div>
                     </div>
 
+                    <!-- Student number / employee number: one account per number -->
+                    <div class="form-group">
+                        <label class="form-label" id="idLabel">Student Number *</label>
+                        <div class="input-wrap">
+                            <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h4"/></svg>
+                            <input class="form-input" type="text" name="id_number" id="id_number" maxlength="30" required
+                                   pattern="[A-Za-z0-9][A-Za-z0-9\-]{3,29}" autocapitalize="characters" spellcheck="false" autocomplete="off"
+                                   placeholder="e.g. 21-UR-0001" value="<?= e($reg_id_number) ?>">
+                        </div>
+                        <div class="type-hint" id="idHint">As printed on your PSU ID. Letters, numbers and dashes only. One account per number.</div>
+                    </div>
+
                     <!-- Campus comes first; it decides which programs are listed. -->
                     <div class="form-row">
                         <div class="form-group">
@@ -1342,11 +1369,7 @@ if ($setupError !== '') {
                     <div class="profile-box">
                         <div class="profile-box-title">Profile details <span>Type these in as they appear on your PSU records.</span></div>
                         <div class="form-row">
-                            <div class="form-group">
-                                <label class="form-label" id="idLabel">ID Number *</label>
-                                <input class="form-input no-ic" type="text" name="id_number" id="id_number" maxlength="30" required placeholder="e.g. 21-UR-0001" value="<?= e($reg_id_number) ?>">
-                            </div>
-                            <div class="form-group">
+                            <div class="form-group" style="grid-column: 1 / -1;">
                                 <label class="form-label" id="departmentLabel">Department *</label>
                                 <input class="form-input no-ic" type="text" name="department" id="department" maxlength="150" placeholder="e.g. College of Engineering" value="<?= e($reg_department) ?>">
                             </div>
@@ -1628,7 +1651,7 @@ if ($setupError !== '') {
         setLabel('departmentLabel', isStudent ? 'Department / College' : 'Department', !isNonTeaching);
         setLabel('officeLabel', 'Office / Unit', isNonTeaching);
         setLabel('positionLabel', 'Position / Role', !isStudent);
-        setLabel('idLabel', isStudent ? 'Student ID Number' : 'Employee ID Number', true);
+        setLabel('idLabel', isStudent ? 'Student Number' : 'Employee Number', true);
         document.getElementById('id_number').placeholder = ID_PLACEHOLDER[type] || '';
         document.getElementById('position').placeholder = isStudent ? 'e.g. Student, Class President'
             : (isFaculty ? 'e.g. Instructor I, Program Chair' : 'e.g. Administrative Officer II');
@@ -1637,6 +1660,19 @@ if ($setupError !== '') {
         document.getElementById('typeHint').textContent = TYPE_HINTS[type] || '';
         filterPrograms();
     }
+
+    // Student / employee number: capital letters, no spaces, clear message when the format is wrong
+    (function () {
+        const idInput = document.getElementById('id_number');
+        const check = () => {
+            idInput.value = idInput.value.toUpperCase().replace(/\s+/g, '');
+            const word = currentType === 'Student' ? 'student number' : 'employee number';
+            idInput.setCustomValidity(idInput.value && !/^[A-Z0-9][A-Z0-9-]{3,29}$/.test(idInput.value)
+                ? 'Your ' + word + ' should be 4 to 30 letters, numbers and dashes only.' : '');
+        };
+        idInput.addEventListener('input', check);
+        idInput.addEventListener('blur', check);
+    })();
 
     // One account is required: the PSU email or a personal email. The PSU email must be on the PSU domain.
     function checkEmails() {

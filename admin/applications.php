@@ -57,7 +57,7 @@ $order         = strtoupper($_GET['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC'
 /* =========================
    PAGINATION
 ========================= */
-$limit  = 10;
+$limit  = 6;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 $offset = ($page - 1) * $limit;
 
@@ -400,7 +400,6 @@ function docStatusClass(string $status): string {
 .apps-page .view-btn:hover    { background: var(--tint); color: var(--blue-700); border-color: #c7d6f3; }
 .apps-page .approve-btn:hover { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
 .apps-page .reject-btn:hover,
-.apps-page .delete-btn:hover  { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 
 /* Review documents: a labelled pill so it stands out from the icon buttons */
 .apps-page .review-link {
@@ -576,12 +575,13 @@ function docStatusClass(string $status): string {
                         <?php endif; ?>
                     </td>
                     <td><?= h($a['country']) ?></td>
-                    <td><?= date('M d, Y', strtotime($a['created_at'])) ?></td>
+                    <td><?= !empty($a['created_at']) ? date('M d, Y', strtotime($a['created_at'])) : '—' ?></td>
                     <td class="actions-cell">
                         <?php $who = trim((string)($a['applicant_name'] ?? '')) ?: 'applicant'; ?>
                         <div class="actions">
-                            <button type="button" class="action-btn view-btn" title="View details" aria-label="View application of <?= h($who) ?>" onclick='openModal(<?= htmlspecialchars(json_encode($a), ENT_QUOTES) ?>)'>
-                                <i class="fa fa-eye"></i>
+                            <?php $appJson = json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{}'; ?>
+                            <button type="button" class="action-btn view-btn" title="View details" aria-label="View application of <?= h($who) ?>" data-app="<?= htmlspecialchars($appJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                                <i class="fa fa-eye" aria-hidden="true"></i>
                             </button>
 
                             <!-- S17/S22: Document review entry point (requirements checklist) -->
@@ -592,18 +592,15 @@ function docStatusClass(string $status): string {
                             <?php endif; ?>
 
                             <?php if ($isPending && (isApprover() || isSuperAdmin())): ?>
-                                <button type="button" class="action-btn approve-btn" title="Approve" aria-label="Approve application of <?= h($who) ?>" onclick="confirmAction('approve', <?= (int)$a['id'] ?>)">
+                                <button type="button" class="action-btn approve-btn" title="Approve" aria-label="Approve application of <?= h($who) ?>" onclick="appsConfirmAction('approve', <?= (int)$a['id'] ?>)">
                                     <i class="fa fa-check"></i>
                                 </button>
-                                <button type="button" class="action-btn reject-btn" title="Reject" aria-label="Reject application of <?= h($who) ?>" onclick="confirmAction('reject', <?= (int)$a['id'] ?>)">
+                                <button type="button" class="action-btn reject-btn" title="Reject" aria-label="Reject application of <?= h($who) ?>" onclick="appsConfirmAction('reject', <?= (int)$a['id'] ?>)">
                                     <i class="fa fa-xmark"></i>
                                 </button>
                             <?php endif; ?>
 
                             <?php if (canManageSystem()): ?>
-                                <button type="button" class="action-btn delete-btn" title="Delete" aria-label="Delete application of <?= h($who) ?>" onclick="confirmAction('delete', <?= (int)$a['id'] ?>)">
-                                    <i class="fa fa-trash"></i>
-                                </button>
                             <?php endif; ?>
                         </div>
                     </td>
@@ -658,14 +655,14 @@ function docStatusClass(string $status): string {
 </div>
 
 <!-- VIEW MODAL (unchanged behavior, restyled shell) -->
-<div id="appModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="closeModalOutside(event)">
+<div id="appModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="appsCloseModalOutside(event)">
     <div class="modal-box">
         <div class="modal-header">
             <div>
                 <h3>Application Details</h3>
                 <p>Review submitted application data.</p>
             </div>
-            <button class="modal-close" onclick="closeModal()" aria-label="Close"><i class="fa fa-times"></i></button>
+            <button type="button" class="modal-close" onclick="appsCloseModal()" aria-label="Close"><i class="fa fa-times"></i></button>
         </div>
         <div class="modal-body">
             <div class="form-section-title">Applicant</div>
@@ -701,25 +698,25 @@ function docStatusClass(string $status): string {
             </div>
         </div>
         <div class="form-actions">
-            <button class="btn-cancel" onclick="closeModal()">Close</button>
+            <button type="button" class="btn-cancel" onclick="appsCloseModal()">Close</button>
         </div>
     </div>
 </div>
 
 <!-- CONFIRM MODAL -->
-<div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="closeConfirmOutside(event)">
+<div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="appsCloseConfirmOutside(event)">
     <div class="modal-box" style="max-width:440px;">
         <div class="modal-header">
             <div><h3 id="confirm-title">Confirm Action</h3></div>
-            <button class="modal-close" onclick="closeConfirm()" aria-label="Close"><i class="fa fa-times"></i></button>
+            <button type="button" class="modal-close" onclick="appsCloseConfirm()" aria-label="Close"><i class="fa fa-times"></i></button>
         </div>
         <div class="modal-body">
             <div id="confirm-icon" style="text-align:center; margin-bottom:14px;"></div>
             <p id="confirm-message" style="text-align:center; color:#475569; margin:0;"></p>
         </div>
         <div class="form-actions">
-            <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
-            <button id="confirm-btn" class="btn-submit" onclick="executeAction()">Confirm</button>
+            <button type="button" class="btn-cancel" onclick="appsCloseConfirm()">Cancel</button>
+            <button type="button" id="confirm-btn" class="btn-submit" onclick="appsExecuteAction()">Confirm</button>
         </div>
     </div>
 </div>
@@ -749,14 +746,15 @@ function docStatusClass(string $status): string {
     }
 
     /* View modal */
-    window.openModal = function (data) {
+    window.appsOpenModal = function (data) {
         try {
             if (!data) return;
             data = (typeof data === 'string') ? JSON.parse(data) : data;
             var fmt = function (v) { return (v !== null && v !== undefined && v !== '') ? v : '—'; };
             var fmtDate = function (v) {
                 if (!v) return '—';
-                return new Date(String(v).replace(' ', 'T')).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                var d = new Date(String(v).replace(' ', 'T'));
+                return isNaN(d) ? String(v) : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
             };
             var statusHtml = function (status) {
                 if (!status) return '—';
@@ -786,7 +784,7 @@ function docStatusClass(string $status): string {
             } else {
                 data.materials.forEach(function (m) {
                     var row = document.createElement('div');
-                    var label = m.name + ' (' + (m.status || 'pending') + ')';
+                    var label = (m.name || 'Document') + ' (' + (m.status || 'pending') + ')';
                     if (m.href) {
                         var a = document.createElement('a');
                         a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
@@ -800,15 +798,25 @@ function docStatusClass(string $status): string {
             }
             document.getElementById('appModal').classList.add('open');
             document.body.style.overflow = 'hidden';
-        } catch (err) { console.error('Modal error:', err); }
+        } catch (err) { console.error('Modal error:', err); appsShowToast('error', 'Could not open this application.'); }
     };
 
-    window.closeModal = function () {
+
+    document.getElementById('tableBody').addEventListener('click', function (e) {
+        var btn = e.target.closest('.view-btn[data-app]');
+        if (!btn) return;
+        var data;
+        try { data = JSON.parse(btn.getAttribute('data-app') || '{}'); }
+        catch (err) { console.error('Bad application data', err); appsShowToast('error', 'Could not open this application.'); return; }
+        window.appsOpenModal(data);
+    });
+
+    window.appsCloseModal = function () {
         document.getElementById('appModal').classList.remove('open');
         document.body.style.overflow = '';
     };
-    window.closeModalOutside = function (e) {
-        if (e.target.id === 'appModal') closeModal();
+    window.appsCloseModalOutside = function (e) {
+        if (e.target.id === 'appModal') appsCloseModal();
     };
 
     /* Confirm modal */
@@ -818,10 +826,9 @@ function docStatusClass(string $status): string {
     var actionConfig = {
         approve: { title: 'Approve Application', message: 'Approve this application? The applicant is notified right away and their document checklist opens.', icon: '<i class="fa fa-check-circle" style="color:#15803d;font-size:2.2rem;"></i>', btnLabel: 'Yes, Approve', btnClass: 'btn-submit is-success' },
         reject:  { title: 'Reject Application',  message: 'Reject this application? The applicant is notified and document submission stays closed.',  icon: '<i class="fa fa-times-circle" style="color:#b91c1c;font-size:2.2rem;"></i>', btnLabel: 'Yes, Reject',  btnClass: 'btn-submit is-danger' },
-        delete:  { title: 'Delete Application',  message: 'This application will be deleted permanently. This cannot be undone.', icon: '<i class="fa fa-trash" style="color:#b91c1c;font-size:2.2rem;"></i>', btnLabel: 'Yes, Delete',  btnClass: 'btn-submit is-danger' }
     };
 
-    window.confirmAction = function (action, id) {
+    window.appsConfirmAction = function (action, id) {
         var cfg = actionConfig[action]; if (!cfg) return;
         pendingAction = action; pendingId = id;
         document.getElementById('confirm-title').textContent = cfg.title;
@@ -835,35 +842,35 @@ function docStatusClass(string $status): string {
         document.body.style.overflow = 'hidden';
     };
 
-    window.closeConfirm = function () {
+    window.appsCloseConfirm = function () {
         document.getElementById('confirmModal').classList.remove('open');
         document.body.style.overflow = '';
         pendingAction = null; pendingId = null;
     };
-    window.closeConfirmOutside = function (e) {
-        if (e.target.id === 'confirmModal') closeConfirm();
+    window.appsCloseConfirmOutside = function (e) {
+        if (e.target.id === 'confirmModal') appsCloseConfirm();
     };
 
-    window.executeAction = function () {
+    window.appsExecuteAction = function () {
         if (!pendingAction || !pendingId) return;
         var btn = document.getElementById('confirm-btn');
         btn.disabled = true; btn.textContent = 'Processing...';
-        var routeMap = { approve: 'application_approve.php', reject: 'application_reject.php', delete: 'application_delete.php' };
+        var routeMap = { approve: 'application_approve.php', reject: 'application_reject.php' };
         var fd = new FormData();
         fd.append('id', pendingId);
         fd.append('csrf_token', <?= json_encode($csrfToken) ?>);
         fetch(routeMap[pendingAction], { method: 'POST', body: fd })
             .then(function (res) { return res.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('Invalid server response'); } }); })
             .then(function (data) {
-                closeConfirm();
-                showToast(data.success ? 'success' : 'error', data.message || 'Unknown response');
+                appsCloseConfirm();
+                appsShowToast(data.success ? 'success' : 'error', data.message || 'Unknown response');
                 if (data.success) setTimeout(function () { window.location.reload(); }, 1000);
             })
-            .catch(function (err) { console.error(err); closeConfirm(); showToast('error', 'Server error. Please try again.'); });
+            .catch(function (err) { console.error(err); appsCloseConfirm(); appsShowToast('error', 'Server error. Please try again.'); });
     };
 
     /* Toast */
-    window.showToast = function (type, message) {
+    window.appsShowToast = function (type, message) {
         var existing = document.querySelector('.toast');
         if (existing) existing.remove();
         var toast = document.createElement('div');
@@ -881,7 +888,7 @@ function docStatusClass(string $status): string {
     /* ESC closes both */
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        closeModal(); closeConfirm();
+        appsCloseModal(); appsCloseConfirm();
     });
 })();
 </script>

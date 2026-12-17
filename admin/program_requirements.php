@@ -10,7 +10,7 @@ requireAdmin();
 
 $pdo = db();
 
-$limit  = 10; // rows per page (paging runs in the browser)
+$limit  = 6; //ows per page (paging runs in the browser)
 
 if (!function_exists('h')) {
     function h($value): string {
@@ -189,6 +189,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'set_f
 }
 
 /* ===================================================
+   Template file helpers (used by Upload and by Assign)
+   =================================================== */
+/* Validates and stores an uploaded PDF template. Returns ['ok'=>true,'path'=>..,'file'=>..] or ['ok'=>false,'message'=>..] */
+function saveTemplateUpload(array $file): array {
+    if (!isset($file['error'], $file['tmp_name'], $file['size'])) {
+        return ['ok' => false, 'message' => 'Choose a file to upload.'];
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'message' => ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE)
+            ? 'The file exceeds the 10 MB upload limit.' : 'The file could not be uploaded. Please try again.'];
+    }
+    if ($file['size'] <= 0 || $file['size'] > 10 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) {
+        return ['ok' => false, 'message' => 'Choose a valid file no larger than 10 MB.'];
+    }
+    $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    if ($mimeType !== 'application/pdf') {
+        return ['ok' => false, 'message' => 'Only PDF files are allowed.'];
+    }
+    $dir = __DIR__ . '/../uploads/requirement_templates';
+    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+        error_log('Unable to create the requirement template upload directory.');
+        return ['ok' => false, 'message' => 'The upload location is unavailable. Please try again.'];
+    }
+    $base = pathinfo((string)($file['name'] ?? ''), PATHINFO_FILENAME);
+    $base = preg_replace('/[^A-Za-z0-9 ._-]+/', '', $base);
+    $base = trim((string)preg_replace('/[\s_]+/', '_', (string)$base), '._-');
+    $base = substr($base, 0, 60) ?: 'template';
+    $filename = $base . '_' . bin2hex(random_bytes(4)) . '.pdf';
+    $destination = $dir . DIRECTORY_SEPARATOR . $filename;
+    if (!move_uploaded_file($file['tmp_name'], $destination)) {
+        return ['ok' => false, 'message' => 'The file could not be saved. Please try again.'];
+    }
+    return ['ok' => true, 'path' => 'uploads/requirement_templates/' . $filename, 'file' => $destination];
+}
+
+/* Deletes a template file only when no other assignment still uses it
+   (one upload can be shared by Student / Faculty / Non-teaching rows). */
+function deleteTemplateIfUnused(PDO $pdo, string $table, $path): void {
+    if (!is_string($path) || strpos($path, 'uploads/requirement_templates/') !== 0) return;
+    $still = $pdo->prepare("SELECT COUNT(*) FROM {$table} WHERE template_path = ?");
+    $still->execute([$path]);
+    if ((int)$still->fetchColumn() > 0) return;
+    $f = __DIR__ . '/../uploads/requirement_templates/' . basename($path);
+    if (is_file($f) && !@unlink($f)) error_log('Unable to remove an unused requirement template: ' . $f);
+}
+
+/* ===================================================
    AJAX ENDPOINT (upload requirement file)
    =================================================== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'upload_file') {
@@ -203,77 +250,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
         exit();
     }
 
-    if ($file['error'] !== UPLOAD_ERR_OK) {
-        $message = $file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE
-            ? 'The file exceeds the 10 MB upload limit.'
-            : 'The file could not be uploaded. Please try again.';
-        echo json_encode(['ok' => false, 'message' => $message]);
-        exit();
-    }
-
-    if ($file['size'] <= 0 || $file['size'] > 10 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) {
-        echo json_encode(['ok' => false, 'message' => 'Choose a valid file no larger than 10 MB.']);
-        exit();
-    }
-
     $requirementStmt = $pdo->prepare("SELECT template_path FROM {$table} WHERE id = ?" . $scopeSql);
     $requirementStmt->execute(array_merge([$programRequirementId], $scopeArgs));
     $oldFilePath = $requirementStmt->fetchColumn();
-
     if ($oldFilePath === false) {
         echo json_encode(['ok' => false, 'message' => 'The selected program requirement was not found.']);
         exit();
     }
 
-    $allowedMimeTypes = [
-        'application/pdf' => 'pdf',
-    ];
-    $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mimeType = $finfo->file($file['tmp_name']);
-
-    if (!isset($allowedMimeTypes[$mimeType])) {
-        echo json_encode(['ok' => false, 'message' => 'Only PDF files are allowed.']);
-        exit();
-    }
-
-    $uploadDirectory = __DIR__ . '/../uploads/requirement_templates';
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
-        error_log('Unable to create the requirement template upload directory.');
-        echo json_encode(['ok' => false, 'message' => 'The upload location is unavailable. Please try again.']);
-        exit();
-    }
-
-    $filename = bin2hex(random_bytes(16)) . '.' . $allowedMimeTypes[$mimeType];
-    $destination = $uploadDirectory . DIRECTORY_SEPARATOR . $filename;
-    $relativePath = 'uploads/requirement_templates/' . $filename;
-
-    if (!move_uploaded_file($file['tmp_name'], $destination)) {
-        echo json_encode(['ok' => false, 'message' => 'The file could not be saved. Please try again.']);
+    $saved = saveTemplateUpload($file);
+    if (!$saved['ok']) {
+        echo json_encode(['ok' => false, 'message' => $saved['message']]);
         exit();
     }
 
     try {
         $updateStmt = $pdo->prepare("UPDATE {$table} SET template_path = ? WHERE id = ?" . $scopeSql);
-        $updateStmt->execute(array_merge([$relativePath, $programRequirementId], $scopeArgs));
+        $updateStmt->execute(array_merge([$saved['path'], $programRequirementId], $scopeArgs));
     } catch (PDOException $e) {
-        unlink($destination);
+        @unlink($saved['file']);
         error_log('program_requirements.php upload error: ' . $e->getMessage());
         echo json_encode(['ok' => false, 'message' => 'The requirement file could not be saved. Please try again.']);
         exit();
     }
 
-    if (
-        is_string($oldFilePath) &&
-        strpos($oldFilePath, 'uploads/requirement_templates/') === 0 &&
-        basename($oldFilePath) !== $filename
-    ) {
-        $oldFile = $uploadDirectory . DIRECTORY_SEPARATOR . basename($oldFilePath);
-        if (is_file($oldFile) && !unlink($oldFile)) {
-            error_log('Unable to remove a replaced requirement template: ' . $oldFile);
-        }
-    }
+    deleteTemplateIfUnused($pdo, $table, $oldFilePath);
 
     echo json_encode(['ok' => true, 'message' => 'Requirement file uploaded successfully.']);
+    exit();
+}
+
+/* ===================================================
+   AJAX ENDPOINT (remove an assigned requirement)
+   Refused when applicants have already uploaded it, so their files and
+   checklists are never left pointing at a requirement that no longer exists.
+   =================================================== */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'remove') {
+    header('Content-Type: application/json');
+    checkCsrf();
+
+    $programRequirementId = (int)($_POST['program_requirement_id'] ?? 0);
+    if ($programRequirementId <= 0) {
+        echo json_encode(['ok' => false, 'message' => 'Requirement not found.']);
+        exit();
+    }
+    try {
+        $find = $pdo->prepare("SELECT template_path FROM {$table} WHERE id = ?" . $scopeSql);
+        $find->execute(array_merge([$programRequirementId], $scopeArgs));
+        $templatePath = $find->fetchColumn();
+        if ($templatePath === false) {
+            echo json_encode(['ok' => false, 'message' => 'Requirement not found on this page.']);
+            exit();
+        }
+
+        /* Uploads that point at this assignment */
+        $hasSourceCol = (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'requirement_source'")->fetchColumn();
+        if ($hasSourceCol) {
+            $uploads = $pdo->prepare("SELECT COUNT(*) FROM user_documents WHERE requirement_id = ? AND COALESCE(requirement_source, 'program') = ?");
+            $uploads->execute([$programRequirementId, $isTravel ? 'travel' : 'program']);
+        } else {
+            $uploads = $pdo->prepare("SELECT COUNT(*) FROM user_documents WHERE requirement_id = ?");
+            $uploads->execute([$programRequirementId]);
+        }
+        $uploadCount = (int)$uploads->fetchColumn();
+        if ($uploadCount > 0) {
+            echo json_encode(['ok' => false, 'message' => $uploadCount . ' applicant upload(s) already use this requirement, so it cannot be removed. Mark it optional instead, or remove those uploads first.']);
+            exit();
+        }
+
+        $del = $pdo->prepare("DELETE FROM {$table} WHERE id = ?" . $scopeSql);
+        $del->execute(array_merge([$programRequirementId], $scopeArgs));
+
+        /* Remove its template file too, unless another applicant type still uses it */
+        deleteTemplateIfUnused($pdo, $table, $templatePath);
+        echo json_encode(['ok' => true, 'message' => 'Requirement removed from this program.']);
+    } catch (PDOException $e) {
+        error_log('program_requirements.php remove error: ' . $e->getMessage());
+        echo json_encode(['ok' => false, 'message' => $e->getCode() === '23000'
+            ? 'Other records still use this requirement, so it cannot be removed.'
+            : 'Database error. Please try again.']);
+    }
     exit();
 }
 
@@ -284,8 +340,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     header('Content-Type: application/json');
     checkCsrf();
 
-    $program_id        = (int)($_POST['program_id'] ?? 0);
-    $requirement_id    = (int)($_POST['requirement_id'] ?? 0);
+    /* One or many programs: program_ids[] (also accepts the old single program_id) */
+    $programIds = $_POST['program_ids'] ?? ($_POST['program_id'] ?? []);
+    $programIds = array_values(array_unique(array_filter(array_map('intval', (array)$programIds), static fn($v) => $v > 0)));
+    if ($programIds) {
+        $inP = implode(',', array_fill(0, count($programIds), '?'));
+        $validP = $pdo->prepare("SELECT id FROM programs WHERE id IN ($inP)");
+        $validP->execute($programIds);
+        $programIds = array_map('intval', $validP->fetchAll(PDO::FETCH_COLUMN));
+    }
+    $pickedRequirement = (string)($_POST['requirement_id'] ?? '');   // an id, or "new"
+    $requirementTitle  = trim((string)preg_replace('/\s+/', ' ', (string)($_POST['requirement_title'] ?? '')));
+    if ($pickedRequirement !== 'new' && (int)$pickedRequirement > 0) {
+        $titleStmt = $pdo->prepare("SELECT requirement_name FROM requirements WHERE id = ?");
+        $titleStmt->execute([(int)$pickedRequirement]);
+        $requirementTitle = trim((string)($titleStmt->fetchColumn() ?: ''));
+    }
     $applicantTypes    = $_POST['applicant_types'] ?? []; 
     $is_required       = isset($_POST['is_required']) ? 1 : 0;
     $withApplication   = isset($_POST['submit_with_application']) ? 1 : 0;
@@ -296,10 +366,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if ($category === 'travel') {
         $withApplication = 0;
     }
-    if (!$program_id || !$requirement_id || empty($applicantTypes) || !is_array($applicantTypes)) {
-        echo json_encode(['ok' => false, 'message' => 'Program, requirement, and at least one applicant type are required.']);
+    if (!$programIds || $requirementTitle === '' || empty($applicantTypes) || !is_array($applicantTypes)) {
+        echo json_encode(['ok' => false, 'message' => 'Choose at least one program, a requirement title, and at least one applicant type.']);
         exit();
     }
+    if (mb_strlen($requirementTitle) > 150) {
+        echo json_encode(['ok' => false, 'message' => 'Keep the requirement title under 150 characters.']);
+        exit();
+    }
+    $templateFile = $_FILES['template_file'] ?? null;
+    $hasTemplateFile = $templateFile && ($templateFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
     if ($formId > 0 && !isset($libraryForms[$formId])) {
         echo json_encode(['ok' => false, 'message' => 'The selected form is not available.']);
         exit();
@@ -309,6 +385,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $insertedCount = 0;
     $skippedCount = 0;
 
+    /* Reuse the master-list entry with the same title, or create it */
+    try {
+        $findReq = $pdo->prepare("SELECT id FROM requirements WHERE LOWER(TRIM(requirement_name)) = LOWER(?) LIMIT 1");
+        $findReq->execute([$requirementTitle]);
+        $requirement_id = (int)($findReq->fetchColumn() ?: 0);
+        if ($requirement_id <= 0) {
+            $pdo->prepare("INSERT INTO requirements (requirement_name) VALUES (?)")->execute([$requirementTitle]);
+            $requirement_id = (int)$pdo->lastInsertId();
+        }
+    } catch (PDOException $e) {
+        error_log('program_requirements.php create requirement: ' . $e->getMessage());
+        echo json_encode(['ok' => false, 'message' => 'Could not save the requirement title. Please try again.']);
+        exit();
+    }
+
+    /* Optional template uploaded in the same window: stored once, shared by every applicant type */
+    $templatePathNew = null;
+    $templateSaved = null;
+    if ($hasTemplateFile) {
+        $templateSaved = saveTemplateUpload($templateFile);
+        if (!$templateSaved['ok']) {
+            echo json_encode(['ok' => false, 'message' => $templateSaved['message']]);
+            exit();
+        }
+        $templatePathNew = $templateSaved['path'];
+    }
+
     try {
         /* Each page checks duplicates in its own table, so the same document
            can be both a program requirement and a travel requirement. */
@@ -317,43 +420,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (!$isTravel) $columns[] = 'submit_with_application';
         if ($formLinkReady) $columns[] = 'form_id';
         if ($categoryReady) $columns[] = 'requirement_category';
+        if ($templatePathNew !== null) $columns[] = 'template_path';
         $insert = $pdo->prepare(
             "INSERT INTO {$table} (" . implode(', ', $columns) . ") VALUES ("
             . implode(', ', array_fill(0, count($columns), '?')) . ")"
         );
 
-        foreach ($applicantTypes as $type) {
-            $type = strtolower(trim((string)$type));
-            if (!in_array($type, $validTypes, true)) continue;
+        foreach ($programIds as $program_id) {
+            foreach ($applicantTypes as $type) {
+                $type = strtolower(trim((string)$type));
+                if (!in_array($type, $validTypes, true)) continue;
 
-            $check->execute(array_merge([$program_id, $requirement_id, $type], $scopeArgs));
-            if ($check->fetch()) {
-                $skippedCount++;
-            } else {
-                $values = [$program_id, $requirement_id, $type, $is_required];
-                if (!$isTravel) $values[] = $withApplication;
-                if ($formLinkReady) $values[] = $formId ?: null;
-                if ($categoryReady) $values[] = 'program';
-                $insert->execute($values);
-                $insertedCount++;
+                $check->execute(array_merge([$program_id, $requirement_id, $type], $scopeArgs));
+                if ($check->fetch()) {
+                    $skippedCount++;
+                } else {
+                    $values = [$program_id, $requirement_id, $type, $is_required];
+                    if (!$isTravel) $values[] = $withApplication;
+                    if ($formLinkReady) $values[] = $formId ?: null;
+                    if ($categoryReady) $values[] = 'program';
+                    if ($templatePathNew !== null) $values[] = $templatePathNew;
+                    $insert->execute($values);
+                    $insertedCount++;
+                }
             }
         }
 
+        if ($insertedCount === 0 && $templateSaved) @unlink($templateSaved['file']); // nothing used it
         if ($insertedCount === 0) {
-            echo json_encode(['ok' => false, 'message' => 'This requirement is already assigned to this program for the chosen applicant type(s).']);
+            echo json_encode(['ok' => false, 'message' => 'This requirement is already assigned to the chosen program(s) and applicant type(s).']);
         } else {
-            $msg = "Requirement assigned to $insertedCount applicant type(s).";
-            if ($skippedCount > 0) $msg .= " ($skippedCount skipped as they were already assigned).";
+            $msg = '"' . $requirementTitle . '" assigned to ' . count($programIds) . ' program(s): ' . $insertedCount . ' new assignment(s).';
+            if ($skippedCount > 0) $msg .= " $skippedCount skipped (already assigned).";
             echo json_encode(['ok' => true, 'message' => $msg]);
         }
     } catch (PDOException $e) {
         error_log($e->getMessage());
+        if ($templateSaved && $insertedCount === 0) @unlink($templateSaved['file']);
         $msg = $e->getCode() === '23000'
             ? 'This requirement is already assigned to this program for that applicant type.'
             : 'Database error. Please try again.';
         echo json_encode(['ok' => false, 'message' => $msg]);
     }
     exit();
+}
+
+/* Readable template name from its stored path.
+   New uploads: "Letter_of_Intent_1a2b3c4d.pdf" -> "Letter of Intent.pdf".
+   Older uploads were saved as random hex, so they show "<requirement> template.pdf". */
+function templateDisplayName(string $path, string $requirementName): string {
+    $base = basename(str_replace('\\', '/', $path));
+    if (preg_match('/^(.+)_[a-f0-9]{8}\.(pdf)$/i', $base, $m)) {
+        return str_replace('_', ' ', $m[1]) . '.' . strtolower($m[2]);
+    }
+    if (preg_match('/^[a-f0-9]{32}\.(pdf)$/i', $base, $m)) {
+        return trim($requirementName) . ' template.' . strtolower($m[1]);
+    }
+    return $base;
 }
 
 /* Fetch Programs & Requirements */
@@ -563,6 +686,9 @@ $copy = $pageCopy[$pageCategory];
 .pp-page .tpl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pp-page .tpl-name { font-size: .78rem; font-weight: 600; color: var(--brand-900); }
 .pp-page .tpl-name.is-empty { color: #94a3b8; font-weight: 500; }
+.pp-page a.tpl-name { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; text-decoration: none; }
+.pp-page a.tpl-name:hover { color: var(--blue-700); text-decoration: underline; }
+.pp-page a.tpl-name i { color: #b91c1c; margin-right: 3px; }
 .pp-page .tpl-hint { display: block; font-size: .7rem; color: #94a3b8; margin-top: 6px; }
 .pp-page .requirement-file-form { margin: 0; }
 .pp-page .form-link { margin-top: 10px; }
@@ -575,6 +701,18 @@ $copy = $pageCopy[$pageCategory];
 .pp-modal .check-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
 .pp-modal .check-card:has(input:checked) { border-color: var(--blue-700); background: var(--tint); }
 .pp-modal .check-card span { font-size: .875rem; color: var(--soft); }
+.pp-modal .program-picker { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; }
+.pp-modal .program-picker-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.pp-modal .program-picker-head input[type="text"] { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: .85rem; background: #fff; }
+.pp-modal .program-all { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .8rem; font-weight: 600; color: var(--blue-700); white-space: nowrap; cursor: pointer; }
+.pp-modal .program-list { max-height: 220px; overflow-y: auto; padding: 6px; }
+.pp-modal .program-item { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: .875rem; font-weight: 500; color: #334155; }
+.pp-modal .program-item:hover { background: var(--tint); }
+.pp-modal .program-item:has(input:checked) { background: var(--tint); color: var(--blue-700); }
+.pp-modal .program-item small { margin-left: auto; font-size: .72rem; color: var(--gold-deep); background: #fdf6e3; padding: 2px 8px; border-radius: 999px; }
+.pp-modal .program-item[hidden] { display: none; }
+.pp-modal .program-empty { margin: 8px; font-size: .85rem; color: var(--muted); }
+.pp-modal .program-picker input[type="checkbox"] { -webkit-appearance: checkbox !important; appearance: checkbox !important; width: 16px !important; height: 16px !important; margin: 0; flex-shrink: 0; accent-color: #1d3f93; }
 </style>
 
 <div class="content pp-page">
@@ -627,6 +765,7 @@ $copy = $pageCopy[$pageCategory];
                     <th>Status</th>
                     <th>Template</th>
                     <th>Created</th>
+                    <th class="actions-cell">Actions</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -686,7 +825,7 @@ $copy = $pageCopy[$pageCategory];
                                     <div class="tpl-row">
                                         <?php if ($hasTpl): ?>
                                             <a class="action-btn view-btn" href="../<?= h($row['template_path']) ?>" target="_blank" rel="noopener"
-                                               title="View current template" aria-label="View template for <?= h($reqName) ?>"><i class="fa-solid fa-eye"></i></a>
+                                               title="View current template" aria-label="View template for <?= h($reqName) ?>"><i class="fa fa-eye"></i></a>
                                         <?php endif; ?>
                                         <label class="action-btn upload-btn upload-trigger <?= $hasTpl ? 'is-replace' : '' ?>"
                                                title="<?= $hasTpl ? 'Replace template' : 'Upload template' ?>">
@@ -694,7 +833,13 @@ $copy = $pageCopy[$pageCategory];
                                             <input class="requirement-file-input" type="file" name="requirement_file" accept=".pdf,application/pdf" required
                                                    aria-label="<?= $hasTpl ? 'Replace' : 'Upload' ?> template for <?= h($reqName) ?>">
                                         </label>
-                                        <span class="tpl-name <?= $hasTpl ? '' : 'is-empty' ?>"><?= $hasTpl ? 'Template uploaded' : 'No template' ?></span>
+                                        <?php if ($hasTpl): ?>
+                                            <?php $tplName = templateDisplayName((string)$row['template_path'], $reqName); ?>
+                                            <a class="tpl-name" href="../<?= h($row['template_path']) ?>" target="_blank" rel="noopener"
+                                               title="<?= h($tplName) ?>"><i class="fa-regular fa-file-pdf"></i> <?= h($tplName) ?></a>
+                                        <?php else: ?>
+                                            <span class="tpl-name is-empty">No template</span>
+                                        <?php endif; ?>
                                     </div>
                                     <span class="tpl-hint">PDF only (max 10 MB). Choosing a file uploads it.</span>
                                 </form>
@@ -714,11 +859,21 @@ $copy = $pageCopy[$pageCategory];
                                 <?php endif; ?>
                             </td>
                             <td style="white-space:nowrap;"><?= date('M d, Y', strtotime($row['created_at'])) ?></td>
+                            <td class="actions-cell">
+                                <div class="actions">
+                                    <button type="button" class="action-btn delete-btn remove-req-btn"
+                                            data-id="<?= (int)$row['id'] ?>"
+                                            data-label="<?= h($reqName . ' (' . $row['program_name'] . ', ' . ucwords($row['applicant_type']) . ')') ?>"
+                                            title="Remove requirement" aria-label="Remove <?= h($reqName) ?> from <?= h($row['program_name']) ?>">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
                 <tr id="emptyRow" style="display:none;">
-                    <td colspan="<?= $showCategory ? 7 : 6 ?>">
+                    <td colspan="<?= $showCategory ? 8 : 7 ?>">
                         <div class="empty-state">
                             <div class="empty-state-icon">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -747,40 +902,50 @@ $copy = $pageCopy[$pageCategory];
         <div class="modal-header">
             <div>
                 <h3 id="modalTitle"><?= h($copy['modal']) ?></h3>
-                <p>Select a program and a requirement from the master list.</p>
+                <p>Choose a program, name the requirement and attach its template.</p>
             </div>
             <button type="button" class="modal-close" data-pr-close aria-label="Close"><i class="fa fa-times"></i></button>
         </div>
 
         <div class="modal-body">
-            <form id="addForm">
+            <form id="addForm" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                 <input type="hidden" name="action" value="add">
 
                 <div class="form-section-title">Assignment Details</div>
                 <div class="form-grid">
                     <div class="form-group col-12">
-                        <label>Program <span class="required">*</span></label>
-                        <select name="program_id" required>
-                            <option value="">Select Program</option>
-                            <?php foreach ($programs as $program): ?>
-                                <?php $optCat = trim((string)($program['program_category'] ?? '')); ?>
-                                <option value="<?= (int)$program['id'] ?>"><?= h($program['program_name'] . ($optCat !== '' ? ' (' . ucwords($optCat) . ')' : '')) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <label for="requirementTitleInput">Requirement title <span class="required">*</span></label>
+                        <input type="text" name="requirement_title" id="requirementTitleInput" maxlength="150" required
+                               autocomplete="off" placeholder="Type the requirement, e.g. Letter of Intent">
+                        <p class="form-instructions">If a requirement with this name already exists it is reused; otherwise it is added to the master list. Picking a template below fills this in from the file name.</p>
                     </div>
 
                     <div class="form-group col-12">
-                        <label>Document Requirement <span class="required">*</span></label>
-                        <select name="requirement_id" required>
-                            <option value="">Select Requirement</option>
-                            <?php foreach ($masterRequirements as $req): ?>
-                                <option value="<?= (int)$req['id'] ?>"><?= h($req['requirement_name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <p class="form-instructions">
-                            Can't find it? <a href="?page=requirements">Manage Master List</a>
-                        </p>
+                        <label>Programs <span class="required">*</span> <small id="programCount" style="font-weight:500;color:#64748b;">(none selected)</small></label>
+                        <div class="program-picker">
+                            <div class="program-picker-head">
+                                <input type="text" id="programSearch" placeholder="Search programs…" autocomplete="off" aria-label="Search programs">
+                                <label class="program-all"><input type="checkbox" id="programAll"> Select all shown</label>
+                            </div>
+                            <div class="program-list" id="programList">
+                                <?php foreach ($programs as $program): ?>
+                                    <?php $optCat = trim((string)($program['program_category'] ?? '')); ?>
+                                    <label class="program-item" data-search="<?= h(strtolower($program['program_name'] . ' ' . $optCat)) ?>">
+                                        <input type="checkbox" name="program_ids[]" value="<?= (int)$program['id'] ?>">
+                                        <span><?= h($program['program_name']) ?></span>
+                                        <?php if ($optCat !== ''): ?><small><?= h(ucwords($optCat)) ?></small><?php endif; ?>
+                                    </label>
+                                <?php endforeach; ?>
+                                <?php if (!$programs): ?><p class="program-empty">No programs yet.</p><?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group col-12">
+                        <label for="templateFileInput">Template file (PDF, optional)</label>
+                        <input type="file" name="template_file" id="templateFileInput" accept=".pdf,application/pdf">
+                        <p class="form-instructions">The form applicants download, fill in and upload back. Max 10 MB.</p>
                     </div>
 
                     <div class="form-group col-12">
@@ -956,7 +1121,60 @@ $copy = $pageCopy[$pageCategory];
 
     if (openBtn) openBtn.addEventListener('click', function () {
         form.reset();
+        titleAuto = true;
+        if (programSearch) programSearch.value = '';
+        filterPrograms();
         openModal();
+    });
+
+    /* ---------- Programs checklist: search, select all, count ---------- */
+    var programSearch = document.getElementById('programSearch');
+    var programAll    = document.getElementById('programAll');
+    var programItems  = Array.prototype.slice.call(document.querySelectorAll('#programList .program-item'));
+    var programCount  = document.getElementById('programCount');
+    function shownPrograms() { return programItems.filter(function (i) { return !i.hidden; }); }
+    function updateProgramCount() {
+        var n = programItems.filter(function (i) { return i.querySelector('input').checked; }).length;
+        if (programCount) programCount.textContent = n ? '(' + n + ' selected)' : '(none selected)';
+        var shown = shownPrograms();
+        if (programAll) {
+            var c = shown.filter(function (i) { return i.querySelector('input').checked; }).length;
+            programAll.checked = shown.length > 0 && c === shown.length;
+            programAll.indeterminate = c > 0 && c < shown.length;
+        }
+    }
+    function filterPrograms() {
+        var q = programSearch ? programSearch.value.trim().toLowerCase() : '';
+        programItems.forEach(function (i) { i.hidden = q !== '' && (i.dataset.search || '').indexOf(q) === -1; });
+        updateProgramCount();
+    }
+    if (programSearch) programSearch.addEventListener('input', filterPrograms);
+    if (programAll) programAll.addEventListener('change', function () {
+        shownPrograms().forEach(function (i) { i.querySelector('input').checked = programAll.checked; });
+        updateProgramCount();
+    });
+    programItems.forEach(function (i) { i.querySelector('input').addEventListener('change', updateProgramCount); });
+
+
+
+    /* Title from the picked file: "Letter_of-Intent (final).pdf" -> "Letter of Intent (final)" */
+    var tplInput   = document.getElementById('templateFileInput');
+    var titleInput = document.getElementById('requirementTitleInput');
+    var titleAuto  = true; // stays true until the admin types their own title
+    if (titleInput) titleInput.addEventListener('input', function () { titleAuto = titleInput.value.trim() === ''; });
+    if (tplInput) tplInput.addEventListener('change', function () {
+        var f = tplInput.files && tplInput.files[0];
+        if (!f) return;
+        if (!/\.pdf$/i.test(f.name) || (f.type && f.type !== 'application/pdf')) {
+            showToast('error', 'Only PDF files are allowed.'); tplInput.value = ''; return;
+        }
+        if (f.size > 10 * 1024 * 1024) {
+            showToast('error', 'The file exceeds the 10 MB upload limit.'); tplInput.value = ''; return;
+        }
+        if (titleAuto || !titleInput.value.trim()) {
+            titleInput.value = f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+            titleAuto = true;
+        }
     });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
@@ -966,6 +1184,10 @@ $copy = $pageCopy[$pageCategory];
     form.addEventListener('submit', function (e) {
         e.preventDefault();
 
+        if (!form.querySelectorAll('input[name="program_ids[]"]:checked').length) {
+            showToast('error', 'Please select at least one Program.');
+            return;
+        }
         /* Client-side validation for at least one checkbox */
         var checkedTypes = form.querySelectorAll('input[name="applicant_types[]"]:checked');
         if (checkedTypes.length === 0) {
@@ -1091,6 +1313,30 @@ $copy = $pageCopy[$pageCategory];
                 .then(function (data) { showToast(data.ok ? 'success' : 'error', data.message); })
                 .catch(function () { showToast('error', 'Server error. Please try again.'); })
                 .finally(function () { sel.disabled = false; });
+        });
+    });
+
+    /* ---------- Remove an assigned requirement ---------- */
+    document.querySelectorAll('.remove-req-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!confirm('Remove "' + btn.dataset.label + '"?\n\nApplicants will no longer be asked for it. Its template file is deleted too.')) return;
+            var fd = new FormData();
+            fd.append('action', 'remove');
+            fd.append('csrf_token', <?= json_encode($csrfToken) ?>);
+            fd.append('program_requirement_id', btn.dataset.id);
+            btn.disabled = true;
+            fetch('', { method: 'POST', body: fd })
+                .then(async function (res) {
+                    var text = await res.text();
+                    try { return JSON.parse(text); }
+                    catch (e) { throw new Error('Invalid server response'); }
+                })
+                .then(function (data) {
+                    showToast(data.ok ? 'success' : 'error', data.message);
+                    if (data.ok) setTimeout(function () { location.reload(); }, 900);
+                    else btn.disabled = false;
+                })
+                .catch(function () { showToast('error', 'Server error. Please try again.'); btn.disabled = false; });
         });
     });
 

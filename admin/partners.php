@@ -55,6 +55,17 @@ function formatContactName(?string $first, ?string $mi, ?string $last): string {
     return $parts ? implode(' ', $parts) : 'N/A';
 }
 
+/** Nature of partnership: value saved => label shown. Also used by the MOA reader. */
+const PARTNERSHIP_TYPES = [
+    'trainings'           => 'Trainings',
+    'conferences'         => 'Conferences',
+    'research'            => 'Research',
+    'staff exchange'      => 'Staff exchange',
+    'student exchange'    => 'Student exchange / internship',
+    'academic programs'   => 'Academic programs',
+    'community extension' => 'Community extension',
+];
+
 /** Full world country list (S11). Existing DB spellings are merged in below. */
 const WORLD_COUNTRIES = "Afghanistan|Albania|Algeria|Andorra|Angola|Antigua and Barbuda|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belarus|Belgium|Belize|Benin|Bhutan|Bolivia|Bosnia and Herzegovina|Botswana|Brazil|Brunei|Bulgaria|Burkina Faso|Burundi|Cabo Verde|Cambodia|Cameroon|Canada|Central African Republic|Chad|Chile|China|Colombia|Comoros|Congo|Costa Rica|Côte d'Ivoire|Croatia|Cuba|Cyprus|Czech Republic|Democratic Republic of the Congo|Denmark|Djibouti|Dominica|Dominican Republic|Ecuador|Egypt|El Salvador|Equatorial Guinea|Eritrea|Estonia|Eswatini|Ethiopia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Grenada|Guatemala|Guinea|Guinea-Bissau|Guyana|Haiti|Honduras|Hong Kong|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kiribati|Kosovo|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Liechtenstein|Lithuania|Luxembourg|Macau|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Marshall Islands|Mauritania|Mauritius|Mexico|Micronesia|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nauru|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Korea|North Macedonia|Norway|Oman|Pakistan|Palau|Palestine|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Romania|Russia|Rwanda|Saint Kitts and Nevis|Saint Lucia|Saint Vincent and the Grenadines|Samoa|San Marino|Sao Tome and Principe|Saudi Arabia|Senegal|Serbia|Seychelles|Sierra Leone|Singapore|Slovakia|Slovenia|Solomon Islands|Somalia|South Africa|South Korea|South Sudan|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|Taiwan|Tajikistan|Tanzania|Thailand|Timor-Leste|Togo|Tonga|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Tuvalu|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Vanuatu|Vatican City|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe";
 
@@ -117,6 +128,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     $action = $_POST['action'];
 
+    /* Suggested institutions for a country, from config/world_institutions.json
+       (built from the public Hipo university-domains-list, MIT licence). */
+    if ($action === 'institutions') {
+        $country = mb_strtolower(trim((string)($_POST['country'] ?? '')));
+        $list = [];
+        $file = dirname(__DIR__) . '/config/world_institutions.json';
+        if ($country !== '' && is_file($file)) {
+            static $world = null;
+            $world = $world ?? (json_decode((string)file_get_contents($file), true) ?: []);
+            foreach ($world as $name => $rows) {
+                if (mb_strtolower($name) === $country) {
+                    foreach ($rows as $r) $list[] = ['name' => $r[0], 'region' => $r[1] ?? '', 'web' => $r[2] ?? ''];
+                    break;
+                }
+            }
+        }
+        echo json_encode(['success' => true, 'institutions' => $list], JSON_INVALID_UTF8_SUBSTITUTE);
+        exit;
+    }
+
     /* Soft delete / restore: partner records are kept for accreditation / linked programs. */
     if ($action === 'deactivate' || $action === 'activate') {
         $id = (int)($_POST['id'] ?? 0);
@@ -139,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $id = (int)($_POST['edit_id'] ?? 0);
         $addressRecordId = (int)($_POST['address_record_id'] ?? 0);
 
-        /* ---- Country (searchable text; resolved to a countries row on save) ---- */
+        /* ---- Country (picked from the dropdown; resolved to a countries row on save) ---- */
         $typedCountry = trim((string)($_POST['country_name'] ?? ''));
         $known = [];
         foreach (explode('|', WORLD_COUNTRIES) as $n) { $known[mb_strtolower($n)] = $n; }
@@ -176,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         $collaborationAreas = $_POST['collaboration_areas'] ?? [];
-        $allowedAreas = ['trainings', 'conferences', 'research', 'staff exchange'];
+        $allowedAreas = array_keys(PARTNERSHIP_TYPES);
         if (!is_array($collaborationAreas) || array_diff($collaborationAreas, $allowedAreas)) {
             echo json_encode(['success' => false, 'message' => 'Select valid areas of collaboration.']);
             exit;
@@ -362,7 +393,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 /* =========================================================
    FETCH DATA
 ========================================================= */
-$limit  = 10;
+$limit  = 6;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 $offset = ($page - 1) * $limit;
 
@@ -397,12 +428,43 @@ foreach ($pdo->query("SELECT DISTINCT country_name FROM countries_addresses WHER
 }
 natcasesort($countryChoices);
 
+/* If countries_addresses records which institution an address belongs to,
+   use it: picking that institution also fills in its address. */
+$addrInstCol = null;
+try {
+    $addrCols = array_map('strtolower', $pdo->query("SHOW COLUMNS FROM countries_addresses")->fetchAll(PDO::FETCH_COLUMN));
+    foreach (['institution_name', 'institution', 'school_name', 'university_name', 'university', 'school'] as $cand) {
+        if (in_array($cand, $addrCols, true)) { $addrInstCol = $cand; break; }
+    }
+} catch (Throwable $e) {
+    $addrInstCol = null;
+}
 $addressOptions = $pdo->query("
-    SELECT id, country_name, region, province, city, postal_code, street_address
+    SELECT id, country_name, region, province, city, postal_code, street_address"
+    . ($addrInstCol ? ", `{$addrInstCol}` AS institution_name" : ", NULL AS institution_name") . "
     FROM countries_addresses
     WHERE LOWER(status) = 'active'
     ORDER BY country_name, region, province, city, street_address
 ")->fetchAll(PDO::FETCH_ASSOC);
+
+/* Institution choices per country: from saved addresses and from partners already registered */
+$institutionOptions = [];
+foreach ($addressOptions as $a) {
+    $n = trim((string)($a['institution_name'] ?? ''));
+    if ($n !== '') $institutionOptions[] = ['name' => $n, 'country' => (string)$a['country_name'], 'address_id' => (int)$a['id']];
+}
+try {
+    foreach ($pdo->query("
+        SELECT DISTINCT p.institution_name, c.country_name, p.address_record_id
+        FROM partners p INNER JOIN countries c ON c.id = p.country_id
+        WHERE p.institution_name IS NOT NULL AND p.institution_name <> ''
+    ")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $institutionOptions[] = ['name' => trim((string)$r['institution_name']), 'country' => (string)$r['country_name'],
+                                 'address_id' => (int)($r['address_record_id'] ?? 0)];
+    }
+} catch (Throwable $e) {
+    error_log('partner institution list: ' . $e->getMessage());
+}
 
 $agreementTypes = $pdo->query("SELECT id, agreement_name FROM agreement_types WHERE status = 'Active' ORDER BY agreement_name")->fetchAll(PDO::FETCH_ASSOC);
 
@@ -452,7 +514,7 @@ function expiryClass(?string $date): string {
 }
 
 /* Shared form body for Add and Edit so the two cannot drift apart. */
-$renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partnerHasLogo, $partnerHasWebsite): void { ?>
+$renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countryChoices, $partnerHasLogo, $partnerHasWebsite): void { ?>
                 <?php if ($partnerHasLogo): ?>
                 <div class="form-group">
                     <label class="form-label"><i class="fa fa-image"></i> Institution Logo</label>
@@ -480,12 +542,20 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label"><i class="fa fa-globe"></i> Country *</label>
-                        <input type="text" name="country_name" id="<?= $p ?>Country" class="form-input country-input"
-                               list="countryList" autocomplete="off" placeholder="Type to search countries" required>
+                        <select name="country_name" id="<?= $p ?>Country" class="form-input country-input" required>
+                            <option value="">Select country</option>
+                            <?php foreach ($countryChoices as $name): ?>
+                                <option value="<?= h($name) ?>"><?= h($name) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label"><i class="fa fa-building"></i> Institution Name *</label>
-                        <input type="text" name="institution_name" id="<?= $p ?>Institution" class="form-input" maxlength="255" required>
+                        <select id="<?= $p ?>InstitutionSelect" class="form-input inst-select" required disabled>
+                            <option value="">Select country first</option>
+                        </select>
+                        <input type="text" name="institution_name" id="<?= $p ?>Institution" class="form-input inst-other"
+                               maxlength="255" placeholder="Type the institution name" hidden style="margin-top:8px;">
                     </div>
                 </div>
                 <div class="form-row">
@@ -566,8 +636,9 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                     <textarea name="background" id="<?= $p ?>Background" class="form-input"></textarea>
                 </div>
                 <fieldset class="form-group" id="<?= $p ?>CollaborationAreas">
-                    <legend>Areas of Collaboration (select all that apply)</legend>
-                    <?php foreach (['trainings' => 'Trainings', 'conferences' => 'Conferences', 'research' => 'Research', 'staff exchange' => 'Staff exchange'] as $value => $label): ?>
+                    <legend>Nature of Partnership</legend>
+                    <div class="moa-detect" id="<?= $p ?>MoaDetect">Ticked automatically from the MOA / MOU you upload. You can still adjust it.</div>
+                    <?php foreach (PARTNERSHIP_TYPES as $value => $label): ?>
                         <label><input type="checkbox" name="collaboration_areas[]" value="<?= h($value) ?>"> <?= h($label) ?></label>
                     <?php endforeach; ?>
                 </fieldset>
@@ -577,7 +648,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                 <div class="form-row">
                     <label class="form-group"><?= $isEdit ? 'Add photos' : 'Photos' ?> (max 10) <input type="file" name="profile_photos[]" accept="image/jpeg,image/png" multiple style="margin-top:5px;"></label>
                     <label class="form-group"><?= $isEdit ? 'Replace brochure' : 'Brochure' ?> <input type="file" name="brochure" accept=".pdf,.docx" style="margin-top:5px;"></label>
-                    <label class="form-group"><?= $isEdit ? 'Replace MOA / MOU' : 'MOA / MOU' ?> <input type="file" name="moa" accept=".pdf,.doc,.docx" style="margin-top:5px;"></label>
+                    <label class="form-group"><?= $isEdit ? 'Replace MOA / MOU' : 'MOA / MOU' ?> <input type="file" name="moa" id="<?= $p ?>Moa" accept=".pdf,.doc,.docx" style="margin-top:5px;"></label>
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa fa-note-sticky"></i> Notes</label>
@@ -630,6 +701,13 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
 }
 .partners-page .action-btn:focus-visible { outline: 3px solid rgba(29, 63, 147, .25); outline-offset: 2px; }
 .partners-page .action-btn:disabled { opacity: .5; cursor: wait; }
+.partners-page .view-btn { width: auto; padding: 0 12px; gap: 6px; font-weight: 600; color: #1d3f93; }
+.partners-page .pp-inst-name {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; max-width: 340px; line-height: 1.3;
+}
+.partners-page .pp-sub { font-size: .75rem; color: #64748b; margin-top: 3px; }
+.partners-page .pp-sub .fa { font-size: .7rem; margin-right: 2px; }
 .partners-page .view-btn:hover       { background: #eef3fc; color: #1d3f93; border-color: #c7d6f3; }
 .partners-page .edit-btn:hover       { background: #fdf6e3; color: #b98512; border-color: #f6dd9f; }
 .partners-page .deactivate-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
@@ -683,13 +761,14 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
 .logo-btn-ghost:hover { background: #fef2f2; }
 .logo-btn[hidden] { display: none; }
 
+/* ---- Nature of partnership: what was read from the MOA ---- */
+.moa-detect { font-size: .78rem; color: #64748b; margin: 2px 0 8px; }
+.moa-detect.ok   { color: #15803d; }
+.moa-detect.warn { color: #b45309; }
+
 /* ---- Logo in the details view ---- */
 #viewLogo { max-width: 140px; max-height: 140px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; background: #fff; }
 </style>
-
-<datalist id="countryList">
-    <?php foreach ($countryChoices as $name): ?><option value="<?= h($name) ?>"></option><?php endforeach; ?>
-</datalist>
 
 <div class="content partners-page">
     <header class="pp-head">
@@ -716,10 +795,8 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
             <thead>
                 <tr>
                     <th>Institution</th>
-                    <th>Country</th>
                     <th>Contact Person</th>
-                    <th>Agreement Type</th>
-                    <th>Expiry</th>
+                    <th>Agreement</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -730,7 +807,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                     $contactName = formatContactName($partner['contact_first_name'], $partner['contact_middle_name'], $partner['contact_last_name']);
                     $status = strtolower($partner['status'] ?? 'Active');
                     $expClass = expiryClass($partner['expiry_date'] ?? null);
-                    $jsonData = htmlspecialchars(json_encode($partner), ENT_QUOTES, 'UTF-8');
+                    $jsonData = htmlspecialchars(json_encode($partner, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 ?>
                 <tr data-id="<?= (int)$partner['id'] ?>" data-partner="<?= $jsonData ?>">
                     <td>
@@ -743,10 +820,12 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                                          loading="lazy" onerror="this.parentNode.classList.remove('has-img'); this.remove();">
                                 <?php endif; ?>
                             </div>
-                            <div class="program-info"><strong><?= h($partner['institution_name']) ?></strong></div>
+                            <div class="program-info">
+                                <strong class="pp-inst-name" title="<?= h($partner['institution_name']) ?>"><?= h($partner['institution_name']) ?></strong>
+                                <div class="pp-sub"><i class="fa fa-globe"></i> <?= h($partner['country_name'] ?? 'N/A') ?></div>
+                            </div>
                         </div>
                     </td>
-                    <td><?= h($partner['country_name'] ?? 'N/A') ?></td>
                     <td>
                         <div class="contact-cell">
                             <strong><?= h($contactName) ?></strong>
@@ -755,18 +834,20 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                             <?php endif; ?>
                         </div>
                     </td>
-                    <td><?= h($partner['agreement_name'] ?: 'N/A') ?></td>
                     <td>
-                        <span class="expiry-cell <?= $expClass ?>">
-                            <?= !empty($partner['expiry_date']) ? date('M d, Y', strtotime($partner['expiry_date'])) : 'N/A' ?>
-                        </span>
+                        <div><?= h($partner['agreement_name'] ?: 'N/A') ?></div>
+                        <div class="pp-sub">Expires:
+                            <span class="expiry-cell <?= $expClass ?>">
+                                <?= !empty($partner['expiry_date']) ? date('M d, Y', strtotime($partner['expiry_date'])) : 'N/A' ?>
+                            </span>
+                        </div>
                     </td>
                     <td><span class="status-badge status-<?= h($status) ?>"><?= h(ucfirst($status)) ?></span></td>
                     <td class="actions-cell">
                         <?php $iname = h($partner['institution_name']); ?>
                         <div class="actions">
                             <button type="button" class="action-btn view-btn" data-act="view"
-                                    title="View details" aria-label="View <?= $iname ?>"><i class="fa fa-eye"></i></button>
+                                    title="View details" aria-label="View details of <?= $iname ?>"><i class="fa fa-eye" aria-hidden="true"></i> <span>View details</span></button>
                             <button type="button" class="action-btn edit-btn" data-act="edit"
                                     title="Edit" aria-label="Edit <?= $iname ?>"><i class="fa fa-pen"></i></button>
                             <?php if ($status === 'inactive'): ?>
@@ -781,7 +862,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
                 </tr>
                 <?php endforeach; ?>
             <?php else: ?>
-                <tr><td colspan="7" style="text-align:center; padding:40px;">
+                <tr><td colspan="5" style="text-align:center; padding:40px;">
                     <?= $q !== '' ? 'No partner institutions match your search.' : 'No partner institutions found. Click "Add Partner" to register one.' ?>
                 </td></tr>
             <?php endif; ?>
@@ -823,7 +904,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
             <button class="modal-close" data-close="addModal"><i class="fa fa-times"></i></button>
         </div>
 
-        <form id="addForm" enctype="multipart/form-data">
+        <form id="addForm" enctype="multipart/form-data" autocomplete="off">
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
             <div class="modal-body">
@@ -849,7 +930,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
             <button class="modal-close" data-close="editModal"><i class="fa fa-times"></i></button>
         </div>
 
-        <form id="editForm" enctype="multipart/form-data">
+        <form id="editForm" enctype="multipart/form-data" autocomplete="off">
             <input type="hidden" name="action" value="save">
             <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
             <input type="hidden" name="edit_id" id="editId">
@@ -869,12 +950,12 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
     <div class="modal-box" style="max-width: 600px;">
         <div class="modal-header">
             <div class="modal-header-left">
-                <div class="modal-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa fa-eye"></i></div>
+                <div class="modal-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fa fa-eye" aria-hidden="true"></i></div>
                 <div><h3>Partner Details</h3></div>
             </div>
             <button class="modal-close" data-close="viewModal"><i class="fa fa-times"></i></button>
         </div>
-        <div class="modal-body" style="padding: 24px;">
+        <div class="modal-body" style="padding: 24px; max-height: 70vh; overflow-y: auto;">
             <div id="viewLogoWrap" style="display:none; text-align:center; margin-bottom:20px;">
                 <img id="viewLogo" alt="Institution logo">
             </div>
@@ -893,7 +974,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
             <div style="margin-top: 15px;"><small style="color:#64748b;">Notes</small><p id="viewNotes" style="color:#334155; line-height:1.6; margin-top:4px; white-space:pre-line;"></p></div>
             <div style="margin-top: 15px;"><small style="color:#64748b;">Background</small><p id="viewBackground" style="margin-top:4px;"></p></div>
             <div style="margin-top: 15px;"><small style="color:#64748b;">What they offer</small><p id="viewOfferings" style="margin-top:4px;"></p></div>
-            <div style="margin-top: 15px;"><small style="color:#64748b;">Areas of collaboration</small><p id="viewCollaboration" style="margin-top:4px;"></p></div>
+            <div style="margin-top: 15px;"><small style="color:#64748b;">Nature of partnership</small><p id="viewCollaboration" style="margin-top:4px;"></p></div>
             <div style="margin-top: 20px;" id="viewPartnerFiles"></div>
         </div>
         <div class="modal-footer">
@@ -905,10 +986,13 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $partne
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const CSRF = <?= json_encode($csrfToken) ?>;
-    const ADDRESSES = <?= json_encode($addressOptions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const ADDRESSES = <?= json_encode($addressOptions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    const INSTITUTIONS = <?= json_encode($institutionOptions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+    const OTHER_INST = '__other';
     const norm = s => (s || '').trim().toLowerCase();
     const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y));
     const SAFE_PATH = /^[A-Za-z0-9_./-]+$/;
+    const PARTNERSHIP_LABELS = <?= json_encode(PARTNERSHIP_TYPES, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
     // Modal helpers
     const openModal = (id) => document.getElementById(id).classList.add('open');
@@ -917,6 +1001,23 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.modal-overlay').forEach(overlay => {
         overlay.addEventListener('click', function (e) { if (e.target === this) closeModal(this.id); });
     });
+
+    /* Suggested institutions per country (cached for the visit) */
+    const suggestionCache = {};
+    function loadSuggestions(countryName) {
+        const key = norm(countryName);
+        if (!suggestionCache[key]) {
+            const fd = new FormData();
+            fd.append('action', 'institutions');
+            fd.append('csrf_token', CSRF);
+            fd.append('country', countryName);
+            suggestionCache[key] = fetch('', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(d => (d && d.success && Array.isArray(d.institutions)) ? d.institutions : [])
+                .catch(() => { delete suggestionCache[key]; return []; });
+        }
+        return suggestionCache[key];
+    }
 
     /* Region -> Province -> City -> Full address cascade, driven by the typed country.
        A level with no values for that country is skipped. */
@@ -960,10 +1061,83 @@ document.addEventListener('DOMContentLoaded', () => {
             if ([...street.options].some(o => o.value === keepId)) street.value = keepId;
         }
 
-        country.addEventListener('input', () => update({ region: '', province: '', city: '', id: '' }));
+        /* ---- Institution dropdown: every institution of the selected country ---- */
+        const instSel   = form.querySelector('.inst-select');
+        const instOther = form.querySelector('.inst-other');
+
+        function showOther(on) {
+            instOther.hidden = !on;
+            instOther.required = on;
+            if (on) instOther.focus();
+        }
+
+        let instToken = 0;
+        function fillInstitutions(keepName) {
+            const c = norm(country.value);
+            const token = ++instToken;
+            const keep = (keepName || '').trim();
+
+            /* Saved institutions (addresses + partners already registered) */
+            const byName = new Map();
+            INSTITUTIONS.filter(i => norm(i.country) === c).forEach(i => {
+                const k = norm(i.name);
+                if (!byName.has(k) || (!byName.get(k).address_id && i.address_id)) byName.set(k, i);
+            });
+            const saved = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+            function render(suggested, loading) {
+                const current = instSel.value && instSel.value !== OTHER_INST ? instSel.value : '';
+                instSel.replaceChildren(new Option(!c ? 'Select country first' : 'Select institution', ''));
+                if (saved.length) {
+                    const g = document.createElement('optgroup'); g.label = 'Saved institutions';
+                    saved.forEach(i => { const o = new Option(i.name, i.name); o.dataset.addressId = i.address_id || ''; g.append(o); });
+                    instSel.add(g);
+                }
+                const savedKeys = new Set(saved.map(i => norm(i.name)));
+                const extra = (suggested || []).filter(i => !savedKeys.has(norm(i.name)));
+                if (extra.length) {
+                    const g = document.createElement('optgroup'); g.label = 'Suggested institutions in ' + country.value;
+                    extra.forEach(i => { const o = new Option(i.name + (i.region ? ' (' + i.region + ')' : ''), i.name); o.dataset.web = i.web || ''; g.append(o); });
+                    instSel.add(g);
+                }
+                if (loading) { const o = new Option('Loading suggestions…', ''); o.disabled = true; instSel.add(o); }
+                if (c) instSel.add(new Option('+ Other (not in the list)…', OTHER_INST));
+                instSel.disabled = !c;
+
+                const want = keep || current;
+                const match = want ? [...instSel.options].find(o => o.value && o.value !== OTHER_INST && norm(o.value) === norm(want)) : null;
+                if (match) { instSel.value = match.value; instOther.value = match.value; showOther(false); }
+                else if (keep && !loading) { instSel.value = OTHER_INST; instOther.value = keep; showOther(true); }
+                else if (!want) { instSel.value = ''; instOther.value = ''; showOther(false); }
+            }
+
+            render([], !!c);
+            if (!c) return;
+            loadSuggestions(country.value).then(list => { if (token === instToken) render(list, false); });
+        }
+
+        instSel.addEventListener('change', () => {
+            if (instSel.value === OTHER_INST) { instOther.value = ''; showOther(true); return; }
+            instOther.value = instSel.value;
+            showOther(false);
+            const picked = instSel.selectedOptions[0];
+            const web = form.querySelector('input[name="website_url"]');
+            if (picked && picked.dataset.web && web && !web.value.trim()) web.value = picked.dataset.web;
+            /* a saved address for this institution fills in Region / Province / City / Full address */
+            const addrId = instSel.selectedOptions[0] && instSel.selectedOptions[0].dataset.addressId;
+            const row = addrId ? ADDRESSES.find(a => String(a.id) === String(addrId)) : null;
+            if (row) update({ region: row.region || '', province: row.province || '', city: row.city || '', id: row.id });
+        });
+
+        country.addEventListener('change', () => {
+            update({ region: '', province: '', city: '', id: '' });
+            fillInstitutions('');
+        });
         [region, province, city].forEach(s => s.addEventListener('change', () => update()));
         form.updateAddress = update;
+        form.fillInstitutions = fillInstitutions;
         update();
+        fillInstitutions('');
     }
     document.querySelectorAll('#addForm, #editForm').forEach(initCascade);
 
@@ -1055,11 +1229,113 @@ document.addEventListener('DOMContentLoaded', () => {
         ui.render();
     });
 
+    /* ---- Nature of partnership: read the uploaded MOA / MOU and tick what it covers ---- */
+    const PDFJS_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    const JSZIP_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    const scriptCache = {};
+    const loadScript = src => scriptCache[src] || (scriptCache[src] = new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = ok; s.onerror = () => { delete scriptCache[src]; fail(new Error('load ' + src)); };
+        document.head.append(s);
+    }));
+
+    async function moaText(file) {
+        const name = file.name.toLowerCase();
+        if (file.type === 'application/pdf' || name.endsWith('.pdf')) {
+            await loadScript(PDFJS_SRC);
+            pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_SRC.replace('pdf.min.js', 'pdf.worker.min.js');
+            const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+            let text = '';
+            for (let i = 1; i <= Math.min(pdf.numPages, 40); i++) {
+                const content = await (await pdf.getPage(i)).getTextContent();
+                text += content.items.map(it => it.str).join(' ') + '\n';
+            }
+            return text;
+        }
+        if (name.endsWith('.docx')) {
+            await loadScript(JSZIP_SRC);
+            const zip = await JSZip.loadAsync(await file.arrayBuffer());
+            const entry = zip.file('word/document.xml');
+            if (!entry) return '';
+            const xml = await entry.async('string');
+            const doc = new DOMParser().parseFromString(xml.replace(/<\/w:p>/g, '</w:p>\n'), 'application/xml');
+            return doc.documentElement.textContent || '';
+        }
+        return null; // old .doc files cannot be read in the browser
+    }
+
+    /* keyword rules for each nature of partnership (values match the checkboxes) */
+    const NATURE_RULES = {
+        'trainings':      /\btrainings?\b|\bworkshops?\b|\bseminars?\b|capacity[\s-]building/i,
+        'conferences':    /\bconferences?\b|\bsymposi(?:um|a)\b|\bforums?\b|\bcongress(?:es)?\b|\bcolloqui(?:um|a)\b/i,
+        'research':       /\bresearch\b|\bjoint\s+(?:stud(?:y|ies)|publications?|projects?)\b|\bco-?authorship\b/i,
+        'staff exchange': /\b(?:staff|faculty|personnel|academic|employee)s?\s+(?:exchange|mobility)\b|\bexchange\s+of\s+(?:staff|faculty|personnel|academics?)\b|\bvisiting\s+(?:professors?|scholars?|faculty|lecturers?)\b/i,
+        'student exchange':    /\bstudents?\s+(?:exchange|mobility|placements?|immersions?)\b|\bexchange\s+of\s+students\b|\binternships?\b|\bOJT\b|\bon[\s-]the[\s-]job\s+training\b|\bpracticum\b/i,
+        'academic programs':   /\b(?:joint|dual|double)\s+degrees?\b|\bcurricul(?:um|a)\s+development\b|\bcredit\s+transfers?\b|\bacademic\s+programs?\b|\b(?:twinning|articulation|collaborative\s+degree)\s+programs?\b|\b2\s*\+\s*2\b/i,
+        'community extension': /\bcommunity\s+(?:extension|service|engagement|development|outreach)\b|\bextension\s+(?:services?|programs?|projects?|activities|work)\b|\boutreach\b|\bcultural\s+exchange\b/i,
+    };
+
+    function detectAgreement(text) {
+        const moa = text.search(/memorandum\s+of\s+agreement|\bMOA\b/i);
+        const mou = text.search(/memorandum\s+of\s+understanding|\bMOU\b/i);
+        if (moa < 0 && mou < 0) return null;
+        return (mou < 0 || (moa >= 0 && moa < mou)) ? 'moa' : 'mou'; // the one named first is the document's own title
+    }
+
+    const moaTokens = {};
+    function resetMoaDetect(prefix) {
+        const el = document.getElementById(prefix + 'MoaDetect');
+        if (!el) return;
+        moaTokens[prefix] = (moaTokens[prefix] || 0) + 1;
+        el.className = 'moa-detect';
+        el.textContent = 'Ticked automatically from the MOA / MOU you upload. You can still adjust it.';
+    }
+
+    ['add', 'edit'].forEach(prefix => {
+        const input = document.getElementById(prefix + 'Moa');
+        const status = document.getElementById(prefix + 'MoaDetect');
+        if (!input || !status) return;
+        const say = (msg, cls) => { status.className = 'moa-detect' + (cls ? ' ' + cls : ''); status.textContent = msg; };
+
+        input.addEventListener('change', async () => {
+            const file = input.files && input.files[0];
+            const token = moaTokens[prefix] = (moaTokens[prefix] || 0) + 1;
+            if (!file) { resetMoaDetect(prefix); return; }
+            say('Reading the MOA / MOU…');
+            let text;
+            try { text = await moaText(file); }
+            catch (err) { if (token === moaTokens[prefix]) say('Could not read this file. Please tick the nature of partnership yourself.', 'warn'); return; }
+            if (token !== moaTokens[prefix]) return; // a newer file was picked meanwhile
+            if (text === null) { say('Old .doc files cannot be read automatically. Save it as PDF or DOCX, or tick the boxes yourself.', 'warn'); return; }
+            if (!text.trim()) { say('No text found in this file (it may be a scanned image). Please tick the nature of partnership yourself.', 'warn'); return; }
+
+            const found = Object.keys(NATURE_RULES).filter(k => NATURE_RULES[k].test(text));
+            const boxes = document.querySelectorAll('#' + prefix + 'CollaborationAreas input[name="collaboration_areas[]"]');
+            if (found.length) boxes.forEach(cb => { cb.checked = found.includes(cb.value); });
+
+            // agreement type: pick the matching option if the list has one
+            let agreementNote = '';
+            const kind = detectAgreement(text);
+            const sel = document.getElementById(prefix + 'Agreement');
+            if (kind && sel) {
+                const words = kind === 'moa' ? /agreement|\bmoa\b/i : /understanding|\bmou\b/i;
+                const opt = [...sel.options].find(o => o.value && words.test(o.value));
+                if (opt) { sel.value = opt.value; agreementNote = ' Agreement type set to ' + opt.value + '.'; }
+            }
+
+            const labels = [...boxes].filter(cb => cb.checked).map(cb => cb.parentNode.textContent.trim());
+            if (found.length) say('From the MOA / MOU: ' + labels.join(', ') + '.' + agreementNote + ' You can still adjust it.', 'ok');
+            else say('No nature of partnership was found in the MOA / MOU. Please tick it yourself.' + agreementNote, 'warn');
+        });
+    });
+
     document.getElementById('btnAddPartner').addEventListener('click', () => {
         const f = document.getElementById('addForm');
         f.reset();
         f.updateAddress({ region: '', province: '', city: '', id: '' });
+        f.fillInstitutions('');
         if (logoUI.add) logoUI.add.reset('');
+        resetMoaDetect('add');
         openModal('addModal');
     });
 
@@ -1139,7 +1415,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let areas = [], photos = [];
             try { areas = JSON.parse(data.collaboration_areas || '[]'); } catch (error) {}
             try { photos = JSON.parse(data.profile_photos || '[]'); } catch (error) {}
-            set('viewCollaboration', areas.length ? areas.join(', ') : 'N/A');
+            set('viewCollaboration', areas.length ? areas.map(a => PARTNERSHIP_LABELS[a] || a).join(', ') : 'N/A');
             const fileContainer = document.getElementById('viewPartnerFiles');
             fileContainer.replaceChildren();
             [['Logo', data.logo_path], ['Brochure', data.brochure_path], ['MOA / MOU', data.moa_path],
@@ -1159,12 +1435,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const form = document.getElementById('editForm');
             const val = (id, v) => { document.getElementById(id).value = v || ''; };
             val('editId', data.id);
-            val('editCountry', data.country_name);
+            const countrySel = document.getElementById('editCountry');
+            const savedCountry = (data.country_name || '').trim();
+            const match = [...countrySel.options].find(o => o.value && norm(o.value) === norm(savedCountry));
+            if (match) countrySel.value = match.value;
+            else if (savedCountry) { countrySel.add(new Option(savedCountry, savedCountry)); countrySel.value = savedCountry; }
+            else countrySel.value = '';
             const row = ADDRESSES.find(a => String(a.id) === String(data.address_record_id));
             form.updateAddress(row
                 ? { region: row.region || '', province: row.province || '', city: row.city || '', id: row.id }
                 : { region: '', province: '', city: '', id: '' });
-            val('editInstitution', data.institution_name);
+            form.fillInstitutions(data.institution_name || '');
             val('editTagline', data.tagline);
             if (document.getElementById('editWebsite')) val('editWebsite', data.website_url);
             if (logoUI.edit) {
@@ -1207,6 +1488,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     box.append(label);
                 });
             }
+            resetMoaDetect('edit');
             openModal('editModal');
         }
 

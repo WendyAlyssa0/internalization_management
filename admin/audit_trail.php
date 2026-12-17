@@ -93,7 +93,7 @@ function timeAgo(string $datetime): string
 /* =========================
    PAGINATION & FILTERS
 ========================= */
-$limit  = 10;
+$limit  = 8;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 
 $search = trim((string)($_GET['q'] ?? ''));

@@ -50,7 +50,7 @@ $applicationId = max(0, (int)($_GET['application_id'] ?? 0));
 /* =========================
    PAGINATION
 ========================= */
-$limit  = 10;
+$limit  = 6;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 $offset = ($page - 1) * $limit;
 
@@ -429,11 +429,13 @@ if ($isAdminRole) {
         ? " AND REPLACE(LOWER(pr.applicant_type), '_', '-') = REPLACE(LOWER(COALESCE($applicantTypeExpr, pr.applicant_type)), '_', '-')"
         : '';
 
-    $countSql = static function (string $table, string $prMatch, string $udMatch, bool $uploaded) use ($typeMatch, $udNotReturned): string {
+    $udApproved = "LOWER(COALESCE(ud.status, 'pending')) IN ('approved', 'verified')";
+    $countSql = static function (string $table, string $prMatch, string $udMatch, bool $uploaded, bool $approvedOnly = false) use ($typeMatch, $udNotReturned, $udApproved): string {
+        $udCond = $approvedOnly ? $udApproved : $udNotReturned;
         $exists = $uploaded
             ? " AND EXISTS (SELECT 1 FROM user_documents ud
                             WHERE ud.user_id = a.applicant_id AND ud.requirement_id = pr.id
-                              AND $udMatch AND $udNotReturned)"
+                              AND $udMatch AND $udCond)"
             : '';
         return "(SELECT COUNT(*) FROM $table pr
                  WHERE pr.program_id = a.program_id AND pr.is_required = 1
@@ -452,6 +454,7 @@ if ($isAdminRole) {
                p.program_name,
                " . $countSql('program_requirements', $prIsProgram, $udIsProgram, false) . " AS required_count,
                " . $countSql('program_requirements', $prIsProgram, $udIsProgram, true) . " AS uploaded_count,
+               " . $countSql('program_requirements', $prIsProgram, $udIsProgram, true, true) . " AS approved_count,
                $travelCols
         FROM applications a
         LEFT JOIN users u ON u.id = a.applicant_id
@@ -633,6 +636,30 @@ if ($isAdminRole) {
 #confirmModal .btn-action--reject:hover,
 #confirmModal .btn-action--delete:hover { background: #991b1b; }
 
+/* ---------- Review modal ---------- */
+#docReviewModal, #docReviewModal * { box-sizing: border-box; }
+#docReviewModal { --line: #e2e8f0; --bg: #f7f9fc; --soft: #475569; --muted: #64748b; --brand-900: #0c1f4a; }
+#docReviewModal.modal-overlay { display: none; position: fixed; inset: 0; z-index: 9998; align-items: center; justify-content: center; padding: 20px; background: rgba(12,31,74,.55); backdrop-filter: blur(3px); }
+#docReviewModal.modal-overlay.open { display: flex; }
+#docReviewModal .modal-box { width: 100%; max-width: 900px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(29,63,147,.35); }
+#docReviewModal .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+#docReviewModal .modal-header h3 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--brand-900); }
+#docReviewModal .modal-header small { color: var(--muted); font-size: .8rem; }
+#docReviewModal .modal-close { width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--bg); color: var(--soft); cursor: pointer; }
+#docReviewModal .review-body { flex: 1; min-height: 0; padding: 16px 22px; overflow: auto; background: var(--bg); }
+#docReviewModal .review-preview { height: 62vh; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+#docReviewModal .review-preview iframe { width: 100%; height: 100%; border: 0; }
+#docReviewModal .review-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#docReviewModal .review-preview .review-empty { text-align: center; color: var(--muted); padding: 20px; }
+#docReviewModal .review-preview .review-empty i { display: block; font-size: 2rem; margin-bottom: 10px; color: #1d3f93; }
+#docReviewModal .review-note { margin-top: 10px; font-size: .82rem; color: var(--muted); }
+#docReviewModal .modal-footer { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); background: #fff; }
+#docReviewModal .btn-cancel { padding: 9px 16px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--soft); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+#docReviewModal .btn-action { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 12px; border: none; color: #fff; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+#docReviewModal .btn-action[hidden] { display: none; }
+#docReviewModal .btn-action--approve { background: #15803d; }
+#docReviewModal .btn-action--reject  { background: #b91c1c; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
     .docs-page .table-card { overflow-x: auto; }
@@ -663,6 +690,31 @@ $sourceInfo = [
     'passport'    => ['Applicant passport',      'fa-passport',       'is-passport'],
     'postprogram' => ['Post-program submission', 'fa-flag-checkered', 'is-postprogram'],
 ];
+/* Find an upload on disk however its path was saved: "uploads/x", "uploads\\x",
+   "../uploads/x", "C:/xampp/htdocs/<project>/uploads/x" or "user_docs/x".
+   Returns the path relative to the project root (what file.php expects), or null. */
+$projectRoot = realpath(dirname(__DIR__));
+$uploadsDir  = $projectRoot ? $projectRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR : '';
+$normalizeUploadPath = static function (string $raw): string {
+    $p = str_replace('\\', '/', trim($raw));
+    $p = preg_replace('#^(?:\./|\.\./)+#', '', $p);
+    return ltrim((string)$p, '/');
+};
+$resolveUpload = static function (string $raw) use ($projectRoot, $uploadsDir, $normalizeUploadPath): ?string {
+    $p = $normalizeUploadPath($raw);
+    if ($p === '' || !$projectRoot) return null;
+    $candidates = [];
+    if (($pos = stripos($p, 'uploads/')) !== false) $candidates[] = substr($p, $pos);
+    $candidates[] = $p;
+    $candidates[] = 'uploads/' . $p;
+    foreach (array_unique($candidates) as $c) {
+        if (str_contains($c, '..')) continue;
+        $abs = realpath($projectRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $c));
+        if ($abs && is_file($abs) && stripos($abs, $uploadsDir) === 0) return $c; // case-insensitive for Windows
+    }
+    return null;
+};
+
 /* Keep ?page=documents (and other dashboard params) when filtering */
 $keepParams = $_GET;
 unset($keepParams['type'], $keepParams['p']);
@@ -714,8 +766,9 @@ unset($keepParams['type'], $keepParams['p']);
                         <td><?= h($review['program_name'] ?? 'N/A') ?></td>
                         <td class="progress-cell">
                             <?php if ($req > 0): ?>
-                                <span><?= $done ?> / <?= $req ?> uploaded</span>
-                                <div class="mini-bar"><i class="<?= $done >= $req ? 'is-full' : '' ?>" style="width: <?= $pct ?>%;"></i></div>
+                                <?php $appr = (int)($review['approved_count'] ?? 0); ?>
+                                <span><?= $done ?> / <?= $req ?> uploaded · <?= $appr ?> approved</span>
+                                <div class="mini-bar"><i class="<?= $appr >= $req ? 'is-full' : '' ?>" style="width: <?= $pct ?>%;"></i></div>
                             <?php else: ?>
                                 <span style="color:var(--muted);font-weight:500;">No required uploads</span>
                             <?php endif; ?>
@@ -787,17 +840,16 @@ unset($keepParams['type'], $keepParams['p']);
                         <th class="actions-cell">Actions</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="docsTableBody">
                 <?php if (!empty($documents)): ?>
                     <?php foreach ($documents as $d): ?>
                         <?php
                             $statusKey = strtolower((string)$d['status']);
-                            $safePath  = ltrim((string)$d['file_path'], '/');
-                            $uploadsRoot  = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads');
-                            $absolutePath = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $safePath));
-                            $linkable = $uploadsRoot && $absolutePath
-                                && str_starts_with($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR)
-                                && is_file($absolutePath);
+                            $rawPath   = (string)($d['file_path'] ?? '');
+                            $foundPath = $resolveUpload($rawPath);              // null when not found on disk
+                            $safePath  = $foundPath ?? $normalizeUploadPath($rawPath);
+                            $hasFile   = $safePath !== '';
+                            $linkable  = $foundPath !== null;
                             $href = 'file.php?path=' . rawurlencode($safePath); // private uploads are not served directly
                             [$srcLabel, $srcIcon, $srcClass] = $sourceInfo[$d['kind'] ?? $d['source']] ?? $sourceInfo['document'];
                             $uploader = (string)$d['uploader'];
@@ -821,31 +873,49 @@ unset($keepParams['type'], $keepParams['p']);
                         <td class="date-cell"><?= h(date('M d, Y', strtotime((string)$d['created_at']))) ?></td>
                         <td class="actions-cell">
                             <div class="actions">
-                                <?php if ($linkable): ?>
+                                <?php
+                                    $reviewKey = $d['source'] . ':' . (int)$d['id'];
+                                    $isPendingDoc  = $statusKey === 'pending';
+                                    $isApprovedDoc = in_array($statusKey, ['approved', 'verified', 'completed'], true);
+                                ?>
+                                <?php if ($hasFile): ?>
                                     <button type="button" class="action-btn view-btn" title="View document" aria-label="View <?= h($docTitle) ?>"
-                                            onclick="confirmAction('view', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>', <?= h(json_encode($href, JSON_UNESCAPED_SLASHES)) ?>)">
-                                        <i class="fa fa-eye"></i>
+                                            data-missing="<?= $linkable ? '0' : '1' ?>"
+                                            data-doc-view
+                                            data-id="<?= (int)$d['id'] ?>"
+                                            data-source="<?= h($d['source']) ?>"
+                                            data-href="<?= h($href) ?>"
+                                            data-title="<?= h($docTitle) ?>"
+                                            data-uploader="<?= h($uploader) ?>"
+                                            data-type="<?= h(strtolower((string)($d['file_type'] ?: pathinfo($safePath, PATHINFO_EXTENSION)))) ?>"
+                                            data-status="<?= h($statusKey) ?>">
+                                        <i class="fa fa-eye" aria-hidden="true"></i>
                                     </button>
                                 <?php else: ?>
-                                    <button type="button" class="action-btn view-btn" title="File not found on the server" aria-label="File not found" disabled>
-                                        <i class="fa fa-eye-slash"></i>
+                                    <button type="button" class="action-btn view-btn" title="No file was uploaded" aria-label="No file uploaded" disabled>
+                                        <i class="fa fa-eye-slash" aria-hidden="true"></i>
                                     </button>
                                 <?php endif; ?>
 
-                                <?php if ($canReview && $statusKey === 'pending'): ?>
-                                    <button type="button" class="action-btn approve-btn" title="Approve document" aria-label="Approve <?= h($docTitle) ?>"
-                                            onclick="confirmAction('approve', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
+                                <?php if ($canReview && $isPendingDoc && $hasFile): ?>
+                                    <!-- Locked until the reviewer has opened the file (unlocked by script) -->
+                                    <button type="button" class="action-btn approve-btn" disabled
+                                            title="Open the document first" data-title-ready="Approve document"
+                                            data-review-key="<?= h($reviewKey) ?>" aria-label="Approve <?= h($docTitle) ?>"
+                                            onclick="docsConfirmAction('approve', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
                                         <i class="fa fa-check"></i>
                                     </button>
-                                    <button type="button" class="action-btn reject-btn" title="Mark incomplete (send feedback)" aria-label="Mark incomplete: <?= h($docTitle) ?>"
-                                            onclick="confirmAction('reject', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
+                                    <button type="button" class="action-btn reject-btn" disabled
+                                            title="Open the document first" data-title-ready="Mark incomplete (send feedback)"
+                                            data-review-key="<?= h($reviewKey) ?>" aria-label="Mark incomplete: <?= h($docTitle) ?>"
+                                            onclick="docsConfirmAction('reject', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
                                         <i class="fa fa-xmark"></i>
                                     </button>
                                 <?php endif; ?>
 
-                                <?php if ($canDelete): ?>
+                                <?php if ($canDelete && !$isApprovedDoc): /* approved requirements can no longer be deleted */ ?>
                                     <button type="button" class="action-btn delete-btn" title="Delete document" aria-label="Delete <?= h($docTitle) ?>"
-                                            onclick="confirmAction('delete', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
+                                            onclick="docsConfirmAction('delete', <?= (int)$d['id'] ?>, '<?= h($d['source']) ?>')">
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 <?php endif; ?>
@@ -884,14 +954,38 @@ unset($keepParams['type'], $keepParams['p']);
     </section>
 </div>
 
+<!-- REVIEW MODAL: look at the file, then approve or mark incomplete -->
+<div id="docReviewModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="review-title">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div>
+                <h3 id="review-title">Review document</h3>
+                <small id="review-sub"></small>
+            </div>
+            <button type="button" class="modal-close" data-review-close aria-label="Close"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="review-body">
+            <div class="review-preview" id="review-preview"></div>
+            <div class="review-note" id="review-note"></div>
+        </div>
+        <div class="modal-footer">
+            <a id="review-open" class="btn-cancel review-open" href="#" target="_blank" rel="noopener"><i class="fa fa-up-right-from-square"></i> Open in new tab</a>
+            <span style="flex:1"></span>
+            <button type="button" class="btn-cancel" data-review-close>Close</button>
+            <button type="button" id="review-reject" class="btn-action btn-action--reject" hidden><i class="fa fa-xmark"></i> Mark incomplete</button>
+            <button type="button" id="review-approve" class="btn-action btn-action--approve" hidden><i class="fa fa-check"></i> Approve</button>
+        </div>
+    </div>
+</div>
+
 <!-- CONFIRM MODAL -->
 <div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true"
-     aria-labelledby="confirm-title" onclick="closeConfirmOutside(event)">
+     aria-labelledby="confirm-title" onclick="docsCloseConfirmOutside(event)">
     <div class="modal-box modal-box--sm">
 
         <div class="modal-header">
             <h3 id="confirm-title">Confirm Action</h3>
-            <button type="button" class="modal-close" onclick="closeConfirm()" aria-label="Close">
+            <button type="button" class="modal-close" onclick="docsCloseConfirm()" aria-label="Close">
                 <i class="ti ti-x"></i>
             </button>
         </div>
@@ -917,8 +1011,8 @@ unset($keepParams['type'], $keepParams['p']);
         </div>
 
         <div class="modal-footer">
-            <button type="button" class="btn-cancel" onclick="closeConfirm()">Cancel</button>
-            <button type="button" id="confirm-btn" class="btn-action" onclick="executeAction()">
+            <button type="button" class="btn-cancel" onclick="docsCloseConfirm()">Cancel</button>
+            <button type="button" id="confirm-btn" class="btn-action" onclick="docsExecuteAction()">
                 <i id="confirm-btn-icon" style="font-size:13px"></i>
                 <span id="confirm-btn-label">Confirm</span>
             </button>
@@ -928,7 +1022,9 @@ unset($keepParams['type'], $keepParams['p']);
 </div>
 
 <script>
+(function () {
 const DOCS_CSRF = <?= json_encode($csrfToken) ?>;
+const DOCS_CAN_REVIEW = <?= json_encode((bool)$canReview) ?>;
 
 let pendingAction = null;
 let pendingId     = null;
@@ -990,6 +1086,10 @@ const ACTION_CONFIG = {
 function confirmAction(action, id, source = 'document', href = null) {
     const c = ACTION_CONFIG[action];
     if (!c) return;
+    if ((action === 'approve' || action === 'reject') && !isViewed(source + ':' + id)) {
+        alert('Open and check the document first, then approve it or mark it incomplete.');
+        return;
+    }
 
     pendingAction = action;
     pendingId     = id;
@@ -1037,7 +1137,9 @@ function closeConfirmOutside(e) {
 }
 
 document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeConfirm();
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('confirmModal').classList.contains('open')) closeConfirm();
+    else closeReview();
 });
 
 function executeAction() {
@@ -1112,4 +1214,105 @@ if (searchInput) {
         }, 400);
     });
 }
+
+/* ---------- Viewed-first review ----------
+   Approve / Mark incomplete unlock only after the reviewer has opened the file.
+   Remembered for this browser tab, so a page reload keeps it. */
+const VIEWED_KEY = 'docsViewedFiles';
+let viewed = {};
+try { viewed = JSON.parse(sessionStorage.getItem(VIEWED_KEY) || '{}') || {}; } catch (e) { viewed = {}; }
+function isViewed(key) { return !!viewed[key]; }
+function unlockRow(key) {
+    document.querySelectorAll('[data-review-key]').forEach(b => {
+        if (b.getAttribute('data-review-key') !== key) return;
+        b.disabled = false;
+        b.title = b.dataset.titleReady || b.title;
+    });
+}
+function markViewed(key) {
+    viewed[key] = 1;
+    try { sessionStorage.setItem(VIEWED_KEY, JSON.stringify(viewed)); } catch (e) {}
+    unlockRow(key);
+    syncReviewButtons();
+}
+Object.keys(viewed).forEach(unlockRow);
+
+const reviewModal = document.getElementById('docReviewModal');
+let current = null;
+
+function syncReviewButtons() {
+    const show = !!current && DOCS_CAN_REVIEW && current.status === 'pending';
+    const ready = show && isViewed(current.key);
+    ['review-approve', 'review-reject'].forEach(id => {
+        const b = document.getElementById(id);
+        b.hidden = !show;
+        b.disabled = !ready;
+        b.title = ready ? '' : 'Open the document first';
+    });
+}
+
+function openReview(btn) {
+    const d = btn.dataset;
+    current = { id: Number(d.id), source: d.source, href: d.href, status: d.status, key: d.source + ':' + d.id };
+    document.getElementById('review-title').textContent = d.title || 'Review document';
+    document.getElementById('review-sub').textContent = 'Uploaded by ' + (d.uploader || 'Unknown') + ' · Status: ' + (d.status || 'pending');
+    document.getElementById('review-open').href = d.href;
+
+    const box = document.getElementById('review-preview');
+    const note = document.getElementById('review-note');
+    box.replaceChildren();
+    const type = (d.type || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(type)) {
+        const img = document.createElement('img');
+        img.src = d.href; img.alt = d.title || 'Document';
+        box.append(img);
+        note.textContent = 'Check the image, then approve it or mark it incomplete.';
+        markViewed(current.key);
+    } else if (type === 'pdf') {
+        const frame = document.createElement('iframe');
+        frame.src = d.href; frame.title = d.title || 'Document';
+        box.append(frame);
+        note.textContent = 'If the PDF does not show here, use "Open in new tab".';
+        markViewed(current.key);
+    } else {
+        const empty = document.createElement('div');
+        empty.className = 'review-empty';
+        empty.innerHTML = '<i class="fa fa-file-lines"></i>This file type cannot be previewed here.<br>Click <b>Open in new tab</b> to check it.';
+        box.append(empty);
+        note.textContent = 'Approve and Mark incomplete unlock after you open the file.';
+    }
+    if (d.missing === '1') {
+        note.textContent = 'Warning: this file was not found in the uploads folder. If nothing shows, ask the applicant to upload it again.';
+    }
+    syncReviewButtons();
+    reviewModal.classList.add('open');
+}
+
+function closeReview() {
+    reviewModal.classList.remove('open');
+    document.getElementById('review-preview').replaceChildren(); // stop loading the file
+    current = null;
+}
+
+document.getElementById('review-open').addEventListener('click', () => { if (current) markViewed(current.key); });
+reviewModal.querySelectorAll('[data-review-close]').forEach(b => b.addEventListener('click', closeReview));
+reviewModal.addEventListener('click', e => { if (e.target === reviewModal) closeReview(); });
+document.getElementById('review-approve').addEventListener('click', () => {
+    if (!current) return; const c = current; closeReview(); confirmAction('approve', c.id, c.source);
+});
+document.getElementById('review-reject').addEventListener('click', () => {
+    if (!current) return; const c = current; closeReview(); confirmAction('reject', c.id, c.source);
+});
+const docsBody = document.getElementById('docsTableBody');
+if (docsBody) docsBody.addEventListener('click', e => {
+    const b = e.target.closest('[data-doc-view]');
+    if (b && !b.disabled) openReview(b);
+});
+
+/* the page's buttons call these names; unique so no other dashboard script can replace them */
+window.docsConfirmAction       = confirmAction;
+window.docsCloseConfirm        = closeConfirm;
+window.docsCloseConfirmOutside = closeConfirmOutside;
+window.docsExecuteAction       = executeAction;
+})();
 </script>

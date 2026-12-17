@@ -41,6 +41,28 @@ if (!function_exists('programDate')) {
         return $ts ? date('M d, Y', $ts) : 'TBD';
     }
 }
+/* Nature of partnership labels: same list as the Partners page (ticked from the partner's MOA) */
+const PROGRAM_PARTNERSHIP_LABELS = [
+    'trainings'           => 'Trainings',
+    'conferences'         => 'Conferences',
+    'research'            => 'Research',
+    'staff exchange'      => 'Staff exchange',
+    'student exchange'    => 'Student exchange / internship',
+    'academic programs'   => 'Academic programs',
+    'community extension' => 'Community extension',
+];
+/** "Research, Staff exchange" from a partner's collaboration_areas JSON */
+function partnershipFromAreas(?string $json): string {
+    $areas = json_decode((string)$json, true);
+    if (!is_array($areas)) return '';
+    $labels = [];
+    foreach ($areas as $a) {
+        $a = strtolower(trim((string)$a));
+        if ($a !== '') $labels[] = PROGRAM_PARTNERSHIP_LABELS[$a] ?? ucwords($a);
+    }
+    return implode(', ', array_unique($labels));
+}
+
 if (!function_exists('placeholders')) {
     function placeholders(array $items): string {
         return implode(',', array_fill(0, count($items), '?'));
@@ -110,7 +132,7 @@ foreach ($degreeProgramOptions as $degreeOption) {
     $degreeNamesById[(int)$degreeOption['id']] = $degreeOption['program_name'];
 }
 
-$limit  = 10;
+$limit  = 6;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 $offset = ($page - 1) * $limit;
 $search = trim((string)($_GET['q'] ?? ''));
@@ -197,6 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         /* 3. Reset per-batch values (Uses placeholder dates to prevent NOT NULL DB errors) */
         $row['program_name']           = $newTitle;
         $row['status']                 = 'Upcoming';
+        $row['slots']                  = max(1, (int)($row['slots'] ?? 0));
         $row['start_date']             = date('Y-m-d');
         $row['end_date']               = date('Y-m-d');
         $row['application_start_date'] = date('Y-m-d');
@@ -352,25 +375,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         if ($countryId <= 0 || $partnerId <= 0) {
             $fail('Select a country and a partner institution.');
         }
-        $pc = $pdo->prepare('SELECT country_id, institution_name FROM partners WHERE id = ?');
+        $pc = $pdo->prepare('SELECT country_id, institution_name, collaboration_areas FROM partners WHERE id = ?');
         $pc->execute([$partnerId]);
         $partner = $pc->fetch(PDO::FETCH_ASSOC);
         if (!$partner || (int)$partner['country_id'] !== $countryId) {
             $fail('The selected partner institution is not in the selected country.');
         }
 
-        /* S8: ceiling is optional; must be confirmed by the partner */
-        $slots            = max(0, (int)($_POST['slots'] ?? 0));
-        $ceilingConfirmed = !empty($_POST['slots_confirmed']);
-        if ($slots > 0 && !$ceilingConfirmed) {
-            $fail('Only enter a capacity ceiling when the partner has confirmed it.');
+        /* Slots are required: at least 1 (a program with 0 slots cannot take anyone) */
+        $slotsRaw = trim((string)($_POST['slots'] ?? ''));
+        if ($slotsRaw === '' || !ctype_digit($slotsRaw) || (int)$slotsRaw < 1) {
+            $fail('Enter the number of slots. It must be at least 1.');
+        }
+        $slots = (int)$slotsRaw;
+        if ($slots > 10000) {
+            $fail('Enter a realistic number of slots (10,000 or fewer).');
         }
 
         $data = [
             'program_name'               => $programName,
             'program_type'               => $legacyType,
             'program_types'              => json_encode($programTypeNames, JSON_UNESCAPED_UNICODE),
-            'nature_of_partnership'      => trim((string)($_POST['nature_of_partnership'] ?? '')),
+            /* from the partner's MOA (Partners page); typed text is only kept when the partner has none */
+            'nature_of_partnership'      => mb_substr(partnershipFromAreas($partner['collaboration_areas'] ?? null)
+                                               ?: trim((string)($_POST['nature_of_partnership'] ?? '')), 0, 255),
             'eligible_department'        => $legacyDegrees,
             'eligible_degree_programs'   => json_encode($eligibleDegreeIds),
             'eligible_campuses'          => json_encode($eligibleCampusIds),
@@ -403,13 +431,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
 
             if ($id > 0) {
-                /* S8: don't block when the ceiling drops below approved count — just warn */
+                /* Don't block when the slots drop below the approved count — just warn */
                 if ($slots > 0) {
                     $filledStmt = $pdo->prepare("SELECT COUNT(*) FROM applications WHERE program_id = ? AND LOWER(TRIM(status)) = 'approved'");
                     $filledStmt->execute([$id]);
                     $filled = (int)$filledStmt->fetchColumn();
                     if ($slots < $filled) {
-                        $warning = "Note: $filled applicant(s) are already approved, above the new ceiling of $slots.";
+                        $warning = "Note: $filled applicant(s) are already approved, more than the new $slots slot(s).";
                     }
                 }
 
@@ -444,7 +472,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 /* =========================================================
    FETCH DATA
 ========================================================= */
-$partners = $pdo->query("SELECT id, country_id, institution_name, status FROM partners ORDER BY institution_name")->fetchAll(PDO::FETCH_ASSOC);
+$partners = $pdo->query("SELECT id, country_id, institution_name, status, collaboration_areas FROM partners ORDER BY institution_name")->fetchAll(PDO::FETCH_ASSOC);
+foreach ($partners as &$pp) {
+    $pp['nature'] = partnershipFromAreas($pp['collaboration_areas'] ?? null);
+    unset($pp['collaboration_areas']);
+}
+unset($pp);
 
 /* Countries that have at least one partner. Read-only: nothing is written on page load. */
 $countries = $pdo->query("
@@ -606,7 +639,7 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                     <br><small style="color:#b91c1c;">Full</small>
                                 <?php endif; ?>
                             <?php else: ?>
-                                <span style="color:#64748b;">Not specified</span>
+                                <span style="color:#b45309;" title="Edit this program and enter at least 1 slot">Not set (edit to add)</span>
                             <?php endif; ?>
                         </td>
                         <td>
@@ -620,7 +653,7 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <td><?= h(programDate($p['start_date'] ?? null)) ?> - <?= h(programDate($p['end_date'] ?? null)) ?></td>
                         <td>
                             <button type="button" class="action-btn edit-btn" aria-label="Edit program"
-                                    data-program='<?= htmlspecialchars(json_encode($p), ENT_QUOTES, "UTF-8") ?>'>
+                                    data-program='<?= htmlspecialchars(json_encode($p, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>'>
                                 <i class="fa fa-pen"></i>
                             </button>
                             <button type="button" class="action-btn duplicate-btn" aria-label="Duplicate as new batch"
@@ -798,13 +831,10 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
 
                     <div class="form-group">
-                        <label for="edit_slots">Capacity Ceiling (optional)</label>
-                        <input type="number" name="slots" id="edit_slots" class="form-input" min="0" step="1" value="0" required>
-                        <small class="form-hint">Leave at 0 if the partner has not confirmed a ceiling. Lowering it below approved applicants only shows a warning.</small>
-                        <label class="slots-confirm">
-                            <input type="checkbox" name="slots_confirmed" id="edit_slots_confirmed" value="1">
-                            Partner has confirmed this ceiling
-                        </label>
+                        <label for="edit_slots">Number of Slots *</label>
+                        <input type="number" name="slots" id="edit_slots" class="form-input" min="1" max="10000" step="1" required
+                               inputmode="numeric" placeholder="At least 1">
+                        <small class="form-hint">At least 1. Lowering it below the number of approved applicants only shows a warning.</small>
                     </div>
                 </div>
 
@@ -839,8 +869,10 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <p class="modal-section-title">Additional Details</p>
 
                     <div class="form-group">
-                        <label for="edit_nature_of_partnership">Nature of Partnership</label>
-                        <input type="text" name="nature_of_partnership" id="edit_nature_of_partnership" class="form-input" maxlength="255">
+                        <label for="edit_nature_of_partnership">Nature of Partnership <small style="font-weight:400;color:#64748b;">(from the partner's MOA)</small></label>
+                        <input type="text" name="nature_of_partnership" id="edit_nature_of_partnership" class="form-input nature-auto" maxlength="255"
+                               readonly placeholder="Select a partner institution first" style="background:#f8fafc;">
+                        <small class="form-hint" id="edit_nature_hint">Filled in automatically from the partner institution's MOA / MOU. To change it, edit the partner on the Partners page.</small>
                     </div>
 
                     <div class="form-group">
@@ -973,13 +1005,10 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="add_slots"><i class="fa fa-chair"></i> Capacity Ceiling (optional)</label>
-                        <input type="number" name="slots" id="add_slots" class="form-input" min="0" step="1" value="0" required>
-                        <small class="form-hint">Leave at 0 if the partner has not confirmed a ceiling.</small>
-                        <label class="slots-confirm">
-                            <input type="checkbox" name="slots_confirmed" id="add_slots_confirmed" value="1">
-                            Partner has confirmed this ceiling
-                        </label>
+                        <label class="form-label" for="add_slots"><i class="fa fa-chair"></i> Number of Slots *</label>
+                        <input type="number" name="slots" id="add_slots" class="form-input" min="1" max="10000" step="1" value="1" required
+                               inputmode="numeric" placeholder="At least 1">
+                        <small class="form-hint">How many participants the program can take. At least 1.</small>
                     </div>
                 </div>
 
@@ -1014,8 +1043,10 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <p class="modal-section-title">Additional Details</p>
 
                     <div class="form-group">
-                        <label class="form-label" for="add_nature_of_partnership">Nature of Partnership</label>
-                        <input type="text" name="nature_of_partnership" id="add_nature_of_partnership" class="form-input" maxlength="255">
+                        <label class="form-label" for="add_nature_of_partnership">Nature of Partnership <small style="font-weight:400;color:#64748b;">(from the partner's MOA)</small></label>
+                        <input type="text" name="nature_of_partnership" id="add_nature_of_partnership" class="form-input nature-auto" maxlength="255"
+                               readonly placeholder="Select a partner institution first" style="background:#f8fafc;">
+                        <small class="form-hint" id="add_nature_hint">Filled in automatically from the partner institution's MOA / MOU. To change it, edit the partner on the Partners page.</small>
                     </div>
 
                     <div class="form-group">
@@ -1086,6 +1117,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const select = document.getElementById(selectId);
         if (!countryId) {
             select.innerHTML = '<option value="">Select Country First</option>';
+            fillNature(selectId.startsWith('edit') ? 'edit' : 'add');
             return;
         }
         const cid = String(countryId).trim();
@@ -1094,6 +1126,7 @@ document.addEventListener('DOMContentLoaded', function () {
              (selectedPartnerId && String(p.id) === String(selectedPartnerId))));
         if (filtered.length === 0) {
             select.innerHTML = '<option value="">No partners in this country</option>';
+            fillNature(selectId.startsWith('edit') ? 'edit' : 'add');
             return;
         }
         select.innerHTML = '<option value="">Select Partner</option>';
@@ -1104,7 +1137,36 @@ document.addEventListener('DOMContentLoaded', function () {
             if (selectedPartnerId && String(p.id) === String(selectedPartnerId)) opt.selected = true;
             select.appendChild(opt);
         });
+        fillNature(selectId.startsWith('edit') ? 'edit' : 'add');
     }
+
+    /* Nature of partnership comes from the chosen partner's MOA */
+    function fillNature(prefix) {
+        const sel   = document.getElementById(prefix + '_program_partner');
+        const input = document.getElementById(prefix + '_nature_of_partnership');
+        const hint  = document.getElementById(prefix + '_nature_hint');
+        if (!sel || !input) return;
+        const partner = allPartners.find(p => String(p.id) === String(sel.value));
+        if (!partner) {
+            input.value = '';
+            input.readOnly = true;
+            input.placeholder = 'Select a partner institution first';
+            if (hint) hint.textContent = "Filled in automatically from the partner institution's MOA / MOU.";
+            return;
+        }
+        if (partner.nature) {
+            input.value = partner.nature;
+            input.readOnly = true;
+            if (hint) hint.textContent = "From " + partner.institution_name + "'s MOA / MOU. To change it, edit the partner on the Partners page.";
+        } else {
+            /* partner has no nature of partnership saved yet: let the admin type it */
+            input.readOnly = false;
+            input.placeholder = 'Not set on the partner yet. Type it, or tick it on the Partners page';
+            if (hint) hint.textContent = partner.institution_name + " has no nature of partnership saved yet. Upload its MOA on the Partners page to fill it in automatically.";
+        }
+    }
+    document.getElementById('add_program_partner').addEventListener('change', () => fillNature('add'));
+    document.getElementById('edit_program_partner').addEventListener('change', () => fillNature('edit'));
 
     function parseList(value, fallback) {
         try {
@@ -1157,6 +1219,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btnAddProgram').addEventListener('click', function () {
         document.getElementById('addProgramForm').reset();
         document.getElementById('add_program_partner').innerHTML = '<option value="">Select Country First</option>';
+        fillNature('add');
         syncDegreeOptions(addCampuses, addDegrees);
         toggleOtherType('add_program_types', 'add_other_type_group');
         openModal('addProgramModal');
@@ -1166,7 +1229,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('addProgramForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        if (!validateDates(this)) return;
+        if (!validateSlots(this) || !validateDates(this)) return;
         submitForm(this, 'addProgramModal');
     });
 
@@ -1219,8 +1282,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
             document.getElementById('edit_status').value = data.status;
             document.getElementById('edit_mobility_direction').value = data.mobility_direction || 'outbound';
-            document.getElementById('edit_slots').value = data.slots ?? 0;
-            document.getElementById('edit_slots_confirmed').checked = (parseInt(data.slots ?? 0, 10) > 0);
+            /* older programs saved with 0 slots: leave it blank so the admin must enter at least 1 */
+            const savedSlots = parseInt(data.slots ?? 0, 10);
+            document.getElementById('edit_slots').value = savedSlots > 0 ? savedSlots : '';
             document.getElementById('edit_start').value = data.start_date || '';
             document.getElementById('edit_end').value = data.end_date || '';
             const appLocked = parseInt(data.application_count ?? 0, 10) > 0;
@@ -1238,6 +1302,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             document.getElementById('edit_program_country').value = data.country_id;
             populatePartners(data.country_id, 'edit_program_partner', data.partner_id);
+            const natureIn = document.getElementById('edit_nature_of_partnership');
+            if (!natureIn.readOnly && !natureIn.value) natureIn.value = data.nature_of_partnership || '';
 
             openModal('editProgramModal');
         }
@@ -1282,11 +1348,22 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('editProgramForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        if (!validateDates(this)) return;
+        if (!validateSlots(this) || !validateDates(this)) return;
         submitForm(this, 'editProgramModal');
     });
 
     /* 6. VALIDATION + SUBMIT */
+    function validateSlots(form) {
+        const el = form.querySelector('[name="slots"]');
+        const v = el ? el.value.trim() : '';
+        if (!/^\d+$/.test(v) || parseInt(v, 10) < 1) {
+            showToast('error', 'Enter the number of slots. It must be at least 1.');
+            if (el) el.focus();
+            return false;
+        }
+        return true;
+    }
+
     function validateDates(form) {
         const start = form.querySelector('[name="start_date"]').value;
         const end   = form.querySelector('[name="end_date"]').value;
