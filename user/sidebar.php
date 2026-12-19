@@ -134,7 +134,7 @@ $lockedLink = static function (string $icon, string $label): void {
 ?>
 <link rel="stylesheet" href="../asset/css/sidebar_theme.css">
 <?php /* Sidebar look, loaded after sidebar_theme.css and scoped to #mainSidebar so it wins.
-         Colours follow the sign-in / forgot-password pages: navy #0c1f4a blending to
+         Colours follow the public website and sign-in pages: blue #2f62c9 blending to
          PSU blue #1d3f93, gold #f0b429, glass icon tiles.
          These rules can move into sidebar_theme.css later to avoid a flash of unstyled content. */ ?>
 <style>
@@ -144,11 +144,12 @@ $lockedLink = static function (string $icon, string $label): void {
   --sb-text:rgba(255,255,255,.86);--sb-muted:rgba(255,255,255,.66);--sb-line:rgba(255,255,255,.12);
   --sb-glass:rgba(255,255,255,.08);--sb-glass-line:rgba(255,255,255,.16);
   background:
-    radial-gradient(360px 240px at 100% 0%,rgba(240,180,41,.16),transparent 60%),
-    radial-gradient(420px 420px at 0% 100%,rgba(29,63,147,.65),transparent 70%),
-    linear-gradient(170deg,var(--sb-navy) 0%,var(--sb-mid) 55%,var(--sb-blue) 120%) !important;
+    radial-gradient(320px 260px at 100% 0%,rgba(240,180,41,.22),transparent 62%),
+    radial-gradient(rgba(255,255,255,.10) 1px,transparent 1px) 0 0/20px 20px,
+    linear-gradient(180deg,#2f62c9 0%,#1d3f93 55%,#17306b 100%) !important;
   color:var(--sb-text);
-  border-right:1px solid rgba(255,255,255,.06);
+  border-right:0 !important;
+  box-shadow:6px 0 24px -12px rgba(12,31,74,.55);
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;
 }
 #mainSidebar::-webkit-scrollbar{width:6px}
@@ -172,7 +173,7 @@ $lockedLink = static function (string $icon, string $label): void {
 /* ---------- Links ---------- */
 #mainSidebar .sidebar-nav{gap:3px}
 #mainSidebar .nav-link{position:relative;display:flex;align-items:center;gap:12px;padding:7px 10px;border:1px solid transparent;border-radius:12px;
-  color:var(--sb-text);font-size:.9rem;font-weight:500;line-height:1.3;text-decoration:none;transition:background .2s,border-color .2s,color .2s}
+  color:var(--sb-text);font-size:.9rem;font-weight:500;line-height:1.3;text-decoration:none;transition:background .2s,border-color .2s,color .2s,transform .2s}
 #mainSidebar .nav-link > span{flex:1;min-width:0}
 /* Icon tiles: same size everywhere, glass like the sign-in step cards */
 #mainSidebar .nav-link > i:first-child{width:34px;height:34px;flex:0 0 34px;display:inline-grid;place-items:center;border-radius:10px;
@@ -180,9 +181,13 @@ $lockedLink = static function (string $icon, string $label): void {
 #mainSidebar .nav-link:hover{background:var(--sb-glass);border-color:var(--sb-glass-line);color:#fff}
 #mainSidebar .nav-link:hover > i:first-child{color:var(--sb-gold);transform:translateX(2px)}
 /* Active: brighter glass card, gold bar on the edge, gold tile with a navy icon */
-#mainSidebar .nav-link.active{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.22);color:#fff;font-weight:700;box-shadow:0 12px 26px -16px rgba(0,0,0,.7)}
+#mainSidebar .nav-link.active{background:#fff;border-color:transparent;color:var(--sb-blue);font-weight:700;box-shadow:0 12px 26px -14px rgba(5,15,45,.7)}
+#mainSidebar .nav-link.active:hover{background:#fff;color:var(--sb-blue)}
+#mainSidebar .nav-link:not(.active):not(.is-locked):hover{transform:translateX(3px)}
 #mainSidebar .nav-link.active::before{content:"";position:absolute;left:-16px;top:50%;width:4px;height:60%;transform:translateY(-50%);background:var(--sb-gold);border-radius:0 4px 4px 0}
-#mainSidebar .nav-link.active > i:first-child{background-color:var(--sb-gold);color:var(--sb-navy);box-shadow:0 8px 18px -8px rgba(240,180,41,.8);transform:none}
+#mainSidebar .nav-link.active > i:first-child{background:linear-gradient(160deg,#2f62c9,#1d3f93);color:var(--sb-gold);box-shadow:0 8px 18px -8px rgba(29,63,147,.8);transform:none}
+#mainSidebar .nav-link.active em{background:var(--sb-blue);color:#fff;box-shadow:none}
+#mainSidebar .nav-link.active em.nav-countdown{background:#eef3fb;color:var(--sb-blue);box-shadow:inset 0 0 0 1px #d3ddef}
 
 /* Badges: unread count and flight countdown */
 #mainSidebar .nav-link em{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 8px;border-radius:999px;
@@ -212,6 +217,12 @@ $lockedLink = static function (string $icon, string $label): void {
 /* ---------- Footer and bottom strip ---------- */
 #mainSidebar .sidebar-foot{margin-top:18px;padding:14px 8px 4px;border-top:1px solid var(--sb-line);color:var(--sb-muted);font-size:.7rem;line-height:1.55}
 #mainSidebar::after{background:linear-gradient(90deg,var(--sb-gold),var(--sb-gold-light),var(--sb-gold))}
+/* Unread badge pulses softly; the brand logo ring turns slowly */
+#mainSidebar .nav-link em:not(.nav-countdown){animation:sbBadge 2.4s ease-out infinite}
+#mainSidebar .brand-logo{position:relative}
+#mainSidebar .brand-logo::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1.5px dashed rgba(240,180,41,.6);animation:sbSpin 24s linear infinite;pointer-events:none}
+@keyframes sbBadge{0%{box-shadow:0 0 0 0 rgba(240,180,41,.55)}80%,100%{box-shadow:0 0 0 7px rgba(240,180,41,0)}}
+@keyframes sbSpin{to{transform:rotate(360deg)}}
 
 /* ---------- Keyboard focus ---------- */
 #mainSidebar a:focus-visible,#mainSidebar .nav-link.is-locked:focus-visible{outline:3px solid var(--sb-gold);outline-offset:2px}
@@ -219,7 +230,8 @@ $lockedLink = static function (string $icon, string $label): void {
 
 @media (prefers-reduced-motion:reduce){
   #mainSidebar .nav-link,#mainSidebar .nav-link > i:first-child,#mainSidebar .brand-logo,#mainSidebar .nav-sublink{transition:none}
-  #mainSidebar .nav-link:hover > i:first-child,#mainSidebar .brand:hover .brand-logo{transform:none}
+  #mainSidebar .nav-link:hover > i:first-child,#mainSidebar .brand:hover .brand-logo,#mainSidebar .nav-link:not(.active):not(.is-locked):hover{transform:none}
+  #mainSidebar .nav-link em,#mainSidebar .brand-logo::after{animation:none}
 }
 </style>
 <aside class="sidebar" id="mainSidebar" aria-label="Applicant navigation">
@@ -276,7 +288,6 @@ $lockedLink = static function (string $icon, string $label): void {
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
         <?php else: ?>
-        <?php $lockedLink('fa-regular fa-calendar-days', 'Mobility schedule'); ?>
         <?php $lockedLink('fa-solid fa-plane-departure', 'Mobility & travel'); ?>
         <?php $lockedLink('fa-solid fa-flag-checkered', 'Post-program'); ?>
         <p class="nav-locked-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> These open once your application is approved.</p>

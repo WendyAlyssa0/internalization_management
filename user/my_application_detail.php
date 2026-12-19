@@ -68,24 +68,37 @@ try {
        Requirements assigned by the Admin
     ===================================================== */
 
-    $reqStmt = $pdo->prepare("
-        SELECT
-            r.id AS requirement_id,
-            r.requirement_name,
-            r.description,
-            pr.is_required,
-            " . prCol('pr', 'requirement_file') . " AS requirement_file
-        FROM program_requirements pr
-        INNER JOIN requirements r
-            ON r.id = pr.requirement_id
-        WHERE pr.program_id = ? AND $docTypePr
-        ORDER BY
-            pr.is_required DESC,
-            r.requirement_name ASC
-    ");
-
-    $reqStmt->execute([$app['program_id']]);
-    $requirements = $reqStmt->fetchAll(PDO::FETCH_ASSOC);
+    /* Sir Kim: requirements must be visible. Use the same checklist as the Documents page
+       (name typed by the admin or from the library, template, upload status), so both pages match.
+       The fallback query keeps requirements even without a row in the requirements library. */
+    $requirements = [];
+    $hasChecklist = false;
+    if (function_exists('applicationChecklist')) {
+        try {
+            $requirements = applicationChecklist($pdo, $userId, $appId, (int)$app['program_id'], $docTypeKey);
+            $hasChecklist = true;
+        } catch (Throwable $e) {
+            error_log('Application detail checklist: ' . $e->getMessage());
+        }
+    }
+    if (!$hasChecklist) {
+        $reqStmt = $pdo->prepare("
+            SELECT
+                pr.id,
+                COALESCE(NULLIF(" . prCol('pr', 'requirement_name') . ", ''), r.requirement_name, 'Requirement') AS requirement_name,
+                COALESCE(NULLIF(" . prCol('pr', 'description') . ", ''), r.description) AS description,
+                pr.is_required,
+                " . prCol('pr', 'submit_with_application', '0') . " AS submit_with_application
+            FROM program_requirements pr
+            LEFT JOIN requirements r ON r.id = pr.requirement_id
+            WHERE pr.program_id = ? AND $docTypePr
+            ORDER BY pr.is_required DESC, requirement_name ASC
+        ");
+        $reqStmt->execute([$app['program_id']]);
+        $requirements = $reqStmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+    /* Required first, then by name */
+    usort($requirements, static fn($a, $b) => [(int)empty($a['is_required']), (string)$a['requirement_name']] <=> [(int)empty($b['is_required']), (string)$b['requirement_name']]);
 
     /* Required-document progress for the workflow stepper (this application only) */
     $progStmt = $pdo->prepare("
@@ -102,10 +115,12 @@ try {
 
     /* Initial application materials submitted with this application (e.g. letter of intent) */
     $matStmt = $pdo->prepare("
-        SELECT pr.id AS program_requirement_id, r.requirement_name, ud.status, ud.uploaded_at
+        SELECT pr.id AS program_requirement_id,
+               COALESCE(NULLIF(" . prCol('pr', 'requirement_name') . ", ''), r.requirement_name, 'Document') AS requirement_name,
+               ud.status, ud.uploaded_at
         FROM user_documents ud
         INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
-        INNER JOIN requirements r ON r.id = pr.requirement_id
+        LEFT JOIN requirements r ON r.id = pr.requirement_id
         WHERE ud.user_id = ? AND ud.application_id = ? AND " . prCol('pr', 'submit_with_application', '0') . " = 1
         ORDER BY r.requirement_name
     ");
@@ -143,7 +158,7 @@ $status = strtolower((string) $app['status']);
 $statusLabel = ucfirst(str_replace('_', ' ', $status ?: 'submitted'));
 $fmtDate = static fn($d) => !empty($d) ? date('M d, Y', strtotime((string)$d)) : 'TBA';
 $reqCount = count($requirements);
-$reqRequired = count(array_filter($requirements, static fn($r) => (int)$r['is_required'] === 1));
+$reqRequired = count(array_filter($requirements, static fn($r) => (int)($r['is_required'] ?? 0) === 1));
 ?>
 
 <style>
@@ -322,6 +337,59 @@ $reqRequired = count(array_filter($requirements, static fn($r) => (int)$r['is_re
 }
 </style>
 
+<?php /* Same blue as the public website and sign-in pages: #2f62c9 → #1d3f93, gold #f0b429. */ ?>
+<style>
+.content-card.ad-page { --ad-grad: linear-gradient(160deg, #2f62c9, #1d3f93); --ad-tint: #eef3fb; border-radius: 18px; border: 1px solid #d3ddef; }
+.ad-page .ad-header {
+    background:
+        radial-gradient(420px 260px at 100% 0%, rgba(240, 180, 41, .26), transparent 62%),
+        radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+        linear-gradient(160deg, #2f62c9 0%, #1d3f93 70%, #17306b 100%);
+}
+.ad-page .ad-header > * { position: relative; z-index: 1; }
+.ad-page .ad-header::before { content: ""; position: absolute; right: -70px; top: -80px; width: 240px; height: 240px; border-radius: 50%; border: 2px dashed rgba(240, 180, 41, .45); animation: maSpin 40s linear infinite; pointer-events: none; }
+.ad-page .ad-header::after { height: 4px; background: linear-gradient(90deg, #f0b429, #f6cf6b, #f0b429); background-size: 200% 100%; animation: maFlow 6s linear infinite; }
+.ad-page .ad-chip { transition: background .2s, transform .2s; }
+.ad-page .ad-chip:hover { background: rgba(255, 255, 255, .16); transform: translateY(-1px); }
+.ad-page .ad-section-title i, .requirements-section .requirements-header h3 i, .requirements-section .requirement-icon { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+.ad-page .detail-item { background: var(--ad-tint); transition: transform .2s, box-shadow .2s, background .2s; animation: maIn .45s ease both; }
+.ad-page .detail-item:hover { transform: translateY(-2px); background: #e4ecf9; box-shadow: 0 12px 22px -16px rgba(29, 63, 147, .6); }
+.ad-page .detail-item > i { color: #2f62c9; }
+.ad-page .wf-btn-gold { border-radius: 999px; }
+.requirements-section { --ad-tint: #eef3fb; border-top: 0; position: relative; overflow: hidden; border-radius: 18px; border-color: #d3ddef; }
+.requirements-section::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
+.requirements-section .requirements-count { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+.requirements-section .requirement-item { background: var(--ad-tint); transition: transform .2s, box-shadow .2s; animation: maIn .45s ease both; }
+.requirements-section .requirement-item:hover { background: #e4ecf9; transform: translateX(3px); }
+.requirements-section .requirement-item.is-required { border-left-color: #f0b429; }
+.requirements-section .requirement-type.optional { background: #fff; color: #1d3f93; border-color: #c4d2ec; }
+.requirements-section .requirement-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+.requirements-section .req-state { padding: 5px 12px; border-radius: 999px; font-size: .74rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.requirements-section .req-state.missing  { background: #fff; color: #475569; border-color: #d3ddef; }
+.requirements-section .req-state.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.requirements-section .req-state.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.requirements-section .req-state.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.requirements-section .req-when { display: inline-block; margin-top: 4px; font-size: .76rem; font-weight: 600; color: #64748b; }
+.requirements-section .req-template {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px; border-radius: 999px; text-decoration: none;
+    background: #fff; color: #1d3f93; border: 1px solid #c4d2ec; font-size: .78rem; font-weight: 700; transition: background .2s, color .2s;
+}
+.requirements-section .req-template i { color: #b98512; }
+.requirements-section .req-template:hover { background: #1d3f93; color: #fff; }
+.requirements-section .req-template:hover i { color: #f6cf6b; }
+
+    @keyframes maSpin  { to { transform: rotate(360deg); } }
+    @keyframes maFlow  { to { background-position: -200% 0; } }
+    @keyframes maFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes maIn    { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+@media (max-width: 600px) { .requirements-section .requirement-side { justify-content: flex-start; margin-left: 52px; } }
+@media (prefers-reduced-motion: reduce) {
+    .ad-page .ad-header::before, .ad-page .ad-header::after, .ad-page .detail-item, .requirements-section .requirement-item { animation: none; }
+    .ad-page .detail-item:hover, .requirements-section .requirement-item:hover, .ad-page .ad-chip:hover { transform: none; }
+}
+</style>
+
 
 <!-- =====================================================
      APPLICATION DETAILS
@@ -492,7 +560,8 @@ $reqRequired = count(array_filter($requirements, static fn($r) => (int)$r['is_re
                 <?php elseif ($status === 'rejected'): ?>
                     These are the program's requirements. Uploads are not available because this application was not approved.
                 <?php else: ?>
-                    For your information only. Uploading opens after the administrator approves your application.
+                    You can download the templates and prepare these now. Uploading documents needed after approval opens once the administrator approves your application
+                    (<a href="?page=documents&application=<?= (int)$app['id'] ?>">open the checklist</a>).
                 <?php endif; ?>
             </p>
         </div>
@@ -510,8 +579,13 @@ $reqRequired = count(array_filter($requirements, static fn($r) => (int)$r['is_re
         </div>
     <?php else: ?>
         <div class="requirements-list">
-            <?php foreach ($requirements as $requirement):
-                $isReq = (int)$requirement['is_required'] === 1; ?>
+            <?php
+            $reqStateLabels = ['missing' => 'Not uploaded', 'pending' => 'Awaiting review', 'approved' => 'Verified', 'rejected' => 'Needs correction'];
+            foreach ($requirements as $requirement):
+                $isReq   = (int)($requirement['is_required'] ?? 0) === 1;
+                $rState  = (string)($requirement['state'] ?? '');
+                $hasTpl  = !empty($requirement['template_file']) && $status !== 'rejected';
+                $withApp = !empty($requirement['submit_with_application']); ?>
                 <div class="requirement-item <?= $isReq ? 'is-required' : '' ?>">
                     <div class="requirement-content">
                         <div class="requirement-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></div>
@@ -520,9 +594,25 @@ $reqRequired = count(array_filter($requirements, static fn($r) => (int)$r['is_re
                             <?php if (!empty($requirement['description'])): ?>
                                 <p><?= h($requirement['description']) ?></p>
                             <?php endif; ?>
+                            <p><?= $withApp ? 'Submitted with the application' : 'Submitted after approval' ?><?= !empty($requirement['form_name']) ? ' · Form: ' . h($requirement['form_name']) : '' ?></p>
+                            <?php if ($rState === 'rejected' && trim((string)($requirement['remark'] ?? '')) !== ''): ?>
+                                <p style="color:#b91c1c"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> <?= h($requirement['remark']) ?></p>
+                            <?php endif; ?>
+                            <?php if (!empty($requirement['uploaded_at']) && $rState !== 'missing'): ?>
+                                <span class="req-when">Uploaded <?= h(date('M d, Y', strtotime((string)$requirement['uploaded_at']))) ?></span>
+                            <?php endif; ?>
+                            <?php if ($hasTpl): ?>
+                                <div><a class="req-template" href="dashboard.php?page=documents&download_type=template&id=<?= (int)$requirement['id'] ?>&application=<?= (int)$app['id'] ?>">
+                                    <i class="fa-solid fa-download" aria-hidden="true"></i> Download template</a></div>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <span class="requirement-type <?= $isReq ? 'required' : 'optional' ?>"><?= $isReq ? 'Required' : 'Optional' ?></span>
+                    <div class="requirement-side">
+                        <?php if ($rState !== '' && $status !== 'rejected'): ?>
+                            <span class="req-state <?= h($rState) ?>"><?= h($reqStateLabels[$rState] ?? ucfirst($rState)) ?></span>
+                        <?php endif; ?>
+                        <span class="requirement-type <?= $isReq ? 'required' : 'optional' ?>"><?= $isReq ? 'Required' : 'Optional' ?></span>
+                    </div>
                 </div>
             <?php endforeach; ?>
         </div>

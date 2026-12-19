@@ -6,7 +6,7 @@ require_once __DIR__ . '/../config/site_content.php';
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 if (empty($_SESSION['user_id'])) {
-    header('Location: ../public/login.php');
+    header('Location: ../public/user_login.php');
     exit;
 }
 
@@ -22,7 +22,7 @@ $stmt->execute([$userId]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$user) {
     session_destroy();
-    header('Location: ../public/login.php');
+    header('Location: ../public/user_login.php');
     exit;
 }
 
@@ -85,8 +85,8 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply', 'post_program']
         $stmt->execute([$userId, $itemId, $appId, $appId]);
         $storedPath = $stmt->fetchColumn();
     } elseif ($downloadType === 'template') {
-        /* Template of one of the applicant's own applications. Templates for initial
-           materials are open while the application is pending; the others after approval. */
+        /* Template of one of the applicant's own applications. Every template is open while
+           the application is active (not rejected/cancelled), so applicants can prepare early. */
         require_once __DIR__ . '/../config/application_documents.php';
         [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
         $stmt = $pdo->prepare("
@@ -95,8 +95,7 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply', 'post_program']
             INNER JOIN applications a ON a.program_id = pr.program_id
             $tplJoin
             WHERE pr.id = ? AND a.applicant_id = ?
-              AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
-                   OR (" . prCol('pr', 'submit_with_application', '0') . " = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
+              AND LOWER(TRIM(COALESCE(a.status, ''))) NOT IN ('rejected', 'cancelled', 'canceled', 'withdrawn')
               AND (? = 0 OR a.id = ?)
             LIMIT 1
         ");
@@ -881,6 +880,96 @@ $pageStyles = [
             .dropdown-chevron { display: none; }
             .stat-grid { grid-template-columns: 1fr; }
             .notification-bell { width: 38px; height: 38px; }
+        }
+
+        /* =====================================================
+           7. SAME BLUE AS THE PUBLIC WEBSITE AND SIGN-IN PAGES
+              (#2f62c9 → #1d3f93, gold #f0b429). Prefixed with
+              body.applicant-portal so it wins over the older
+              portal stylesheets loaded above.
+           ===================================================== */
+        body.applicant-portal { background-color: #eef3fb;
+            background-image: radial-gradient(rgba(29, 63, 147, .08) 1px, transparent 1px); background-size: 22px 22px; }
+
+        /* Sidebar: login-panel gradient, dot pattern, gold glow */
+        body.applicant-portal .sidebar {
+            background:
+                radial-gradient(320px 260px at 100% 0%, rgba(240, 180, 41, .22), transparent 62%),
+                radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+                linear-gradient(180deg, #2f62c9 0%, #1d3f93 55%, #17306b 100%);
+            border-right: 0;
+            box-shadow: 6px 0 24px -12px rgba(12, 31, 74, .55);
+        }
+        body.applicant-portal .sidebar::after {
+            content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 3px;
+            background: linear-gradient(180deg, #f0b429, #f6cf6b 40%, transparent);
+            pointer-events: none;
+        }
+        body.applicant-portal .sidebar .brand { border-bottom-color: rgba(255, 255, 255, .16); }
+        body.applicant-portal .sidebar .nav-section { color: rgba(255, 255, 255, .6); }
+        body.applicant-portal .sidebar .nav-link { color: rgba(255, 255, 255, .86); border-radius: 12px; }
+        body.applicant-portal .sidebar .nav-link i { color: rgba(255, 255, 255, .7); }
+        body.applicant-portal .sidebar .nav-link:hover { background: rgba(255, 255, 255, .12); color: #fff; transform: translateX(3px); }
+        body.applicant-portal .sidebar .nav-link:hover i { color: #f0b429; }
+        body.applicant-portal .sidebar .nav-link.active {
+            background: #fff; color: #1d3f93; font-weight: 700; border-color: transparent;
+            box-shadow: 0 10px 22px -12px rgba(5, 15, 45, .6), inset 4px 0 0 #f0b429;
+        }
+        body.applicant-portal .sidebar .nav-link.active i { color: #1d3f93; }
+        body.applicant-portal .sidebar .nav-sublink { color: rgba(255, 255, 255, .72); }
+        body.applicant-portal .sidebar .nav-sublink:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+        body.applicant-portal .sidebar .nav-sublink.is-current { color: #f6cf6b; background: rgba(240, 180, 41, .16); }
+        body.applicant-portal .sidebar .nav-subnav { border-left-color: rgba(255, 255, 255, .2); }
+
+        /* Top bar: icon, gold line and avatar in the same blue */
+        body.applicant-portal .topbar::after { height: 3px; opacity: 1; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
+        body.applicant-portal .topbar-title-icon,
+        body.applicant-portal .user-avatar { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+        body.applicant-portal .notification-bell:hover,
+        body.applicant-portal .notif-wrapper.open .notification-bell { border-color: #2f62c9; color: #1d3f93; background: #eef3fb; }
+        body.applicant-portal .notification-bell.has-unread i { color: #1d3f93; animation: apBell 2.8s ease-in-out infinite; transform-origin: 50% 10%; }
+        body.applicant-portal .notification-bell .badge { box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); animation: apBadge 2.2s ease-out infinite; }
+        body.applicant-portal .topbar .user:hover,
+        body.applicant-portal .user-dropdown-wrapper.open .user { border-color: #2f62c9; }
+        body.applicant-portal .notif-header { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+        body.applicant-portal .notif-item:hover,
+        body.applicant-portal .dropdown-item:hover,
+        body.applicant-portal .dropdown-header { background: #eef3fb; }
+        body.applicant-portal .dropdown-item:hover i { color: #2f62c9; }
+        body.applicant-portal .content-card { border-color: #d3ddef; border-radius: 18px; }
+        body.applicant-portal ::selection { background: #f0b429; color: #0c1f4a; }
+
+        /* Top bar: a later stylesheet (responsive.css / applicant_redesign.css) was squeezing it
+           to about 40px. These selectors are stronger and keep it a proper 72px bar. */
+        html body.applicant-portal main.container > .topbar {
+            height: var(--topbar-h) !important; min-height: var(--topbar-h) !important;
+            padding-top: 0 !important; padding-bottom: 0 !important; padding-left: 32px !important; padding-right: 32px !important;
+            background: rgba(255, 255, 255, .94) !important;
+            box-shadow: 0 10px 28px -18px rgba(12, 31, 74, .55) !important;
+        }
+        html body.applicant-portal main.container > .topbar::after { height: 4px !important; bottom: -2px; }
+        html body.applicant-portal .topbar .topbar-title { font-size: 1.3rem !important; gap: 14px !important; }
+        html body.applicant-portal .topbar .topbar-title-icon {
+            width: 44px !important; height: 44px !important; flex: 0 0 44px !important; border-radius: 12px !important; font-size: 1.05rem !important;
+            box-shadow: 0 10px 20px -10px rgba(29, 63, 147, .8), inset 0 0 0 1px rgba(255, 255, 255, .15) !important;
+        }
+        html body.applicant-portal .topbar .notification-bell { width: 46px !important; height: 46px !important; font-size: 1.15rem !important; }
+        html body.applicant-portal .topbar .user { padding: 6px 18px 6px 6px !important; }
+        html body.applicant-portal .topbar .user-avatar { width: 40px !important; height: 40px !important; font-size: 1rem !important; }
+        html body.applicant-portal .topbar .user-name { font-size: .92rem !important; }
+        html body.applicant-portal .topbar .user-role { font-size: .74rem !important; }
+        @media (max-width: 860px) {
+            html body.applicant-portal main.container > .topbar { height: 64px !important; min-height: 64px !important; padding-left: 16px !important; padding-right: 16px !important; }
+            html body.applicant-portal .topbar .topbar-title { font-size: 1.05rem !important; }
+            html body.applicant-portal .topbar .notification-bell { width: 42px !important; height: 42px !important; }
+        }
+
+        @keyframes apBell  { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(14deg); } 92% { transform: rotate(-12deg); } 95% { transform: rotate(8deg); } 98% { transform: rotate(-4deg); } }
+        @keyframes apBadge { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); } 80%, 100% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); } }
+        @media (prefers-reduced-motion: reduce) {
+            body.applicant-portal .notification-bell.has-unread i,
+            body.applicant-portal .notification-bell .badge { animation: none; }
+            body.applicant-portal .sidebar .nav-link:hover { transform: none; }
         }
     </style>
     <link rel="stylesheet" href="../asset/css/responsive.css">

@@ -36,10 +36,32 @@ try {
     $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Card facts: type, eligible groups, slots.
+    $today = date('Y-m-d');
+    $apDay = static function ($v): string {
+        $v = trim((string)$v);
+        if ($v === '' || strpos($v, '0000-00-00') === 0) return '';
+        $ts = strtotime($v);
+        return $ts ? date('Y-m-d', $ts) : '';
+    };
     foreach ($programs as &$prog) {
         $prog['types']  = programTypeList($prog);
         $prog['groups'] = programParticipantGroups($prog);
         $prog['slots_info'] = programSlots($pdo, $prog);
+
+        /* Application dates: same rules as the Apply page and the application form */
+        $pStart = $apDay($prog['start_date'] ?? '');
+        $pEnd   = $apDay($prog['end_date'] ?? '');
+        $aStart = $apDay($prog['application_start_date'] ?? '');
+        $aEnd   = $apDay($prog['application_end_date'] ?? '');
+        $nice   = static fn(string $d): string => date('M d, Y', strtotime($d));
+        $closed = '';
+        if ($pEnd !== '' && $today > $pEnd)                  $closed = 'Ended ' . $nice($pEnd);
+        elseif ($aStart !== '' && $today < $aStart)          $closed = 'Opens ' . $nice($aStart);
+        elseif ($aEnd !== '' && $today > $aEnd)              $closed = 'Closed ' . $nice($aEnd);
+        elseif ($aEnd === '' && $pStart !== '' && $today >= $pStart) $closed = 'Already started';
+        $prog['closed_reason'] = $closed;
+        $prog['apply_end']     = $aEnd;
+        $prog['days_left']     = $aEnd !== '' ? (int)floor((strtotime($aEnd) - strtotime($today)) / 86400) : null;
     }
     unset($prog);
 
@@ -252,6 +274,39 @@ try {
     .ap-page .ap-card, .ap-page .ap-btn, #programModal .ap-btn, #programModal .ap-modal-close { transition: none; }
     .ap-page .ap-card:hover, .ap-page .ap-btn-primary:hover, #programModal .ap-modal-close:hover { transform: none; }
 }
+
+/* ---------- Same blue as the public website and sign-in pages (#2f62c9 → #1d3f93) ---------- */
+.ap-page .ap-header, #programModal .ap-modal-header {
+    background:
+        radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .26), transparent 60%),
+        radial-gradient(480px 380px at 0% 100%, rgba(90, 140, 230, .38), transparent 70%),
+        linear-gradient(160deg, #2f62c9 0%, #1d3f93 100%);
+}
+.ap-page .ap-header::after, #programModal .ap-modal-header::after { background: linear-gradient(90deg, var(--ap-gold), var(--ap-gold-light)); }
+.ap-page .ap-header::before { content: ""; position: absolute; right: 160px; top: -90px; width: 240px; height: 240px; border-radius: 50%; border: 34px solid rgba(255, 255, 255, .07); pointer-events: none; }
+.ap-page .ap-header-stat { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .26); position: relative; }
+.ap-page .ap-filter-btn.is-active { background: linear-gradient(180deg, #2f62c9, #1d3f93); }
+.ap-page .ap-card { border-color: #d3ddef; border-radius: 18px; overflow: hidden; }
+.ap-page .ap-card::before { left: 0; right: auto; top: 0; bottom: 0; width: 5px; height: auto; border-radius: 0; opacity: 1;
+    background: linear-gradient(180deg, #2f62c9, #1d3f93); transition: width .25s, background .25s; }
+.ap-page .ap-card:hover::before { width: 7px; background: linear-gradient(180deg, var(--ap-gold), var(--ap-gold-light)); }
+.ap-page .ap-card.is-applied::before { background: linear-gradient(180deg, #10b981, #047857); }
+.ap-page .ap-fact > i, .ap-page .ap-empty-icon { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+.ap-page .ap-fact-deadline { background: #fff8e6; border-left-color: var(--ap-gold); }
+.ap-page .ap-fact-deadline > i { background: var(--ap-gold); color: var(--ap-navy); }
+.ap-page .ap-fact-deadline.is-urgent { background: #fff1f2; border-left-color: #e11d48; }
+.ap-page .ap-fact-deadline.is-urgent > i { background: #e11d48; color: #fff; }
+.ap-page .ap-fact-deadline.is-urgent strong { color: #be123c; }
+.ap-page .ap-btn, #programModal .ap-btn { border-radius: 999px; }
+.ap-page .ap-btn-primary, #programModal .ap-btn-primary { position: relative; overflow: hidden; background: linear-gradient(180deg, #2f62c9, #1d3f93); border-bottom: 3px solid var(--ap-gold); }
+.ap-page .ap-btn-primary:hover, #programModal .ap-btn-primary:hover { background: linear-gradient(180deg, #2755b5, #17306b); }
+.ap-page .ap-btn-primary::after, #programModal .ap-btn-primary::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transition: left .6s ease; pointer-events: none; }
+.ap-page .ap-btn-primary:hover::after, #programModal .ap-btn-primary:hover::after { left: 120%; }
+.ap-page .ap-btn-soft { background: #eef3fb; border: 1.5px dashed #b9c6df; }
+#programModal .ap-btn-ghost { border: 1.5px dashed #b9c6df; color: #1d3f93; }
+.ap-page .ap-btn, #programModal .ap-btn { box-sizing: border-box; max-width: 100%; }
+.ap-page .ap-btn-closed { width: 100%; justify-content: center; background: #f1f5f9; color: #64748b; border-color: #e2e8f0; cursor: not-allowed; }
 </style>
 
 <div class="content-card ap-page">
@@ -312,6 +367,8 @@ try {
                 <?php $isFull = $p['slots_info'] !== null && $p['slots_info']['left'] <= 0; ?>
                 <?php if ($p['already_applied']): ?>
                     <span class="ap-badge ap-badge-success"><i class="fa-solid fa-check"></i> Applied</span>
+                <?php elseif ($p['closed_reason'] !== ''): ?>
+                    <span class="ap-badge ap-badge-full"><i class="fa-solid fa-lock"></i> Closed</span>
                 <?php elseif ($isFull): ?>
                     <span class="ap-badge ap-badge-full"><i class="fa-solid fa-ban"></i> Full</span>
                 <?php else: ?>
@@ -354,6 +411,15 @@ try {
                         <strong class="ap-duration">TBA</strong>
                     </div>
                 </div>
+                <?php if ($p['apply_end'] !== ''): $urgent = $p['days_left'] !== null && $p['days_left'] <= 7 && $p['closed_reason'] === ''; ?>
+                <div class="ap-fact ap-fact-deadline<?= $urgent ? ' is-urgent' : '' ?>">
+                    <i class="fa-regular fa-clock"></i>
+                    <div>
+                        <small>Apply by</small>
+                        <strong><?= h(date('M d, Y', strtotime($p['apply_end']))) ?><?php if ($p['closed_reason'] === '' && $p['days_left'] !== null): ?> · <?= $p['days_left'] === 0 ? 'last day' : (int)$p['days_left'] . ' day' . ($p['days_left'] === 1 ? '' : 's') . ' left' ?><?php endif; ?></strong>
+                    </div>
+                </div>
+                <?php endif; ?>
                 <?php if ($p['slots_info'] !== null): ?>
                 <div class="ap-fact">
                     <i class="fa-solid fa-chair"></i>
@@ -368,6 +434,10 @@ try {
             <div class="ap-card-actions">
                 <?php if ($p['already_applied']): ?>
                     <a class="ap-btn ap-btn-soft" href="?page=my_applications"><i class="fa-solid fa-list-check"></i> View Status</a>
+                <?php elseif ($p['closed_reason'] !== ''): ?>
+                    <button type="button" class="ap-btn ap-btn-closed" disabled><i class="fa-solid fa-lock"></i> <?= h($p['closed_reason']) ?></button>
+                <?php elseif ($isFull): ?>
+                    <button type="button" class="ap-btn ap-btn-closed" disabled><i class="fa-solid fa-ban"></i> Slots full</button>
                 <?php else: ?>
                     <button type="button" class="ap-btn ap-btn-primary" onclick="openProgramModal(<?= (int)$p['id'] ?>)">
                         View Details &amp; Apply <i class="fa-solid fa-arrow-right"></i>

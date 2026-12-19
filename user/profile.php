@@ -109,6 +109,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$isStudent && $position === '')       $errors[] = 'Type your position/role.';
             if ($idNumber === '' || mb_strlen($idNumber) > 30) {
                 $errors[] = 'Enter your ' . strtolower(psu_id_label($participantType)) . ' (30 characters max).';
+            } else {
+                /* Sir Kim: no duplicate student / employee numbers. Compared without spaces and case. */
+                $idCol = $isStudent ? 'student_id_number' : 'employee_id_number';
+                try {
+                    $dupeId = $pdo->prepare("SELECT 1 FROM users WHERE id <> ? AND UPPER(REPLACE($idCol, ' ', '')) = UPPER(REPLACE(?, ' ', '')) LIMIT 1");
+                    $dupeId->execute([$userId, $idNumber]);
+                    if ($dupeId->fetchColumn()) {
+                        $errors[] = 'That ' . strtolower(psu_id_label($participantType)) . ' is already used by another account. Check the number, or contact the office if it is yours.';
+                    }
+                } catch (PDOException $e) {
+                    error_log('profile: id number duplicate check: ' . $e->getMessage());
+                }
             }
             if ($isStudent && !in_array($yearLevel, $yearLevels, true)) {
                 $errors[] = 'Select your year level.';
@@ -210,7 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("UPDATE users SET status = 'inactive' WHERE id = ?");
                 $stmt->execute([$userId]);
                 session_destroy();
-                header('Location: ../public/login.php?msg=account_deactivated');
+                header('Location: ../public/user_login.php?msg=account_deactivated');
                 exit;
             } catch (PDOException $e) {
                 $errors[] = 'Could not deactivate account. Please contact support.';
@@ -224,7 +236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
                 $stmt->execute([$userId]);
                 session_destroy();
-                header('Location: ../public/login.php?msg=account_deleted');
+                header('Location: ../public/user_login.php?msg=account_deleted');
                 exit;
             } catch (PDOException $e) {
                 $errors[] = 'Could not delete account. Please contact support.';
@@ -475,6 +487,59 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
         .pf-page .btn-save { width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) { .pf-page .btn-save { transition: none; } .pf-page .btn-save:hover { transform: none; } }
+</style>
+
+<?php /* Same blue as the public website and sign-in pages: #2f62c9 → #1d3f93, gold #f0b429. Scoped to .pf-page. */ ?>
+<style>
+    .content-card.pf-page { --pf-grad: linear-gradient(160deg, #2f62c9, #1d3f93); --pf-tint: #eef3fb; border-radius: 18px; border: 1px solid #d3ddef; }
+    .pf-page .pf-header {
+        background:
+            radial-gradient(420px 260px at 100% 0%, rgba(240, 180, 41, .26), transparent 62%),
+            radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 70%, #17306b 100%);
+    }
+    .pf-page .pf-header > * { position: relative; z-index: 1; }
+    .pf-page .pf-header::before {
+        content: ""; position: absolute; right: -70px; top: -80px; width: 240px; height: 240px; border-radius: 50%;
+        border: 2px dashed rgba(240, 180, 41, .45); animation: pfSpin 40s linear infinite; pointer-events: none;
+    }
+    .pf-page .pf-header::after { height: 4px; background: linear-gradient(90deg, #f0b429, #f6cf6b, #f0b429); background-size: 200% 100%; animation: pfFlow 6s linear infinite; }
+    .pf-page .profile-avatar-large { position: relative; animation: pfFloat 5s ease-in-out infinite; }
+    .pf-page .profile-avatar-large::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 2px dashed rgba(240, 180, 41, .6); animation: pfSpin 22s linear infinite; }
+    .pf-page .pf-chip { transition: background .2s, transform .2s; }
+    .pf-page .pf-chip:hover { background: rgba(255, 255, 255, .16); transform: translateY(-1px); }
+    .pf-page .pf-complete .bar span { position: relative; overflow: hidden; }
+    .pf-page .pf-complete .bar span::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent); animation: pfShine 2.6s ease-in-out infinite; }
+
+    .pf-page .profile-tab { border-radius: 10px 10px 0 0; }
+    .pf-page .profile-tab:hover { background: var(--pf-tint); color: #1d3f93; }
+    .pf-page .profile-tab.active { color: #1d3f93; background: var(--pf-tint); border-bottom-color: #f0b429; }
+    .pf-page .profile-tab.danger-tab:hover { background: #fef2f2; color: #b91c1c; }
+
+    .pf-page .pf-card { border-top: 0; position: relative; overflow: hidden; transition: box-shadow .2s, transform .2s; }
+    .pf-page .pf-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
+    .pf-page .pf-card:hover { box-shadow: 0 20px 38px -24px rgba(29, 63, 147, .5); }
+    .pf-page .pf-card h3 > i { background: var(--pf-grad); }
+    .pf-page .profile-form-group input:focus, .pf-page .profile-form-group select:focus { border-color: #2f62c9; box-shadow: 0 0 0 4px rgba(47, 98, 201, .15); }
+    .pf-page .input-wrapper:focus-within svg { color: #2f62c9; }
+    .pf-page .btn-save { background: var(--pf-grad); border-radius: 999px; position: relative; overflow: hidden; }
+    .pf-page .btn-save::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); transition: left .6s; }
+    .pf-page .btn-save:hover::after { left: 120%; }
+    .pf-page .pf-savebar { border-top: 2px solid transparent; border-image: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429) 1; }
+    .pf-page .pf-strength[data-level="3"] span:nth-child(-n+3) { background: #2f62c9; }
+    .pf-page .pf-notif.is-unread::before { background: linear-gradient(180deg, #f0b429, #f6cf6b); }
+    .pf-page .pf-more { background: var(--pf-tint); border-color: #d3ddef; border-radius: 999px; }
+    .pf-page .pf-more:hover { background: #1d3f93; }
+
+    @keyframes pfSpin  { to { transform: rotate(360deg); } }
+    @keyframes pfFlow  { to { background-position: -200% 0; } }
+    @keyframes pfFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+    @keyframes pfShine { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+    @media (prefers-reduced-motion: reduce) {
+        .pf-page .pf-header::before, .pf-page .pf-header::after, .pf-page .profile-avatar-large, .pf-page .profile-avatar-large::after,
+        .pf-page .pf-complete .bar span::after { animation: none; }
+        .pf-page .pf-chip:hover { transform: none; }
+    }
 </style>
 
 <section class="content-card pf-page" aria-labelledby="profile-title">

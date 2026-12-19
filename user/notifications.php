@@ -6,7 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 if (!isset($_SESSION['user_id'])) {
-    header('Location: ../public/login.php');
+    header('Location: ../public/user_login.php');
     exit();
 }
 
@@ -296,6 +296,65 @@ foreach ($notifications as $n) {
     }
 </style>
 
+<?php /* Same blue as the public website and sign-in pages: #2f62c9 → #1d3f93, gold #f0b429. Scoped to .np-page. */ ?>
+<style>
+    .content-card.np-page { --np-grad: linear-gradient(160deg, #2f62c9, #1d3f93); --np-tint: #eef3fb; border-radius: 18px; border: 1px solid #d3ddef; }
+    .np-page .np-header {
+        background:
+            radial-gradient(420px 260px at 100% 0%, rgba(240, 180, 41, .26), transparent 62%),
+            radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 70%, #17306b 100%);
+    }
+    .np-page .np-header::before {
+        content: ""; position: absolute; right: -60px; top: -80px; width: 230px; height: 230px; border-radius: 50%;
+        border: 2px dashed rgba(240, 180, 41, .45); animation: npSpin 40s linear infinite; pointer-events: none;
+    }
+    .np-page .np-header > * { position: relative; z-index: 1; }
+    .np-page .np-header::after { height: 4px; background: linear-gradient(90deg, #f0b429, #f6cf6b, #f0b429); background-size: 200% 100%; animation: npFlow 6s linear infinite; }
+    .np-page .np-header-icon i { animation: npRing 3.2s ease-in-out infinite; transform-origin: 50% 10%; }
+    .np-page .np-header-icon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: npWave 2.6s ease-out infinite; }
+    .np-page .np-header-icon b { animation: npPop 2.4s ease-in-out infinite; }
+    .np-page .btn-mark-all { border-radius: 999px; position: relative; overflow: hidden; }
+    .np-page .btn-mark-all::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); transition: left .6s; }
+    .np-page .btn-mark-all:hover:not(:disabled)::after { left: 120%; }
+
+    .np-page .np-filter-btn { background: var(--np-tint); border-color: #d3ddef; }
+    .np-page .np-filter-btn:hover { background: #e4ecf9; color: #1d3f93; }
+    .np-page .np-filter-btn.active { background: var(--np-grad); box-shadow: 0 8px 18px -10px rgba(29, 63, 147, .8); }
+    .np-page .np-group-title { color: #1d3f93; }
+    .np-page .np-group-title::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #f0b429; box-shadow: 0 0 0 3px rgba(240, 180, 41, .25); }
+
+    .np-page .notif-icon, .np-page .notif-icon.icon-mobility, .np-page .notif-empty .np-empty-icon { background: var(--np-grad); }
+    .np-page .notif-icon.icon-announcement { background: var(--np-tint); color: #1d3f93; box-shadow: inset 0 0 0 1px #d3ddef; }
+    .np-page .notif-item { animation: npIn .45s ease both; }
+    .np-page .notif-list .notif-item:nth-child(2) { animation-delay: .05s; }
+    .np-page .notif-list .notif-item:nth-child(3) { animation-delay: .1s; }
+    .np-page .notif-list .notif-item:nth-child(4) { animation-delay: .15s; }
+    .np-page .notif-list .notif-item:nth-child(n+5) { animation-delay: .2s; }
+    .np-page .notif-item:hover { border-color: #b9c9ea; transform: translateY(-2px); }
+    .np-page .notif-item:hover .notif-icon { transform: scale(1.06) rotate(-4deg); }
+    .np-page .notif-icon { transition: transform .2s; }
+    .np-page .notif-item.unread::before { background: linear-gradient(180deg, #f0b429, #f6cf6b); }
+    .np-page .notif-item.unread .notif-status-dot { animation: npDot 2s ease-out infinite; }
+    .np-page .notif-tag { background: var(--np-tint); border-color: #d3ddef; color: #1d3f93; }
+    .np-page .notif-open { background: var(--np-grad); }
+    .np-page .notif-open:hover { background: linear-gradient(160deg, #3a70d8, #1d3f93); }
+    .np-page .notif-empty { background: var(--np-tint); border-color: #c4d2ec; }
+
+    @keyframes npSpin { to { transform: rotate(360deg); } }
+    @keyframes npFlow { to { background-position: -200% 0; } }
+    @keyframes npRing { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(16deg); } 88% { transform: rotate(-14deg); } 92% { transform: rotate(9deg); } 96% { transform: rotate(-4deg); } }
+    @keyframes npWave { 0% { box-shadow: 0 0 0 0 rgba(240, 180, 41, .5); } 80%, 100% { box-shadow: 0 0 0 16px rgba(240, 180, 41, 0); } }
+    @keyframes npPop  { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    @keyframes npDot  { 0% { box-shadow: 0 0 0 0 rgba(240, 180, 41, .55); } 80%, 100% { box-shadow: 0 0 0 8px rgba(240, 180, 41, 0); } }
+    @keyframes npIn   { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+    @media (prefers-reduced-motion: reduce) {
+        .np-page .np-header::before, .np-page .np-header::after, .np-page .np-header-icon i, .np-page .np-header-icon::after,
+        .np-page .np-header-icon b, .np-page .notif-item, .np-page .notif-item.unread .notif-status-dot { animation: none; }
+        .np-page .notif-item:hover .notif-icon { transform: none; }
+    }
+</style>
+
 <div class="content-card np-page">
     <div class="np-header">
         <div class="np-header-left">
@@ -481,6 +540,14 @@ foreach ($notifications as $n) {
         if (bellBadge) {
             if (counts.unread === 0) bellBadge.remove();
             else bellBadge.textContent = counts.unread > 9 ? '9+' : counts.unread;
+        }
+        if (counts.unread === 0) document.querySelector('.notification-bell')?.classList.remove('has-unread');
+
+        /* Unread badge on "Notifications" in the sidebar (sidebar.php) */
+        const sideBadge = document.querySelector('#mainSidebar a[href="?page=notifications"] em');
+        if (sideBadge) {
+            if (counts.unread === 0) sideBadge.remove();
+            else { sideBadge.textContent = counts.unread; sideBadge.setAttribute('aria-label', counts.unread + ' unread'); }
         }
 
         if (currentFilter === 'unread') applyFilter('unread');

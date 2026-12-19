@@ -204,6 +204,52 @@ $appsWaiting = count(array_filter($applications, static fn($a) =>
     }
 </style>
 
+<?php /* Same blue as the public website and sign-in pages: #2f62c9 → #1d3f93, gold #f0b429. Scoped to .apps-page. */ ?>
+<style>
+    .content-card.apps-page { --ma-grad: linear-gradient(160deg, #2f62c9, #1d3f93); --ma-tint: #eef3fb; border-radius: 18px; border: 1px solid #d3ddef; }
+    .apps-page .apps-header {
+        background:
+            radial-gradient(420px 260px at 100% 0%, rgba(240, 180, 41, .26), transparent 62%),
+            radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 70%, #17306b 100%);
+    }
+    .apps-page .apps-header > * { position: relative; z-index: 1; }
+    .apps-page .apps-header::before { content: ""; position: absolute; right: -70px; top: -80px; width: 240px; height: 240px; border-radius: 50%; border: 2px dashed rgba(240, 180, 41, .45); animation: maSpin 40s linear infinite; pointer-events: none; }
+    .apps-page .apps-header::after { height: 4px; background: linear-gradient(90deg, #f0b429, #f6cf6b, #f0b429); background-size: 200% 100%; animation: maFlow 6s linear infinite; }
+    .apps-page .apps-stat { animation: maFloat 5s ease-in-out infinite; }
+    .apps-page .apps-stat:nth-child(2) { animation-delay: .6s; }
+    .apps-page .apps-stat:nth-child(3) { animation-delay: 1.2s; }
+    .apps-page .app-card { animation: maIn .45s ease both; }
+    .apps-page .app-card:nth-child(2) { animation-delay: .06s; }
+    .apps-page .app-card:nth-child(n+3) { animation-delay: .12s; }
+    .apps-page .app-card.is-review, .apps-page .app-card.is-traveling { --edge: #2f62c9; }
+    .apps-page .app-card:hover { border-color: #b9c9ea; }
+    .apps-page .app-meta span { background: var(--ma-tint); border-color: #d3ddef; }
+    .apps-page .badge-review, .apps-page .badge-traveling { background: var(--ma-tint); color: #1d3f93; border-color: #c4d2ec; }
+    .apps-page .btn-view, .apps-page .btn-view:hover, .apps-page .empty-icon { background: var(--ma-grad); }
+    .apps-page .btn-view, .apps-page .app-status .wf-btn-gold, .apps-page .btn-reqs { border-radius: 999px; position: relative; overflow: hidden; }
+    .apps-page .btn-view::after, .apps-page .app-status .wf-btn-gold::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); transition: left .6s; }
+    .apps-page .btn-view:hover::after, .apps-page .app-status .wf-btn-gold:hover::after { left: 120%; }
+    .apps-page .btn-reqs {
+        display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; text-decoration: none;
+        background: #fff; color: #1d3f93; border: 1.5px solid #c4d2ec; font-family: var(--font-heading); font-weight: 700; font-size: .86rem;
+        transition: background .2s, border-color .2s;
+    }
+    .apps-page .btn-reqs i { color: #b98512; }
+    .apps-page .btn-reqs:hover { background: var(--ma-tint); border-color: #2f62c9; }
+    .apps-page .app-next { background: var(--ma-tint); }
+    .apps-page .app-next i { color: #2f62c9; }
+
+    @keyframes maSpin  { to { transform: rotate(360deg); } }
+    @keyframes maFlow  { to { background-position: -200% 0; } }
+    @keyframes maFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes maIn    { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+        .apps-page .apps-header::before, .apps-page .apps-header::after, .apps-page .apps-stat, .apps-page .app-card { animation: none; }
+    }
+</style>
+
 <section class="content-card apps-page" aria-labelledby="applications-title">
     <div class="apps-header">
         <div>
@@ -297,6 +343,11 @@ $appsWaiting = count(array_filter($applications, static fn($a) =>
                         <?php if (wfDocumentsUnlocked($status)): ?>
                             <a class="wf-btn wf-btn-gold" href="?page=documents&application=<?= (int)$application['id'] ?>">
                                 <i class="fa-solid fa-file-arrow-up"></i> Upload documents
+                            </a>
+                        <?php elseif ($status !== 'rejected' && (int)$application['req_total'] > 0): ?>
+                            <?php /* Sir Kim: requirements and their templates are visible before approval */ ?>
+                            <a class="btn-reqs" href="?page=documents&application=<?= (int)$application['id'] ?>">
+                                <i class="fa-solid fa-list-check" aria-hidden="true"></i> Requirements (<?= (int)$application['req_total'] ?>)
                             </a>
                         <?php endif; ?>
                     </div>

@@ -317,7 +317,7 @@ $personInitials = static function (string $name): string {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../asset/css/website.css">
+<link rel="stylesheet" href="../asset/css/website.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/website.css') ?>">
 <link rel="stylesheet" href="../asset/css/psu_lion.css">
 <link rel="stylesheet" href="../asset/css/responsive.css">
 <?php
@@ -452,7 +452,14 @@ if (!function_exists('ui_icon')) {
   <?php endif; ?>
   <?php if ($showMascot): ?><div class="hero-mascot"><?= psu_lion() ?></div><?php endif; ?>
   <div class="hero-bg-dots"></div>
-  <div class="hero-globe"></div>
+  <div class="hero-globe">
+    <!-- Spinning globe -->
+    <div class="orbit-text" aria-hidden="true">
+      <div class="globe"><div class="globe-map"></div></div>
+    </div>
+    <!-- A small plane flies around the orbit -->
+    <div class="orbit-plane" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></div>
+  </div>
   <?php if ($hasLionVideo): ?>
   <video class="hero-lion-video" autoplay muted loop playsinline preload="metadata"
          poster="../asset/img/psu-lion.png" aria-hidden="true" tabindex="-1">
@@ -492,14 +499,65 @@ if (!function_exists('ui_icon')) {
       </div>
     </div>
 
+    <?php
+      // Quick-search chips: countries that have open programs (from the programs listed below)
+      $quickCountries = [];
+      foreach ($distinctPrograms as $dp) if ($dp['country'] !== '') $quickCountries[$dp['country']] = true;
+      $quickCountries = array_slice(array_keys($quickCountries), 0, 6);
+      if ($quickCountries):
+    ?>
+    <div class="quick-search" aria-label="Quick search by country">
+      <span>Try:</span>
+      <?php foreach ($quickCountries as $qc): ?>
+        <button type="button" class="quick-chip" data-q="<?= $h($qc) ?>"><?= ui_icon('pin') ?> <?= $h($qc) ?></button>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
     <!-- Live counts -->
     <div class="stats-strip">
       <div class="stat-item"><div class="stat-value"><?= (int)$totalAll ?></div><div class="stat-label">Open Programs</div><div class="stat-underline"></div></div>
       <div class="stat-item"><div class="stat-value"><?= (int)$totalCountries ?></div><div class="stat-label">Partner Countries</div><div class="stat-underline"></div></div>
       <div class="stat-item"><div class="stat-value"><?= (int)$totalInstitutions ?></div><div class="stat-label">Partner Institutions</div><div class="stat-underline"></div></div>
+      <a href="#programs" class="slide-btn" aria-label="Explore programs">
+        <span class="slide-btn-text" aria-hidden="true"><span>Explore programs &#8226; Go global &#8226; Apply now &#8226;&nbsp;</span><span>Explore programs &#8226; Go global &#8226; Apply now &#8226;&nbsp;</span></span>
+        <span class="slide-btn-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></span>
+      </a>
+    </div>
+  </div>
+  <?php
+    // Moving text in the banner: a vertical column of program types
+    $vWords = $allTypes ?: ['Student Exchange', 'Research', 'Internship', 'Training'];
+  ?>
+  <div class="hero-vmarquee" aria-hidden="true">
+    <div class="vm-track">
+      <?php for ($copy = 0; $copy < 2; $copy++): ?>
+      <ul><?php foreach ($vWords as $vw): ?><li><?= $h($vw) ?></li><?php endforeach; ?></ul>
+      <?php endfor; ?>
     </div>
   </div>
 </section>
+
+<?php
+  /* Moving ribbon under the banner: partner universities and countries from the database */
+  $tickerItems = [];
+  foreach ($partnersForJs as $pt) {
+      $tickerItems[] = ['name' => $pt['name'], 'country' => $pt['country']];
+  }
+  if ($tickerItems):
+?>
+<div class="psu-ticker" aria-label="Partner institutions">
+  <div class="psu-ticker-track">
+    <?php for ($copy = 0; $copy < 2; $copy++): // two copies for a seamless loop ?>
+    <ul class="psu-ticker-list"<?= $copy ? ' aria-hidden="true"' : '' ?>>
+      <?php foreach ($tickerItems as $ti): ?>
+        <li><?= ui_icon('globe') ?> <strong><?= $h($ti['name']) ?></strong><?php if ($ti['country'] !== ''): ?> <span><?= $h($ti['country']) ?></span><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endfor; ?>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- ABOUT -->
 <section class="about-section" id="about">
@@ -856,6 +914,25 @@ foreach ($audienceSections as $i => $a):
 <?php endforeach; ?>
 <?php endif; ?>
 
+<!-- HOW IT WORKS (step texts: Admin > Texts & Options, the same steps shown in each program window) -->
+<section class="how-section" id="how">
+  <div class="section-header">
+    <div class="section-eyebrow">How it works</div>
+    <h2>Your path <em>abroad</em></h2>
+    <p>Four steps from finding a program to flying out.</p>
+  </div>
+  <ol class="how-steps">
+    <?php foreach ([1 => 'users', 2 => 'clipboard', 3 => 'file', 4 => 'globe'] as $step => $icon): ?>
+    <li class="how-step">
+      <span class="how-num"><?= $step ?></span>
+      <div class="how-icon"><?= ui_icon($icon) ?></div>
+      <h3><?= $h(website_text("webx_apply_{$step}_title")) ?></h3>
+      <p><?= $h(website_text("webx_apply_{$step}_text")) ?></p>
+    </li>
+    <?php endforeach; ?>
+  </ol>
+</section>
+
 <!-- PARTNER INSTITUTIONS (auto-updates from the partners table; logos link to each partner's site) -->
 <section class="institutions-section" id="institutionsGrid">
   <div class="section-header">
@@ -936,6 +1013,17 @@ foreach ($audienceSections as $i => $a):
     <details class="faq-item"<?= $fi === 0 ? ' open' : '' ?>><summary><?= $h($faq['q']) ?></summary><p><?= $h($faq['a']) ?></p></details>
     <?php endforeach; ?>
   </div>
+  <div class="faq-help">
+    <span class="faq-help-ic"><?= ui_icon('mail') ?></span>
+    <div>
+      <strong>Still have questions?</strong>
+      <span>The Office of International Affairs is happy to help.</span>
+    </div>
+    <div class="faq-help-actions">
+      <?php if ($footerEmail !== ''): ?><a class="faq-help-btn" href="mailto:<?= $h($footerEmail) ?>">Email the office</a><?php endif; ?>
+      <a class="faq-help-link" href="<?= $officeContact ? '#officeContactTitle' : '#about' ?>">Contact details</a>
+    </div>
+  </div>
 </section>
 
 <section class="cta-band">
@@ -960,6 +1048,17 @@ foreach ($audienceSections as $i => $a):
         <img src="../asset/img/psu_logo.png" alt="PSU logo" width="64" height="64" style="margin-bottom:14px" onerror="this.remove()">
         <h4>PSU Internationalization</h4>
         <p><?= $h(site_text('web_footer_about')) ?></p>
+        <?php if ($officeContact): ?>
+        <ul class="footer-contact">
+          <?php foreach (['about_contact_address', 'about_contact_email', 'about_contact_phone', 'about_contact_hours'] as $fk):
+              if (!isset($officeContact[$fk])) continue; $fc = $officeContact[$fk]; ?>
+            <li><?= ui_icon($fc['icon']) ?>
+              <?php if ($fk === 'about_contact_email' && $footerEmail !== ''): ?><a href="mailto:<?= $h($footerEmail) ?>"><?= $h($footerEmail) ?></a>
+              <?php else: ?><span><?= $h(preg_replace('/\s+/', ' ', $fc['value'])) ?></span><?php endif; ?>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
       </div>
       <div class="footer-col">
         <h5>Explore</h5>
@@ -978,6 +1077,7 @@ foreach ($audienceSections as $i => $a):
         <h5>Support</h5>
         <ul>
           <li><a href="<?= $officeContact ? '#officeContactTitle' : '#about' ?>">Contact Us</a></li>
+          <li><a href="#how">How it works</a></li>
           <li><a href="#faq">FAQ</a></li>
           <li><a href="#announcements">Announcements</a></li>
           <?php if ($handbookUrl !== ''): ?><li><a href="<?= $h($handbookUrl) ?>" target="_blank" rel="noopener noreferrer">Student Handbook</a></li><?php endif; ?>
@@ -1153,7 +1253,19 @@ foreach ($audienceSections as $i => $a):
       grid.innerHTML = '<div class="programs-empty" style="grid-column:1/-1"><p>Partner institutions will appear here.</p></div>';
       return;
     }
-    institutionList.forEach(inst => {
+    // Moving logo strip when there are enough partners (and the visitor allows motion)
+    const marquee = institutionList.length >= 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let target = grid;
+    if (marquee) {
+      grid.classList.add('is-marquee');
+      target = document.createElement('div');
+      target.className = 'inst-track';
+      target.style.setProperty('--inst-dur', Math.max(24, institutionList.length * 6) + 's');
+      grid.appendChild(target);
+    }
+    const list = marquee ? institutionList.concat(institutionList) : institutionList;
+    list.forEach((inst, idx) => {
+      const isCopy = marquee && idx >= institutionList.length; // second copy only fills the loop
       // Logo only: the name shows on hover. With a website the logo links to it, otherwise it opens the partner profile.
       const card = document.createElement('div');
       card.className = 'institution-card is-logo-only';
@@ -1178,7 +1290,8 @@ foreach ($audienceSections as $i => $a):
       caption.textContent = inst.name;
       logoLink.appendChild(caption);
       card.append(logoLink);
-      grid.appendChild(card);
+      if (isCopy) { card.setAttribute('aria-hidden', 'true'); logoLink.tabIndex = -1; }
+      target.appendChild(card);
     });
   }
 
@@ -1557,6 +1670,118 @@ foreach ($audienceSections as $i => $a):
   })();
 </script>
 <script src="../asset/js/website.js"></script>
+<script>
+  /* ---------- Interactive touches (counting numbers, quick search, parallax, tilt, ripples, progress) ---------- */
+  (function () {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    // 1. Banner numbers count up
+    document.querySelectorAll('#overview .stat-value').forEach(el => {
+      const end = parseInt(el.textContent, 10);
+      if (!end || reduce) return;
+      const start = performance.now(), dur = 1200;
+      el.textContent = '0';
+      (function tick(now) {
+        const t = Math.min(1, (now - start) / dur);
+        el.textContent = Math.round(end * (1 - Math.pow(1 - t, 3)));
+        if (t < 1) requestAnimationFrame(tick);
+      })(start);
+    });
+
+    // 2. Quick-search chips fill the search box and search
+    document.querySelectorAll('.quick-chip').forEach(btn => btn.addEventListener('click', () => {
+      const input = document.getElementById('searchInput');
+      const already = btn.classList.contains('is-on');
+      document.querySelectorAll('.quick-chip').forEach(b => b.classList.remove('is-on'));
+      input.value = already ? '' : btn.dataset.q;
+      if (!already) btn.classList.add('is-on');
+      applySearch();
+      if (!already) { const p = document.getElementById('programs'); if (p) p.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); }
+    }));
+
+    // 3. Reading progress bar under the menu
+    const nav = document.getElementById('navWrapper');
+    if (nav) {
+      const bar = document.createElement('div');
+      bar.className = 'psu-progress';
+      nav.appendChild(bar);
+      const upd = () => {
+        const h = document.documentElement.scrollHeight - innerHeight;
+        bar.style.transform = 'scaleX(' + (h > 0 ? Math.min(1, scrollY / h) : 0) + ')';
+      };
+      addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
+    }
+
+    // 4. Banner: light follows the mouse, rings shift a little
+    const hero = document.getElementById('overview');
+    if (hero && finePointer && !reduce) {
+      const spot = document.createElement('div');
+      spot.className = 'hero-spot';
+      hero.prepend(spot);
+      hero.addEventListener('pointermove', e => {
+        const r = hero.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        hero.style.setProperty('--sx', (x * 100) + '%');
+        hero.style.setProperty('--sy', (y * 100) + '%');
+        hero.style.setProperty('--mx', (x - .5).toFixed(3));
+        hero.style.setProperty('--my', (y - .5).toFixed(3));
+        hero.classList.add('is-pointer');
+      });
+      hero.addEventListener('pointerleave', () => hero.classList.remove('is-pointer'));
+    }
+
+    // 5. Cards tilt toward the mouse, with a glare
+    if (finePointer && !reduce) {
+      const SEL = '.program-card, .institution-card, .about-grid .about-card, .office-person';
+      document.addEventListener('pointermove', e => {
+        const card = e.target.closest(SEL);
+        document.querySelectorAll('.is-tilting').forEach(c => { if (c !== card) resetTilt(c); });
+        if (!card) return;
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        const max = card.classList.contains('program-card') || card.classList.contains('about-card') ? 4 : 9;
+        card.classList.add('is-tilting');
+        card.style.transform = `perspective(900px) rotateX(${((.5 - y) * max).toFixed(2)}deg) rotateY(${((x - .5) * max).toFixed(2)}deg) translateY(-4px)`;
+        card.style.setProperty('--gx', (x * 100) + '%');
+        card.style.setProperty('--gy', (y * 100) + '%');
+        if (!card.querySelector(':scope > .tilt-glare')) {
+          const g = document.createElement('span'); g.className = 'tilt-glare'; g.setAttribute('aria-hidden', 'true'); card.appendChild(g);
+        }
+      }, { passive: true });
+      function resetTilt(c) { c.classList.remove('is-tilting'); c.style.transform = ''; }
+      document.addEventListener('pointerleave', () => document.querySelectorAll('.is-tilting').forEach(resetTilt));
+    }
+
+    // 6. Click ripples
+    if (!reduce) {
+      document.addEventListener('pointerdown', e => {
+        const b = e.target.closest('.btn-solid, .btn-outline, .search-btn, .cta-btn, .card-cta, .audience-tab, .apply-btn, .quick-chip, .page-btn, .clear-btn');
+        if (!b) return;
+        const r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2;
+        const s = document.createElement('span');
+        s.className = 'psu-ripple';
+        s.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
+        b.appendChild(s);
+        setTimeout(() => s.remove(), 650);
+      });
+    }
+
+    // 7. Program cards pop in one by one after every filter, search, sort or page change
+    if (!reduce && typeof renderPrograms === 'function') {
+      const base = renderPrograms;
+      renderPrograms = function (audience, page) {
+        base(audience, page);
+        const box = document.getElementById(state[audience].listContainer);
+        if (box) box.querySelectorAll('.program-card').forEach((c, i) => {
+          c.classList.remove('pop-in'); void c.offsetWidth;
+          c.style.animationDelay = (i * 70) + 'ms';
+          c.classList.add('pop-in');
+        });
+      };
+    }
+  })();
+</script>
 <script>
   /* The "I am a..." audience buttons are built by website.js. Swap any emoji
      in them for the matching line icon (graduation cap / board / ID badge). */

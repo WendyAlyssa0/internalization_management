@@ -364,7 +364,9 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     [$chipKey, $chipLabel, $chipIcon] = checklistStatus($req, $applicationStatus);
     $canUp     = checklistCanUpload($req, $applicationStatus);
     $withApp   = !empty($req['submit_with_application']);
-    $templateOpen = $withApp || wfPassedApproval($applicationStatus);
+    /* Sir Kim: templates are visible as soon as the applicant has applied, so they can
+       prepare the forms early. Uploading after-approval documents still waits for approval. */
+    $templateOpen = $applicationStatus !== 'rejected';
     ?>
     <div class="checklist-item <?= $itemDone ? 'completed' : '' ?> state-<?= h($state) ?>" id="req-<?= (int)$req['id'] ?>">
         <div class="checklist-icon">
@@ -397,7 +399,13 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                 <?php endif; ?>
             </div>
             <?php if (!empty($req['template_file']) && $templateOpen && !$isUploaded): ?>
-                <small class="hint-step"><i class="fa-solid fa-circle-info"></i> Download the template, complete and sign it, then upload the completed copy as a PDF.</small>
+                <?php if ($canUp): ?>
+                    <small class="hint-step"><i class="fa-solid fa-circle-info"></i> Download the template, complete and sign it, then upload the completed copy as a PDF.</small>
+                <?php else: ?>
+                    <small class="hint-step"><i class="fa-solid fa-circle-info"></i> You can download and prepare this template now. Uploading opens once your application is approved.</small>
+                <?php endif; ?>
+            <?php elseif (empty($req['template_file']) && !$isUploaded): ?>
+                <small class="hint-step"><i class="fa-solid fa-circle-info"></i> No template for this one. <?= $canUp ? 'Upload your own document as a PDF.' : 'Prepare your own document; uploading opens once your application is approved.' ?></small>
             <?php endif; ?>
             <?php if ($isUploaded && !empty($req['uploaded_at'])): ?>
                 <small class="uploaded-date">Uploaded <?= h(date('M d, Y g:i A', strtotime((string)$req['uploaded_at']))) ?></small>
@@ -725,6 +733,79 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     }
 </style>
 
+<?php /* Same blue as the public website and sign-in pages: #2f62c9 → #1d3f93, gold #f0b429.
+         Loaded after the page styles above, scoped to .docs-page. */ ?>
+<style>
+    .content-card.docs-page { --dc-grad: linear-gradient(160deg, #2f62c9, #1d3f93); --dc-tint: #eef3fb; border-radius: 18px; border: 1px solid #d3ddef; }
+    .docs-page .docs-header {
+        background:
+            radial-gradient(420px 260px at 100% 0%, rgba(240, 180, 41, .26), transparent 62%),
+            radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 70%, #17306b 100%);
+    }
+    .docs-page .docs-header::before {
+        content: ""; position: absolute; right: -70px; top: -70px; width: 240px; height: 240px; border-radius: 50%;
+        border: 2px dashed rgba(240, 180, 41, .45); animation: dcSpin 40s linear infinite; pointer-events: none;
+    }
+    .docs-page .docs-header > * { position: relative; z-index: 1; }
+    .docs-page .docs-header::after { height: 4px; background: linear-gradient(90deg, #f0b429, #f6cf6b, #f0b429); background-size: 200% 100%; animation: dcFlow 6s linear infinite; }
+    .docs-page .docs-eyebrow i { animation: dcBob 3s ease-in-out infinite; }
+    .docs-page .docs-header-stat { animation: dcFloat 5s ease-in-out infinite; }
+
+    .docs-page .wf-app-tab.is-active,
+    .docs-page .upload-btn,
+    .docs-page .upload-btn:hover,
+    .docs-page .checklist-icon,
+    .docs-page .doc-group h3 > i,
+    .docs-page .passport-head h3 > i,
+    .docs-page .empty-icon,
+    .docs-page .ft-steps li > span { background: var(--dc-grad); }
+    .docs-page .progress-text { background: var(--dc-grad); }
+    .docs-page .upload-btn { position: relative; overflow: hidden; border-radius: 999px; }
+    .docs-page .upload-btn::after {
+        content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+        background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent); transform: skewX(-18deg); transition: left .6s;
+    }
+    .docs-page .upload-btn:hover::after { left: 120%; }
+    .docs-page .checklist-item.completed .upload-btn { background: #fff; }
+
+    .docs-page .requirements-summary,
+    .docs-page .passport-card { border-top: 0; position: relative; overflow: hidden; }
+    .docs-page .requirements-summary::before,
+    .docs-page .passport-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
+    .docs-page .progress-bar-fill { position: relative; overflow: hidden; background: linear-gradient(90deg, #f0b429, #f6cf6b); }
+    .docs-page .progress-bar-fill::after {
+        content: ""; position: absolute; inset: 0; width: 40%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); animation: dcShine 2.6s ease-in-out infinite;
+    }
+    .docs-page .doc-stat { background: var(--dc-tint); transition: transform .2s, box-shadow .2s; }
+    .docs-page .doc-stat:hover { transform: translateY(-2px); box-shadow: 0 12px 22px -16px rgba(29, 63, 147, .6); }
+
+    .docs-page .checklist-item { transition: transform .2s, box-shadow .2s, border-color .2s; }
+    .docs-page .checklist-item:hover { transform: translateY(-2px); border-color: #b9c9ea; }
+    .docs-page .checklist-item.state-missing::before { background: linear-gradient(180deg, #2f62c9, #1d3f93); }
+    .docs-page .checklist-item.state-missing .checklist-icon { animation: dcPulse 2.4s ease-out infinite; }
+    .docs-page .view-file { background: var(--dc-tint); color: #1d3f93; border-color: #d3ddef; }
+    .docs-page .view-file:hover { background: #1d3f93; color: #fff; }
+    .docs-page .view-file .fa-download { color: #b98512; }
+    .docs-page .view-file:hover .fa-download { color: #f6cf6b; }
+    .docs-page .ft-link { background: var(--dc-tint); border-left-color: #2f62c9; }
+    .docs-page .pp-choice label:has(input:checked) { background: var(--dc-tint); border-color: #2f62c9; box-shadow: inset 0 0 0 1px #2f62c9; }
+    .docs-page .pp-field input:focus { border-color: #2f62c9; box-shadow: 0 0 0 4px rgba(47, 98, 201, .15); }
+
+    @keyframes dcSpin  { to { transform: rotate(360deg); } }
+    @keyframes dcFlow  { to { background-position: -200% 0; } }
+    @keyframes dcBob   { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+    @keyframes dcFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+    @keyframes dcShine { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+    @keyframes dcPulse { 0% { box-shadow: 0 0 0 0 rgba(47, 98, 201, .45); } 80%, 100% { box-shadow: 0 0 0 10px rgba(47, 98, 201, 0); } }
+    @media (prefers-reduced-motion: reduce) {
+        .docs-page .docs-header::before, .docs-page .docs-header::after, .docs-page .docs-eyebrow i, .docs-page .docs-header-stat,
+        .docs-page .progress-bar-fill::after, .docs-page .checklist-item.state-missing .checklist-icon { animation: none; }
+        .docs-page .checklist-item:hover, .docs-page .doc-stat:hover { transform: none; }
+    }
+</style>
+
 <div class="content-card docs-page">
     <div class="docs-header">
         <div>
@@ -892,7 +973,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                     <p>
                         <?= $docsUnlocked
                             ? 'Download a template where one is provided, complete and sign it, then upload the completed copy. PDF only, up to 5 MB each. Each file is saved against this application only.'
-                            : 'These open as soon as the administrator approves your application. You can prepare them now.' ?>
+                            : 'Uploads open as soon as the administrator approves your application. You can already download the templates and prepare them now.' ?>
                     </p>
                     <div class="checklist-grid">
                         <?php foreach ($afterApproval as $req) $renderReq($req); ?>

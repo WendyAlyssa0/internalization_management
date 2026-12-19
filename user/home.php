@@ -708,6 +708,84 @@ function travelCountdown(?array $t): array {
         .home-dashboard .stat-card, .home-dashboard .stat-go, .home-dashboard .btn-gold { transition: none; }
         .home-dashboard .stat-card:hover, .home-dashboard .btn-gold:hover { transform: none; }
     }
+
+    /* =====================================================================
+       Same blue as the public website and sign-in pages (#2f62c9 → #1d3f93),
+       with gold accents and gentle motion. Scoped under .home-dashboard.
+       ===================================================================== */
+    .home-dashboard { --hd-blue2: #2f62c9; --hd-line: #d3ddef; --hd-tint: #eef3fb; }
+
+    /* Approval banner + flight route: login-page gradient, soft ring, gold edge */
+    .home-dashboard .approval-banner {
+        background:
+            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .26), transparent 60%),
+            radial-gradient(480px 380px at 0% 100%, rgba(90, 140, 230, .38), transparent 70%),
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 100%) !important;
+    }
+    .home-dashboard .approval-banner::before {
+        content: "" !important; display: block !important; position: absolute; right: -60px; top: -90px;
+        width: 260px; height: 260px; border-radius: 50%; border: 36px solid rgba(255, 255, 255, .07); pointer-events: none;
+    }
+    .home-dashboard .approval-banner::after { background: linear-gradient(90deg, #f0b429, #f6cf6b) !important; }
+    .home-dashboard .approval-banner > * { position: relative; z-index: 1; }
+    .home-dashboard .approval-banner .banner-icon { animation: hdFloat 4.5s ease-in-out infinite; }
+    .home-dashboard .approval-banner .banner-dates { background: rgba(255, 255, 255, .14) !important; border-color: rgba(255, 255, 255, .26); }
+    .home-dashboard .tp-route {
+        background:
+            radial-gradient(420px 200px at 100% 0%, rgba(240, 180, 41, .22), transparent 60%),
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 100%);
+    }
+    .home-dashboard .tp-plane i { animation: hdFly 3s ease-in-out infinite; }
+
+    /* Buttons: gold pill with a shine */
+    .home-dashboard .btn-gold { position: relative; overflow: hidden; border-radius: 999px; }
+    .home-dashboard .btn-gold::after {
+        content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); transition: left .6s ease; pointer-events: none;
+    }
+    .home-dashboard .btn-gold:hover::after { left: 120%; }
+    .home-dashboard .btn-gold i { transition: transform .25s; }
+    .home-dashboard .btn-gold:hover i { transform: translateX(4px); }
+
+    /* Cards: blue-to-gold top bar instead of plain gold */
+    .home-dashboard .progress-card, .home-dashboard .travel-pass { position: relative; border-top: 0; border-radius: 18px; overflow: hidden; }
+    .home-dashboard .progress-card::before, .home-dashboard .travel-pass::before {
+        content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; z-index: 2;
+        background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429);
+    }
+    .home-dashboard .progress-card { padding-top: 24px; }
+
+    /* Icon circles, stat icons, journey dots and bars */
+    .home-dashboard .progress-title > i,
+    .home-dashboard .tp-head h3 > i,
+    .home-dashboard .progress-section > h3 > i,
+    .home-dashboard .stat-icon.blue,
+    .home-dashboard .journey-step.j-done .journey-dot { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+    .home-dashboard .stat-card { border-radius: 18px; }
+    .home-dashboard .stat-card .stat-icon { transition: transform .25s; }
+    .home-dashboard .stat-card:hover .stat-icon { transform: translateY(-3px) rotate(-4deg); }
+    .home-dashboard .stat-card.blue { --stat-accent: #2f62c9; }
+    .home-dashboard .bar > span { background: linear-gradient(90deg, #1d3f93, #2f62c9); }
+    .home-dashboard .bar.gold > span { background: linear-gradient(90deg, #f0b429, #f6cf6b); }
+    .home-dashboard .bar > span { position: relative; overflow: hidden; }
+    .home-dashboard .bar > span::after {
+        content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); animation: hdShine 2.8s ease-in-out infinite;
+    }
+    .home-dashboard .journey-step.j-current .journey-dot { animation: hdPulse 2.2s ease-out infinite; }
+    .home-dashboard .pill.blue { background: #eef3fb; color: #1d3f93; border-color: #c3d0ec; }
+    .home-dashboard .progress-link:hover { background: #eef3fb; color: #1d3f93; }
+    .home-dashboard .req-item:hover, .home-dashboard .action-list.alerts li:hover { background: #eef3fb; }
+    .home-dashboard .progress-empty { border-color: #c3d0ec; background: #f7f9fc; }
+
+    @keyframes hdFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+    @keyframes hdFly   { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(6px); } }
+    @keyframes hdShine { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+    @keyframes hdPulse { 0% { box-shadow: 0 0 0 0 rgba(240, 180, 41, .45); } 80%, 100% { box-shadow: 0 0 0 9px rgba(240, 180, 41, 0); } }
+    @media (prefers-reduced-motion: reduce) {
+        .home-dashboard .approval-banner .banner-icon, .home-dashboard .tp-plane i,
+        .home-dashboard .bar > span::after, .home-dashboard .journey-step.j-current .journey-dot { animation: none; }
+    }
 </style>
 
 

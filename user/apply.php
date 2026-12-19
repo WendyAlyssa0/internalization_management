@@ -28,6 +28,77 @@ $info      = programInfo($pdo, $program, $typeKey);
 $materials = array_values(array_filter($info['requirements'], static fn($r) => $r['submit_with_application']));
 $slotsFull = $info['slots'] !== null && $info['slots']['left'] <= 0;
 
+/* ---------- Program dates: automatic term / school year, and date checks ----------
+   PSU calendar: 1st Semester Aug–Dec, 2nd Semester Jan–May, Midyear / Summer Jun–Jul.
+   A school year runs from August to July (e.g. 2026-2027). */
+$apDay = static function ($v): string {
+    $v = trim((string)$v);
+    if ($v === '' || strpos($v, '0000-00-00') === 0) return '';
+    $ts = strtotime($v);
+    return $ts ? date('Y-m-d', $ts) : '';
+};
+$apNice  = static fn(string $d): string => $d !== '' ? date('M d, Y', strtotime($d)) : '';
+$termOf  = static function (string $d): string {
+    $m = (int)date('n', strtotime($d));
+    return $m >= 8 ? '1st Semester' : ($m <= 5 ? '2nd Semester' : 'Midyear / Summer');
+};
+$syOf    = static function (string $d): string {
+    $y = (int)date('Y', strtotime($d));
+    return (int)date('n', strtotime($d)) >= 8 ? $y . '-' . ($y + 1) : ($y - 1) . '-' . $y;
+};
+
+// loadEligibleProgram() may not select every date column: read any that are missing from the programs table.
+if (!array_key_exists('application_end_date', $program) || !array_key_exists('application_start_date', $program) || !array_key_exists('status', $program)) {
+    try {
+        $st = $pdo->prepare('SELECT status, start_date, end_date, application_start_date, application_end_date FROM programs WHERE id = ? LIMIT 1');
+        $st->execute([$programId]);
+        $program += (array)($st->fetch(PDO::FETCH_ASSOC) ?: []);
+    } catch (PDOException $e) {
+        error_log('apply: program dates: ' . $e->getMessage());
+    }
+}
+
+$progStart = $apDay($info['start_date'] ?? ($program['start_date'] ?? ''));
+$progEnd   = $apDay($info['end_date'] ?? ($program['end_date'] ?? ''));
+$appStart  = $apDay($program['application_start_date'] ?? '');
+$appEnd    = $apDay($program['application_end_date'] ?? '');
+$today     = date('Y-m-d');
+
+// Terms and school years the program actually runs in (empty = no dates, anything goes).
+$allowedTerms = [];
+$allowedYears = [];
+if ($progStart !== '') {
+    $last = $progEnd !== '' && $progEnd >= $progStart ? $progEnd : $progStart;
+    for ($d = date('Y-m-01', strtotime($progStart)); $d <= $last; $d = date('Y-m-01', strtotime($d . ' +1 month'))) {
+        $allowedTerms[$termOf($d)] = true;
+        $allowedYears[$syOf($d)]   = true;
+    }
+    $allowedTerms[$termOf($last)] = true;
+    $allowedYears[$syOf($last)]   = true;
+    // Eight months or longer can be taken as a full academic year
+    if ($progEnd !== '' && (strtotime($progEnd) - strtotime($progStart)) >= 240 * 86400) {
+        $allowedTerms['Full Academic Year'] = true;
+    }
+}
+$suggestTerm = $progStart !== '' ? (isset($allowedTerms['Full Academic Year']) ? 'Full Academic Year' : $termOf($progStart)) : '';
+$suggestYear = $progStart !== '' ? $syOf($progStart) : '';
+
+// Is the application period open today? (same rules as the Apply to a Program page)
+$windowProblem = '';
+if (!in_array((string)($program['status'] ?? 'Active'), ['Active', 'Upcoming'], true)) {
+    $windowProblem = 'This program is not currently accepting applications.';
+} elseif ($progEnd !== '' && $today > $progEnd) {
+    $windowProblem = 'This program ended on ' . $apNice($progEnd) . '.';
+} elseif ($appStart !== '' && $appEnd !== '' && $appEnd < $appStart) {
+    $windowProblem = 'The application period for this program is set incorrectly. Please contact the Internationalization Office.';
+} elseif ($appStart !== '' && $today < $appStart) {
+    $windowProblem = 'Applications for this program open on ' . $apNice($appStart) . '.';
+} elseif ($appEnd !== '' && $today > $appEnd) {
+    $windowProblem = 'Applications for this program closed on ' . $apNice($appEnd) . '.';
+} elseif ($appEnd === '' && $progStart !== '' && $today >= $progStart) {
+    $windowProblem = 'This program already started on ' . $apNice($progStart) . ', so applications are closed.';
+}
+
 /* Applicant details come from the profile (set at registration). */
 $participantType = participant_type_key($user['account_type'] ?? '') ?: 'Student';
 $isStudent     = $participantType === 'Student';
@@ -70,8 +141,8 @@ $termOptions  = ['1st Semester', '2nd Semester', 'Midyear / Summer', 'Full Acade
 $errors   = [];
 $form = [
     'contact'          => (string)($user['contact'] ?? ''),
-    'semester'         => '',
-    'school_year'      => '',
+    'semester'         => $suggestTerm,   // filled in automatically from the program dates
+    'school_year'      => $suggestYear,
     'reason'           => '',
     'participant_type' => $participantType,
     'id_number'        => (string)($isStudent ? ($user['student_id_number'] ?? '') : ($user['employee_id_number'] ?? '')),
@@ -125,6 +196,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
         }
         if (!preg_match('/^(\d{4})-(\d{4})$/', $form['school_year'], $sy) || (int)$sy[2] !== (int)$sy[1] + 1) {
             $errors[] = 'Enter the school year as YYYY-YYYY, for example 2027-2028.';
+        } elseif ($allowedYears && !isset($allowedYears[$form['school_year']])) {
+            $errors[] = 'The school year must match the program dates (' . $apNice($progStart) . ($progEnd !== '' ? ' – ' . $apNice($progEnd) : '')
+                      . '): ' . implode(' or ', array_keys($allowedYears)) . '.';
+        }
+        if ($allowedTerms && in_array($form['semester'], $termOptions, true) && !isset($allowedTerms[$form['semester']])) {
+            $errors[] = 'The term must match the program dates (' . $apNice($progStart) . ($progEnd !== '' ? ' – ' . $apNice($progEnd) : '')
+                      . '): ' . implode(' or ', array_keys($allowedTerms)) . '.';
+        }
+        if ($windowProblem !== '') {
+            $errors[] = $windowProblem;
         }
         $reasonLen = mb_strlen($form['reason']);
         if ($reasonLen < 30 || $reasonLen > 500) {
@@ -216,7 +297,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_application'])
 
 $csrfToken = $_SESSION['csrf_token'] ?? '';
 $fmt = static fn($d) => $d ? date('M d, Y', strtotime((string)$d)) : 'TBA';
-$canSubmit = !$missingProfile && !$slotsFull;
+$canSubmit = !$missingProfile && !$slotsFull && $windowProblem === '';
 $defaultYear = (int)date('Y');
 ?>
 <style>
@@ -378,6 +459,35 @@ $defaultYear = (int)date('Y');
         .btn-apply, .btn-back { width: 100%; justify-content: center; }
     }
     @media (prefers-reduced-motion: reduce) { .btn-apply, .apply-input input, .apply-ptype-opt { transition: none; } .btn-apply:hover:not(:disabled) { transform: none; } }
+
+    /* ---------- Same blue as the public website and sign-in pages (#2f62c9 → #1d3f93) ---------- */
+    .apply-page .apply-hero {
+        background:
+            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .26), transparent 60%),
+            radial-gradient(480px 380px at 0% 100%, rgba(90, 140, 230, .38), transparent 70%),
+            linear-gradient(160deg, #2f62c9 0%, #1d3f93 100%);
+    }
+    .apply-page .apply-hero::after { background: linear-gradient(90deg, var(--ap-gold), var(--ap-gold-light)); }
+    .apply-page .apply-hero::before { content: ""; position: absolute; right: -50px; top: -80px; width: 240px; height: 240px; border-radius: 50%; border: 34px solid rgba(255, 255, 255, .07); pointer-events: none; }
+    .apply-page h2 em { background: linear-gradient(transparent 70%, rgba(240, 180, 41, .3) 70%, rgba(240, 180, 41, .3) 92%, transparent 92%); padding: 0 4px; }
+    .apply-summary div { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
+    .apply-summary div > i { background: var(--ap-gold); color: var(--ap-navy); }
+    .apply-section h3 span { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+    .apply-section { border-color: #d3ddef; border-radius: 18px; }
+    .apply-input input[type=text], .apply-input select, .apply-input textarea { background: #f7f9fc; border-color: #d3ddef; border-radius: 12px; }
+    .apply-input input[type=text]:focus, .apply-input select:focus, .apply-input textarea:focus { background: #fff; box-shadow: 0 0 0 4px rgba(29, 63, 147, .14); }
+    .apply-input .hint.ap-auto { color: #1d3f93; font-weight: 600; }
+    .apply-input .hint.ap-auto i { color: var(--ap-gold-deep); margin-right: 4px; }
+    .apply-ptype-opt:has(input:checked) { background: #eef3fb; }
+    .apply-material input[type=file]::file-selector-button { background: linear-gradient(180deg, #2f62c9, #1d3f93); border-radius: 999px; }
+    .btn-apply { position: relative; overflow: hidden; border-radius: 999px; background: linear-gradient(180deg, #2f62c9, #1d3f93); border-bottom: 3px solid var(--ap-gold); }
+    .btn-apply:hover:not(:disabled) { background: linear-gradient(180deg, #2755b5, #17306b); }
+    .btn-apply::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transition: left .6s ease; pointer-events: none; }
+    .btn-apply:hover:not(:disabled)::after { left: 120%; }
+    .btn-back { border-radius: 999px; border: 1.5px dashed #b9c6df; color: #1d3f93; }
+    .btn-back:hover { background: #1d3f93; border-style: solid; border-color: #1d3f93; color: #fff; }
+    .apply-page .apply-back { border-radius: 999px; }
 </style>
 
 <div class="apply-page">
@@ -407,6 +517,8 @@ $defaultYear = (int)date('Y');
             Your profile is missing: <strong><?= h(implode(', ', $missingProfile)) ?></strong>.
             <a href="?page=profile&tab=profile">Complete your profile</a> before applying.
         </div>
+    <?php elseif ($windowProblem !== ''): ?>
+        <div class="program-alert warning" role="status"><?= h($windowProblem) ?></div>
     <?php elseif ($slotsFull): ?>
         <div class="program-alert warning" role="status">All slots for this program have been filled, so new applications are closed.</div>
     <?php endif; ?>
@@ -487,12 +599,17 @@ $defaultYear = (int)date('Y');
                             <option value="<?= h($t) ?>" <?= $form['semester'] === $t ? 'selected' : '' ?>><?= h($t) ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <?php if ($allowedTerms): ?><div class="hint ap-auto"><span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Filled in from the program dates. Allowed: <?= h(implode(', ', array_keys($allowedTerms))) ?></span></div><?php endif; ?>
                 </div>
                 <div class="apply-input">
                     <label for="school_year">School Year *</label>
                     <input type="text" id="school_year" name="school_year" required pattern="\d{4}-\d{4}" maxlength="9"
                            placeholder="<?= $defaultYear ?>-<?= $defaultYear + 1 ?>" value="<?= h($form['school_year']) ?>">
+                    <?php if ($allowedYears): ?><div class="hint ap-auto"><span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Allowed: <?= h(implode(', ', array_keys($allowedYears))) ?></span></div><?php endif; ?>
                 </div>
+                <?php if ($appEnd !== ''): ?>
+                <div class="apply-field"><small class="label">Application deadline</small><strong><?= h($apNice($appEnd)) ?></strong></div>
+                <?php endif; ?>
                 <div class="apply-input apply-field wide">
                     <label for="reason">Statement of Purpose *</label>
                     <textarea id="reason" name="reason" required minlength="30" maxlength="500"
