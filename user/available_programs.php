@@ -65,12 +65,33 @@ try {
     }
     unset($prog);
 
+    /* Open programs first (soonest deadline first), then applied, full and closed */
+    $rank = static function (array $p): int {
+        if (!empty($p['already_applied'])) return 1;
+        if ($p['closed_reason'] !== '')     return 3;
+        if ($p['slots_info'] !== null && $p['slots_info']['left'] <= 0) return 2;
+        return 0;
+    };
+    usort($programs, static fn($a, $b) => [$rank($a), $a['apply_end'] === '' ? 1 : 0, $a['apply_end'], (string)$a['start_date'], (string)$a['program_name']]
+                                        <=> [$rank($b), $b['apply_end'] === '' ? 1 : 0, $b['apply_end'], (string)$b['start_date'], (string)$b['program_name']]);
+    $openForYou = count(array_filter($programs, static fn($p) => $rank($p) === 0));
+
 } catch (PDOException $e) {
     error_log('Error loading programs: ' . $e->getMessage());
     $programs = [];
     $message = 'Unable to load programs right now. Please try again later.';
     $msgType = 'error';
 }
+$openForYou = $openForYou ?? 0;
+
+/* Programs are matched to the profile (campus, degree program, participant type). Without these,
+   the list comes back empty and "No programs available" was misleading. */
+$apType = strtolower(trim((string)($user['account_type'] ?? '')));
+$apNonTeaching = in_array($apType, ['non-teaching', 'non_teaching', 'nonteaching', 'staff'], true);
+$profileGaps = [];
+if ((int)($user['campus_id'] ?? 0) <= 0)                            $profileGaps[] = 'PSU campus';
+if (!$apNonTeaching && trim((string)($user['program'] ?? '')) === '') $profileGaps[] = 'degree program';
+if ($apType === '')                                                  $profileGaps[] = 'participant type';
 ?>
 
 <!-- UI: stylesheet for this page (path is relative to user/dashboard.php) -->
@@ -307,6 +328,41 @@ try {
 #programModal .ap-btn-ghost { border: 1.5px dashed #b9c6df; color: #1d3f93; }
 .ap-page .ap-btn, #programModal .ap-btn { box-sizing: border-box; max-width: 100%; }
 .ap-page .ap-btn-closed { width: 100%; justify-content: center; background: #f1f5f9; color: #64748b; border-color: #e2e8f0; cursor: not-allowed; }
+
+/* ---------- Clean look, same as the home page ---------- */
+.content-card.ap-page { border-color: #e3e9f3; border-radius: 18px; }
+.ap-page .ap-header { background: #fff !important; color: #0c1f4a; padding: 24px 28px 20px; border-bottom: 1px solid #e3e9f3; }
+.ap-page .ap-header::before, .ap-page .ap-header::after { content: none !important; }
+.ap-page .ap-eyebrow { background: #eef3fb; color: #1d3f93; box-shadow: none; margin-bottom: 10px; }
+.ap-page .ap-header h2 { color: #0c1f4a; font-size: 1.6rem; }
+.ap-page .ap-header p { color: #64748b; }
+.ap-page .ap-header-stat { background: #eef3fb; border: 0; backdrop-filter: none; min-width: 120px; padding: 12px 18px; }
+.ap-page .ap-header-stat strong { color: #1d3f93; font-size: 2rem; }
+.ap-page .ap-header-stat span { color: #475569; }
+.ap-page .ap-alert-warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-weight: 500; }
+.ap-page .ap-alert-warn a { color: #1d3f93; font-weight: 700; }
+.ap-page .ap-filter-btn.is-active { background: #1d3f93; box-shadow: none; }
+.ap-page .ap-card { border-color: #e3e9f3; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+.ap-page .ap-card::before, .ap-page .ap-card:hover::before { content: none; }
+.ap-page .ap-card:hover { transform: none; border-color: #c3d0ec; box-shadow: 0 12px 28px -20px rgba(29, 63, 147, .5); }
+.ap-page .ap-card.is-applied { background: #fff; }
+.ap-page .ap-chip { background: #f5f8fd; border-color: #e3e9f3; }
+.ap-page .ap-fact { background: #f5f8fd; border-left: 0; }
+.ap-page .ap-fact > i { background: #eef3fb !important; color: #1d3f93 !important; border-radius: 10px; }
+.ap-page .ap-fact-deadline { background: #fffbeb; }
+.ap-page .ap-fact-deadline > i { background: #fdf3d6 !important; color: #b98512 !important; }
+.ap-page .ap-fact-deadline.is-urgent { background: #fef2f2; }
+.ap-page .ap-fact-deadline.is-urgent > i { background: #fee2e2 !important; color: #dc2626 !important; }
+.ap-page .ap-btn, #programModal .ap-btn { border-radius: 10px; }
+.ap-page .ap-btn-primary, #programModal .ap-btn-primary { background: #1d3f93; border-bottom: 0; box-shadow: none; }
+.ap-page .ap-btn-primary:hover, #programModal .ap-btn-primary:hover { background: #2f62c9; transform: none; }
+.ap-page .ap-btn-primary::after, #programModal .ap-btn-primary::after { content: none; }
+.ap-page .ap-btn-primary i, #programModal .ap-btn-primary i { color: #f6cf6b; }
+.ap-page .ap-btn-soft, #programModal .ap-btn-ghost { border-style: solid; border-color: #c3d0ec; }
+.ap-page .ap-empty { border: 1px dashed #c3d0ec; background: #f5f8fd; }
+.ap-page .ap-empty-icon { background: #eef3fb !important; color: #1d3f93; box-shadow: none; }
+#programModal .ap-modal-header { background: linear-gradient(135deg, #1d3f93, #2f62c9) !important; }
+#programModal .ap-modal-header::after { content: none; }
 </style>
 
 <div class="content-card ap-page">
@@ -318,7 +374,7 @@ try {
         </div>
         <?php if (!empty($programs)): ?>
         <div class="ap-header-stat" aria-label="Programs open for you">
-            <strong><?= count($programs) ?></strong>
+            <strong><?= (int)$openForYou ?></strong>
             <span>open for you</span>
         </div>
         <?php endif; ?>
@@ -331,11 +387,19 @@ try {
         </div>
     <?php endif; ?>
 
+    <?php if ($profileGaps): ?>
+        <div class="ap-alert ap-alert-warn" role="status">
+            <i class="fa-solid fa-user-pen"></i>
+            <span>Programs are matched to your profile. Add your <strong><?= h(implode(', ', $profileGaps)) ?></strong> in
+            <a href="?page=profile&tab=profile">My Profile</a> to see every program you can apply for.</span>
+        </div>
+    <?php endif; ?>
+
     <?php if (empty($programs)): ?>
         <div class="ap-empty">
             <div class="ap-empty-icon"><i class="fa-solid fa-suitcase-rolling"></i></div>
-            <h3>No programs available</h3>
-            <p>No programs are open for application right now. Please check back later.</p>
+            <h3><?= $profileGaps ? 'Complete your profile to see programs' : 'No programs open right now' ?></h3>
+            <p><?= $profileGaps ? 'Programs appear here once your campus and program are in your profile.' : 'There are no programs open to you at the moment. New calls are announced in Notifications, so check back soon.' ?></p>
         </div>
     <?php else: ?>
     <div class="ap-toolbar">

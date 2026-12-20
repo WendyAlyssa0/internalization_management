@@ -1,5 +1,7 @@
 <?php
-require __DIR__ . '/download_handler.php';
+/* require_once: dashboard.php already loads this file; loading it twice can stop the page
+   with "Cannot redeclare" as soon as it declares a function. */
+require_once __DIR__ . '/download_handler.php';
 if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
     header('Location: dashboard.php?page=home');
     exit;
@@ -130,6 +132,13 @@ try {
 } catch (PDOException $e) {
     error_log('home progress query error: ' . $e->getMessage());
 }
+/* A flight is shown only while the user has an approved / traveling / completed application.
+   Without one (for example the application was removed), an old travel record made a flight
+   card appear next to "0 applications" and a locked Mobility & travel menu. */
+$hasPassedApp = (bool)array_filter($progressApps, static fn($a) => wfPassedApproval(strtolower(trim((string)($a['status'] ?? '')))));
+if (!$hasPassedApp) {
+    $travelInfo = null;
+}
 
 /* =====================================================
    PENDING / INCOMPLETE REQUIREMENTS
@@ -145,9 +154,10 @@ $pendingReqs = [];   // application id => ['app' => row, 'items' => [...]]
 try {
     $udRemark = (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'remark'")->fetchColumn() ? 'ud.remark' : 'NULL';
     $reqStmt = $pdo->prepare("
-        SELECT r.requirement_name, ud.status AS review_status, ud.file_path, $udRemark AS remark
+        SELECT COALESCE(NULLIF(" . prCol('pr', 'requirement_name') . ", ''), r.requirement_name, 'Requirement') AS requirement_name,
+               ud.status AS review_status, ud.file_path, $udRemark AS remark
         FROM program_requirements pr
-        INNER JOIN requirements r ON r.id = pr.requirement_id
+        LEFT JOIN requirements r ON r.id = pr.requirement_id
         LEFT JOIN user_documents ud ON ud.id = (
             SELECT ud2.id FROM user_documents ud2
             WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id
@@ -157,7 +167,7 @@ try {
         )
         WHERE pr.program_id = (SELECT program_id FROM applications WHERE id = ? AND applicant_id = ?)
           AND pr.is_required = 1 AND $docTypePr
-        ORDER BY (ud.status = 'rejected') DESC, (ud.file_path IS NULL) DESC, r.requirement_name
+        ORDER BY (ud.status = 'rejected') DESC, (ud.file_path IS NULL) DESC, requirement_name
     ");
     $ppReady = ppReady($pdo);
     foreach ($progressApps as $pa) {
@@ -347,6 +357,169 @@ function travelCountdown(?array $t): array {
 }
 }
 [$travelCountText, $travelCountTone] = travelCountdown($travelInfo);
+
+/* Dates: an empty or invalid value shows a dash instead of "Jan 1, 1970" */
+if (!function_exists('hdDate')) {
+    function hdDate($value, string $format = 'M j, Y'): string {
+        $v = trim((string)$value);
+        if ($v === '' || str_starts_with($v, '0000-00-00')) return '—';
+        $ts = strtotime($v);
+        return $ts ? date($format, $ts) : '—';
+    }
+}
+/* "5 minutes ago", "Yesterday", then the date */
+if (!function_exists('hdAgo')) {
+    function hdAgo($value): string {
+        $ts = strtotime((string)$value);
+        if (!$ts) return '';
+        $diff = time() - $ts;
+        if ($diff < 60)     return 'Just now';
+        if ($diff < 3600)   { $m = (int)floor($diff / 60);   return $m . ' minute' . ($m === 1 ? '' : 's') . ' ago'; }
+        if ($diff < 86400 && date('Y-m-d', $ts) === date('Y-m-d')) { $h = (int)floor($diff / 3600); return $h . ' hour' . ($h === 1 ? '' : 's') . ' ago'; }
+        if (date('Y-m-d', $ts) === date('Y-m-d', strtotime('-1 day'))) return 'Yesterday, ' . date('g:i A', $ts);
+        return date('M j, Y g:i A', $ts);
+    }
+}
+
+$hourNow  = (int)date('G');
+$greeting = $hourNow < 12 ? 'Good morning' : ($hourNow < 18 ? 'Good afternoon' : 'Good evening');
+
+/* Profile completeness: the same details the Apply form needs (see profile.php) */
+$ptype = strtolower(trim((string)($user['account_type'] ?? 'student')));
+$isStudentP = !in_array($ptype, ['faculty', 'non-teaching', 'non_teaching', 'nonteaching', 'staff'], true);
+$isNonTeachP = in_array($ptype, ['non-teaching', 'non_teaching', 'nonteaching', 'staff'], true);
+$profileChecks = [
+    'contact number' => trim((string)($user['contact'] ?? '')) !== '',
+    'birthdate'      => !empty($user['birthdate']) && !str_starts_with((string)$user['birthdate'], '0000'),
+    'sex'            => trim((string)($user['sex'] ?? '')) !== '',
+    'PSU campus'     => (int)($user['campus_id'] ?? 0) > 0,
+    'ID number'      => trim((string)($isStudentP ? ($user['student_id_number'] ?? '') : ($user['employee_id_number'] ?? ''))) !== '',
+];
+if (!$isNonTeachP) $profileChecks['program'] = trim((string)($user['program'] ?? '')) !== '';
+if ($isStudentP)   $profileChecks['year level'] = trim((string)($user['year_level'] ?? '')) !== '';
+$profileMissing = array_keys(array_filter($profileChecks, static fn($ok) => !$ok));
+$profilePct = (int)round((count($profileChecks) - count($profileMissing)) / max(1, count($profileChecks)) * 100);
+
+/* =====================================================
+   YOUR NEXT STEP: the one thing to do now, in plain words
+   ===================================================== */
+$firstTodo = null;
+foreach ($pendingReqs as $grp) {
+    foreach ($grp['items'] as $it) {
+        if (in_array($it['state'], ['missing', 'rejected'], true)) { $firstTodo ??= $it; }
+    }
+}
+$todoCount = 0;
+foreach ($pendingReqs as $grp) {
+    $todoCount += count(array_filter($grp['items'], static fn($it) => in_array($it['state'], ['missing', 'rejected'], true)));
+}
+$latestApp    = $progressApps[0] ?? null;
+/* Someone who has not applied yet: show only the next step, quick links and notifications */
+$isNewUser    = !$progressApps && empty($isInbound);
+$latestStatus = $latestApp ? strtolower(trim((string)$latestApp['status'])) : '';
+$activeApp    = null;
+foreach ($progressApps as $pa0) {
+    if (in_array(strtolower(trim((string)$pa0['status'])), ['approved', 'traveling'], true)) { $activeApp = $pa0; break; }
+}
+
+/* Where the applicant is in the whole process (tracker under "Your next step") */
+$trackSteps = ['Profile', 'Apply', 'Review', 'Documents', 'Travel', 'Program'];
+if (!$progressApps) {
+    $trackAt = $profileMissing ? 0 : 1;
+} elseif ($activeApp) {
+    $trackAt = strtolower(trim((string)$activeApp['status'])) === 'traveling' ? 5 : ($todoCount > 0 ? 3 : 4);
+} elseif ($latestStatus === 'completed') {
+    $trackAt = 6;                       // everything done
+} elseif ($latestStatus === 'rejected') {
+    $trackAt = 1;                       // apply again
+} else {
+    $trackAt = 2;                       // waiting for review
+}
+
+/* Programs this applicant can apply to now: the same eligibility and application-window rules
+   as the Available Programs page (config/program_info.php), minus programs already applied to,
+   closed or full. Soonest deadline first. Any query problem just hides the card. */
+$openPrograms = [];
+$openCount    = 0;
+if (empty($isInbound) && !$activeApp) {
+    try {
+        require_once __DIR__ . '/../config/program_info.php';
+        $opSt = $pdo->prepare("
+            SELECT p.*, country.country_name
+            FROM programs p
+            INNER JOIN users applicant ON applicant.id = ?
+            LEFT JOIN degree_programs degree
+                ON degree.campus_id = applicant.campus_id
+               AND degree.program_name = applicant.program
+            LEFT JOIN countries country ON country.id = p.country_id
+            WHERE p.status IN ('Active', 'Upcoming')
+              AND " . programApplicationWindowSql() . "
+              AND " . programEligibilitySql() . "
+              AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.applicant_id = ? AND a.program_id = p.id)
+            ORDER BY p.start_date, p.program_name
+        ");
+        $opSt->execute([$userId, $userId]);
+        $todayD = date('Y-m-d');
+        $day = static function ($v): string {
+            $v = trim((string)$v);
+            if ($v === '' || str_starts_with($v, '0000-00-00')) return '';
+            $ts = strtotime($v);
+            return $ts ? date('Y-m-d', $ts) : '';
+        };
+        foreach ($opSt->fetchAll(PDO::FETCH_ASSOC) as $op) {
+            $pStart = $day($op['start_date'] ?? '');
+            $pEnd   = $day($op['end_date'] ?? '');
+            $aStart = $day($op['application_start_date'] ?? '');
+            $aEnd   = $day($op['application_end_date'] ?? '');
+            /* Same closed rules as Available Programs and the Apply page */
+            if (($pEnd !== '' && $todayD > $pEnd) || ($aStart !== '' && $todayD < $aStart)
+                || ($aEnd !== '' && $todayD > $aEnd) || ($aEnd === '' && $pStart !== '' && $todayD >= $pStart)) {
+                continue;
+            }
+            $slots = function_exists('programSlots') ? programSlots($pdo, $op) : null;
+            if ($slots !== null && (int)$slots['left'] <= 0) continue;   // full
+            $op['apply_end']  = $aEnd;
+            $op['slots_left'] = $slots !== null ? (int)$slots['left'] : null;
+            $openPrograms[] = $op;
+        }
+        /* Soonest deadline first; programs without a deadline last */
+        usort($openPrograms, static fn($x, $y) => [$x['apply_end'] === '' ? 1 : 0, $x['apply_end'], (string)$x['program_name']]
+                                              <=> [$y['apply_end'] === '' ? 1 : 0, $y['apply_end'], (string)$y['program_name']]);
+        $openCount    = count($openPrograms);
+        $openPrograms = array_slice($openPrograms, 0, 3);
+    } catch (Throwable $e) {
+        error_log('home open programs: ' . $e->getMessage());
+        $openPrograms = [];
+    }
+}
+
+
+if (!$progressApps && empty($isInbound) && $profileMissing) {
+    $nextStep = ['fa-user-pen', 'Complete your profile first',
+        'The application form uses your profile. Still needed: ' . implode(', ', $profileMissing) . '.',
+        'Complete profile', '?page=profile&tab=profile'];
+} elseif (!$progressApps) {
+    $nextStep = !empty($isInbound)
+        ? ['fa-hourglass-half', 'Your PSU program is being set up', 'The Internationalization Office will assign your program. You will get a notification when it is ready.', 'Notifications', '?page=notifications']
+        : ['fa-globe', 'Choose a program to apply for', 'Browse the exchange and mobility programs open to you, then send your application in a few steps.', 'Browse programs', '?page=available_programs'];
+} elseif ($firstTodo) {
+    $nextStep = ['fa-file-arrow-up',
+        $todoCount === 1 ? '1 requirement needs your attention' : $todoCount . ' requirements need your attention',
+        ($firstTodo['state'] === 'rejected' ? 'The office asked you to fix: ' : 'Next to upload: ') . $firstTodo['name'] . '.',
+        $firstTodo['state'] === 'rejected' ? 'Fix it now' : 'Upload now', $firstTodo['link']];
+} elseif ($activeApp && !$travelInfo && strtolower(trim((string)$activeApp['status'])) === 'approved') {
+    $nextStep = ['fa-plane-departure', 'Add your travel details', 'Your application is approved. Add your flight and upload your travel document so the office can prepare your trip.', 'Add travel details', '?page=travel_information'];
+} elseif ($activeApp && strtolower(trim((string)$activeApp['status'])) === 'traveling') {
+    $nextStep = ['fa-pen-to-square', 'Enjoy your mobility and keep the office updated', 'Submit your post-program requirements as you go, so finishing up is easy.', 'Post-program', '?page=post_program&application=' . (int)$activeApp['id']];
+} elseif (in_array($latestStatus, ['submitted', 'pending', 'under_review', ''], true)) {
+    $nextStep = ['fa-magnifying-glass', 'Your application is being reviewed', 'Nothing to do for now. We will notify you as soon as the office makes a decision. You can already prepare the required documents.', 'View my application', '?page=my_application_detail&id=' . (int)$latestApp['id']];
+} elseif ($latestStatus === 'rejected') {
+    $nextStep = ['fa-globe', 'Try another program', 'Your last application was not approved. Other programs may still be open to you.', 'Browse programs', '?page=available_programs'];
+} elseif ($latestStatus === 'completed') {
+    $nextStep = ['fa-flag-checkered', 'You finished your program. Congratulations!', 'Looking for your next experience? See what programs are open now.', 'Browse programs', '?page=available_programs'];
+} else {
+    $nextStep = ['fa-circle-check', 'You are all set', 'Everything is up to date. Check back here for updates on your application and travel.', 'My applications', '?page=my_applications'];
+}
 ?>
 
 <style>
@@ -710,93 +883,320 @@ function travelCountdown(?array $t): array {
     }
 
     /* =====================================================================
-       Same blue as the public website and sign-in pages (#2f62c9 → #1d3f93),
-       with gold accents and gentle motion. Scoped under .home-dashboard.
+       CLEAN LOOK: one card style, soft icons, little motion.
+       Same blue as the website and sign-in pages (#2f62c9 → #1d3f93), gold #f0b429 as accent.
+       Scoped under .home-dashboard; loaded last so it replaces the older decoration above.
        ===================================================================== */
-    .home-dashboard { --hd-blue2: #2f62c9; --hd-line: #d3ddef; --hd-tint: #eef3fb; }
+    .home-dashboard { gap: 20px; --hd-line: #e3e9f3; --hd-tint: #f5f8fd; --hd-soft: #eef3fb; }
 
-    /* Approval banner + flight route: login-page gradient, soft ring, gold edge */
-    .home-dashboard .approval-banner {
-        background:
-            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .26), transparent 60%),
-            radial-gradient(480px 380px at 0% 100%, rgba(90, 140, 230, .38), transparent 70%),
-            linear-gradient(160deg, #2f62c9 0%, #1d3f93 100%) !important;
-    }
-    .home-dashboard .approval-banner::before {
-        content: "" !important; display: block !important; position: absolute; right: -60px; top: -90px;
-        width: 260px; height: 260px; border-radius: 50%; border: 36px solid rgba(255, 255, 255, .07); pointer-events: none;
-    }
-    .home-dashboard .approval-banner::after { background: linear-gradient(90deg, #f0b429, #f6cf6b) !important; }
-    .home-dashboard .approval-banner > * { position: relative; z-index: 1; }
-    .home-dashboard .approval-banner .banner-icon { animation: hdFloat 4.5s ease-in-out infinite; }
-    .home-dashboard .approval-banner .banner-dates { background: rgba(255, 255, 255, .14) !important; border-color: rgba(255, 255, 255, .26); }
-    .home-dashboard .tp-route {
-        background:
-            radial-gradient(420px 200px at 100% 0%, rgba(240, 180, 41, .22), transparent 60%),
-            linear-gradient(160deg, #2f62c9 0%, #1d3f93 100%);
-    }
-    .home-dashboard .tp-plane i { animation: hdFly 3s ease-in-out infinite; }
+    /* Welcome */
+    .home-dashboard .welcome-header h2 { font-size: 1.6rem; margin-bottom: 4px; }
+    .home-dashboard .welcome-header p { font-size: .95rem; }
 
-    /* Buttons: gold pill with a shine */
-    .home-dashboard .btn-gold { position: relative; overflow: hidden; border-radius: 999px; }
-    .home-dashboard .btn-gold::after {
-        content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); transition: left .6s ease; pointer-events: none;
+    /* One card style everywhere */
+    .home-dashboard .progress-card,
+    .home-dashboard .travel-pass,
+    .home-dashboard .stat-card {
+        background: #fff; border: 1px solid var(--hd-line) !important; border-radius: 16px;
+        box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25);
     }
-    .home-dashboard .btn-gold:hover::after { left: 120%; }
-    .home-dashboard .btn-gold i { transition: transform .25s; }
-    .home-dashboard .btn-gold:hover i { transform: translateX(4px); }
+    .home-dashboard .progress-card::before,
+    .home-dashboard .travel-pass::before,
+    .home-dashboard .stat-card::before { content: none; }
+    .home-dashboard .progress-card { padding: 22px 24px; }
 
-    /* Cards: blue-to-gold top bar instead of plain gold */
-    .home-dashboard .progress-card, .home-dashboard .travel-pass { position: relative; border-top: 0; border-radius: 18px; overflow: hidden; }
-    .home-dashboard .progress-card::before, .home-dashboard .travel-pass::before {
-        content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; z-index: 2;
-        background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429);
-    }
-    .home-dashboard .progress-card { padding-top: 24px; }
-
-    /* Icon circles, stat icons, journey dots and bars */
+    /* Card titles: small soft icon tile */
     .home-dashboard .progress-title > i,
     .home-dashboard .tp-head h3 > i,
-    .home-dashboard .progress-section > h3 > i,
-    .home-dashboard .stat-icon.blue,
-    .home-dashboard .journey-step.j-done .journey-dot { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
-    .home-dashboard .stat-card { border-radius: 18px; }
-    .home-dashboard .stat-card .stat-icon { transition: transform .25s; }
-    .home-dashboard .stat-card:hover .stat-icon { transform: translateY(-3px) rotate(-4deg); }
-    .home-dashboard .stat-card.blue { --stat-accent: #2f62c9; }
-    .home-dashboard .bar > span { background: linear-gradient(90deg, #1d3f93, #2f62c9); }
-    .home-dashboard .bar.gold > span { background: linear-gradient(90deg, #f0b429, #f6cf6b); }
-    .home-dashboard .bar > span { position: relative; overflow: hidden; }
-    .home-dashboard .bar > span::after {
-        content: ""; position: absolute; inset: 0; transform: translateX(-100%);
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); animation: hdShine 2.8s ease-in-out infinite;
+    .home-dashboard .progress-section > h3 > i {
+        width: 32px; height: 32px; border-radius: 10px; font-size: .85rem;
+        background: var(--hd-soft); color: #1d3f93; box-shadow: none;
     }
-    .home-dashboard .journey-step.j-current .journey-dot { animation: hdPulse 2.2s ease-out infinite; }
-    .home-dashboard .pill.blue { background: #eef3fb; color: #1d3f93; border-color: #c3d0ec; }
-    .home-dashboard .progress-link:hover { background: #eef3fb; color: #1d3f93; }
-    .home-dashboard .req-item:hover, .home-dashboard .action-list.alerts li:hover { background: #eef3fb; }
-    .home-dashboard .progress-empty { border-color: #c3d0ec; background: #f7f9fc; }
+    .home-dashboard .progress-title { font-size: 1rem; }
+    .home-dashboard .progress-section > h3 { font-size: 1.1rem; }
+    .home-dashboard .progress-head { margin-bottom: 16px; }
+    .home-dashboard .progress-link { font-size: .84rem; color: #1d3f93; }
+    .home-dashboard .progress-link:hover { background: var(--hd-soft); color: #0c1f4a; }
 
-    @keyframes hdFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
-    @keyframes hdFly   { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(6px); } }
-    @keyframes hdShine { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
-    @keyframes hdPulse { 0% { box-shadow: 0 0 0 0 rgba(240, 180, 41, .45); } 80%, 100% { box-shadow: 0 0 0 9px rgba(240, 180, 41, 0); } }
-    @media (prefers-reduced-motion: reduce) {
-        .home-dashboard .approval-banner .banner-icon, .home-dashboard .tp-plane i,
-        .home-dashboard .bar > span::after, .home-dashboard .journey-step.j-current .journey-dot { animation: none; }
+    /* Approval banner: plain blue, no rings or glow */
+    .home-dashboard .approval-banner {
+        background: linear-gradient(135deg, #1d3f93 0%, #2f62c9 100%) !important;
+        border: 0 !important; border-radius: 16px; padding: 24px 28px; margin-top: 0;
+        align-items: center; box-shadow: 0 12px 28px -18px rgba(29, 63, 147, .7);
     }
+    .home-dashboard .approval-banner::before,
+    .home-dashboard .approval-banner::after { content: none !important; display: none !important; }
+    .home-dashboard .approval-banner .banner-icon {
+        width: 52px; height: 52px; font-size: 1.4rem; animation: none;
+        background: rgba(255, 255, 255, .14) !important; color: #f0b429 !important; box-shadow: none;
+    }
+    .home-dashboard .approval-banner .banner-body { flex: 1; min-width: 0; }
+    .home-dashboard .approval-banner .banner-body h3 { font-size: 1.2rem; margin-bottom: 4px; }
+    .home-dashboard .approval-banner .banner-body p { margin-bottom: 8px; }
+    .home-dashboard .approval-banner .banner-dates,
+    .home-dashboard .approval-banner .banner-countdown {
+        display: inline-flex; margin: 0 6px 12px 0 !important; padding: 4px 12px;
+        background: rgba(255, 255, 255, .14) !important; border: 0; color: #fff !important; font-weight: 600; font-size: .82rem;
+    }
+    .home-dashboard .approval-banner .banner-dates i,
+    .home-dashboard .approval-banner .banner-countdown i { color: #f6cf6b !important; }
+    .home-dashboard .approval-banner .btn-gold { display: flex; width: fit-content; }
+
+    /* Buttons */
+    .home-dashboard .btn-gold { border-radius: 10px; padding: 10px 18px; font-size: .88rem; box-shadow: none; }
+    .home-dashboard .btn-gold::after { content: none; }
+    .home-dashboard .btn-gold:hover { background: #f6cf6b; transform: none; }
+
+    /* Stats: soft icon tiles, no side stripes */
+    .home-dashboard .stat-grid { gap: 14px; }
+    .home-dashboard .stat-card { padding: 18px 20px; gap: 14px; transition: border-color .2s, box-shadow .2s; }
+    .home-dashboard .stat-card:hover { transform: none; border-color: #c3d0ec !important; box-shadow: 0 10px 24px -18px rgba(29, 63, 147, .5); }
+    .home-dashboard .stat-icon { width: 44px; height: 44px; border-radius: 12px; font-size: 1.1rem; }
+    .home-dashboard .stat-card:hover .stat-icon { transform: none; }
+    .home-dashboard .stat-icon.blue  { background: var(--hd-soft); color: #1d3f93; }
+    .home-dashboard .stat-icon.gold  { background: #fdf6e3; color: #b98512; }
+    .home-dashboard .stat-icon.green { background: #ecfdf5; color: #15803d; }
+    .home-dashboard .stat-icon.red   { background: #fef2f2; color: #dc2626; }
+    .home-dashboard .stat-value { font-size: 1.6rem; }
+    .home-dashboard .stat-label { font-size: .8rem; margin-top: 4px; }
+
+    /* My flight */
+    .home-dashboard .tp-head { padding: 16px 22px; }
+    .home-dashboard .tp-route { background: linear-gradient(135deg, #1d3f93 0%, #2f62c9 100%); padding: 20px 22px; }
+    .home-dashboard .tp-plane i { animation: none; }
+    .home-dashboard .tp-plane::before, .home-dashboard .tp-plane::after { border-top-color: rgba(255, 255, 255, .45); }
+    .home-dashboard .tp-facts { padding: 14px 22px 2px; }
+    .home-dashboard .tp-fact { background: var(--hd-tint); border-left: 0; border: 1px solid var(--hd-line); border-radius: 10px; }
+    .home-dashboard .tp-foot { padding: 12px 22px 16px; }
+
+    /* Needs attention */
+    .home-dashboard .action-grid { gap: 16px; }
+    .home-dashboard .req-item { background: var(--hd-tint); border-left-width: 3px; border-radius: 10px; }
+    .home-dashboard .req-item:hover { background: var(--hd-soft); }
+    .home-dashboard .req-item.req-rejected { background: #fff7f7; }
+    .home-dashboard .req-item.req-missing  { background: #fffbf2; }
+    .home-dashboard .action-empty { background: var(--hd-tint); border-radius: 10px; }
+    .home-dashboard .action-list.alerts li:hover { background: var(--hd-tint); }
+    .home-dashboard .alert-icon.pill { width: 32px; height: 32px; }
+
+    /* Progress */
+    .home-dashboard .progress-empty { border: 1px dashed #c3d0ec; background: var(--hd-tint); }
+    .home-dashboard .journey-step.j-done .journey-dot { background: #1d3f93; border-color: #1d3f93; color: #fff; }
+    .home-dashboard .journey-step.j-done::before,
+    .home-dashboard .journey-step.j-current::before { background: #1d3f93; }
+    .home-dashboard .journey-step.j-current .journey-dot { animation: none; box-shadow: 0 0 0 4px rgba(240, 180, 41, .2); }
+    .home-dashboard .bar { height: 8px; background: #edf1f7; }
+    .home-dashboard .bar > span { background: #2f62c9; }
+    .home-dashboard .bar > span::after { content: none; }
+    .home-dashboard .bar.green > span { background: #16a34a; }
+    .home-dashboard .bar.gold > span { background: #f0b429; }
+    .home-dashboard .mobility-block { border-top: 1px solid var(--hd-line); }
+    .home-dashboard .pill.blue { background: var(--hd-soft); color: #1d3f93; border-color: #d3ddef; }
+
+    @media (max-width: 600px) {
+        .home-dashboard .approval-banner { padding: 20px; }
+        .home-dashboard .progress-card { padding: 18px; }
+    }
+
+    /* ---------- Tidy layout ----------
+       applicant_redesign.css / applicant_portal.css restyle these parts (stacked stat cards,
+       gold tiles, gold bar on the section title, dashed boxes). These selectors are stronger. */
+    html body.applicant-portal .home-dashboard { max-width: 1120px; margin: 0 auto; gap: 18px; }
+
+    html body.applicant-portal .home-dashboard .stat-grid { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 14px !important; }
+    html body.applicant-portal .home-dashboard .stat-card {
+        display: flex !important; flex-direction: row !important; align-items: center !important; gap: 14px !important;
+        grid-template-columns: none !important; padding: 16px 18px !important; min-height: 0 !important; text-align: left !important;
+    }
+    html body.applicant-portal .home-dashboard .stat-card .stat-icon { order: 0 !important; margin: 0 !important; width: 44px !important; height: 44px !important; flex: 0 0 44px !important; border-radius: 12px !important; }
+    html body.applicant-portal .home-dashboard .stat-card .stat-content { order: 1 !important; display: flex !important; flex-direction: column !important; gap: 2px !important; margin: 0 !important; }
+    html body.applicant-portal .home-dashboard .stat-card .stat-value { order: 0 !important; font-size: 1.6rem !important; line-height: 1.1 !important; margin: 0 !important; }
+    html body.applicant-portal .home-dashboard .stat-card .stat-label { order: 1 !important; margin: 0 !important; font-size: .8rem !important; color: #64748b !important; }
+    html body.applicant-portal .home-dashboard .stat-card .stat-go { order: 2 !important; margin: 0 0 0 auto !important; position: static !important; align-self: center !important; }
+
+    html body.applicant-portal .home-dashboard .progress-title > i,
+    html body.applicant-portal .home-dashboard .tp-head h3 > i,
+    html body.applicant-portal .home-dashboard .progress-section > h3 > i,
+    html body.applicant-portal .home-dashboard #reqs-title > i,
+    html body.applicant-portal .home-dashboard #alerts-title > i,
+    html body.applicant-portal .home-dashboard #travel-pass-title > i {
+        background: #eef3fb !important; color: #1d3f93 !important; border-radius: 10px !important; box-shadow: none !important;
+        width: 32px !important; height: 32px !important;
+    }
+    html body.applicant-portal .home-dashboard .progress-section > h3 { padding-left: 0 !important; border-left: 0 !important; }
+    html body.applicant-portal .home-dashboard .progress-section > h3::before,
+    html body.applicant-portal .home-dashboard .progress-section > h3::after { content: none !important; display: none !important; }
+
+    html body.applicant-portal .home-dashboard .progress-card,
+    html body.applicant-portal .home-dashboard .travel-pass { border-top: 1px solid #e3e9f3 !important; }
+    html body.applicant-portal .home-dashboard .action-empty {
+        border: 0 !important; background: #f5f8fd !important; border-radius: 10px !important; padding: 14px 16px !important;
+        display: flex !important; align-items: flex-start !important; gap: 10px !important; font-size: .9rem !important;
+    }
+    html body.applicant-portal .home-dashboard .progress-link {
+        background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 8px !important; margin: -4px -8px !important;
+    }
+    html body.applicant-portal .home-dashboard .progress-link:hover { background: #eef3fb !important; }
+    html body.applicant-portal .home-dashboard .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px !important; }
+    html body.applicant-portal .home-dashboard .tp-facts { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important; }
+    html body.applicant-portal .home-dashboard .tp-fact { min-height: 0 !important; padding: 10px 14px !important; }
+
+    /* ---------- Friendly top: greeting, next step, quick links ---------- */
+    .home-dashboard .hd-hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .home-dashboard .hd-hello h2 { margin: 0 0 4px; font-family: var(--font-heading); font-size: 1.55rem; font-weight: 800; color: #0c1f4a; }
+    .home-dashboard .hd-hello p { margin: 0; color: #64748b; font-size: .95rem; }
+    .home-dashboard .hd-date { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #fff; border: 1px solid #e3e9f3; color: #475569; font-size: .82rem; font-weight: 600; }
+    .home-dashboard .hd-date i { color: #2f62c9; }
+
+    html body.applicant-portal .home-dashboard .hd-next {
+        display: flex; align-items: center; gap: 18px; padding: 20px 22px; border-radius: 16px;
+        background: #fff; border: 1px solid #d3ddef; border-left: 5px solid #f0b429;
+        box-shadow: 0 10px 26px -20px rgba(29, 63, 147, .6);
+    }
+    .home-dashboard .hd-next-icon { width: 52px; height: 52px; flex: 0 0 52px; display: grid; place-items: center; border-radius: 14px; background: #eef3fb; color: #1d3f93; font-size: 1.3rem; }
+    .home-dashboard .hd-next-body { flex: 1; min-width: 0; }
+    .home-dashboard .hd-next-body small { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #b98512; }
+    .home-dashboard .hd-next-body h3 { margin: 3px 0 4px; font-family: var(--font-heading); font-size: 1.12rem; font-weight: 800; color: #0c1f4a; }
+    .home-dashboard .hd-next-body p { margin: 0; color: #475569; font-size: .9rem; line-height: 1.5; }
+    .home-dashboard .hd-next-btn {
+        flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px;
+        background: #1d3f93; color: #fff !important; font-weight: 700; font-size: .92rem; text-decoration: none; transition: background .2s;
+    }
+    .home-dashboard .hd-next-btn:hover { background: #2f62c9; }
+    .home-dashboard .hd-next-btn i { color: #f6cf6b; transition: transform .2s; }
+    .home-dashboard .hd-next-btn:hover i { transform: translateX(3px); }
+
+    .home-dashboard .hd-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .home-dashboard .hd-quick a {
+        display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; text-decoration: none;
+        background: #fff; border: 1px solid #e3e9f3; transition: border-color .2s, box-shadow .2s;
+    }
+    .home-dashboard .hd-quick a:hover { border-color: #c3d0ec; box-shadow: 0 10px 22px -18px rgba(29, 63, 147, .55); }
+    .home-dashboard .hd-quick i { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 10px; background: #eef3fb; color: #1d3f93; }
+    .home-dashboard .hd-quick b { display: block; color: #0c1f4a; font-size: .9rem; }
+    .home-dashboard .hd-quick small { display: block; color: #64748b; font-size: .78rem; }
+    .home-dashboard .hd-meter { display: block; width: 90px; height: 5px; margin-top: 5px; border-radius: 99px; background: #e3e9f3; overflow: hidden; }
+    .home-dashboard .hd-meter span { display: block; height: 100%; border-radius: 99px; background: #f0b429; }
+    .home-dashboard .hd-quick a:focus-visible, .home-dashboard .hd-next-btn:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+
+    /* Progress tracker under "Your next step" */
+    .home-dashboard .hd-track { list-style: none; display: flex; gap: 0; margin: 14px 0 0; padding: 0; max-width: 620px; }
+    .home-dashboard .hd-track li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+    .home-dashboard .hd-track li + li::before { content: ""; position: absolute; top: 11px; right: 50%; width: 100%; height: 2px; background: #e3e9f3; z-index: 0; }
+    .home-dashboard .hd-track li.is-done + li::before,
+    .home-dashboard .hd-track li.is-done + li.is-now::before { background: #1d3f93; }
+    .home-dashboard .hd-track-dot { position: relative; z-index: 1; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #fff; border: 2px solid #d3ddef; color: #94a3b8; font-size: .7rem; font-weight: 800; }
+    .home-dashboard .hd-track li.is-done .hd-track-dot { background: #1d3f93; border-color: #1d3f93; color: #fff; }
+    .home-dashboard .hd-track li.is-now .hd-track-dot { border-color: #f0b429; background: #fff8e6; color: #92400e; box-shadow: 0 0 0 4px rgba(240, 180, 41, .2); }
+    .home-dashboard .hd-track-label { font-size: .72rem; font-weight: 600; color: #94a3b8; }
+    .home-dashboard .hd-track li.is-done .hd-track-label { color: #1d3f93; }
+    .home-dashboard .hd-track li.is-now .hd-track-label { color: #0c1f4a; font-weight: 800; }
+    .home-dashboard .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+    @media (max-width: 520px) { .home-dashboard .hd-track-label { font-size: .62rem; } }
+
+    /* Open for applications */
+    .home-dashboard .hd-open-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+    .home-dashboard .hd-open-list li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #edf1f7; }
+    .home-dashboard .hd-open-list li:first-child { border-top: 0; padding-top: 0; }
+    .home-dashboard .hd-open-info { flex: 1; min-width: 0; }
+    .home-dashboard .hd-open-info b { display: block; color: #0c1f4a; font-size: .95rem; }
+    .home-dashboard .hd-open-info small { color: #64748b; font-size: .8rem; }
+    .home-dashboard .hd-open-due { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #eef3fb; color: #1d3f93; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+    .home-dashboard .hd-open-due.is-urgent { background: #fef2f2; color: #b91c1c; }
+    .home-dashboard .hd-open-btn { padding: 7px 14px; border-radius: 10px; border: 1px solid #c3d0ec; color: #1d3f93 !important; font-weight: 700; font-size: .84rem; text-decoration: none; transition: background .2s, color .2s; }
+    .home-dashboard .hd-open-btn:hover { background: #1d3f93; color: #fff !important; }
+
+    /* Need help */
+    .home-dashboard .hd-help { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 22px; border-radius: 16px; background: #eef3fb; border: 1px solid #d3ddef; }
+    .home-dashboard .hd-help-icon { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 12px; background: #fff; color: #1d3f93; font-size: 1.15rem; }
+    .home-dashboard .hd-help > div:not(.hd-help-actions) { flex: 1; min-width: 220px; }
+    .home-dashboard .hd-help h3 { margin: 0 0 2px; font-family: var(--font-heading); font-size: 1rem; color: #0c1f4a; }
+    .home-dashboard .hd-help p { margin: 0; color: #475569; font-size: .88rem; }
+    .home-dashboard .hd-help-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .home-dashboard .hd-help-actions a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; background: #fff; border: 1px solid #c3d0ec; color: #1d3f93; font-weight: 700; font-size: .84rem; text-decoration: none; }
+    .home-dashboard .hd-help-actions a:hover { border-color: #1d3f93; }
+
+    @media (max-width: 640px) {
+        .home-dashboard .hd-open-list li { flex-wrap: wrap; }
+        .home-dashboard .hd-open-due { order: 3; }
+    }
+
+    @media (max-width: 900px) { .home-dashboard .hd-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) {
+        html body.applicant-portal .home-dashboard .hd-next { flex-direction: column; align-items: flex-start; }
+        .home-dashboard .hd-next-btn { width: 100%; justify-content: center; }
+    }
+
+    @media (max-width: 1000px) { html body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+    html body.applicant-portal .home-dashboard .action-grid.is-single { grid-template-columns: 1fr !important; }
+    @media (max-width: 900px)  { html body.applicant-portal .home-dashboard .action-grid { grid-template-columns: 1fr !important; } }
+    @media (max-width: 520px)  { html body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: 1fr !important; } }
 </style>
 
 
 <div class="home-dashboard">
 
-    <!-- Welcome Header -->
-    <div class="welcome-header" id="overview">
-        <h2>Welcome back, <?= h($user['first_name'] ?? 'Applicant') ?>!</h2>
-        <p><?= h(site_text('portal_intro_home')) ?></p>
+    <?php /* Welcome photo banner removed (another stylesheet turned .welcome-header into a dark photo banner). */ ?>
+    <div class="hd-hello">
+        <div>
+            <h2><?= h($greeting) ?>, <?= h($user['first_name'] ?? 'there') ?>!</h2>
+            <p>Here is what is happening with your applications today.</p>
+        </div>
+        <span class="hd-date"><i class="fa-regular fa-calendar"></i> <?= h(date('l, M j')) ?></span>
     </div>
 
+    <section class="hd-next" aria-labelledby="next-title">
+        <span class="hd-next-icon" aria-hidden="true"><i class="fa-solid <?= h($nextStep[0]) ?>"></i></span>
+        <div class="hd-next-body">
+            <small>Your next step</small>
+            <h3 id="next-title"><?= h($nextStep[1]) ?></h3>
+            <p><?= h($nextStep[2]) ?></p>
+            <?php if (empty($isInbound)): ?>
+            <ol class="hd-track" aria-label="Your progress">
+                <?php foreach ($trackSteps as $ti => $tLabel):
+                    $tState = $ti < $trackAt ? 'done' : ($ti === $trackAt ? 'now' : 'todo'); ?>
+                    <li class="is-<?= $tState ?>"<?= $tState === 'now' ? ' aria-current="step"' : '' ?>>
+                        <span class="hd-track-dot" aria-hidden="true"><?= $tState === 'done' ? '<i class="fa-solid fa-check"></i>' : ($ti + 1) ?></span>
+                        <span class="hd-track-label"><?= h($tLabel) ?><span class="sr-only"><?= $tState === 'done' ? ' (done)' : ($tState === 'now' ? ' (current step)' : '') ?></span></span>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+            <?php endif; ?>
+        </div>
+        <a class="hd-next-btn" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?> <i class="fa-solid fa-arrow-right"></i></a>
+    </section>
+
+
+    <?php if ($openPrograms): ?>
+    <section class="progress-card hd-open" aria-labelledby="open-title">
+        <div class="progress-head">
+            <div>
+                <div class="progress-title" id="open-title"><i class="fa-solid fa-calendar-check"></i> Programs you can apply for</div>
+                <div class="progress-sub">Open now and matched to your campus, program and participant type.</div>
+            </div>
+            <a class="progress-link" href="?page=available_programs"><?= $openCount > 3 ? 'See all ' . (int)$openCount . ' &rarr;' : 'All programs &rarr;' ?></a>
+        </div>
+        <ul class="hd-open-list">
+            <?php foreach ($openPrograms as $op):
+                $hasDue = $op['apply_end'] !== '';
+                $dLeft  = $hasDue ? (int)floor((strtotime($op['apply_end']) - strtotime(date('Y-m-d'))) / 86400) : null;
+                $dText  = !$hasDue ? '' : ($dLeft <= 0 ? 'Last day today' : ($dLeft === 1 ? '1 day left' : $dLeft . ' days left')); ?>
+                <li>
+                    <span class="hd-open-info">
+                        <b><?= h($op['program_name']) ?></b>
+                        <small><?= !empty($op['country_name']) ? h($op['country_name']) . ' · ' : '' ?>Starts <?= h(hdDate($op['start_date'])) ?><?= $op['slots_left'] !== null ? ' · ' . (int)$op['slots_left'] . ' slot' . ($op['slots_left'] === 1 ? '' : 's') . ' left' : '' ?></small>
+                    </span>
+                    <?php if ($hasDue): ?>
+                        <span class="hd-open-due<?= $dLeft <= 7 ? ' is-urgent' : '' ?>"><i class="fa-regular fa-clock"></i> Apply by <?= h(hdDate($op['apply_end'], 'M j')) ?> · <?= h($dText) ?></span>
+                    <?php else: ?>
+                        <span class="hd-open-due"><i class="fa-solid fa-door-open"></i> Open now</span>
+                    <?php endif; ?>
+                    <a class="hd-open-btn" href="?page=program_detail&id=<?= (int)$op['id'] ?>" aria-label="View <?= h($op['program_name']) ?>">View</a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+    <?php endif; ?>
     <!-- Approved Banner (Moved to top for immediate visibility) -->
     <?php if ($approved): ?>
     <div class="approval-banner">
@@ -811,7 +1211,7 @@ function travelCountdown(?array $t): array {
             <?php if (!empty($approved['program_start_date']) && !empty($approved['program_end_date'])): ?>
                 <p class="banner-dates">
                     <i class="fa-regular fa-calendar"></i> 
-                    <?= h(date('M d, Y', strtotime($approved['program_start_date']))) ?> – <?= h(date('M d, Y', strtotime($approved['program_end_date']))) ?>
+                    <?= h(hdDate($approved['program_start_date'])) ?> – <?= h(hdDate($approved['program_end_date'])) ?>
                 </p>
             <?php endif; ?>
             <?php if ($travelInfo && $travelCountText !== ''): ?>
@@ -868,13 +1268,14 @@ function travelCountdown(?array $t): array {
     </section>
     <?php endif; ?>
 
+    <?php if (!$isNewUser): ?>
     <!-- Stat Cards -->
     <div class="stat-grid" id="stats">
         <a class="stat-card blue" href="?page=my_applications">
             <div class="stat-icon blue" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></div>
             <div class="stat-content">
                 <span class="stat-value"><?= array_sum($statusCounts) ?></span>
-                <span class="stat-label">Total Applications</span>
+                <span class="stat-label">Applications</span>
             </div>
             <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
         </a>
@@ -882,7 +1283,7 @@ function travelCountdown(?array $t): array {
             <div class="stat-icon gold" aria-hidden="true"><i class="fa-solid fa-hourglass-half"></i></div>
             <div class="stat-content">
                 <span class="stat-value"><?= $pendingCount + $underReviewCount ?></span>
-                <span class="stat-label">Pending / In Review</span>
+                <span class="stat-label">Waiting for review</span>
             </div>
             <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
         </a>
@@ -898,14 +1299,16 @@ function travelCountdown(?array $t): array {
             <div class="stat-icon red" aria-hidden="true"><i class="fa-regular fa-bell"></i></div>
             <div class="stat-content">
                 <span class="stat-value"><?= $unreadCount ?? 0 ?></span>
-                <span class="stat-label">Unread Alerts</span>
+                <span class="stat-label">New notifications</span>
             </div>
             <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
         </a>
     </div>
+    <?php endif; ?>
 
     <!-- Action needed: pending requirements + important notifications (own data only) -->
-    <div class="action-grid" id="action-needed">
+    <div class="action-grid<?= $isNewUser ? ' is-single' : '' ?>" id="action-needed">
+        <?php if (!$isNewUser): ?>
         <section class="progress-card" aria-labelledby="reqs-title">
             <div class="progress-head">
                 <div class="progress-title" id="reqs-title"><i class="fa-solid fa-list-check"></i> Pending Requirements</div>
@@ -944,6 +1347,7 @@ function travelCountdown(?array $t): array {
                 </div>
             <?php endforeach; ?>
         </section>
+        <?php endif; ?>
 
         <section class="progress-card" aria-labelledby="alerts-title">
             <div class="progress-head">
@@ -960,7 +1364,7 @@ function travelCountdown(?array $t): array {
                             <span class="alert-body">
                                 <strong><?= h($alert['title']) ?></strong>
                                 <span><?= h(mb_strimwidth((string)$alert['message'], 0, 140, '…')) ?></span>
-                                <small><?= h(date('M j, Y g:i A', strtotime((string)$alert['created_at']))) ?></small>
+                                <small><time datetime="<?= h(hdDate($alert['created_at'], 'c')) ?>"><?= h(hdAgo($alert['created_at'])) ?></time></small>
                             </span>
                         </li>
                     <?php endforeach; ?>
@@ -972,6 +1376,7 @@ function travelCountdown(?array $t): array {
         </section>
     </div>
 
+    <?php if (!$isNewUser): ?>
     <!-- My Progress: application + mobility (own data only) -->
     <section class="progress-section" id="my-progress">
         <h3><i class="fa-solid fa-route" aria-hidden="true"></i> My Application &amp; Mobility Progress</h3>
@@ -1005,7 +1410,7 @@ function travelCountdown(?array $t): array {
                     <div class="progress-title"><?= h($pa['program_name'] ?? 'Program unavailable') ?></div>
                     <div class="progress-sub">
                         <?php if (!empty($pa['country_name'])): ?><?= h($pa['country_name']) ?> &bull; <?php endif; ?>
-                        Applied <?= h(date('M j, Y', strtotime((string)$pa['created_at']))) ?>
+                        Applied <?= h(hdDate($pa['created_at'])) ?>
                     </div>
                     <div class="badge-row">
                         <span class="pill <?= h($stTone) ?>"><i class="fa-solid <?= h($stIcon) ?>"></i><?= h($stLabel) ?></span>
@@ -1035,13 +1440,26 @@ function travelCountdown(?array $t): array {
                 <div class="bar-label"><span><?= h($mob['note']) ?></span><span><?= (int)$mob['pct'] ?>%</span></div>
                 <div class="progress-meta">
                     <?php if (!empty($pa['start_date']) && !empty($pa['end_date'])): ?>
-                        <span><i class="fa-regular fa-calendar"></i> <strong><?= h(date('M j, Y', strtotime($pa['start_date']))) ?></strong> – <strong><?= h(date('M j, Y', strtotime($pa['end_date']))) ?></strong></span>
+                        <span><i class="fa-regular fa-calendar"></i> <strong><?= h(hdDate($pa['start_date'])) ?></strong> – <strong><?= h(hdDate($pa['end_date'])) ?></strong></span>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
         <?php endforeach; ?>
 
+    </section>
+    <?php endif; ?>
+
+    <section class="hd-help" aria-labelledby="help-title">
+        <span class="hd-help-icon" aria-hidden="true"><i class="fa-regular fa-life-ring"></i></span>
+        <div>
+            <h3 id="help-title">Need help?</h3>
+            <p>Questions about programs, requirements or travel? Read the FAQs or contact the Internationalization Office.</p>
+        </div>
+        <div class="hd-help-actions">
+            <a href="../public/website.php#faq" target="_blank" rel="noopener"><i class="fa-regular fa-circle-question"></i> FAQs</a>
+            <a href="../public/website.php#contact" target="_blank" rel="noopener"><i class="fa-regular fa-envelope"></i> Contact the office</a>
+        </div>
     </section>
 
 </div>

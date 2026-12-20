@@ -154,13 +154,21 @@ function settingBool(array $settings, string $key, bool $default = false): bool 
     return in_array(strtolower($settings[$key]), ['1', 'true', 'yes', 'on'], true);
 }
 
-/* Flash message */
+/* Flash message. Success is shown quietly in the save bar ("Saved just now"), not as a banner;
+   only errors get a banner, because nothing was saved and the admin must see why. */
 $flash = $_SESSION['settings_flash'] ?? null;
 unset($_SESSION['settings_flash']);
+$justSaved = is_array($flash) && ($flash['type'] ?? '') === 'success';
+if ($justSaved) $flash = null;
 ?>
 
 <link rel="stylesheet" href="../asset/css/general_settings.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+    /* Quiet "Saved just now" in the save bar instead of a success banner */
+    .settings-actions .save-note.is-saved { color: #047857; font-weight: 600; }
+    .settings-actions .save-note.is-saved i { color: #16a34a; }
+</style>
 
 <?php
 /* One card header: icon tile, title, short description */
@@ -196,7 +204,7 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
         <p>Configure system-wide settings for the Internationalization Management System.</p>
     </div>
 
-    <?php if ($flash): ?>
+    <?php if ($flash && ($flash['type'] ?? '') !== 'success'): ?>
         <?php $ftype = in_array($flash['type'] ?? '', ['success', 'error'], true) ? $flash['type'] : 'info'; ?>
         <div class="flash flash--<?= h($ftype) ?>" role="<?= $ftype === 'error' ? 'alert' : 'status' ?>">
             <i class="fa-solid <?= $ftype === 'success' ? 'fa-circle-check' : ($ftype === 'error' ? 'fa-triangle-exclamation' : 'fa-circle-info') ?>"></i>
@@ -450,7 +458,7 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
         </section>
 
         <div class="settings-actions">
-            <span class="save-note" id="saveNote"><i class="fa-solid fa-circle-check"></i> Everything is saved.</span>
+            <span class="save-note<?= $justSaved ? ' is-saved' : '' ?>" id="saveNote"><i class="fa-solid fa-circle-check"></i> <?= $justSaved ? 'Saved just now.' : 'Everything is saved.' ?></span>
             <div class="save-buttons">
                 <button type="button" class="btn-ghost" id="discardBtn" disabled>
                     <i class="fa-solid fa-rotate-left"></i> Discard
@@ -516,12 +524,20 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
         dirty = changedCards.size > 0;
         discard.disabled = !dirty;
         note.classList.toggle('is-dirty', dirty);
+        if (dirty) note.classList.remove('is-saved');
         note.innerHTML = dirty
             ? '<i class="fa-solid fa-pen"></i> Unsaved changes in ' + changedCards.size + ' section' + (changedCards.size === 1 ? '' : 's') + '.'
             : '<i class="fa-solid fa-circle-check"></i> Everything is saved.';
     }
     form.addEventListener('input', refresh);
     form.addEventListener('change', refresh);
+    if (note.classList.contains('is-saved')) {
+        setTimeout(function () {
+            if (dirty) return;
+            note.classList.remove('is-saved');
+            note.innerHTML = '<i class="fa-solid fa-circle-check"></i> Everything is saved.';
+        }, 4000);
+    }
 
     /* Discard: put every field back to how the page loaded */
     discard.addEventListener('click', function () {

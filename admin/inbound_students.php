@@ -29,6 +29,31 @@ if (empty($_SESSION['csrf_token'])) {
 $csrf = $_SESSION['csrf_token'];
 $error = (string)($_SESSION['inbound_error'] ?? '');
 unset($_SESSION['inbound_error']);
+/* New portal account details, shown once on this page with a copy button */
+$newAccount = $_SESSION['inbound_account'] ?? null;
+unset($_SESSION['inbound_account']);
+/* Quiet "saved" line (no success banner); the saved row is highlighted briefly */
+$notice  = (string)($_SESSION['inbound_notice'] ?? '');
+$savedId = (int)($_SESSION['inbound_saved_id'] ?? 0);
+unset($_SESSION['inbound_notice'], $_SESSION['inbound_saved_id']);
+
+/** Stay state from the dates: [key, label] */
+function inboundStayState(?string $arrival, ?string $departure): array
+{
+    $today = date('Y-m-d');
+    $a = $arrival ? substr($arrival, 0, 10) : '';
+    $d = $departure ? substr($departure, 0, 10) : '';
+    if ($a === '' || $a === '0000-00-00') return ['unscheduled', 'Dates to be set'];
+    if ($today < $a)                       return ['upcoming', 'Arriving soon'];
+    if ($d !== '' && $d !== '0000-00-00' && $today > $d) return ['completed', 'Stay completed'];
+    return ['ongoing', 'At PSU now'];
+}
+
+/** Name / institution compared without case or extra spaces (duplicate check) */
+function inboundKey(string $v): string
+{
+    return mb_strtolower(preg_replace('/\s+/u', ' ', trim($v)));
+}
 
 function inboundEscape($value): string
 {
@@ -123,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $stmt = $pdo->prepare('DELETE FROM inbound_participants WHERE id = ?');
                 $stmt->execute([$id]);
-                $_SESSION['flash'] = 'Inbound participant removed.';
+                $_SESSION['inbound_notice'] = 'Participant removed.';
                 header('Location: dashboard.php?page=inbound_students');
                 exit;
             }
@@ -146,10 +171,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     !in_array($participant['participant_type'], ['student', 'faculty', 'non-teaching'], true)) {
                     throw new RuntimeException('Name, participant type, institution, and country are required.');
                 }
+                foreach (['first_name', 'last_name', 'home_institution', 'country_name'] as $tidy) {   // "Kyoto   University" -> "Kyoto University"
+                    $participant[$tidy] = (string)preg_replace('/\s+/u', ' ', $participant[$tidy]);
+                }
                 if (mb_strlen($participant['first_name']) > 120 || mb_strlen($participant['last_name']) > 120 ||
                     mb_strlen($participant['home_institution']) > 255 || mb_strlen($participant['country_name']) > 120) {
                     throw new RuntimeException('A participant field exceeds its maximum length.');
                 }
+                /* Sir Kim: no duplicate records. Same name at the same home institution = same person. */
+                $dupe = $pdo->prepare("SELECT id FROM inbound_participants
+                                       WHERE LOWER(TRIM(first_name)) = ? AND LOWER(TRIM(last_name)) = ?
+                                         AND LOWER(TRIM(home_institution)) = ? AND id <> ? LIMIT 1");
+                $dupe->execute([inboundKey($participant['first_name']), inboundKey($participant['last_name']),
+                                inboundKey($participant['home_institution']), $id]);
+                if ($dupe->fetchColumn()) {
+                    throw new RuntimeException($participant['first_name'] . ' ' . $participant['last_name'] . ' from '
+                        . $participant['home_institution'] . ' is already recorded. Edit the existing record instead of adding a new one.');
+                }
+                if (mb_strlen($participant['notes']) > 2000) {
+                    throw new RuntimeException('Notes must be 2,000 characters or fewer.');
+                }
+
                 if ($participant['program_id'] !== null) {
                     $programCheck = $pdo->prepare("SELECT id FROM programs WHERE id = ?"
                         . (inboundHasColumn($pdo, 'programs', 'mobility_direction') ? " AND LOWER(mobility_direction) = 'inbound'" : '')
@@ -267,8 +309,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 . implode(', ', array_fill(0, count($userCols), '?')) . ')')
                                 ->execute(array_values($userCols));
                             $portalUserId = (int)$pdo->lastInsertId();
-                            $accountNote = ' Portal account created for ' . $portalEmail . '. Temporary password: ' . $tempPassword
-                                         . ' (shown only once). Share it securely; the participant can change it under My profile > Security.';
+                            $accountNote = ' Portal account created for ' . $portalEmail . '.';
+                            $_SESSION['inbound_account'] = [
+                                'name'     => trim($participant['first_name'] . ' ' . $participant['last_name']),
+                                'email'    => $portalEmail,
+                                'password' => $tempPassword,
+                            ];
                         }
                         $wasLinked = $pdo->prepare('SELECT user_id FROM inbound_participants WHERE id = ?');
                         $wasLinked->execute([$savedId]);
@@ -296,12 +342,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         '?page=post_program', 'inbound_welcome:' . $savedId);
                 }
 
-                $_SESSION['flash'] = ($id > 0 ? 'Inbound participant updated.' : 'Inbound participant recorded.') . $accountNote;
+                $_SESSION['inbound_notice'] = ($id > 0 ? 'Changes saved.' : 'Participant added.') . $accountNote;
+                $_SESSION['inbound_saved_id'] = $savedId;
                 header('Location: dashboard.php?page=inbound_students');
                 exit;
             }
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) $pdo->rollBack();
+            unset($_SESSION['inbound_account']);   // nothing was saved
+            $failedRow = isset($participant) && is_array($participant) ? $participant : [];
+            $keptRow   = isset($existing) && is_array($existing) ? $existing : [];
+            foreach (['narrative_report_path', 'evaluation_path'] as $pk) {   // remove a file uploaded for a save that failed
+                if (!empty($failedRow[$pk]) && ($failedRow[$pk] !== ($keptRow[$pk] ?? null))) {
+                    $participant = $failedRow;
+                    $full = dirname(__DIR__) . '/' . $participant[$pk];
+                    if (is_file($full)) @unlink($full);
+                }
+            }
             error_log('inbound participant save failed: ' . $exception->getMessage());
             $_SESSION['inbound_error'] = $exception instanceof RuntimeException
                 ? $exception->getMessage()
@@ -355,11 +412,56 @@ foreach (["SELECT country_name FROM countries", "SELECT DISTINCT country_name FR
 }
 natcasesort($countrySet);
 $countries = array_values($countrySet);
+
+$stayCounts = ['upcoming' => 0, 'ongoing' => 0, 'completed' => 0, 'unscheduled' => 0];
+$withPortal = 0;
+foreach ($participants as $pRow) {
+    $stayCounts[inboundStayState($pRow['arrival_date'] ?? null, $pRow['departure_date'] ?? null)[0]]++;
+    if (!empty($pRow['user_id'])) $withPortal++;
+}
+$ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-00') ? date('M d, Y', strtotime((string)$d)) : '—';
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<style>
+    /* Inbound participants: additions to users.css (same look as User Management) */
+    .ib-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+    .ib-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-radius: 14px; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
+    .ib-stat i { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 12px; background: #eef3fb; color: #1d3f93; }
+    .ib-stat strong { display: block; font-size: 1.35rem; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
+    .ib-stat span { font-size: .78rem; color: #64748b; font-weight: 600; }
+    .ib-stay { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+    .ib-stay.upcoming    { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .ib-stay.ongoing     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .ib-stay.completed   { background: #eef3fb; color: #1d3f93; border-color: #c4d2ec; }
+    .ib-stay.unscheduled { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+    /* Sign-in details card (neutral, not a success banner) */
+    .ib-account { position: relative; display: flex; gap: 14px; align-items: flex-start; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; background: #fff; border: 1px solid #c4d2ec; color: #0c1f4a; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
+    .ib-account > i { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 10px; background: #eef3fb; color: #1d3f93; font-size: 1rem; }
+    .ib-account h4 { margin: 0 0 4px; font-size: .96rem; color: #0c1f4a; }
+    .ib-account p { margin: 0 0 10px; font-size: .85rem; line-height: 1.5; color: #475569; }
+    .ib-account .ib-dismiss { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; }
+    .ib-account .ib-dismiss:hover { background: #f1f5f9; color: #0c1f4a; }
+    .ib-cred { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .ib-cred code { padding: 6px 10px; border-radius: 8px; background: #f8fafd; border: 1px solid #e3e9f3; color: #0c1f4a; font-size: .9rem; font-weight: 700; letter-spacing: .02em; }
+    /* Quiet saved line, fades out */
+    .ib-saved { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 12px; font-size: .84rem; font-weight: 600; color: #047857; transition: opacity .6s; }
+    .ib-saved i { color: #16a34a; }
+    .ib-saved.is-gone { opacity: 0; }
+    #tableBody tr.ib-just-saved td { background: #f0fdf4; transition: background 1.2s; }
+    #tableBody tr.ib-just-saved.is-faded td { background: transparent; }
+    .ib-copy { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 0; background: #1d3f93; color: #fff; font-weight: 700; font-size: .8rem; cursor: pointer; }
+    .ib-copy:hover { background: #2f62c9; }
+    .ib-copy i { color: #f6cf6b; }
+    .ib-hint { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: .78rem; }
+    .ib-hint a { color: inherit; font-weight: 700; }
+    .ib-linked { margin: 6px 0 0; font-size: .78rem; color: #047857; font-weight: 600; }
+    .ib-linked[hidden] { display: none; }
+    @media (max-width: 900px) { .ib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
 
 <div class="content">
 
@@ -372,6 +474,34 @@ $countries = array_values($countrySet);
     <div class="page-header">
         <h2>Inbound Participants</h2>
         <p>Record visiting students, faculty, and non-teaching staff and assign their PSU program. Inbound participants do not pre-register. Add an email to give them a portal account for post-program submissions (narrative report, evaluation, documentation).</p>
+    </div>
+
+    <?php if ($notice !== '' && !(is_array($newAccount) && !empty($newAccount['password']))): ?>
+        <div class="ib-saved" id="ibSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= inboundEscape($notice) ?></div>
+    <?php endif; ?>
+
+    <?php if (is_array($newAccount) && !empty($newAccount['password'])): ?>
+        <div class="ib-account" id="ibAccountBox" role="region" aria-label="Sign-in details">
+            <i class="fa-solid fa-key" aria-hidden="true"></i>
+            <button type="button" class="ib-dismiss" id="ibDismiss" aria-label="Hide sign-in details" title="Hide"><i class="fa-solid fa-xmark"></i></button>
+            <div>
+                <h4>Sign-in details for <?= inboundEscape($newAccount['name'] ?? '') ?></h4>
+                <p>Share these sign-in details with the participant securely. The password is shown <strong>only once</strong>.
+                   They can change it after signing in, on the Settings page (Account &amp; Security).</p>
+                <div class="ib-cred">
+                    <code id="ibCredEmail"><?= inboundEscape($newAccount['email'] ?? '') ?></code>
+                    <code id="ibCredPass"><?= inboundEscape($newAccount['password']) ?></code>
+                    <button type="button" class="ib-copy" id="ibCopyBtn"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy sign-in details</button>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <div class="ib-stats" aria-label="Inbound summary">
+        <div class="ib-stat"><i class="fa-solid fa-users" aria-hidden="true"></i><div><strong><?= count($participants) ?></strong><span>Participants</span></div></div>
+        <div class="ib-stat"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i><div><strong><?= $stayCounts['upcoming'] ?></strong><span>Arriving soon</span></div></div>
+        <div class="ib-stat"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><div><strong><?= $stayCounts['ongoing'] ?></strong><span>At PSU now</span></div></div>
+        <div class="ib-stat"><i class="fa-regular fa-id-badge" aria-hidden="true"></i><div><strong><?= $withPortal ?></strong><span>With portal account</span></div></div>
     </div>
 
     <div class="toolbar">
@@ -390,6 +520,13 @@ $countries = array_values($countrySet);
             <?php foreach ($programs as $program): ?>
                 <option value="<?= inboundEscape(strtolower($program['program_name'])) ?>"><?= inboundEscape($program['program_name']) ?></option>
             <?php endforeach; ?>
+        </select>
+        <select class="filter-select" id="stayFilter">
+            <option value="">All Stays</option>
+            <option value="upcoming">Arriving soon</option>
+            <option value="ongoing">At PSU now</option>
+            <option value="completed">Stay completed</option>
+            <option value="unscheduled">Dates to be set</option>
         </select>
         <button class="create-btn" id="openModalBtn" type="button">
             <i class="fa fa-plus"></i> Add Participant
@@ -422,10 +559,13 @@ $countries = array_values($countrySet);
                         $editJson = json_encode($participant, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP
                                     | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}';
                         $progName = $participant['program_name'] ?? '';
+                        [$stayKey, $stayLabel] = inboundStayState($participant['arrival_date'] ?? null, $participant['departure_date'] ?? null);
                     ?>
                     <tr data-name="<?= inboundEscape(mb_strtolower($fullname . ' ' . ($participant['home_institution'] ?? '') . ' ' . ($participant['country_name'] ?? '') . ' ' . ($participant['email'] ?? ''))) ?>"
                         data-type="<?= inboundEscape($ptype) ?>"
-                        data-program="<?= inboundEscape(strtolower($progName)) ?>">
+                        data-program="<?= inboundEscape(strtolower($progName)) ?>"
+                        data-stay="<?= inboundEscape($stayKey) ?>"
+                        <?= (int)$participant['id'] === $savedId ? 'class="ib-just-saved" id="ibSavedRow"' : '' ?>>
                         <td>
                             <div class="user-name-cell">
                                 <div class="user-avatar">
@@ -441,9 +581,8 @@ $countries = array_values($countrySet);
                         <td><?= inboundEscape($participant['country_name']) ?></td>
                         <td><?= inboundEscape($progName ?: '—') ?></td>
                         <td>
-                            <?= !empty($participant['arrival_date']) ? inboundEscape(date('M d, Y', strtotime((string)$participant['arrival_date']))) : '—' ?>
-                            &nbsp;–&nbsp;
-                            <?= !empty($participant['departure_date']) ? inboundEscape(date('M d, Y', strtotime((string)$participant['departure_date']))) : '—' ?>
+                            <div style="white-space:nowrap;"><?= inboundEscape($ibDay($participant['arrival_date'] ?? null)) ?> – <?= inboundEscape($ibDay($participant['departure_date'] ?? null)) ?></div>
+                            <span class="ib-stay <?= inboundEscape($stayKey) ?>"><?= inboundEscape($stayLabel) ?></span>
                         </td>
                         <td>
                             <?php if (!empty($participant['narrative_report_path']) || !empty($participant['evaluation_path'])): ?>
@@ -484,7 +623,7 @@ $countries = array_values($countrySet);
                                     <i class="fa fa-pen"></i>
                                 </button>
                                 <form method="post" action="inbound_students.php" style="display:inline;"
-                                      onsubmit="return confirm('Remove this inbound participant record?')">
+                                      onsubmit="return confirm('Remove the inbound record for <?= inboundEscape(addslashes($fullname)) ?>? Their portal account (if any) is kept.')">
                                     <input type="hidden" name="csrf_token" value="<?= inboundEscape($csrf) ?>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="id" value="<?= (int)$participant['id'] ?>">
@@ -569,16 +708,16 @@ $countries = array_values($countrySet);
                     </div>
                     <div class="form-group col-4">
                         <label>Home Institution <span class="required">*</span></label>
-                        <input name="home_institution" required maxlength="255">
+                        <input name="home_institution" required maxlength="255" placeholder="e.g. Kyoto University">
                     </div>
                     <div class="form-group col-4">
                         <label>Country <span class="required">*</span></label>
-                        <select name="country_name" required>
-                            <option value="">Select country</option>
+                        <input name="country_name" required maxlength="120" list="ibCountries" autocomplete="off" placeholder="Type or pick a country">
+                        <datalist id="ibCountries">
                             <?php foreach ($countries as $country): ?>
-                                <option value="<?= inboundEscape($country) ?>"><?= inboundEscape($country) ?></option>
+                                <option value="<?= inboundEscape($country) ?>"></option>
                             <?php endforeach; ?>
-                        </select>
+                        </datalist>
                     </div>
                 </div>
 
@@ -588,6 +727,7 @@ $countries = array_values($countrySet);
                         <div class="form-group col-12">
                             <label>Participant Email</label>
                             <input type="email" name="email" maxlength="150" placeholder="e.g. participant@partner-university.edu">
+                            <p class="ib-linked" id="ibLinkedNote" hidden><i class="fa-solid fa-link" aria-hidden="true"></i> This participant already has a portal account with this email.</p>
                             <p class="form-instructions">
                                 Creates a portal login so the participant can submit their narrative report, evaluation and
                                 requested documentation. A temporary password is shown once after saving. Leave blank for a record only.
@@ -607,6 +747,9 @@ $countries = array_values($countrySet);
                             <?php endforeach; ?>
                         </select>
                         <p class="form-instructions">Only active inbound programs are listed.</p>
+                        <?php if (!$programs): ?>
+                            <p class="ib-hint">No active inbound programs yet. <a href="dashboard.php?page=programs">Add one on the Programs page</a>, or save now and assign it later.</p>
+                        <?php endif; ?>
                     </div>
                     <div class="form-group col-4">
                         <label>Arrival Date</label>
@@ -655,6 +798,7 @@ $countries = array_values($countrySet);
     var searchInput   = document.getElementById('searchInput');
     var typeFilter    = document.getElementById('typeFilter');
     var programFilter = document.getElementById('programFilter');
+    var stayFilter    = document.getElementById('stayFilter');
 
     /* ---------- Filters + paging ($limit per page, same bar as User Management) ---------- */
     var PAGE_SIZE   = <?= max(1, (int)$limit) ?>;
@@ -674,11 +818,13 @@ $countries = array_values($countrySet);
         var search  = searchInput.value.toLowerCase().trim();
         var type    = typeFilter.value.toLowerCase();
         var program = programFilter.value.toLowerCase();
+        var stay    = stayFilter ? stayFilter.value : '';
 
         var matches = rows.filter(function (row) {
             return (!search  || (row.dataset.name || '').includes(search)) &&
                    (!type    || row.dataset.type === type) &&
-                   (!program || row.dataset.program === program);
+                   (!program || row.dataset.program === program) &&
+                   (!stay    || row.dataset.stay === stay);
         });
 
         var totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
@@ -728,7 +874,36 @@ $countries = array_values($countrySet);
     if (searchInput)   searchInput.addEventListener('input',  refilter);
     if (typeFilter)    typeFilter.addEventListener('change',  refilter);
     if (programFilter) programFilter.addEventListener('change', refilter);
+    if (stayFilter)    stayFilter.addEventListener('change', refilter);
+
+    /* Copy the new account's sign-in details */
+    var copyBtn = document.getElementById('ibCopyBtn');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+        var text = 'PSU Internationalization portal\nEmail: ' + document.getElementById('ibCredEmail').textContent
+                 + '\nTemporary password: ' + document.getElementById('ibCredPass').textContent
+                 + '\nPlease change it after signing in, on the Settings page.';
+        var done = function () { copyBtn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Copied'; };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy these details:', text); });
+        else window.prompt('Copy these details:', text);
+    });
+    /* After saving: open the page that holds the saved row */
+    var savedRow = document.getElementById('ibSavedRow');
+    if (savedRow) {
+        var idx = rows.indexOf(savedRow);
+        if (idx >= 0) currentPage = Math.floor(idx / PAGE_SIZE) + 1;
+    }
     render();
+
+    /* Quiet "saved" line and row highlight fade away */
+    var savedNote = document.getElementById('ibSaved');
+    if (savedNote) setTimeout(function () { savedNote.classList.add('is-gone'); setTimeout(function () { savedNote.remove(); }, 700); }, 3500);
+    if (savedRow) setTimeout(function () { savedRow.classList.add('is-faded'); }, 2500);
+
+    /* Hide the sign-in details card once they are copied */
+    var dismiss = document.getElementById('ibDismiss');
+    if (dismiss) dismiss.addEventListener('click', function () {
+        if (confirm('Hide the sign-in details? The temporary password cannot be shown again.')) document.getElementById('ibAccountBox').remove();
+    });
 
     var modal         = document.getElementById('participantModal');
     var openBtn       = document.getElementById('openModalBtn');
@@ -741,9 +916,16 @@ $countries = array_values($countrySet);
     function openModal()  { modal.classList.add('open');    document.body.style.overflow = 'hidden'; }
     function closeModal() { modal.classList.remove('open'); document.body.style.overflow = ''; }
 
+    var linkedEmail = '';
+    var linkedNote  = document.getElementById('ibLinkedNote');
+
     function resetForm() {
         form.reset();
         form.elements.id.value = '';
+        linkedEmail = '';
+        if (linkedNote) linkedNote.hidden = true;
+        submitBtn.disabled = false;
+        if (form.elements.departure_date) form.elements.departure_date.min = '';
         submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Save Participant';
         modalTitle.textContent = 'Add Inbound Participant';
     }
@@ -769,6 +951,23 @@ $countries = array_values($countrySet);
         el.value = value;
     }
 
+    /* Departure cannot be before arrival */
+    if (form.elements.arrival_date && form.elements.departure_date) {
+        form.elements.arrival_date.addEventListener('change', function () {
+            form.elements.departure_date.min = form.elements.arrival_date.value;
+        });
+    }
+    /* Warn before unlinking a portal account; one click only */
+    form.addEventListener('submit', function (e) {
+        var email = form.elements.email ? form.elements.email.value.trim().toLowerCase() : '';
+        if (linkedEmail && email === '' &&
+            !confirm('You cleared the email. The participant will be unlinked from their portal account and cannot submit post-program reports. Continue?')) {
+            e.preventDefault();
+            return;
+        }
+        setTimeout(function () { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…'; }, 0);
+    });
+
     document.getElementById('tableBody').addEventListener('click', function (e) {
         var btn = e.target.closest('.edit-btn[data-participant]');
         if (!btn) return;
@@ -784,6 +983,9 @@ $countries = array_values($countrySet);
             if (key !== 'id') setField(key, participant[key]);
         });
         form.elements.id.value = participant.id;
+        linkedEmail = participant.user_id && participant.email ? String(participant.email).toLowerCase() : '';
+        if (linkedNote) linkedNote.hidden = linkedEmail === '';
+        if (form.elements.arrival_date && form.elements.departure_date) form.elements.departure_date.min = form.elements.arrival_date.value;
         submitBtn.innerHTML = '<i class="fa-solid fa-user-check"></i> Update Participant';
         modalTitle.textContent = 'Edit Inbound Participant';
         openModal();

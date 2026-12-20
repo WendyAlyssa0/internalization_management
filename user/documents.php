@@ -24,6 +24,11 @@ if (!function_exists('checkCsrf')) {
 }
 
 require_once __DIR__ . '/../config/application_documents.php';
+/* The stepper / banner / approval helpers live in these files. Other pages load them themselves;
+   this page did not, so it could stop with "Call to undefined function wfRenderStepper()". */
+foreach (['application_workflow.php', 'journey.php'] as $wfFile) {
+    if (is_file(__DIR__ . '/../config/' . $wfFile)) require_once __DIR__ . '/../config/' . $wfFile;
+}
 
 $user_id = (int)($userId ?? ($_SESSION['user_id'] ?? 0));
 $page    = $page ?? 'documents';
@@ -233,9 +238,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /* ---------- Checklist for the selected application ---------- */
-$requirements = ($selectedApp && !$isRejectedApp)
-    ? applicationChecklist($pdo, $user_id, $selectedAppId, $userProgramId, $typeKey)
-    : [];
+$requirements = [];
+$checklistError = false;
+if ($selectedApp && !$isRejectedApp) {
+    try {
+        $requirements = applicationChecklist($pdo, $user_id, $selectedAppId, $userProgramId, $typeKey);
+    } catch (Throwable $e) {
+        error_log('documents: checklist: ' . $e->getMessage());
+        $checklistError = true;
+    }
+}
 $programHasRequirements = count($requirements) > 0;
 $withApplication = array_values(array_filter($requirements, static fn($r) => !empty($r['submit_with_application'])));
 $afterApproval   = array_values(array_filter($requirements, static fn($r) => empty($r['submit_with_application'])));
@@ -248,7 +260,12 @@ $stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReq
 $docsUnlocked    = wfPassedApproval($applicationStatus);
 
 /* Passport */
-$passport = passportLoad($pdo, $user_id);
+try {
+    $passport = $passportReady ? passportLoad($pdo, $user_id) : null;
+} catch (Throwable $e) {
+    error_log('documents: passport: ' . $e->getMessage());
+    $passport = null;
+}
 [$passportKey, $passportLabel] = passportState($passport);
 $passportExpSoon = $passport && ($passport['availability'] ?? '') === 'available' && !empty($passport['expiry_date'])
     && strtotime((string)$passport['expiry_date']) < strtotime('+' . site_number('portal_passport_months') . ' months', strtotime((string)($selectedApp['end_date'] ?? 'now')));
@@ -275,18 +292,32 @@ foreach ($programForms as $pfRow) {
 
 /* Other forms from the office: active library forms not already linked to this program's checklist */
 $linkedFormIds = array_filter(array_map(static fn($r) => (int)($r['form_id'] ?? 0), $requirements));
-$formsStmt = $pdo->query("
-    SELECT *
-    FROM forms
-    WHERE status = 'active'
-      AND ((form_type = 'downloadable' AND file_path LIKE 'uploads/forms/%')
-       OR (form_type = 'online' AND form_schema IS NOT NULL))
-    ORDER BY form_name
-");
-$availableForms = array_values(array_filter(
-    $formsStmt->fetchAll(PDO::FETCH_ASSOC),
-    static fn($f) => !in_array((int)$f['id'], $linkedFormIds, true) && empty($f['post_program_item']) // post-program templates live on the Post-program page
-));
+/* Guarded: a forms table without form_type / form_schema used to stop the WHOLE page
+   (checklist included) with a SQLSTATE error. Now only the "other forms" list is left empty. */
+$availableForms = [];
+try {
+    $formsStmt = $pdo->query("
+        SELECT *
+        FROM forms
+        WHERE status = 'active'
+          AND ((form_type = 'downloadable' AND file_path LIKE 'uploads/forms/%')
+           OR (form_type = 'online' AND form_schema IS NOT NULL))
+        ORDER BY form_name
+    ");
+    $availableForms = array_values(array_filter(
+        $formsStmt->fetchAll(PDO::FETCH_ASSOC),
+        static fn($f) => !in_array((int)$f['id'], $linkedFormIds, true) && empty($f['post_program_item']) // post-program templates live on the Post-program page
+    ));
+} catch (PDOException $e) {
+    error_log('documents: forms library: ' . $e->getMessage());
+    try {   // older forms table: downloadable files only
+        $formsStmt = $pdo->query("SELECT * FROM forms WHERE status = 'active' AND file_path LIKE 'uploads/forms/%' ORDER BY form_name");
+        $availableForms = array_values(array_filter($formsStmt->fetchAll(PDO::FETCH_ASSOC),
+            static fn($f) => !in_array((int)$f['id'], $linkedFormIds, true) && empty($f['post_program_item'])));
+    } catch (PDOException $e2) {
+        error_log('documents: forms library (fallback): ' . $e2->getMessage());
+    }
+}
 
 /* Handle online form submissions */
 $onlineFormId = (int)($_GET['fill_form'] ?? 0);
@@ -296,9 +327,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (int)($_POST['online_form_id'] ?? 0
         $msgType = 'error';
     } else {
         $onlineFormId = (int)$_POST['online_form_id'];
-        $formStmt = $pdo->prepare("SELECT id, form_name, form_schema FROM forms WHERE id = ? AND form_type = 'online' AND status = 'active'");
-        $formStmt->execute([$onlineFormId]);
-        $onlineForm = $formStmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $formStmt = $pdo->prepare("SELECT id, form_name, form_schema FROM forms WHERE id = ? AND form_type = 'online' AND status = 'active'");
+            $formStmt->execute([$onlineFormId]);
+            $onlineForm = $formStmt->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            error_log('documents: online form: ' . $e->getMessage());
+            $onlineForm = false;
+        }
 
         if (!$onlineForm) {
             $message = 'The requested online form is unavailable.';
@@ -350,10 +386,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (int)($_POST['online_form_id'] ?? 0
 
 /* The applicant's online-form submissions: form id => status (after any submission above) */
 $formSubmissionStatus = [];
-$subStmt = $pdo->prepare("SELECT form_id, status FROM form_submissions WHERE user_id = ?");
-$subStmt->execute([$user_id]);
-foreach ($subStmt->fetchAll(PDO::FETCH_ASSOC) as $sub) {
-    $formSubmissionStatus[(int)$sub['form_id']] = (string)$sub['status'];
+try {   // the form_submissions table may not exist yet
+    $subStmt = $pdo->prepare("SELECT form_id, status FROM form_submissions WHERE user_id = ?");
+    $subStmt->execute([$user_id]);
+    foreach ($subStmt->fetchAll(PDO::FETCH_ASSOC) as $sub) {
+        $formSubmissionStatus[(int)$sub['form_id']] = (string)$sub['status'];
+    }
+} catch (PDOException $e) {
+    error_log('documents: form submissions: ' . $e->getMessage());
 }
 
 /* One checklist row (used for both groups) */
@@ -733,77 +773,58 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     }
 </style>
 
-<?php /* Same blue as the public website and sign-in pages: #2f62c9 → #1d3f93, gold #f0b429.
+<?php /* Clean look, same as the home page: white header, one card style, soft icon tiles, no animation.
          Loaded after the page styles above, scoped to .docs-page. */ ?>
 <style>
-    .content-card.docs-page { --dc-grad: linear-gradient(160deg, #2f62c9, #1d3f93); --dc-tint: #eef3fb; border-radius: 18px; border: 1px solid #d3ddef; }
-    .docs-page .docs-header {
-        background:
-            radial-gradient(420px 260px at 100% 0%, rgba(240, 180, 41, .26), transparent 62%),
-            radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
-            linear-gradient(160deg, #2f62c9 0%, #1d3f93 70%, #17306b 100%);
-    }
-    .docs-page .docs-header::before {
-        content: ""; position: absolute; right: -70px; top: -70px; width: 240px; height: 240px; border-radius: 50%;
-        border: 2px dashed rgba(240, 180, 41, .45); animation: dcSpin 40s linear infinite; pointer-events: none;
-    }
-    .docs-page .docs-header > * { position: relative; z-index: 1; }
-    .docs-page .docs-header::after { height: 4px; background: linear-gradient(90deg, #f0b429, #f6cf6b, #f0b429); background-size: 200% 100%; animation: dcFlow 6s linear infinite; }
-    .docs-page .docs-eyebrow i { animation: dcBob 3s ease-in-out infinite; }
-    .docs-page .docs-header-stat { animation: dcFloat 5s ease-in-out infinite; }
+    .content-card.docs-page { border: 1px solid #e3e9f3; border-radius: 18px; }
+    .docs-page .docs-header { background: #fff !important; color: #0c1f4a; padding: 24px 28px 20px; border-bottom: 1px solid #e3e9f3; }
+    .docs-page .docs-header::before, .docs-page .docs-header::after { content: none !important; }
+    .docs-page .docs-eyebrow { background: #eef3fb; color: #1d3f93; box-shadow: none; margin-bottom: 10px; }
+    .docs-page .docs-header h2 { color: #0c1f4a; font-size: 1.6rem; }
+    .docs-page .docs-header p { color: #64748b; }
+    .docs-page .docs-header-stat { background: #eef3fb; border: 0; backdrop-filter: none; }
+    .docs-page .docs-header-stat strong { color: #1d3f93; }
+    .docs-page .docs-header-stat strong small, .docs-page .docs-header-stat span { color: #475569; }
 
-    .docs-page .wf-app-tab.is-active,
-    .docs-page .upload-btn,
-    .docs-page .upload-btn:hover,
-    .docs-page .checklist-icon,
-    .docs-page .doc-group h3 > i,
-    .docs-page .passport-head h3 > i,
-    .docs-page .empty-icon,
-    .docs-page .ft-steps li > span { background: var(--dc-grad); }
-    .docs-page .progress-text { background: var(--dc-grad); }
-    .docs-page .upload-btn { position: relative; overflow: hidden; border-radius: 999px; }
-    .docs-page .upload-btn::after {
-        content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
-        background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent); transform: skewX(-18deg); transition: left .6s;
-    }
-    .docs-page .upload-btn:hover::after { left: 120%; }
-    .docs-page .checklist-item.completed .upload-btn { background: #fff; }
+    .docs-page .wf-app-tab.is-active { background: #1d3f93; box-shadow: none; }
+    .docs-page .wf-app-tab.is-active small { color: #f6cf6b; }
+    .docs-page .wf-app-tab:hover { transform: none; border-color: #c3d0ec; }
 
-    .docs-page .requirements-summary,
-    .docs-page .passport-card { border-top: 0; position: relative; overflow: hidden; }
-    .docs-page .requirements-summary::before,
-    .docs-page .passport-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
-    .docs-page .progress-bar-fill { position: relative; overflow: hidden; background: linear-gradient(90deg, #f0b429, #f6cf6b); }
-    .docs-page .progress-bar-fill::after {
-        content: ""; position: absolute; inset: 0; width: 40%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); animation: dcShine 2.6s ease-in-out infinite;
+    .docs-page .requirements-summary, .docs-page .passport-card {
+        border: 1px solid #e3e9f3; border-top: 1px solid #e3e9f3; border-radius: 16px;
+        box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25);
     }
-    .docs-page .doc-stat { background: var(--dc-tint); transition: transform .2s, box-shadow .2s; }
-    .docs-page .doc-stat:hover { transform: translateY(-2px); box-shadow: 0 12px 22px -16px rgba(29, 63, 147, .6); }
+    .docs-page .progress-text { background: #eef3fb; color: #1d3f93; }
+    .docs-page .progress-bar-bg { height: 8px; background: #edf1f7; }
+    .docs-page .progress-bar-fill { background: #f0b429; }
+    .docs-page .doc-stat { background: #f5f8fd; }
+    .docs-page .doc-stat::before { width: 3px; }
+    .docs-page .missing-box { border-left-width: 3px; }
 
-    .docs-page .checklist-item { transition: transform .2s, box-shadow .2s, border-color .2s; }
-    .docs-page .checklist-item:hover { transform: translateY(-2px); border-color: #b9c9ea; }
-    .docs-page .checklist-item.state-missing::before { background: linear-gradient(180deg, #2f62c9, #1d3f93); }
-    .docs-page .checklist-item.state-missing .checklist-icon { animation: dcPulse 2.4s ease-out infinite; }
-    .docs-page .view-file { background: var(--dc-tint); color: #1d3f93; border-color: #d3ddef; }
+    .docs-page .doc-group h3 > i, .docs-page .passport-head h3 > i { background: #eef3fb; color: #1d3f93; box-shadow: none; border-radius: 10px; }
+    .docs-page .checklist-item { border-color: #e3e9f3; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+    .docs-page .checklist-item:hover { border-color: #c3d0ec; box-shadow: 0 12px 26px -20px rgba(29, 63, 147, .45); }
+    .docs-page .checklist-item::before { width: 3px; }
+    .docs-page .checklist-item.state-missing::before { background: #2f62c9; }
+    .docs-page .checklist-icon { background: #eef3fb; color: #1d3f93; }
+    .docs-page .upload-btn { background: #1d3f93; box-shadow: none; border-radius: 10px; }
+    .docs-page .upload-btn:hover { background: #2f62c9; transform: none; box-shadow: none; }
+    .docs-page .upload-btn i { color: #f6cf6b; }
+    .docs-page .checklist-item.completed .upload-btn { background: #fff; color: #1d3f93; border: 1px solid #c3d0ec; }
+    .docs-page .checklist-item.completed .upload-btn i { color: #1d3f93; }
+    .docs-page .view-file { background: #f5f8fd; color: #1d3f93; border-color: #e3e9f3; border-radius: 10px; }
     .docs-page .view-file:hover { background: #1d3f93; color: #fff; }
     .docs-page .view-file .fa-download { color: #b98512; }
-    .docs-page .view-file:hover .fa-download { color: #f6cf6b; }
-    .docs-page .ft-link { background: var(--dc-tint); border-left-color: #2f62c9; }
-    .docs-page .pp-choice label:has(input:checked) { background: var(--dc-tint); border-color: #2f62c9; box-shadow: inset 0 0 0 1px #2f62c9; }
+    .docs-page .ft-link { background: #f5f8fd; border-left-color: #2f62c9; }
+    .docs-page .ft-steps li > span { background: #eef3fb; color: #1d3f93; }
+    .docs-page .empty-state { border: 1px dashed #c3d0ec; background: #f5f8fd; }
+    .docs-page .empty-icon { background: #eef3fb; color: #1d3f93; box-shadow: none; }
+    .docs-page .docs-btn-gold, .docs-page .wf-btn-gold { box-shadow: none; }
+    .docs-page .docs-btn-gold:hover, .docs-page .wf-btn-gold:hover { transform: none; }
+    .docs-page .passport-facts div { background: #f5f8fd; border-left: 0; }
+    .docs-page .pp-choice label:has(input:checked) { background: #eef3fb; border-color: #2f62c9; box-shadow: inset 0 0 0 1px #2f62c9; }
     .docs-page .pp-field input:focus { border-color: #2f62c9; box-shadow: 0 0 0 4px rgba(47, 98, 201, .15); }
-
-    @keyframes dcSpin  { to { transform: rotate(360deg); } }
-    @keyframes dcFlow  { to { background-position: -200% 0; } }
-    @keyframes dcBob   { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-    @keyframes dcFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-    @keyframes dcShine { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
-    @keyframes dcPulse { 0% { box-shadow: 0 0 0 0 rgba(47, 98, 201, .45); } 80%, 100% { box-shadow: 0 0 0 10px rgba(47, 98, 201, 0); } }
-    @media (prefers-reduced-motion: reduce) {
-        .docs-page .docs-header::before, .docs-page .docs-header::after, .docs-page .docs-eyebrow i, .docs-page .docs-header-stat,
-        .docs-page .progress-bar-fill::after, .docs-page .checklist-item.state-missing .checklist-icon { animation: none; }
-        .docs-page .checklist-item:hover, .docs-page .doc-stat:hover { transform: none; }
-    }
+    .docs-page .docs-notice { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: .88rem; }
 </style>
 
 <div class="content-card docs-page">
@@ -836,7 +857,13 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     <?php endif; ?>
 
     <?php if ($isFormsView): ?>
-        <?php require __DIR__ . '/forms_templates_view.php'; ?>
+        <?php if (is_file(__DIR__ . '/forms_templates_view.php')): ?>
+            <?php require __DIR__ . '/forms_templates_view.php'; ?>
+        <?php else: ?>
+            <div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-file-signature"></i></div>
+                <h4>Forms &amp; Templates is not available</h4>
+                <p>Your program's templates are listed on the <a href="?page=documents">Requirements &amp; Documents</a> page.</p></div>
+        <?php endif; ?>
     <?php else: ?>
 
 
@@ -895,6 +922,11 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                 <p>This application was not approved, so there is nothing to upload for it.</p>
             </div>
         <?php else: ?>
+
+            <?php if ($checklistError): ?>
+                <div class="docs-notice" role="alert"><i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Your checklist could not be loaded right now. Please refresh the page. If this keeps happening, contact the Internationalization Office.</span></div>
+            <?php endif; ?>
 
             <?php if ($programForms): ?>
                 <div class="ft-link">
@@ -997,7 +1029,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                             <dl class="passport-facts">
                                 <div><dt>Passport no.</dt><dd><?= h($passportMasked ?: '—') ?></dd></div>
                                 <div><dt>Issuing country</dt><dd><?= h($passport['issuing_country'] ?: '—') ?></dd></div>
-                                <div><dt>Issued</dt><dd><?= !empty($passport['issue_date']) ? h(date('M d, Y', strtotime((string)$passport['issue_date']))) : '—' ?></dd></div>
+                                <div><dt>Issued</dt><dd><?= !empty($passport['issue_date']) && strtotime((string)$passport['issue_date']) ? h(date('M d, Y', strtotime((string)$passport['issue_date']))) : '—' ?></dd></div>
                                 <div><dt>Expires</dt><dd><?= !empty($passport['expiry_date']) ? h(date('M d, Y', strtotime((string)$passport['expiry_date']))) : '—' ?></dd></div>
                             </dl>
                             <?php if ($passportExpSoon): ?>

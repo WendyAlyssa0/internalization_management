@@ -111,6 +111,40 @@ if (!function_exists('appDocTypeSql')) {
         if (is_file($full) && !@unlink($full)) error_log('Could not delete old upload: ' . $full);
     }
 
+    /**
+     * Requirement name / description for alias $pr (program_requirements) and $r (requirements).
+     * A name typed on the program requirement wins; the Requirements library is the fallback.
+     * Used with LEFT JOIN requirements, so a requirement without a library row is still listed.
+     */
+    function appDocReqNameSql(string $pr = 'pr', string $r = 'r'): string {
+        $parts = [];
+        foreach (['requirement_name', 'requirement_title', 'title'] as $c) {
+            if (isset(appDocPrColumns()[$c])) $parts[] = "NULLIF(TRIM({$pr}.{$c}), '')";
+        }
+        $parts[] = "NULLIF(TRIM({$r}.requirement_name), '')";
+        return 'COALESCE(' . implode(', ', $parts) . ", 'Requirement')";
+    }
+    function appDocReqDescSql(string $pr = 'pr', string $r = 'r'): string {
+        $own = isset(appDocPrColumns()['description']) ? "NULLIF(TRIM({$pr}.description), ''), " : '';
+        return "COALESCE({$own}{$r}.description, '')";
+    }
+
+    /** Columns of the forms table, read once (form_type / form_schema were added by a migration). */
+    function appDocFormsColumns(PDO $pdo): array {
+        static $cols = null;
+        if ($cols === null) {
+            $cols = [];
+            try {
+                foreach ($pdo->query("SHOW COLUMNS FROM forms")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                    $cols[strtolower((string)$c['Field'])] = true;
+                }
+            } catch (Throwable $e) {
+                error_log('appDocFormsColumns: ' . $e->getMessage());
+            }
+        }
+        return $cols;
+    }
+
     /** True when program_requirements.form_id exists (config/migration_add_requirement_form_link.sql). */
     function appDocFormLinkReady(PDO $pdo): bool {
         static $ready = null;
@@ -138,10 +172,13 @@ if (!function_exists('appDocTypeSql')) {
         if (!appDocFormLinkReady($pdo)) {
             return ["COALESCE($own, NULL) AS template_file, NULL AS form_id, NULL AS form_name", ''];
         }
+        /* A form chosen as a requirement's template stays usable even when it is hidden from the
+           general forms list (Inactive): before, switching a form off made the template vanish
+           from the requirement. The form_type check is only used when that column exists. */
+        $typeCheck = isset(appDocFormsColumns($pdo)['form_type']) ? " AND (lf.form_type IS NULL OR lf.form_type <> 'online')" : '';
         return [
             "COALESCE($own, lf.file_path) AS template_file, lf.id AS form_id, lf.form_name AS form_name",
-            "LEFT JOIN forms lf ON lf.id = {$alias}.form_id AND lf.status = 'active'
-                 AND lf.form_type = 'downloadable' AND lf.file_path LIKE 'uploads/forms/%'",
+            "LEFT JOIN forms lf ON lf.id = {$alias}.form_id AND lf.file_path LIKE 'uploads/forms/%'{$typeCheck}",
         ];
     }
 
@@ -160,11 +197,14 @@ if (!function_exists('appDocTypeSql')) {
         $st = $pdo->prepare("
             SELECT pr.id, pr.is_required, $withApp AS submit_with_application,
                    $tplCols,
-                   r.requirement_name, r.description,
+                   " . appDocReqNameSql('pr', 'r') . " AS requirement_name,
+                   " . appDocReqDescSql('pr', 'r') . " AS description,
                    ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
                    COALESCE(ud.status, 'pending') AS review_status, $remarkCol AS remark
             FROM program_requirements pr
-            INNER JOIN requirements r ON r.id = pr.requirement_id
+            /* LEFT JOIN: a requirement with no row in the Requirements library is still listed
+               (INNER JOIN hid it from every applicant page) */
+            LEFT JOIN requirements r ON r.id = pr.requirement_id
             $tplJoin
             LEFT JOIN user_documents ud ON ud.id = (
                 SELECT ud2.id FROM user_documents ud2
@@ -174,7 +214,7 @@ if (!function_exists('appDocTypeSql')) {
                 LIMIT 1
             )
             WHERE pr.program_id = ? AND " . appDocTypeSql('pr', $typeKey) . "
-            ORDER BY submit_with_application DESC, pr.is_required DESC, r.requirement_name ASC
+            ORDER BY submit_with_application DESC, pr.is_required DESC, requirement_name ASC
         ");
         $st->execute([$userId, $appId, $programId]);
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);

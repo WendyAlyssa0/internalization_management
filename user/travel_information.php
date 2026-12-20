@@ -70,6 +70,8 @@ if (!$app) {                                  // else newest approved/active one
 }
 if (!$app && $apps) { $app = $apps[0]; }      // else newest application (shows progress only)
 
+require_once __DIR__ . '/../config/application_documents.php';
+
 /* ---------- travel record, passport, documents ---------- */
 $travel = null;
 $docs   = [];
@@ -93,14 +95,20 @@ if ($app) {
     }
 
     try {
+        /* Requirement name typed on the program requirement first, then the library name, so
+           requirements without a row in the requirements library are not dropped. */
+        $reqName = "COALESCE(r.requirement_name, 'Requirement')";
+        if (function_exists('appDocReqNameSql')) {
+            try { $reqName = appDocReqNameSql('pr', 'r'); } catch (Throwable $e) { /* keep the library name */ }
+        }
         $st = $pdo->prepare("
-            SELECT ud.requirement_id, ud.status, ud.uploaded_at, r.requirement_name
+            SELECT ud.requirement_id, ud.status, ud.uploaded_at, $reqName AS requirement_name
             FROM user_documents ud
             INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
-            INNER JOIN requirements r ON r.id = pr.requirement_id
+            LEFT JOIN requirements r ON r.id = pr.requirement_id
             WHERE ud.user_id = ?
               AND (ud.application_id = ? OR ud.application_id IS NULL)
-              AND r.requirement_name REGEXP 'passport|visa|travel|flight|ticket|itinerary'
+              AND $reqName REGEXP 'passport|visa|travel|flight|ticket|itinerary'
             ORDER BY ud.uploaded_at DESC
         ");
         $st->execute([$userId, (int)$app['id']]);
@@ -254,6 +262,72 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mt_request'])
     }
 }
 
+/* ---------- arrival check-in ----------
+   Sir Kim: "How do we know the applicant has arrived?" Once the travel details are approved and the
+   arrival date has come, the participant confirms arrival here and the office is notified.
+   Saved in travel_information.arrival_confirmed_at / arrival_note when those columns exist
+   (see config/migration_arrival_checkin.sql); without them the staff notification is the record. */
+$arrCol     = $hasCol($pdo, 'travel_information', 'arrival_confirmed_at');
+$arrNoteCol = $arrCol && $hasCol($pdo, 'travel_information', 'arrival_note');
+$arrTag     = $app ? '[arrival / user #' . $userId . ' / app #' . (int)$app['id'] . ']' : '';
+$arrivedAt  = null;
+$arrNote    = '';
+if ($app && $travel) {
+    if ($arrCol) {
+        $arrivedAt = !empty($travel['arrival_confirmed_at']) ? (string)$travel['arrival_confirmed_at'] : null;
+        $arrNote   = $arrNoteCol ? (string)($travel['arrival_note'] ?? '') : '';
+    } else {
+        try {
+            $st = $pdo->prepare("SELECT MIN(created_at) FROM notifications WHERE title = 'Participant arrived' AND message LIKE ?");
+            $st->execute(['%' . $arrTag . '%']);
+            $arrivedAt = $st->fetchColumn() ?: null;
+        } catch (Throwable $e) {
+            $arrivedAt = null;
+        }
+    }
+}
+$arrDate     = $travel ? $fmtDate($travel['arrival_date'] ?? null, 'Y-m-d') : null;
+$arrTravelOk = $travel && (!$travelReviewOn || $trKey === 'approved');
+$arrFinished = $app && (strtolower((string)$app['status']) === 'completed' || strtolower((string)($travel['travel_status'] ?? '')) === 'completed');
+$arrLive     = $app && in_array(strtolower((string)$app['status']), $liveStatuses, true);
+$canArrive   = $arrLive && $arrTravelOk && !$arrivedAt && !$arrFinished && $arrDate && date('Y-m-d') >= $arrDate;
+
+if ($app && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mt_arrived'])) {
+    $note = trim((string)($_POST['arrival_note'] ?? ''));
+    if (!checkCsrf()) {
+        $flash = ['error', 'Your session expired. Please reload the page and try again.'];
+    } elseif ($arrivedAt) {
+        $flash = ['info', 'You already confirmed your arrival. The office has been notified.'];
+    } elseif (!$canArrive) {
+        $flash = ['error', 'You can confirm your arrival once your travel details are approved and your arrival date has come.'];
+    } elseif (mb_strlen($note, 'UTF-8') > 300) {
+        $flash = ['error', 'Please keep your note under 300 characters.'];
+    } else {
+        try {
+            if ($arrCol) {
+                $sql = "UPDATE travel_information SET arrival_confirmed_at = NOW()" . ($arrNoteCol ? ', arrival_note = ?' : '') . " WHERE id = ? AND user_id = ?";
+                $params = $arrNoteCol ? [$note !== '' ? $note : null, (int)$travel['id'], $userId] : [(int)$travel['id'], $userId];
+                $pdo->prepare($sql)->execute($params);
+            }
+            $name  = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+            $where = trim((string)($travel['arrival_airport'] ?? '')) ?: (string)($app['country_name'] ?? 'the destination');
+            $msg   = $name . ' confirmed arrival at ' . $where . ' for ' . ($app['program_name'] ?? 'a program') . '.'
+                   . ($note !== '' ? ' Note: ' . $note : '') . ' ' . $arrTag;
+            $staff = $pdo->query("SELECT id FROM users WHERE user_role IN ('admin','super admin') AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
+            $ins   = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message) VALUES (?, 'system', 'Participant arrived', ?)");
+            foreach ($staff as $sid) $ins->execute([(int)$sid, $msg]);
+
+            $arrivedAt = date('Y-m-d H:i:s');
+            $arrNote   = $note;
+            $canArrive = false;
+            $flash = ['success', 'Arrival confirmed. The Internationalization Office has been notified. Have a great program!'];
+        } catch (Throwable $e) {
+            error_log('travel_information (arrival): ' . $e->getMessage());
+            $flash = ['error', 'We could not save your arrival. Please try again.'];
+        }
+    }
+}
+
 /* ---------- status + progress ---------- */
 $stages = [];
 $statusLabel = 'No application yet';
@@ -266,7 +340,7 @@ if ($app) {
     $isApproved   = in_array($appStatus, $liveStatuses, true);
     $travelStatus = strtolower((string)($travel['travel_status'] ?? ''));
     $isCompleted  = $appStatus === 'completed' || $travelStatus === 'completed';
-    $isTraveling  = $isCompleted || $appStatus === 'traveling' || $travelStatus === 'traveling';
+    $isTraveling  = $isCompleted || $appStatus === 'traveling' || $travelStatus === 'traveling' || $arrivedAt;
     $docsComplete = strtolower((string)$app['documents_status']) === 'complete';
 
     $stages = [
@@ -293,7 +367,6 @@ $pct = $stages ? (int)round($doneCount / count($stages) * 100) : 0;
 
 /* passport (only meaningful once approved) */
 /* The applicant's own passport record (Documents page) comes first; the travel record is the fallback. */
-require_once __DIR__ . '/../config/application_documents.php';
 $ppRecord = null;
 try {
     $ppRecord = passportLoad($pdo, (int)$userId);
@@ -311,202 +384,167 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
 ?>
 
 <style>
-    /* Mobility & Travel. Colours follow the sign-in page, sidebar and dashboard:
-       navy #0c1f4a to PSU blue #1d3f93, gold #f0b429. Scoped under .mt-page. */
-    .content-card.mt-page {
-        --mt-navy: #0c1f4a; --mt-mid: #12296b; --mt-blue: #1d3f93;
-        --mt-gold: #f0b429; --mt-gold-light: #f6cf6b; --mt-gold-deep: #b98512;
-        --mt-tint: #f3f6fc; --mt-line: var(--border-light, #e2e8f0); --mt-muted-c: var(--text-muted, #475569);
-        --mt-shadow: 0 1px 2px rgba(12, 31, 74, .05), 0 14px 32px -20px rgba(12, 31, 74, .28);
-        padding: 0; overflow: hidden; border-top: 0;
+    /* Mobility & Travel: clean style (same as Home and Documents). Scoped under .mt-page. */
+    html body .mt-page, html body .mt-page * { box-sizing: border-box; }
+    html body section.content-card.mt-page {
+        --mt-navy: #0c1f4a; --mt-blue: #1d3f93; --mt-blue2: #2f62c9; --mt-line: #e3e9f3; --mt-tint: #eef3fb; --mt-muted-c: #64748b;
+        padding: 0 !important; overflow: hidden; background: #fff !important;
+        border: 1px solid var(--mt-line) !important; border-radius: 16px !important;
+        box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -18px rgba(12, 31, 74, .25) !important;
     }
 
-    /* ---------- Header banner ---------- */
-    .mt-page .mt-header {
-        position: relative; overflow: hidden;
-        display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
-        padding: 30px 32px 34px; color: #fff;
-        background:
-            radial-gradient(520px 300px at 100% 0%, rgba(240, 180, 41, .18), transparent 60%),
-            radial-gradient(480px 380px at 0% 100%, rgba(29, 63, 147, .6), transparent 70%),
-            linear-gradient(160deg, var(--mt-navy) 0%, var(--mt-mid) 55%, var(--mt-blue) 120%);
+    /* Header (white) */
+    html body .mt-page .mt-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 22px 26px; border-bottom: 1px solid #edf1f7; background: #fff; }
+    html body .mt-page .mt-head-copy { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 340px; }
+    html body .mt-page .mt-tile { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; border-radius: 14px; background: var(--mt-tint); color: var(--mt-blue); font-size: 1.15rem; }
+    html body .mt-page .mt-header h2 { margin: 0 0 4px; color: var(--mt-navy); font-family: var(--font-heading); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 800; }
+    html body .mt-page .mt-header p { margin: 0; max-width: 64ch; color: var(--mt-muted-c); font-size: .9rem; line-height: 1.55; }
+    html body .mt-page .mt-header .mt-badge { padding: 7px 14px; font-size: .82rem; }
+
+    html body .mt-page .mt-body { padding: 22px 26px 26px; }
+
+    /* Badges */
+    html body .mt-page .mt-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; font-size: .76rem; font-weight: 700; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+    html body .mt-page .mt-badge.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    html body .mt-page .mt-badge.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    html body .mt-page .mt-badge.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+    html body .mt-page .mt-muted { color: var(--mt-muted-c); font-size: .9rem; }
+    html body .mt-page .mt-alert { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 12px; margin: 0 0 16px; font-weight: 600; font-size: .88rem; border: 1px solid; line-height: 1.5; }
+    html body .mt-page .mt-alert i { margin-top: 3px; }
+    html body .mt-page .mt-alert.success { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    html body .mt-page .mt-alert.error, html body .mt-page .mt-alert.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    html body .mt-page .mt-alert.info, html body .mt-page .mt-alert.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    html body .mt-page .mt-alert a { color: inherit; text-decoration: underline; }
+
+    /* Application picker */
+    html body .mt-page .mt-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; }
+    html body .mt-page .mt-picker label { margin: 0; font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mt-muted-c); }
+    html body .mt-page .mt-picker select { padding: 9px 36px 9px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-weight: 600; color: var(--mt-navy); background-color: #fff; }
+    html body .mt-page .mt-picker select:focus { outline: none; border-color: var(--mt-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
+
+    /* Cards */
+    html body .mt-page .mt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; margin-top: 18px; align-items: start; }
+    html body .mt-page .mt-card { background: #fff; border: 1px solid var(--mt-line); border-radius: 14px; padding: 20px 22px; scroll-margin-top: calc(var(--topbar-h, 72px) + 16px); }
+    html body .mt-page .mt-card.is-wide { grid-column: 1 / -1; }
+    html body .mt-page .mt-card h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; font-family: var(--font-heading); font-size: 1.04rem; font-weight: 800; color: var(--mt-navy); }
+    html body .mt-page .mt-card h3 > i { width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 10px; font-size: .85rem; background: var(--mt-tint); color: var(--mt-blue); }
+    html body .mt-page .mt-card h3 .mt-badge { margin-left: auto; }
+
+    /* Fact tiles */
+    html body .mt-page .mt-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; }
+    html body .mt-page .mt-dl > div { padding: 10px 12px; border-radius: 10px; background: #f8fafd; border: 1px solid #edf1f7; min-width: 0; }
+    html body .mt-page .mt-dl > div.is-wide { grid-column: 1 / -1; }
+    html body .mt-page .mt-dl dt { margin-bottom: 2px; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mt-muted-c); }
+    html body .mt-page .mt-dl dd { margin: 0; font-weight: 700; font-size: .92rem; color: var(--mt-navy); overflow-wrap: anywhere; }
+    html body .mt-page .mt-dl dd .mt-muted { font-weight: 500; font-size: .82rem; }
+
+    /* Progress */
+    html body .mt-page .mt-progress-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+    html body .mt-page .mt-progress-top h3 { margin: 0; }
+    html body .mt-page .mt-pct { padding: 4px 12px; border-radius: 999px; background: var(--mt-tint); color: var(--mt-blue); font-size: .8rem; font-weight: 700; }
+    html body .mt-page .mt-pct b { color: var(--mt-navy); }
+    html body .mt-page .mt-bar { height: 8px; background: #e7edf7; border-radius: 99px; overflow: hidden; margin-bottom: 22px; }
+    html body .mt-page .mt-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--mt-blue); }
+    html body .mt-page .mt-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    html body .mt-page .mt-step { position: relative; text-align: center; font-size: .78rem; font-weight: 600; color: var(--mt-muted-c); }
+    html body .mt-page .mt-step::before { content: ""; position: absolute; top: 18px; left: -50%; width: 100%; height: 2px; background: var(--mt-line); z-index: 0; }
+    html body .mt-page .mt-step:first-child::before { display: none; }
+    html body .mt-page .mt-step.done::before, html body .mt-page .mt-step.current::before { background: var(--mt-blue); }
+    html body .mt-page .mt-step .dot { position: relative; z-index: 1; width: 38px; height: 38px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--mt-line); color: #94a3b8; font-size: .86rem; }
+    html body .mt-page .mt-step.done { color: var(--mt-navy); }
+    html body .mt-page .mt-step.done .dot { background: var(--mt-blue); border-color: var(--mt-blue); color: #fff; }
+    html body .mt-page .mt-step.current { color: var(--mt-blue); font-weight: 800; }
+    html body .mt-page .mt-step.current .dot { background: #fff; border-color: var(--mt-blue); color: var(--mt-blue); }
+    html body .mt-page .mt-step.failed { color: #b91c1c; }
+    html body .mt-page .mt-step.failed .dot { background: #fef2f2; border-color: #dc2626; color: #dc2626; }
+
+    /* Flight route strip (plain blue banner) */
+    html body .mt-page .mt-route { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin: 0 0 12px; padding: 16px 18px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #1d3f93, #2f62c9); }
+    html body .mt-page .mt-route small { display: block; font-size: .66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f6cf6b; }
+    html body .mt-page .mt-route b { display: block; margin-top: 3px; font-family: var(--font-heading); font-size: 1.02rem; overflow-wrap: anywhere; }
+    html body .mt-page .mt-route span { display: block; margin-top: 3px; font-size: .8rem; color: rgba(255, 255, 255, .85); }
+    html body .mt-page .mt-route .to { text-align: right; }
+    html body .mt-page .mt-plane { display: flex; align-items: center; gap: 6px; color: #f6cf6b; font-size: 1.1rem; }
+    html body .mt-page .mt-plane::before, html body .mt-page .mt-plane::after { content: ''; width: 24px; border-top: 2px dashed rgba(255, 255, 255, .5); }
+
+    /* Documents table */
+    html body .mt-page .mt-table-wrap { overflow-x: auto; border: 1px solid var(--mt-line); border-radius: 12px; }
+    html body .mt-page .mt-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    html body .mt-page .mt-table th, html body .mt-page .mt-table td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #edf1f7; white-space: nowrap; }
+    html body .mt-page .mt-table tbody tr:last-child td { border-bottom: 0; }
+    html body .mt-page .mt-table tbody tr:hover { background: #f8fafd; }
+    html body .mt-page .mt-table th { background: #f8fafd; color: var(--mt-muted-c); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+    html body .mt-page .mt-table td:first-child { font-weight: 700; color: var(--mt-navy); }
+    html body .mt-page .mt-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--mt-blue); }
+    html body .mt-page .mt-link:hover { color: var(--mt-blue2); text-decoration: underline; }
+    html body .mt-page .mt-table .mt-link, html body .mt-page .mt-dl .mt-link { padding: 4px 11px; border-radius: 8px; background: #fff; border: 1px solid #c4d2ec; text-decoration: none; font-size: .78rem; }
+    html body .mt-page .mt-table .mt-link:hover, html body .mt-page .mt-dl .mt-link:hover { background: var(--mt-blue); border-color: var(--mt-blue); color: #fff; }
+
+    /* Forms */
+    html body .mt-page .mt-form label { display: block; margin: 0 0 6px; font-size: .82rem; font-weight: 700; color: var(--mt-navy); }
+    html body .mt-page .mt-form select, html body .mt-page .mt-form textarea,
+    html body .mt-page .mt-form input[type=date], html body .mt-page .mt-form input[type=time], html body .mt-page .mt-form input[type=text] {
+        width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1px solid #d3ddef; border-radius: 10px;
+        font: inherit; font-size: .9rem; background: #fff; color: var(--mt-navy); transition: border-color .2s, box-shadow .2s;
     }
-    .mt-page .mt-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--mt-gold), var(--mt-gold-deep)); }
-    .mt-page .mt-eyebrow {
-        display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 6px 14px; border-radius: 999px;
-        background: var(--mt-gold); color: var(--mt-navy); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
-        box-shadow: 0 8px 20px -8px rgba(240, 180, 41, .7);
-    }
-    .mt-page .mt-header h2 { margin: 0 0 8px; color: #fff; font-family: var(--font-heading); font-size: clamp(1.55rem, 2.6vw, 2.05rem); font-weight: 800; letter-spacing: -.02em; }
-    .mt-page .mt-header p { margin: 0; max-width: 64ch; color: rgba(255, 255, 255, .82); line-height: 1.6; }
-    .mt-page .mt-header .mt-badge { padding: 9px 16px; font-size: .84rem; box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .5); }
+    html body .mt-page .mt-form :is(select, textarea, input[type=date], input[type=time], input[type=text]):focus { outline: none; border-color: var(--mt-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
+    html body .mt-page .mt-form textarea { resize: vertical; min-height: 76px; }
+    html body .mt-page .mt-form input[type=file] { width: 100%; margin-bottom: 6px; font: inherit; font-size: .84rem; color: var(--mt-muted-c); }
+    html body .mt-page .mt-form input[type=file]::file-selector-button { margin-right: 10px; padding: 8px 14px; border: 1px solid #c4d2ec; border-radius: 8px; cursor: pointer; background: #fff; color: var(--mt-blue); font: 700 .82rem var(--font-heading); }
+    html body .mt-page .mt-form small { display: block; margin: 0 0 10px; font-size: .78rem; }
+    html body .mt-page .mt-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    html body .mt-page .mt-form-grid .wide { grid-column: 1 / -1; }
+    html body .mt-page .mt-opt { color: var(--mt-muted-c); font-weight: 500; }
+    html body .mt-page .mt-counter { display: block; margin: -6px 0 12px; text-align: right; font-size: .76rem; color: var(--mt-muted-c); font-variant-numeric: tabular-nums; }
+    html body .mt-page .mt-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: 0; border-radius: 10px; cursor: pointer; background: var(--mt-blue); color: #fff; font-family: var(--font-heading); font-weight: 700; font-size: .88rem; transition: background .2s; text-decoration: none; }
+    html body .mt-page .mt-btn i { color: #f6cf6b; }
+    html body .mt-page .mt-btn:hover { background: var(--mt-blue2); color: #fff; }
+    html body .mt-page .mt-btn.is-gold { background: var(--mt-blue); color: #fff; }
+    html body .mt-page .mt-btn.is-green { background: #16a34a; }
+    html body .mt-page .mt-btn.is-green i { color: #fff; }
+    html body .mt-page .mt-btn.is-green:hover { background: #15803d; }
+    html body .mt-page .mt-reveal { margin-left: 8px; padding: 2px 10px; border-radius: 8px; background: #fff; border: 1px solid #c4d2ec; color: var(--mt-blue); font-size: .74rem; font-weight: 700; cursor: pointer; }
+    html body .mt-page .mt-reveal:hover { background: var(--mt-blue); color: #fff; }
 
-    .mt-page .mt-body { padding: 24px 28px 30px; }
+    html body .mt-page .mt-travel-form { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px dashed #c4d2ec; }
+    html body .mt-page .mt-travel-form summary { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 8px; cursor: pointer; list-style: none; background: #fff; color: var(--mt-blue); font-weight: 700; font-size: .86rem; border: 1px solid #c4d2ec; }
+    html body .mt-page .mt-travel-form summary::-webkit-details-marker { display: none; }
+    html body .mt-page .mt-travel-form summary::before { content: "+"; font-weight: 800; }
+    html body .mt-page .mt-travel-form[open] summary { margin-bottom: 14px; }
+    html body .mt-page .mt-travel-form[open] summary::before { content: "–"; }
 
-    /* ---------- Badges ---------- */
-    .mt-page .mt-badge {
-        display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid transparent;
-        font-size: .78rem; font-weight: 700; text-transform: none; letter-spacing: 0; white-space: nowrap;
-    }
-    .mt-page .mt-badge.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    .mt-page .mt-badge.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-    .mt-page .mt-badge.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    /* Arrival check-in */
+    html body .mt-page .mt-arrived { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: .9rem; line-height: 1.5; }
+    html body .mt-page .mt-arrived i { margin-top: 2px; font-size: 1.1rem; color: #16a34a; }
+    html body .mt-page .mt-arrived strong { display: block; color: #047857; }
 
-    .mt-page .mt-muted { color: var(--mt-muted-c); font-size: .9rem; }
-    .mt-page .mt-alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 12px; margin: 0 0 18px; font-weight: 600; font-size: .9rem; border: 1px solid; border-left-width: 4px; line-height: 1.5; }
-    .mt-page .mt-alert i { margin-top: 3px; }
-    .mt-page .mt-alert.success { background: #ecfdf5; color: #047857; border-color: #a7f3d0; border-left-color: #16a34a; }
-    .mt-page .mt-alert.error, .mt-page .mt-alert.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; border-left-color: #dc2626; }
-    .mt-page .mt-alert.info, .mt-page .mt-alert.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; border-left-color: #f59e0b; }
-    .mt-page .mt-alert a { color: inherit; text-decoration: underline; }
+    /* Empty state */
+    html body .mt-page .mt-empty { text-align: center; padding: 40px 24px; background: #f8fafd; border-radius: 14px; border: 1px dashed #cbd5e1; }
+    html body .mt-page .mt-empty-icon { width: 60px; height: 60px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 14px; font-size: 1.4rem; background: var(--mt-tint); color: var(--mt-blue); }
+    html body .mt-page .mt-empty h4 { margin: 0 0 6px; font: 800 1.15rem var(--font-heading); color: var(--mt-navy); }
+    html body .mt-page .mt-empty p { max-width: 420px; margin: 0 auto 18px; }
 
-    /* ---------- Application picker ---------- */
-    .mt-page .mt-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; }
-    .mt-page .mt-picker label { margin: 0; font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mt-gold-deep); }
-    .mt-page .mt-picker select { padding: 9px 36px 9px 14px; border: 1.5px solid var(--mt-line); border-radius: 10px; font: inherit; font-weight: 600; color: var(--mt-navy); background-color: #fff; }
-    .mt-page .mt-picker select:focus { outline: none; border-color: var(--mt-blue); box-shadow: 0 0 0 4px rgba(29, 63, 147, .12); }
-
-    /* ---------- Cards ---------- */
-    .mt-page .mt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; margin-top: 20px; align-items: start; }
-    .mt-page .mt-card {
-        background: #fff; border: 1px solid var(--mt-line); border-top: 4px solid var(--mt-gold); border-radius: 16px;
-        padding: 22px 24px; box-shadow: var(--mt-shadow); scroll-margin-top: calc(var(--topbar-h, 72px) + 16px);
-    }
-    .mt-page .mt-card.is-wide { grid-column: 1 / -1; }
-    .mt-page .mt-card h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; font-family: var(--font-heading); font-size: 1.05rem; font-weight: 800; color: var(--mt-navy); }
-    .mt-page .mt-card h3 > i {
-        width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 50%; font-size: .85rem;
-        background: linear-gradient(135deg, var(--mt-navy), var(--mt-blue)); color: var(--mt-gold); box-shadow: 0 8px 18px -8px rgba(12, 31, 74, .6);
-    }
-    .mt-page .mt-card h3 .mt-badge { margin-left: auto; }
-
-    /* Facts as tiles with a gold edge */
-    .mt-page .mt-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 10px; margin: 0; }
-    .mt-page .mt-dl > div { padding: 10px 12px; border-radius: 10px; background: var(--mt-tint); border-left: 3px solid var(--mt-gold); min-width: 0; }
-    .mt-page .mt-dl > div.is-wide { grid-column: 1 / -1; }
-    .mt-page .mt-dl dt { margin-bottom: 2px; font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mt-muted-c); }
-    .mt-page .mt-dl dd { margin: 0; font-weight: 700; font-size: .92rem; color: var(--mt-navy); overflow-wrap: anywhere; }
-    .mt-page .mt-dl dd .mt-muted { font-weight: 500; font-size: .82rem; }
-
-    /* ---------- Progress ---------- */
-    .mt-page .mt-progress-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
-    .mt-page .mt-progress-top h3 { margin: 0; }
-    .mt-page .mt-pct { padding: 5px 12px; border-radius: 999px; background: var(--mt-navy); color: #fff; font-size: .8rem; font-weight: 700; }
-    .mt-page .mt-pct b { color: var(--mt-gold); }
-    .mt-page .mt-bar { height: 10px; background: #e8edf6; border-radius: 99px; overflow: hidden; margin-bottom: 24px; }
-    .mt-page .mt-bar > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--mt-blue), var(--mt-gold)); transition: width .4s; }
-    .mt-page .mt-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-    .mt-page .mt-step { position: relative; text-align: center; font-size: .78rem; font-weight: 600; color: #64748b; }
-    .mt-page .mt-step::before { content: ""; position: absolute; top: 19px; left: -50%; width: 100%; height: 3px; background: var(--mt-line); z-index: 0; }
-    .mt-page .mt-step:first-child::before { display: none; }
-    .mt-page .mt-step.done::before, .mt-page .mt-step.current::before { background: linear-gradient(90deg, var(--mt-blue), var(--mt-gold)); }
-    .mt-page .mt-step .dot {
-        position: relative; z-index: 1; width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center;
-        background: #fff; border: 3px solid var(--mt-line); font-size: .9rem;
-    }
-    .mt-page .mt-step.done { color: var(--mt-navy); }
-    .mt-page .mt-step.done .dot { background: linear-gradient(135deg, var(--mt-navy), var(--mt-blue)); border-color: var(--mt-blue); color: var(--mt-gold); }
-    .mt-page .mt-step.current { color: var(--mt-navy); font-weight: 800; }
-    .mt-page .mt-step.current .dot { background: #fffbeb; border-color: var(--mt-gold); color: #92400e; box-shadow: 0 0 0 5px rgba(240, 180, 41, .22); }
-    .mt-page .mt-step.failed { color: #b91c1c; }
-    .mt-page .mt-step.failed .dot { background: #fef2f2; border-color: #dc2626; color: #dc2626; }
-
-    /* ---------- Flight route strip (same look as the home page) ---------- */
-    .mt-page .mt-route {
-        display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin: 0 0 14px; padding: 18px 20px; border-radius: 14px; color: #fff;
-        background: radial-gradient(360px 180px at 100% 0%, rgba(240, 180, 41, .16), transparent 60%), linear-gradient(160deg, var(--mt-navy) 0%, var(--mt-mid) 55%, var(--mt-blue) 120%);
-    }
-    .mt-page .mt-route small { display: block; font-size: .64rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--mt-gold); }
-    .mt-page .mt-route b { display: block; margin-top: 3px; font-family: var(--font-heading); font-size: 1.05rem; overflow-wrap: anywhere; }
-    .mt-page .mt-route span { display: block; margin-top: 3px; font-size: .8rem; color: rgba(255, 255, 255, .78); }
-    .mt-page .mt-route .to { text-align: right; }
-    .mt-page .mt-plane { display: flex; align-items: center; gap: 6px; color: var(--mt-gold); font-size: 1.15rem; }
-    .mt-page .mt-plane::before, .mt-page .mt-plane::after { content: ''; width: 26px; border-top: 2px dashed rgba(240, 180, 41, .6); }
-
-    /* ---------- Documents table ---------- */
-    .mt-page .mt-table-wrap { overflow-x: auto; border: 1px solid var(--mt-line); border-radius: 12px; }
-    .mt-page .mt-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-    .mt-page .mt-table th, .mt-page .mt-table td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--mt-line); white-space: nowrap; }
-    .mt-page .mt-table tbody tr:last-child td { border-bottom: 0; }
-    .mt-page .mt-table tbody tr:hover { background: var(--mt-tint); }
-    .mt-page .mt-table th { background: var(--mt-tint); color: var(--mt-muted-c); font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
-    .mt-page .mt-table td:first-child { font-weight: 700; color: var(--mt-navy); }
-    .mt-page .mt-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--mt-blue); }
-    .mt-page .mt-link:hover { color: var(--mt-navy); text-decoration: underline; }
-    .mt-page .mt-table .mt-link { padding: 4px 11px; border-radius: 999px; background: #eef2fb; border: 1px solid #c9d6f2; text-decoration: none; font-size: .78rem; }
-    .mt-page .mt-table .mt-link:hover { background: var(--mt-blue); color: #fff; }
-
-    /* ---------- Forms ---------- */
-    .mt-page .mt-form label { display: block; margin: 0 0 6px; font-size: .82rem; font-weight: 700; color: var(--mt-navy); }
-    .mt-page .mt-form select, .mt-page .mt-form textarea,
-    .mt-page .mt-form input[type=date], .mt-page .mt-form input[type=time], .mt-page .mt-form input[type=text] {
-        width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1.5px solid var(--mt-line); border-radius: 10px;
-        font: inherit; font-size: .9rem; background: #fff; color: var(--text-main, #0f172a); transition: border-color .2s, box-shadow .2s;
-    }
-    .mt-page .mt-form :is(select, textarea, input[type=date], input[type=time], input[type=text]):focus { outline: none; border-color: var(--mt-blue); box-shadow: 0 0 0 4px rgba(29, 63, 147, .12); }
-    .mt-page .mt-form textarea { resize: vertical; min-height: 80px; }
-    .mt-page .mt-form input[type=file] { width: 100%; margin-bottom: 6px; font: inherit; font-size: .84rem; color: var(--mt-muted-c); }
-    .mt-page .mt-form input[type=file]::file-selector-button {
-        margin-right: 10px; padding: 9px 16px; border: 0; border-radius: 10px; cursor: pointer;
-        background: #fff; color: var(--mt-navy); font: 700 .82rem var(--font-heading); box-shadow: inset 0 0 0 1.5px #c9d6f2;
-    }
-    .mt-page .mt-form small { display: block; margin: 0 0 10px; font-size: .78rem; }
-    .mt-page .mt-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-    .mt-page .mt-form-grid .wide { grid-column: 1 / -1; }
-    .mt-page .mt-opt { color: var(--mt-muted-c); font-weight: 500; }
-    .mt-page .mt-counter { display: block; margin: -6px 0 12px; text-align: right; font-size: .76rem; color: var(--mt-muted-c); font-variant-numeric: tabular-nums; }
-    .mt-page .mt-btn {
-        display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border: 0; border-radius: 10px; cursor: pointer;
-        background: linear-gradient(135deg, var(--mt-navy), var(--mt-blue)); color: #fff; font-family: var(--font-heading); font-weight: 700; font-size: .88rem;
-        box-shadow: 0 10px 22px -12px rgba(12, 31, 74, .8); transition: transform .2s, box-shadow .2s; text-decoration: none;
-    }
-    .mt-page .mt-btn i { color: var(--mt-gold); }
-    .mt-page .mt-btn:hover { color: #fff; transform: translateY(-1px); box-shadow: 0 14px 26px -12px rgba(12, 31, 74, .85); }
-    .mt-page .mt-btn.is-gold { background: var(--mt-gold); color: var(--mt-navy); box-shadow: 0 10px 22px -10px rgba(240, 180, 41, .8); }
-    .mt-page .mt-btn.is-gold i { color: var(--mt-navy); }
-    .mt-page .mt-btn.is-gold:hover { background: var(--mt-gold-light); color: var(--mt-navy); }
-    .mt-page .mt-reveal { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #eef2fb; border: 1px solid #c9d6f2; color: var(--mt-blue); font-size: .74rem; font-weight: 700; cursor: pointer; }
-    .mt-page .mt-reveal:hover { background: var(--mt-blue); color: #fff; }
-
-    .mt-page .mt-travel-form { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--mt-tint); border: 1px dashed #c9d6f2; }
-    .mt-page .mt-travel-form summary {
-        display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; cursor: pointer; list-style: none;
-        background: #fff; color: var(--mt-blue); font-weight: 700; font-size: .86rem; box-shadow: inset 0 0 0 1px #c9d6f2;
-    }
-    .mt-page .mt-travel-form summary::-webkit-details-marker { display: none; }
-    .mt-page .mt-travel-form summary::before { content: "+"; font-weight: 800; }
-    .mt-page .mt-travel-form[open] summary { margin-bottom: 14px; }
-    .mt-page .mt-travel-form[open] summary::before { content: "–"; }
-
-    /* ---------- Empty state ---------- */
-    .mt-page .mt-empty { text-align: center; padding: 52px 24px; background: var(--mt-tint); border-radius: 16px; border: 2px dashed #cbd5e1; }
-    .mt-page .mt-empty-icon {
-        width: 68px; height: 68px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 50%; font-size: 1.6rem;
-        background: linear-gradient(135deg, var(--mt-navy), var(--mt-blue)); color: var(--mt-gold); box-shadow: 0 0 0 8px rgba(240, 180, 41, .14);
-    }
-    .mt-page .mt-empty h4 { margin: 0 0 8px; font: 800 1.2rem var(--font-heading); color: var(--mt-navy); }
-    .mt-page .mt-empty p { max-width: 420px; margin: 0 auto 20px; }
-
-    .mt-page a:focus-visible, .mt-page button:focus-visible { outline: 3px solid var(--mt-gold); outline-offset: 2px; }
+    html body .mt-page a:focus-visible, html body .mt-page button:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
 
     @media (max-width: 860px) {
-        .mt-page .mt-steps { grid-template-columns: 1fr; gap: 10px; }
-        .mt-page .mt-step { display: flex; align-items: center; gap: 12px; text-align: left; }
-        .mt-page .mt-step::before { display: none; }
-        .mt-page .mt-step .dot { margin: 0; flex: 0 0 40px; }
+        html body .mt-page .mt-steps { grid-template-columns: 1fr; gap: 10px; }
+        html body .mt-page .mt-step { display: flex; align-items: center; gap: 12px; text-align: left; }
+        html body .mt-page .mt-step::before { display: none; }
+        html body .mt-page .mt-step .dot { margin: 0; flex: 0 0 38px; }
     }
     @media (max-width: 640px) {
-        .mt-page .mt-header { padding: 22px 20px 26px; }
-        .mt-page .mt-body { padding: 18px 14px 22px; }
-        .mt-page .mt-card { padding: 18px 16px; }
-        .mt-page .mt-form-grid { grid-template-columns: 1fr; }
-        .mt-page .mt-route { grid-template-columns: 1fr; }
-        .mt-page .mt-route .to { text-align: left; }
-        .mt-page .mt-plane { transform: rotate(90deg); justify-self: start; }
-        .mt-page .mt-btn { width: 100%; justify-content: center; }
+        html body .mt-page .mt-header { padding: 18px 16px; }
+        html body .mt-page .mt-body { padding: 16px 14px 20px; }
+        html body .mt-page .mt-card { padding: 16px 14px; }
+        html body .mt-page .mt-form-grid { grid-template-columns: 1fr; }
+        html body .mt-page .mt-route { grid-template-columns: 1fr; }
+        html body .mt-page .mt-route .to { text-align: left; }
+        html body .mt-page .mt-plane { transform: rotate(90deg); justify-self: start; }
+        html body .mt-page .mt-btn { width: 100%; justify-content: center; }
     }
-    @media (prefers-reduced-motion: reduce) { .mt-page .mt-btn, .mt-page .mt-bar > span { transition: none; } .mt-page .mt-btn:hover { transform: none; } }
 </style>
+
 
 <?php
 $statusIcon = $statusTone === 'approved' ? 'fa-circle-check' : ($statusTone === 'rejected' ? 'fa-circle-xmark' : 'fa-clock');
@@ -514,10 +552,12 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
 ?>
 <section class="content-card mt-page">
     <div class="mt-header">
-        <div>
-            <span class="mt-eyebrow"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i> My mobility</span>
-            <h2>Mobility &amp; Travel</h2>
-            <p><?= h(site_text('portal_intro_travel')) ?></p>
+        <div class="mt-head-copy">
+            <div class="mt-tile" aria-hidden="true"><i class="fa-solid fa-plane-departure"></i></div>
+            <div>
+                <h2>Mobility &amp; Travel</h2>
+                <p><?= h(site_text('portal_intro_travel')) ?></p>
+            </div>
         </div>
         <?php if ($app): ?>
             <span class="mt-badge <?= h($statusTone) ?>">
@@ -688,6 +728,36 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
                 <?php endif; ?>
             </div>
 
+            <!-- Arrival check-in -->
+            <div class="mt-card" id="arrival-checkin">
+                <h3><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arrival check-in
+                    <span class="mt-badge <?= $arrivedAt ? 'approved' : 'pending' ?>"><i class="fa-solid <?= $arrivedAt ? 'fa-circle-check' : 'fa-clock' ?>" aria-hidden="true"></i> <?= $arrivedAt ? 'Arrived' : 'Not yet' ?></span>
+                </h3>
+                <?php if ($arrivedAt): ?>
+                    <div class="mt-arrived" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        <span><strong>You confirmed your arrival on <?= h($fmtDate($arrivedAt, 'M j, Y g:i A') ?? '') ?>.</strong>
+                        The Internationalization Office was notified.<?= $arrNote !== '' ? ' Your note: “' . h($arrNote) . '”' : '' ?></span>
+                    </div>
+                <?php elseif ($canArrive): ?>
+                    <p class="mt-muted" style="margin:-4px 0 12px;">Arrived safely? Let the Internationalization Office know so they can confirm you are at your host institution.</p>
+                    <form class="mt-form" method="post" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#arrival-checkin"
+                          data-confirm="Confirm that you have arrived? The office will be notified.">
+                        <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
+                        <label for="mtArrNote">Note <span class="mt-opt">(optional)</span></label>
+                        <textarea id="mtArrNote" name="arrival_note" maxlength="300" rows="2" placeholder="e.g. Arrived safely and checked in at the university dormitory"></textarea>
+                        <button type="submit" name="mt_arrived" value="1" class="mt-btn is-green"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> I have arrived</button>
+                    </form>
+                <?php elseif ($arrFinished): ?>
+                    <p class="mt-muted">Your mobility is completed.</p>
+                <?php elseif (!$arrTravelOk): ?>
+                    <p class="mt-muted">You can check in here once your travel details are <?= $travel ? 'approved by the office' : 'submitted and approved' ?>.</p>
+                <?php elseif (!$arrDate): ?>
+                    <p class="mt-muted">Your arrival date is not set yet. It is needed before you can check in.</p>
+                <?php else: ?>
+                    <p class="mt-muted">You can check in here from your arrival date, <strong><?= h($fmtDate($arrDate)) ?></strong>.</p>
+                <?php endif; ?>
+            </div>
+
             <!-- Passport -->
             <div class="mt-card" id="passport">
                 <h3><i class="fa-solid fa-passport" aria-hidden="true"></i> Passport details</h3>
@@ -777,6 +847,10 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
                     b.setAttribute('aria-pressed', show ? 'true' : 'false');
                 });
             }
+            /* Confirmation before checking in */
+            document.querySelectorAll('.mt-page form[data-confirm]').forEach(function (f) {
+                f.addEventListener('submit', function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
+            });
             /* Request note counter */
             var n = document.getElementById('mtNote'), c = document.getElementById('mtNoteCount');
             if (n && c) n.addEventListener('input', function () { c.textContent = n.value.length + ' / 300'; });

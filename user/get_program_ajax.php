@@ -1,11 +1,21 @@
 <?php
 // user/get_program_ajax.php: program details for the Available Programs modal.
+
+/* This file runs on its own (not through dashboard.php), so it sets the same timezone the
+   portal uses; otherwise eligibility and deadline checks can be 8 hours off near midnight. */
+date_default_timezone_set('Asia/Manila');
+
+ob_start();   // anything an included file prints is discarded below, so the answer stays pure JSON
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/program_info.php';
+/* applicantTypeKey() lives in application_documents.php on most installs. Without it every
+   "View Details & Apply" click ended in "Could not load program details". */
+if (!function_exists('applicantTypeKey') && is_file(__DIR__ . '/../config/application_documents.php')) {
+    require_once __DIR__ . '/../config/application_documents.php';
+}
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 
-/* Discard anything an included file may have printed, so the response is pure JSON */
 while (ob_get_level() > 0) ob_end_clean();
 
 header('Content-Type: application/json; charset=UTF-8');
@@ -36,7 +46,6 @@ if (empty($_SESSION['user_id'])) {
     programJson(['success' => false, 'message' => 'Your session has ended. Please log in again.', 'login' => true]);
 }
 
-$pdo       = db();
 $userId    = (int)$_SESSION['user_id'];
 $programId = isset($_GET['id']) && is_string($_GET['id']) ? (int)$_GET['id'] : 0;
 
@@ -45,16 +54,24 @@ if ($programId <= 0) {
 }
 
 try {
+    $pdo = db();
+
     $program = loadEligibleProgram($pdo, $programId, $userId);
     if (!$program) {
-        programJson(['success' => false, 'message' => 'This program is not open for you.']);
+        programJson(['success' => false, 'message' => 'This program is not open for you. Check that your campus, degree program and participant type in My Profile match the program.']);
     }
 
     $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
     $stmt->execute([$userId]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
-    $info = programInfo($pdo, $program, applicantTypeKey($user));
+    /* Fallback participant type if applicantTypeKey() is still unavailable */
+    $typeKey = function_exists('applicantTypeKey')
+        ? applicantTypeKey($user)
+        : (in_array(strtolower(trim((string)($user['account_type'] ?? ''))), ['faculty', 'non-teaching'], true)
+            ? strtolower(trim((string)$user['account_type'])) : 'student');
+
+    $info = programInfo($pdo, $program, $typeKey);
 
     /* Do not send server file paths to the browser. Templates are downloaded through
        dashboard.php by requirement id, so the modal only needs to know one exists.
@@ -79,7 +96,7 @@ try {
     $existing = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
     $info['application'] = $existing ? ['id' => (int)$existing['id'], 'status' => strtolower(trim((string)$existing['status']))] : null;
-    $info['slots_full']  = $info['slots'] !== null && (int)$info['slots']['left'] <= 0;
+    $info['slots_full']  = isset($info['slots']) && $info['slots'] !== null && (int)$info['slots']['left'] <= 0;
 
     programJson(['success' => true, 'data' => $info]);
 } catch (Throwable $e) {

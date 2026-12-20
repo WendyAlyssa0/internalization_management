@@ -72,6 +72,30 @@ if (!function_exists('generateEmail')) {
     }
 }
 
+/* Sir Kim: student / employee number when creating accounts, with no duplicates.
+   Compared without spaces and case, so "21-LN-0123" and "21-ln-0123 " are the same number. */
+if (!function_exists('idNumberTaken')) {
+    function idNumberTaken(PDO $pdo, string $value, int $excludeId = 0): bool {
+        try {
+            $st = $pdo->prepare("SELECT 1 FROM users WHERE id <> ? AND (
+                    UPPER(REPLACE(COALESCE(student_id_number, ''), ' ', '')) = UPPER(REPLACE(?, ' ', ''))
+                 OR UPPER(REPLACE(COALESCE(employee_id_number, ''), ' ', '')) = UPPER(REPLACE(?, ' ', ''))) LIMIT 1");
+            $st->execute([$excludeId, $value, $value]);
+            return (bool)$st->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('users.php id number check: ' . $e->getMessage());
+            return false;
+        }
+    }
+}
+/* Inbound participants (visiting students / staff) have applicant accounts with account_type "Inbound".
+   They are created on the Inbound Participants page and have no PSU campus, program or ID number. */
+if (!function_exists('isInboundAccount')) {
+    function isInboundAccount($accountType): bool {
+        return strcasecmp(trim((string)$accountType), 'inbound') === 0;
+    }
+}
+
 /* =========================
    AUTH CHECK
 ========================= */
@@ -130,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
         exit();
     }
 
-    $targetStmt = $pdo->prepare("SELECT user_role, campus_id, CONCAT(first_name, ' ', last_name) as name FROM users WHERE id = ?");
+    $targetStmt = $pdo->prepare("SELECT user_role, campus_id, account_type, CONCAT(first_name, ' ', last_name) as name FROM users WHERE id = ?");
     $targetStmt->execute([$deleteId]);
     $target = $targetStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -159,10 +183,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
         exit();
     }
 
+    try {
+        $pdo->beginTransaction();
+        if (isInboundAccount($target['account_type'] ?? '')) {
+            /* Keep the inbound record; only its portal link is removed. A new account can be
+               created later by saving the participant's email again on the Inbound Participants page. */
+            try {
+                $pdo->prepare("UPDATE inbound_participants SET user_id = NULL WHERE user_id = ?")->execute([$deleteId]);
+            } catch (Throwable $e) { /* inbound table not installed */ }
+        }
+        $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$deleteId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('users.php delete: ' . $e->getMessage());
+        $_SESSION['error'] = "{$target['name']} could not be deleted because other records (for example applications or documents) still belong to this account. Set the account to Inactive instead.";
+        header("Location: dashboard.php?page=users");
+        exit();
+    }
     logAudit($pdo, (int)$_SESSION['user_id'], 'delete_user', "Deleted user account #{$deleteId} ({$target['name']})");
-    $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$deleteId]);
 
-    $_SESSION['flash'] = 'User account deleted successfully.';
+    $_SESSION['flash'] = isInboundAccount($target['account_type'] ?? '')
+        ? 'Portal account deleted. The inbound participant record is kept; save their email on the Inbound Participants page to create a new account.'
+        : 'User account deleted successfully.';
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
     header("Location: dashboard.php?page=users");
     exit();
@@ -190,6 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
     $program       = trim($_POST['program']        ?? '');
     $contact       = normalizeContact((string)($_POST['contact'] ?? ''));
     $password      = $_POST['password']            ?? '';
+    $idNumber      = trim((string)($_POST['id_number'] ?? ''));
 
     if ($firstName === '' || $lastName === '' || $role === '') {
         $createErrors[] = 'Please fill in all required fields.';
@@ -218,6 +262,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
     }
     if ($role === 'campus coordinator' && $campusId <= 0) {
         $createErrors[] = 'Choose a campus for the coordinator account.';
+    }
+    $idLabel = $accountType === 'student' ? 'student number' : 'employee number';
+    if ($role === 'applicant') {
+        if ($idNumber === '') {
+            $createErrors[] = 'Enter the ' . $idLabel . ' for the applicant account.';
+        } elseif (mb_strlen($idNumber) > 30 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 \-\/.]*$/', $idNumber)) {
+            $createErrors[] = 'The ' . $idLabel . ' may use letters, numbers, spaces, - / . (30 characters max).';
+        } elseif (idNumberTaken($pdo, $idNumber)) {
+            $createErrors[] = 'That ' . $idLabel . ' already belongs to another account.';
+        }
     }
     if ($campusId > 0) {
         $campusCheck = $pdo->prepare("SELECT id FROM campuses WHERE id = ? AND status = 'active'");
@@ -264,12 +318,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
                     INSERT INTO users
                         (first_name, middle_name, last_name, extension_name,
                          birthdate, program, email, contact, user_role, account_type, campus_id,
+                         student_id_number, employee_id_number,
                          status, password_hash, created_at)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ")->execute([
                     $firstName, $middleName ?: null, $lastName, $extensionName ?: null,
                     $birthdate ?: null, $program ?: null, $createdEmail, $contact ?: null,
                     $role, $role === 'applicant' ? $accountType : 'Student', $campusId ?: null,
+                    ($role === 'applicant' && $accountType === 'student') ? $idNumber : null,
+                    ($role === 'applicant' && $accountType !== 'student') ? $idNumber : null,
                     'active', password_hash($password, PASSWORD_DEFAULT), date('Y-m-d H:i:s'),
                 ]);
 
@@ -315,6 +372,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     $status        = strtolower(trim($_POST['edit_status'] ?? ''));
     $contact       = normalizeContact((string)($_POST['edit_contact'] ?? ''));
     $password      = $_POST['edit_password'] ?? '';
+    $idNumber      = trim((string)($_POST['edit_id_number'] ?? ''));
+
+    /* Inbound accounts keep their type and have no campus / program / ID number */
+    $inbStmt = $pdo->prepare("SELECT account_type FROM users WHERE id = ?");
+    $inbStmt->execute([$editId]);
+    $editTargetInbound = isInboundAccount($inbStmt->fetchColumn());
+    if ($editTargetInbound) {
+        $role = 'applicant';
+        $accountType = 'inbound';
+        $campusId = 0;
+        $program = '';
+        $idNumber = '';
+    }
 
     if ($firstName === '') $editErrors[] = 'First name is required.';
     if ($lastName  === '') $editErrors[] = 'Last name is required.';
@@ -327,11 +397,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     if ($password !== '' && strlen($password) < 8) $editErrors[] = 'Password must be at least 8 characters.';
     if (!isValidContact($contact)) $editErrors[] = 'Enter an 11-digit mobile number starting with 09 (e.g. 09171234567).';
     if ($isCampusCoordinator && $role !== 'applicant') $editErrors[] = 'Campus coordinators can only manage applicant accounts.';
-    if ($role === 'applicant' && !in_array($accountType, ['student', 'faculty', 'non-teaching'], true)) {
+    if ($role === 'applicant' && !$editTargetInbound && !in_array($accountType, ['student', 'faculty', 'non-teaching'], true)) {
         $editErrors[] = 'Choose Student, Faculty, or Non-teaching as the applicant type.';
     }
-    if ($role === 'applicant' && ($campusId <= 0 || $program === '')) {
+    if ($role === 'applicant' && !$editTargetInbound && ($campusId <= 0 || $program === '')) {
         $editErrors[] = 'Campus and degree program are required for applicant accounts.';
+    }
+    if ($role === 'applicant' && $idNumber !== '') {
+        $editIdLabel = $accountType === 'student' ? 'student number' : 'employee number';
+        if (mb_strlen($idNumber) > 30 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 \-\/.]*$/', $idNumber)) {
+            $editErrors[] = 'The ' . $editIdLabel . ' may use letters, numbers, spaces, - / . (30 characters max).';
+        } elseif (idNumberTaken($pdo, $idNumber, $editId)) {
+            $editErrors[] = 'That ' . $editIdLabel . ' already belongs to another account.';
+        }
     }
     if ($campusId > 0) {
         $campusCheck = $pdo->prepare("SELECT id FROM campuses WHERE id = ? AND status = 'active'");
@@ -399,9 +477,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
             ':email'          => $email,
             ':user_role'      => $role,
             ':middle_name'    => $middleName ?: null,
-            ':program'        => $role === 'applicant' ? $program : null,
-            ':account_type'   => $role === 'applicant' ? $accountType : 'Student',
-            ':campus_id'      => $role === 'applicant' ? $campusId : ($campusId ?: null),
+            ':program'        => ($role === 'applicant' && !$editTargetInbound) ? $program : null,
+            ':account_type'   => $editTargetInbound ? 'Inbound' : ($role === 'applicant' ? $accountType : 'Student'),
+            ':campus_id'      => $editTargetInbound ? null : ($role === 'applicant' ? $campusId : ($campusId ?: null)),
             ':status'         => $status,
             ':contact'        => $contact !== '' ? $contact : null,
             ':id'             => $editId,
@@ -420,6 +498,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
                         status=:status, contact=:contact WHERE id=:id";
         }
 
+        if ($role === 'applicant' && !$editTargetInbound && $idNumber !== '') {
+            // The number goes in the column for the applicant type; left blank = keep what is saved
+            $sql = str_replace(' WHERE id=:id', ', student_id_number=:sid, employee_id_number=:eid WHERE id=:id', $sql);
+            $params[':sid'] = $accountType === 'student' ? $idNumber : null;
+            $params[':eid'] = $accountType === 'student' ? null : $idNumber;
+        }
         $pdo->prepare($sql)->execute($params);
         logAudit($pdo, (int)$_SESSION['user_id'], 'update_user', "Updated user account #{$editId} ({$firstName} {$lastName})");
 
@@ -459,6 +543,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
         exit('Only a Super Admin can edit a campus coordinator.');
     }
 }
+
+$editIsInbound = $editUser && isInboundAccount($editUser['account_type'] ?? '');
 
 $reopenCreateModal = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create']) && !empty($createErrors));
 $reopenEditModal   = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit']) && !empty($editErrors)) || ($editUser !== null && isset($_GET['edit_id']));
@@ -511,6 +597,10 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 .contact-input > input.contact-field:not(:placeholder-shown):invalid { border-color: #fca5a5; }
 .contact-count { float: right; font-weight: 600; color: #94a3b8; font-variant-numeric: tabular-nums; }
 .contact-count.is-done { color: #15803d; }
+.um-note { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #eef3fb; border: 1px solid #c4d2ec; color: #0c1f4a; font-size: .84rem; line-height: 1.5; }
+.um-note i { margin-top: 3px; color: #1d3f93; }
+.um-note a { color: #1d3f93; font-weight: 700; }
+.badge.badge-inbound { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 </style>
 
 <div class="content">
@@ -548,6 +638,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <option value="approving official">Approving Official</option>
             <option value="bor secretary">BOR Secretary</option>
             <option value="applicant">Applicant</option>
+            <option value="inbound">Inbound Participant</option>
         </select>
         <button class="create-btn" id="openModalBtn" type="button">
             <i class="fa fa-plus"></i> Add Account
@@ -577,9 +668,11 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         );
                         $role   = strtolower(str_replace('_', ' ', (string)$u['user_role']));
                         $status = strtolower($u['status']);
+                        $rowInbound = isInboundAccount($u['account_type'] ?? '');
                     ?>
                     <tr data-name="<?= h(mb_strtolower($fullname)) ?>"
-                        data-role="<?= h($role) ?>">
+                        data-role="<?= h($role) ?>"
+                        data-inbound="<?= $rowInbound ? '1' : '0' ?>">
 
                         <td>
                             <div class="user-name-cell">
@@ -590,7 +683,13 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <td>
                             <span class="badge"><?= h(ucwords($role)) ?></span>
                         </td>
-                        <td><?= h($role === 'applicant' && $u['account_type'] ? ucwords((string)$u['account_type']) : '—') ?></td>
+                        <td>
+                            <?php if ($rowInbound): ?>
+                                <span class="badge badge-inbound"><i class="fa-solid fa-plane-arrival"></i> Inbound</span>
+                            <?php else: ?>
+                                <?= h($role === 'applicant' && $u['account_type'] ? ucwords((string)$u['account_type']) : '—') ?>
+                            <?php endif; ?>
+                        </td>
                         <td><?= h($u['campus_name'] ?? '—') ?></td>
                         <td>
                             <span class="status-badge status-<?= h($status) ?>">
@@ -613,7 +712,8 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                             class="action-btn delete-btn"
                                             title="Delete user"
                                             aria-label="Delete <?= h($fullname) ?>"
-                                            data-name="<?= h($fullname) ?>">
+                                            data-name="<?= h($fullname) ?>"
+                                            data-inbound="<?= $rowInbound ? '1' : '0' ?>">
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 </form>
@@ -710,6 +810,11 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 </div>
             <?php endif; ?>
 
+            <?php if (!$isCampusCoordinator): ?>
+                <div class="um-note"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i>
+                    <span>Adding a visiting (inbound) participant? Use the <a href="dashboard.php?page=inbound_students">Inbound Participants</a> page. It creates their portal account and links it to their PSU program.</span>
+                </div>
+            <?php endif; ?>
             <form method="POST" id="createUserForm">
                 <input type="hidden" name="user_create" value="1">
                 <input type="hidden" name="csrf"         value="<?= h($csrf) ?>">
@@ -795,6 +900,12 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         </select>
                         <p class="form-instructions">Required for applicant accounts; options follow the selected campus.</p>
                     </div>
+                    <div class="form-group col-6" id="idNumberField">
+                        <label for="idNumberInput"><span id="idNumberLabel">Student Number</span> <span class="required">*</span></label>
+                        <input type="text" name="id_number" id="idNumberInput" maxlength="30" autocomplete="off"
+                               placeholder="e.g. 21-LN-0123" value="<?= h($_POST['id_number'] ?? '') ?>">
+                        <p class="form-instructions">Must be unique. Students use their student number; faculty and non-teaching staff their employee number.</p>
+                    </div>
                 </div>
 
                 <div class="form-section-title">Contact &amp; Account</div>
@@ -879,7 +990,13 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             };
             ?>
 
-            <form method="POST" id="editUserForm">
+            <?php if ($editIsInbound): ?>
+                <div class="um-note"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i>
+                    <span>This is an <strong>inbound participant's</strong> portal account. You can change the name, email, status, contact number or set a new password here.
+                    Their institution, program and stay are managed on the <a href="dashboard.php?page=inbound_students">Inbound Participants</a> page.</span>
+                </div>
+            <?php endif; ?>
+            <form method="POST" id="editUserForm" data-inbound="<?= $editIsInbound ? '1' : '0' ?>">
                 <input type="hidden" name="user_edit" value="1">
                 <input type="hidden" name="edit_id"   value="<?= h($editId ?? '') ?>">
                 <input type="hidden" name="csrf"       value="<?= h($csrf) ?>">
@@ -926,7 +1043,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 'bor secretary' => 'BOR Secretary',
                             ];
                             if (!$isSuperAdmin) unset($roles['super admin'], $roles['campus coordinator']);
-                            if ($isCampusCoordinator) $roles = ['applicant' => 'Applicant'];
+                            if ($isCampusCoordinator || $editIsInbound) $roles = ['applicant' => $editIsInbound ? 'Applicant (Inbound participant)' : 'Applicant'];
                             $selectedRole = strtolower(str_replace('_', ' ', (string)($_POST['edit_role'] ?? ($editUser['user_role'] ?? ''))));
                             foreach ($roles as $val => $label):
                             ?>
@@ -983,6 +1100,14 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <option value="<?= h($degree['program_name']) ?>" data-campus="<?= (int)$degree['campus_id'] ?>" <?= ($editUser['program'] ?? '') === $degree['program_name'] ? 'selected' : '' ?>><?= h($degree['program_name']) ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+                    <?php
+                    $editType = strtolower((string)($editUser['account_type'] ?? ''));
+                    $editIdValue = $_POST['edit_id_number'] ?? ($editType === 'student' ? ($editUser['student_id_number'] ?? '') : ($editUser['employee_id_number'] ?? ''));
+                    ?>
+                    <div class="form-group col-4" id="editIdNumberField">
+                        <label for="editIdNumberInput"><span id="editIdNumberLabel"><?= $editType === 'student' ? 'Student Number' : 'Employee Number' ?></span></label>
+                        <input type="text" name="edit_id_number" id="editIdNumberInput" maxlength="30" autocomplete="off" value="<?= h($editIdValue) ?>" placeholder="Leave blank to keep">
                     </div>
                 </div>
 
@@ -1081,10 +1206,9 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
         document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
             var name     = row.dataset.name || '';
             var userRole = row.dataset.role || '';
-            row.style.display =
-                (!search || name.includes(search)) &&
-                (!role   || userRole === role)
-                ? '' : 'none';
+            var roleOk = !role || (role === 'inbound' ? row.dataset.inbound === '1'
+                                                      : (userRole === role && (role !== 'applicant' || row.dataset.inbound !== '1')));
+            row.style.display = (!search || name.includes(search)) && roleOk ? '' : 'none';
         });
     }
 
@@ -1237,16 +1361,37 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             if (campusSelect) campusSelect.value = '';
         }
 
+        var idField = document.getElementById('idNumberField');
+        var idInput = document.getElementById('idNumberInput');
+        if (idField && idInput) {
+            idField.style.display = applicant ? 'flex' : 'none';
+            if (applicant) idInput.setAttribute('required', 'required'); else idInput.removeAttribute('required');
+        }
+        updateIdLabel('accountTypeSelect', 'idNumberLabel');
+
         filterDegrees(campusSelect, select);
     }
+
+    /* Student Number for students, Employee Number for faculty / non-teaching */
+    function updateIdLabel(typeId, labelId) {
+        var type = document.getElementById(typeId), label = document.getElementById(labelId);
+        if (type && label) label.textContent = type.value === 'student' || type.value === '' ? 'Student Number' : 'Employee Number';
+    }
+    var accountTypeEl = document.getElementById('accountTypeSelect');
+    if (accountTypeEl) accountTypeEl.addEventListener('change', function () { updateIdLabel('accountTypeSelect', 'idNumberLabel'); });
+    var editTypeEl = document.getElementById('editAccountTypeSelect');
+    if (editTypeEl) editTypeEl.addEventListener('change', function () { updateIdLabel('editAccountTypeSelect', 'editIdNumberLabel'); });
 
     /* ---------- Edit modal: applicant fields visibility ---------- */
     function toggleEditApplicantFields() {
         var role = document.querySelector('#editUserForm [name="edit_role"]');
         if (!role) return;
-        var applicant   = role.value === 'applicant';
+        var inbound     = document.getElementById('editUserForm').dataset.inbound === '1';
+        var applicant   = role.value === 'applicant' && !inbound;   // inbound: no campus / program / type / ID
         var needsCampus = applicant || role.value === 'campus coordinator';
 
+        var idField = document.getElementById('editIdNumberField');
+        if (idField) idField.style.display = applicant ? 'flex' : 'none';
         document.getElementById('editProgramField').style.display     = applicant ? 'flex' : 'none';
         document.getElementById('editAccountTypeField').style.display = applicant ? 'flex' : 'none';
         document.getElementById('editCampusField').style.display      = needsCampus ? 'flex' : 'none';
@@ -1323,7 +1468,8 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             e.preventDefault();
             deleteTargetForm = form;
             var btn = form.querySelector('button[type="submit"]');
-            deleteTargetName.textContent = btn ? (btn.dataset.name || 'this account') : 'this account';
+            deleteTargetName.textContent = (btn ? (btn.dataset.name || 'this account') : 'this account')
+                + (btn && btn.dataset.inbound === '1' ? ' (inbound portal account; their inbound record is kept)' : '');
             openModal(deleteModal);
         });
     });

@@ -97,6 +97,25 @@ if (!isset($renderReq, $programForms, $availableForms)) {
         .docs-page .form-download-item, .docs-page .form-download-item > a { transition: none; }
         .docs-page .form-download-item:hover, .docs-page .form-download-item > a:hover { transform: none; }
     }
+
+    /* Clean look, same as the Documents page: soft icon tiles, solid buttons, no gradients */
+    .docs-page .ft-steps li { background: #f5f8fd; border: 1px solid #e3e9f3; }
+    .docs-page .ft-steps li > span { background: #eef3fb; color: #1d3f93; box-shadow: none; border-radius: 10px; }
+    .docs-page .ft-head h3 > i, .docs-page .ft-title > i { background: #eef3fb; color: #1d3f93; box-shadow: none; border-radius: 10px; }
+    .docs-page .ft-note { background: #f5f8fd; border-left-width: 3px; border-left-color: #2f62c9; }
+    .docs-page .form-download-item { border-color: #e3e9f3; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+    .docs-page .form-download-item:hover { transform: none; border-color: #c3d0ec; }
+    .docs-page .ft-form-icon { background: #eef3fb; box-shadow: none; }
+    .docs-page .form-download-item.is-online .ft-form-icon { background: #fdf6e3; box-shadow: none; }
+    .docs-page .form-download-item > a { background: #1d3f93; box-shadow: none; }
+    .docs-page .form-download-item > a:hover { background: #2f62c9; transform: none; }
+    .docs-page .form-download-item > a i { color: #f6cf6b; }
+    .docs-page .form-download-item.is-online > a { background: #fff; color: #1d3f93; border: 1px solid #c3d0ec; box-shadow: none; }
+    .docs-page .form-download-item.is-online > a i { color: #b98512; }
+    .docs-page .form-download-item.is-online > a:hover { background: #eef3fb; }
+    .docs-page .ft-empty { background: #f5f8fd; }
+    .docs-page .ft-online { border: 1px solid #e3e9f3; border-left: 4px solid #f0b429; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+    .docs-page .ft-cancel { border-color: #c3d0ec; }
 </style>
 <?php if ($selectedApp && count($myApps) > 1): ?>
     <div class="wf-label">Forms for</div>
@@ -126,7 +145,7 @@ if (!isset($renderReq, $programForms, $availableForms)) {
             <div class="empty-icon"><i class="fa-solid fa-file-signature" aria-hidden="true"></i></div>
             <h4>No application on file</h4>
             <p>Apply to a program first. The forms and templates it requires will appear here.</p>
-            <a href="?page=available_programs" class="btn-gold"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a>
+            <a href="?page=available_programs" class="docs-btn-gold"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a>
         </div>
     <?php elseif ($isRejectedApp): ?>
         <h3 class="ft-title"><i class="fa-solid fa-file-signature" aria-hidden="true"></i> Forms for <?= h($selectedApp['program_name'] ?? 'your program') ?></h3>
@@ -217,19 +236,32 @@ if (!isset($renderReq, $programForms, $availableForms)) {
 
 <?php if ($onlineFormId > 0): ?>
     <?php
-    $onlineStmt = $pdo->prepare("SELECT id, form_name, form_schema FROM forms WHERE id = ? AND form_type = 'online' AND status = 'active'");
-    $onlineStmt->execute([$onlineFormId]);
-    $selectedOnlineForm = $onlineStmt->fetch(PDO::FETCH_ASSOC);
+    /* Guarded: a forms table without form_type / form_schema, or no form_submissions table,
+       used to stop the whole page. Now the online form simply does not open. */
+    $selectedOnlineForm = false;
     $existingAnswers = [];
+    try {
+        $onlineStmt = $pdo->prepare("SELECT id, form_name, form_schema FROM forms WHERE id = ? AND form_type = 'online' AND status = 'active'");
+        $onlineStmt->execute([$onlineFormId]);
+        $selectedOnlineForm = $onlineStmt->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('forms view: online form: ' . $e->getMessage());
+    }
     if ($selectedOnlineForm) {
-        $submissionStmt = $pdo->prepare("SELECT answers FROM form_submissions WHERE form_id = ? AND user_id = ? LIMIT 1");
-        $submissionStmt->execute([$onlineFormId, $user_id]);
-        $answerJson = $submissionStmt->fetchColumn();
-        $decodedAnswers = is_string($answerJson) ? json_decode($answerJson, true) : null;
-        $existingAnswers = is_array($decodedAnswers) ? $decodedAnswers : [];
+        try {
+            $submissionStmt = $pdo->prepare("SELECT answers FROM form_submissions WHERE form_id = ? AND user_id = ? LIMIT 1");
+            $submissionStmt->execute([$onlineFormId, $user_id]);
+            $answerJson = $submissionStmt->fetchColumn();
+            $decodedAnswers = is_string($answerJson) ? json_decode($answerJson, true) : null;
+            $existingAnswers = is_array($decodedAnswers) ? $decodedAnswers : [];
+        } catch (Throwable $e) {
+            error_log('forms view: saved answers: ' . $e->getMessage());
+        }
     }
     ?>
-    <?php if ($selectedOnlineForm): ?>
+    <?php if (!$selectedOnlineForm): ?>
+        <p class="ft-empty" id="fill-online"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> This online form is not available right now. Please try again later or contact the office.</p>
+    <?php else: ?>
         <section class="ft-online" id="fill-online" aria-labelledby="fill-online-title">
             <h3 class="ft-title" id="fill-online-title"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Fill online: <?= h($selectedOnlineForm['form_name']) ?></h3>
             <p class="ft-sub">Fields marked <span style="color:#dc2626">*</span> are required. You can come back and edit your answers later.</p>

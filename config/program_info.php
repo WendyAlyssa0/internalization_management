@@ -120,13 +120,16 @@ if (!function_exists('loadEligibleProgram')) {
         $st = $pdo->prepare("
             SELECT pr.id, pr.is_required, $withApp AS submit_with_application,
                    $tplCols,
-                   r.requirement_name, r.description
+                   " . appDocReqNameSql('pr', 'r') . " AS requirement_name,
+                   " . appDocReqDescSql('pr', 'r') . " AS description
             FROM program_requirements pr
-            INNER JOIN requirements r ON r.id = pr.requirement_id
+            /* LEFT JOIN: requirements without a Requirements-library row are still shown
+               in the program window and on the Apply form */
+            LEFT JOIN requirements r ON r.id = pr.requirement_id
             $tplJoin
             WHERE pr.program_id = ?
               AND " . appDocTypeSql('pr', $typeKey) . "
-            ORDER BY submit_with_application DESC, pr.is_required DESC, r.requirement_name
+            ORDER BY submit_with_application DESC, pr.is_required DESC, requirement_name
         ");
         $st->execute([$programId]);
         return $st->fetchAll(PDO::FETCH_ASSOC);

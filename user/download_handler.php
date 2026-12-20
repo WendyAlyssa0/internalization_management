@@ -30,7 +30,7 @@ if (!function_exists('dlFail')) {
         header('Content-Type: text/html; charset=UTF-8');
         header('Cache-Control: no-store');
         $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
-        $back = $code === 403 ? '../public/login.php' : 'dashboard.php?page=' . rawurlencode(is_string($_GET['page'] ?? null) ? $_GET['page'] : 'home');
+        $back = $code === 403 ? '../public/user_login.php' : 'dashboard.php?page=' . rawurlencode(is_string($_GET['page'] ?? null) ? $_GET['page'] : 'home');
         $backLabel = $code === 403 ? 'Go to log in' : 'Back to the portal';
         echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
            . '<title>' . $e($title) . ' · PSU Internationalization</title><style>'
@@ -65,27 +65,28 @@ $dlOnlyIn = null;                               // if set, the file must live in
 
 switch ($dlType) {
     case 'template':
-        /* Template of one of the applicant's own applications. Templates for initial
-           materials are open while the application is pending; the others after approval. */
+        /* Template of one of the applicant's own applications. Every template is open while the
+           application is active (same rule as dashboard.php and the Documents page). */
         $id    = (int)($_GET['id'] ?? 0);
         $appId = (int)($_GET['application'] ?? 0);
         require_once __DIR__ . '/../config/application_documents.php';
         [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
         $st = $pdo->prepare("
-            SELECT $tplCols, r.requirement_name
+            SELECT $tplCols,
+                   COALESCE(NULLIF(" . prCol('pr', 'requirement_name') . ", ''), r.requirement_name, 'Template') AS requirement_name
             FROM program_requirements pr
-            INNER JOIN requirements r ON r.id = pr.requirement_id
+            LEFT JOIN requirements r ON r.id = pr.requirement_id
             INNER JOIN applications a ON a.program_id = pr.program_id
             $tplJoin
             WHERE pr.id = ? AND a.applicant_id = ?
               AND (? = 0 OR a.id = ?)
-              AND (LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
-                   OR (" . prCol('pr', 'submit_with_application', '0') . " = 1 AND LOWER(TRIM(a.status)) IN ('submitted', 'under_review', 'pending', '')))
+              AND LOWER(TRIM(COALESCE(a.status, ''))) NOT IN ('rejected', 'cancelled', 'canceled', 'withdrawn')
             LIMIT 1
         ");
         $st->execute([$id, $dlUserId, $appId, $appId]);
         if ($row = $st->fetch(PDO::FETCH_ASSOC)) {
-            $dlRel  = $row['template_file'];
+            /* appDocTemplateSql() names the path column template_file or file_path depending on the schema */
+            $dlRel  = $row['template_file'] ?? $row['file_path'] ?? reset($row);
             $dlName = $row['requirement_name'];
         }
         break;

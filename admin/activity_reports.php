@@ -28,6 +28,12 @@ if (!isset($_SESSION['user_id'])) {
    so both spellings are accepted.
 ========================= */
 $role = str_replace([' ', '-'], '_', strtolower(trim((string)($_SESSION['user_role'] ?? $_SESSION['role'] ?? 'applicant'))));
+/* The rest of the admin portal uses short role names (dashboard.php: admin, coordinator,
+   ovplia staff, approver). Without these aliases coordinators and approvers got "Forbidden". */
+$role = [
+    'administrator' => 'admin', 'superadmin' => 'super_admin',
+    'coordinator' => 'campus_coordinator', 'approver' => 'approving_official',
+][$role] ?? $role;
 $allowedRoles = [
     'super_admin', 'admin',
     'applicant', 'student', 'faculty',
@@ -35,8 +41,9 @@ $allowedRoles = [
     'approving_official', 'bor_secretary',
 ];
 if (!in_array($role, $allowedRoles, true)) {
-    http_response_code(403);
-    exit('Forbidden');
+    /* A message inside the dashboard instead of exit(), which blanked the whole page */
+    echo '<div class="am-error" style="display:flex;gap:10px;align-items:center;padding:12px 16px;margin:16px 0;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">You do not have access to Activity Reports.</div>';
+    return;
 }
 
 $userId = (int)$_SESSION['user_id'];
@@ -170,6 +177,8 @@ $statusInfo = [
     'delayed'   => ['Delayed', 'ti-alert-triangle'],
 ];
 $showActions = $canEditStatus || $canDelete;
+$canDownloadNarrative = ($isSuperAdmin || $isAdmin || $isCoordinator)
+    || (function_exists('canManageActivities') && canManageActivities());
 ?>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
@@ -273,6 +282,30 @@ $showActions = $canEditStatus || $canDelete;
 .am-mfoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid #eef2f7;background:#f8fafd}
 
 @media (max-width:900px){.am-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Same blue as the public website and the portals: #2f62c9 → #1d3f93, gold #f0b429 */
+.am-head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.am-page .pp-head-title::after{width:120px;background:linear-gradient(90deg,#1d3f93,#2f62c9 60%,#f0b429)}
+.am-btn.is-primary,.am-pages .active{background:linear-gradient(160deg,#2f62c9,#1d3f93);border-radius:999px;box-shadow:0 8px 18px -10px rgba(29,63,147,.8)}
+.am-btn.is-primary:hover{background:linear-gradient(160deg,#3a70d8,#1d3f93);color:#fff}
+.am-btn.is-primary i{color:#f0b429}
+.am-pages .active{border-radius:8px}
+.am-stat{border-color:#d3ddef;border-radius:16px;position:relative;overflow:hidden;animation:amIn .4s ease both}
+.am-stat::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#1d3f93,#2f62c9 55%,#f0b429)}
+.am-stat:nth-child(2){animation-delay:.05s}.am-stat:nth-child(3){animation-delay:.1s}.am-stat:nth-child(4){animation-delay:.15s}
+.am-stat:hover{transform:translateY(-3px);border-color:#b9c9ea;box-shadow:0 16px 30px -20px rgba(29,63,147,.55)}
+.am-stat > i.t-all{background:linear-gradient(160deg,#2f62c9,#1d3f93);color:#f0b429}
+.am-card{border-color:#d3ddef;border-radius:18px}
+.am-table th{background:#eef3fb;color:#1d3f93}
+.am-table tbody tr{transition:background .15s}
+.am-table tbody tr:hover{background:#f4f7fd}
+.am-avatar{background:linear-gradient(160deg,#2f62c9,#1d3f93)}
+.am-bar i{position:relative;overflow:hidden}
+.am-bar i::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:amShine 2.6s ease-in-out infinite}
+.am-role{background:#eef3fb;border:1px solid #d3ddef}
+@keyframes amIn{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes amShine{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+@media (prefers-reduced-motion:reduce){.am-stat,.am-bar i::after{animation:none}.am-stat:hover{transform:none}}
 </style>
 
 <div class="content am-page">
@@ -281,8 +314,13 @@ $showActions = $canEditStatus || $canDelete;
             <h2 class="pp-head-title"><?= h($AM_TITLE) ?></h2>
             <p class="pp-head-sub"><?= h($roleDescription) ?></p>
         </div>
+        <div class="am-head-right">
+        <?php if ($canDownloadNarrative): ?>
+            <a class="am-btn is-primary" href="report_download.php?type=narrative" target="_blank" rel="noopener"><i class="ti ti-file-download"></i> Narrative report</a>
+        <?php endif; ?>
         <span class="am-role"><i class="ti ti-shield-check"></i> <?= h(['bor_secretary' => 'BOR Secretary', 'ovplia_staff' => 'OVPLIA Staff'][$role] ?? ucwords(str_replace('_', ' ', $role))) ?>
             <?php if ($isReadOnly): ?><span class="ro">Read-only</span><?php endif; ?></span>
+        </div>
     </header>
 
     <?php if ($loadError): ?>

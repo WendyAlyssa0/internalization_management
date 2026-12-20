@@ -62,7 +62,20 @@ $ajaxPages = [
     'program_requirements', 'site_content',
 ];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($page, $ajaxPages, true)) {
+/* A background (fetch / XHR) save from ANY valid page also gets only that page's reply.
+   travel_requirements was missing from the list above, so its saves got the whole
+   dashboard HTML back, which the page's script shows as an error. */
+$isAjaxPost = $_SERVER['REQUEST_METHOD'] === 'POST' && (
+    strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+    || str_contains(strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json')
+    || str_contains(strtolower((string)($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')
+    || isset($_GET['ajax'])
+);
+$ajaxPages[] = 'travel_requirements';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && (in_array($page, $ajaxPages, true) || ($isAjaxPost && $page !== 'home'))
+    && is_file(__DIR__ . '/' . $page . '.php')) {
     require __DIR__ . '/' . $page . '.php';
     exit;
 }
@@ -87,13 +100,31 @@ $roleLabels = [
     'approver'    => 'Approver',
 ];
 $roleLabel = $roleLabels[$role] ?? ucwords($role);
+
+/* Top bar: the current page's name and icon */
+$adminPageMeta = [
+    'home' => ['Dashboard', 'fa-chart-pie'],
+    'countries' => ['Countries', 'fa-earth-asia'], 'countries_addresses' => ['Countries & Addresses', 'fa-location-dot'],
+    'partners' => ['Partner Institutions', 'fa-handshake'], 'agreement_types' => ['Agreement Types', 'fa-file-contract'],
+    'program_category' => ['Program Categories', 'fa-tags'], 'degree_programs' => ['Degree Programs', 'fa-graduation-cap'],
+    'programs' => ['Programs', 'fa-globe'], 'requirements' => ['Requirements', 'fa-list-check'], 'forms' => ['Forms', 'fa-file-signature'],
+    'program_requirements' => ['Program Requirements', 'fa-clipboard-list'], 'travel_requirements' => ['Travel Requirements', 'fa-suitcase-rolling'],
+    'applications' => ['Applications', 'fa-file-lines'], 'documents' => ['Documents', 'fa-folder-open'],
+    'inbound_students' => ['Inbound Participants', 'fa-plane-arrival'], 'outbound_students' => ['Outbound Participants', 'fa-plane-departure'],
+    'student_management' => ['Participant Management', 'fa-users'], 'approved_students' => ['Approved Participants', 'fa-user-check'],
+    'travel_information' => ['Travel Information', 'fa-plane'], 'activity_reports' => ['Activity Reports', 'fa-flag-checkered'],
+    'notifications' => ['Notifications', 'fa-bell'], 'announcements' => ['Announcements', 'fa-bullhorn'],
+    'site_content' => ['Portal Content', 'fa-pen-to-square'], 'office_role' => ['Office & Roles', 'fa-sitemap'], 'website_content' => ['Website Content', 'fa-window-maximize'],
+    'users' => ['User Management', 'fa-user-gear'], 'audit_trail' => ['Audit Trail', 'fa-clock-rotate-left'], 'settings' => ['Settings', 'fa-gear'],
+];
+[$adminPageTitle, $adminPageIcon] = $adminPageMeta[$page] ?? [ucwords(str_replace('_', ' ', $page)), 'fa-circle'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PSU Internationalization Management System</title>
+    <title><?= htmlspecialchars($adminPageTitle, ENT_QUOTES, 'UTF-8') ?> · PSU Internationalization Management System</title>
     <link rel="stylesheet" href="../asset/css/dashboard.css">
     <link rel="stylesheet" href="../asset/css/sidebar_theme.css">
     <link rel="stylesheet" href="../asset/css/report.css">
@@ -102,6 +133,69 @@ $roleLabel = $roleLabels[$role] ?? ucwords($role);
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
     <link rel="stylesheet" href="../asset/css/responsive.css">
+    <style>
+        /* Same blue as the public website, sign-in pages and applicant portal:
+           #2f62c9 → #1d3f93, gold #f0b429. Loaded last; scoped to body.admin-portal. */
+        body.admin-portal { background-color: #eef3fb; background-image: radial-gradient(rgba(29, 63, 147, .08) 1px, transparent 1px); background-size: 22px 22px; }
+        body.admin-portal ::selection { background: #f0b429; color: #0c1f4a; }
+
+        /* Sidebar */
+        html body.admin-portal .sidebar {
+            background:
+                radial-gradient(320px 260px at 100% 0%, rgba(240, 180, 41, .22), transparent 62%),
+                radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+                linear-gradient(180deg, #2f62c9 0%, #1d3f93 55%, #17306b 100%) !important;
+            box-shadow: 6px 0 24px -12px rgba(12, 31, 74, .55);
+        }
+
+        /* Top bar: full height, page title with icon, blue-gold line */
+        html body.admin-portal > .topbar {
+            min-height: 72px !important; height: 72px !important; position: sticky; top: 0; z-index: 30;
+            background: rgba(255, 255, 255, .94) !important; backdrop-filter: blur(12px);
+            box-shadow: 0 10px 28px -18px rgba(12, 31, 74, .55) !important; border-bottom: 0 !important;
+            display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 0; padding-bottom: 0;
+        }
+        body.admin-portal .topbar .user-info { display: flex; flex-direction: column; line-height: 1.2; }
+        html body.admin-portal > .topbar::after {
+            content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 4px;
+            background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429);
+        }
+        body.admin-portal .topbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        body.admin-portal .topbar-page { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        body.admin-portal .topbar-page-icon {
+            width: 44px; height: 44px; flex: 0 0 44px; display: inline-grid; place-items: center; border-radius: 12px;
+            background: linear-gradient(160deg, #2f62c9, #1d3f93); color: #f0b429; font-size: 1.05rem;
+            box-shadow: 0 10px 20px -10px rgba(29, 63, 147, .8);
+        }
+        body.admin-portal .topbar-page-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+        body.admin-portal .topbar-page-text small { font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #b98512; }
+        html body.admin-portal .topbar-title { font-size: 1.25rem !important; font-weight: 800; color: #0c1f4a !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        body.admin-portal .topbar .user { display: flex; align-items: center; gap: 12px; padding: 6px 18px 6px 6px; border-radius: 999px; background: #fff; border: 1px solid #d3ddef; transition: border-color .2s, box-shadow .2s; }
+        body.admin-portal .topbar .user:hover { border-color: #2f62c9; box-shadow: 0 8px 18px -12px rgba(29, 63, 147, .6); }
+        html body.admin-portal .topbar .user-avatar {
+            position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+            background: linear-gradient(160deg, #2f62c9, #1d3f93) !important; color: #f0b429 !important; font-weight: 800;
+            box-shadow: 0 0 0 2px #fff, 0 0 0 3px #f0b429;
+        }
+        body.admin-portal .topbar .user-name { font-weight: 700; color: #0c1f4a; }
+        body.admin-portal .topbar .user-role { font-size: .74rem; color: #475569; }
+        body.admin-portal .topbar .status-dot { animation: admDot 2.4s ease-out infinite; }
+
+        /* "Where this appears" strip and flash message */
+        body.admin-portal .page-where { background: #fff; border: 1px solid #d3ddef; border-left: 4px solid #2f62c9; border-radius: 12px; }
+        body.admin-portal .page-where-title i { color: #2f62c9; }
+        body.admin-portal .alert.info { background: #eef3fb; border: 1px solid #c4d2ec; border-left: 4px solid #2f62c9; color: #1d3f93; border-radius: 12px; }
+
+        @keyframes admDot { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 80%, 100% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
+        @media (max-width: 860px) {
+            html body.admin-portal > .topbar { height: 64px !important; min-height: 64px !important; }
+            body.admin-portal .topbar-page-text small { display: none; }
+            html body.admin-portal .topbar-title { font-size: 1.05rem !important; }
+        }
+        @media (max-width: 520px) { body.admin-portal .topbar-page-icon, body.admin-portal .topbar .user-info { display: none; } body.admin-portal .topbar .user { padding: 6px; } }
+        @media (prefers-reduced-motion: reduce) { body.admin-portal .topbar .status-dot { animation: none; } }
+    </style>
 </head>
 <body class="admin-portal">
 
@@ -112,7 +206,13 @@ $roleLabel = $roleLabels[$role] ?? ucwords($role);
         <button class="sidebar-toggle" id="sidebarToggle" aria-label="Open menu">
             <span class="material-symbols-outlined">menu</span>
         </button>
-        <span class="topbar-title">PSU Internationalization</span>
+        <span class="topbar-page">
+            <span class="topbar-page-icon" aria-hidden="true"><i class="fa-solid <?= htmlspecialchars($adminPageIcon, ENT_QUOTES, 'UTF-8') ?>"></i></span>
+            <span class="topbar-page-text">
+                <small>PSU Internationalization</small>
+                <span class="topbar-title"><?= htmlspecialchars($adminPageTitle, ENT_QUOTES, 'UTF-8') ?></span>
+            </span>
+        </span>
     </div>
 <div class="user" title="<?= htmlspecialchars($fullName . ($roleLabel !== '' ? ' · ' . $roleLabel : ''), ENT_QUOTES, 'UTF-8') ?>">
     <div class="user-avatar">
@@ -181,6 +281,8 @@ switch ($page) {
     case 'inbound_students':     require __DIR__ . '/inbound_students.php'; break;
     case 'outbound_students':    require __DIR__ . '/outbound_students.php'; break;
     case 'student_management':   require __DIR__ . '/student_management.php'; break;
+    /* Was in the whitelist without a route, so it silently showed the Home reports */
+    case 'approved_students':    require __DIR__ . (is_file(__DIR__ . '/approved_students.php') ? '/approved_students.php' : '/student_management.php'); break;
     case 'travel_information':   require __DIR__ . '/travel_information.php'; break;
     case 'activity_reports':     require __DIR__ . '/activity_reports.php'; break;
     case 'notifications':        require __DIR__ . '/notifications.php'; break;

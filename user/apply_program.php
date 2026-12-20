@@ -19,20 +19,27 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
+/* Guarded: another page may already declare these names ("Cannot redeclare" stops the page) */
+if (!function_exists('csrf_ok')) {
 function csrf_ok(): bool {
     return isset($_POST['csrf_token'], $_SESSION['csrf_token'])
         && hash_equals($_SESSION['csrf_token'], (string)$_POST['csrf_token']);
 }
+}
 
 /** 'YYYY-MM-DD' (or datetime) -> 'YYYY-MM-DD', or '' when empty/invalid. */
+if (!function_exists('apDay')) {
 function apDay($value): string {
     $value = trim((string)$value);
     if ($value === '' || strpos($value, '0000-00-00') === 0) return '';
     $ts = strtotime($value);
     return $ts ? date('Y-m-d', $ts) : '';
 }
+}
+if (!function_exists('apNice')) {
 function apNice(string $day): string {
     return $day !== '' ? date('M d, Y', strtotime($day)) : '';
+}
 }
 
 /**
@@ -41,6 +48,7 @@ function apNice(string $day): string {
  * application_end_date). The program's own start/end dates are only used when no
  * application window was set.
  */
+if (!function_exists('apDateProblem')) {
 function apDateProblem(array $p, string $today): string {
     if (!in_array((string)($p['status'] ?? ''), ['Active', 'Upcoming'], true)) {
         return 'This program is not currently accepting applications.';
@@ -69,6 +77,7 @@ function apDateProblem(array $p, string $today): string {
         }
     }
     return '';
+}
 }
 
 $today     = date('Y-m-d');
@@ -154,18 +163,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            try {
-                $mobilityType = 'Outbound'; // Inbound participants are entered by admins (admin/inbound_students.php), never via this form.
-                $ins = $pdo->prepare("INSERT INTO applications ({$APP_USER_COL}, program_id, mobility_type, status, created_at) VALUES (?, ?, ?, 'submitted', NOW())");
-                $ins->execute([$userId, $programId, $mobilityType]);
-                $newId = (int)$pdo->lastInsertId();
-                $_SESSION['apply_flash'] = ['type' => 'success', 'msg' => 'Pre-registration submitted. The administrator will review it and you will be notified. Document upload opens after approval.'];
-                header('Location: ?page=my_applications&id=' . $newId);
-                exit;
-            } catch (PDOException $e) {
-                error_log('apply_program insert: ' . $e->getMessage());
-                $flash = ['type' => 'error', 'msg' => 'Could not start the application. Please try again.'];
-            }
+            /* Applications are made on the full pre-registration form (apply.php): term, school year,
+               statement of purpose, required materials and the slot check. Inserting a bare
+               'submitted' row here skipped all of that, so "Apply now" opens the form instead. */
+            header('Location: ?page=apply&program_id=' . $programId);
+            exit;
         }
     }
 }
@@ -236,6 +238,20 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 .apply-page .ap-empty{text-align:center;padding:40px 20px;border:2px dashed var(--ap-line);border-radius:18px;background:#f7f9fc;color:#475569}
 .apply-page .ap-empty i{display:block;font-size:2rem;color:var(--ap-blue);margin-bottom:10px}
 @media (prefers-reduced-motion:reduce){.apply-page .program-card{transition:none}.apply-page .program-card:hover{transform:none}}
+/* Clean look, same as the home page: white header, one card style, solid buttons */
+.apply-page .page-header{background:#fff;color:#0c1f4a;border:1px solid #e3e9f3;box-shadow:none}
+.apply-page .page-header::after{content:none}
+.apply-page .page-header h2{color:#0c1f4a}.apply-page .page-header p{color:#64748b}
+.apply-page .ap-count{background:#eef3fb;color:#1d3f93}
+.apply-page .program-card{border-color:#e3e9f3;box-shadow:0 1px 2px rgba(12,31,74,.04),0 8px 24px -20px rgba(12,31,74,.25);padding-left:20px}
+.apply-page .program-card::before{content:none}
+.apply-page .program-card:hover{transform:none;border-color:#c3d0ec}
+.apply-page .btn-primary{background:#1d3f93;border-bottom:0;box-shadow:none;border-radius:10px}
+.apply-page .btn-primary:hover{background:#2f62c9}.apply-page .btn-primary::after{content:none}
+.apply-page .btn-primary i{color:#f6cf6b}
+.apply-page .btn-secondary{border-style:solid;border-color:#c3d0ec;border-radius:10px}
+.apply-page .program-card-actions{border-top-style:solid;border-top-color:#edf1f7}
+.apply-page .ap-empty{border:1px dashed #c3d0ec}
 </style>
 
 <div class="content-card apply-page">
@@ -300,7 +316,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                             <input type="hidden" name="csrf_token" value="<?= $h($_SESSION['csrf_token']) ?>">
                             <input type="hidden" name="program_id" value="<?= (int)$p['id'] ?>">
                             <input type="hidden" name="action" value="start">
-                            <button type="submit" class="btn-primary">Apply now →</button>
+                            <button type="submit" class="btn-primary">Apply now <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                         </form>
                         <?php else: ?>
                         <span class="badge-success" style="background:#fff8e6;color:#7a5200"><?= $h(apDateProblem($p, $today)) ?></span>

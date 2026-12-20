@@ -175,7 +175,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     $formId   = (int)($_POST['id'] ?? 0);
     $formName = trim((string)($_POST['form_name'] ?? ''));
-    $status   = ($_POST['status'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
+    /* Sir Kim: forms are active automatically. A new form is always saved Active (visible to
+       applicants); the admin can still hide one later with the switch in the list or in Edit. */
+    $status   = ((int)($_POST['id'] ?? 0) > 0 && ($_POST['status'] ?? 'active') === 'inactive') ? 'inactive' : 'active';
     $formType = ($_POST['form_type'] ?? 'downloadable') === 'online' ? 'online' : 'downloadable';
     $formSchema = trim((string)($_POST['form_schema'] ?? ''));
 
@@ -248,7 +250,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             deleteManagedFormFile($oldPath);
         }
 
-        echo json_encode(['ok' => true, 'message' => 'Form saved successfully.']);
+        echo json_encode(['ok' => true, 'message' => $formId > 0 ? 'Form updated.' : 'Form saved. It is active and visible to applicants.']);
     } catch (RuntimeException $e) {
         if ($newPath !== null) deleteManagedFormFile($newPath);
         echo json_encode(['ok' => false, 'message' => $e->getMessage()]);
@@ -256,6 +258,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if ($newPath !== null) deleteManagedFormFile($newPath);
         error_log('Managed form save failed: ' . $e->getMessage());
         echo json_encode(['ok' => false, 'message' => 'The form could not be saved. Please try again.']);
+    }
+    exit();
+}
+
+/* ===================================================
+   AJAX ENDPOINT (switch a form on/off for applicants in one click)
+   =================================================== */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle') {
+    header('Content-Type: application/json');
+    checkCsrf();
+    $id = (int)($_POST['id'] ?? 0);
+    $to = ($_POST['status'] ?? '') === 'inactive' ? 'inactive' : 'active';
+    try {
+        $st = $pdo->prepare('UPDATE forms SET status = ? WHERE id = ?');
+        $st->execute([$to, $id]);
+        echo json_encode(['ok' => $st->rowCount() >= 0, 'status' => $to,
+            'message' => $to === 'active' ? 'Form is now visible to applicants.' : 'Form hidden from the applicant forms list.']);
+    } catch (PDOException $e) {
+        error_log('Managed form toggle failed: ' . $e->getMessage());
+        echo json_encode(['ok' => false, 'message' => 'Could not change the form status. Please try again.']);
     }
     exit();
 }
@@ -307,6 +329,20 @@ $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
 $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
 $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+/* Which program requirements use each form as their template (program_requirements.form_id) */
+$formUse = [];
+try {
+    if ((bool)$pdo->query("SHOW COLUMNS FROM program_requirements LIKE 'form_id'")->fetchColumn() && $forms) {
+        $ids = array_map(static fn($f) => (int)$f['id'], $forms);
+        $in  = implode(',', array_fill(0, count($ids), '?'));
+        $st  = $pdo->prepare("SELECT form_id, COUNT(*) FROM program_requirements WHERE form_id IN ($in) GROUP BY form_id");
+        $st->execute($ids);
+        $formUse = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+} catch (Throwable $e) {
+    error_log('forms: requirement links: ' . $e->getMessage());
+}
 ?>
 
 <link rel="stylesheet" href="../asset/css/forms.css">
@@ -437,6 +473,18 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
 .pp-modal .btn-confirm:hover, .pp-modal .btn-submit:hover { background: var(--gradient-primary-hover); }
 .pp-modal a { color: var(--blue-700); }
 
+/* Active / Hidden switch */
+.pp-page .fm-switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: #f1f5f9; color: #64748b; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.pp-page .fm-knob { position: relative; width: 30px; height: 18px; border-radius: 999px; background: #cbd5e1; transition: background .2s; }
+.pp-page .fm-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .2s; }
+.pp-page .fm-switch.is-on { background: #dcfce7; border-color: #bbf7d0; color: #15803d; }
+.pp-page .fm-switch.is-on .fm-knob { background: #16a34a; }
+.pp-page .fm-switch.is-on .fm-knob::after { transform: translateX(12px); }
+.pp-page .fm-switch:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.pp-page .fm-switch:disabled { opacity: .6; cursor: wait; }
+.pp-modal .fm-auto-note { display: flex; gap: 8px; align-items: center; margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: #ecfdf5; color: #047857; font-size: .84rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .pp-page .fm-switch, .pp-page .fm-knob, .pp-page .fm-knob::after { transition: none; } }
+
 @media (max-width: 900px) {
     .pp-page .table-card { overflow-x: auto; }
     .pp-page .table-card table { min-width: 820px; }
@@ -492,6 +540,9 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                     </div>
                                     <div>
                                         <strong><?= h($fname) ?></strong>
+                                        <?php if (!empty($formUse[(int)$f['id']])): ?>
+                                            <small><i class="fa-solid fa-link"></i> Template for <?= (int)$formUse[(int)$f['id']] ?> program requirement<?= $formUse[(int)$f['id']] === 1 ? '' : 's' ?> (always available there)</small>
+                                        <?php endif; ?>
                                         <?php if (!empty($f['post_program_item']) && isset($postProgramItems[$f['post_program_item']])): ?>
                                             <small><i class="fa-solid fa-flag-checkered"></i> Post-program template: <?= h($postProgramItems[$f['post_program_item']]) ?></small>
                                         <?php endif; ?>
@@ -515,9 +566,13 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <?= (!empty($f['status']) && $f['status'] === 'active')
-                                    ? '<span class="status-badge is-active">Active</span>'
-                                    : '<span class="status-badge is-inactive">Inactive</span>' ?>
+                                <?php $isActive = ($f['status'] ?? 'active') !== 'inactive'; ?>
+                                <button type="button" class="fm-switch <?= $isActive ? 'is-on' : '' ?>" role="switch"
+                                        aria-checked="<?= $isActive ? 'true' : 'false' ?>" data-id="<?= (int)$f['id'] ?>"
+                                        aria-label="Visible to applicants: <?= h($fname) ?>">
+                                    <span class="fm-knob" aria-hidden="true"></span>
+                                    <span class="fm-label"><?= $isActive ? 'Active' : 'Hidden' ?></span>
+                                </button>
                             </td>
                             <td class="actions-cell">
                                 <div class="actions">
@@ -648,15 +703,17 @@ $forms = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </div>
                 <?php endif; ?>
 
-                <div class="form-group">
+                <div class="form-group" id="formStatusGroup" style="display:none;">
                     <label class="form-label">
-                        <i class="fa fa-toggle-on"></i> Status
+                        <i class="fa fa-toggle-on"></i> Visible to applicants
                     </label>
                     <select name="status" class="form-input">
-                        <option value="active" selected>Active</option>
-                        <option value="inactive">Inactive</option>
+                        <option value="active" selected>Active (shown in the applicant forms list)</option>
+                        <option value="inactive">Hidden</option>
                     </select>
+                    <small>Hidden forms still work as templates for the program requirements that use them.</small>
                 </div>
+                <p class="fm-auto-note" id="formAutoNote"><i class="fa-solid fa-circle-check"></i> New forms are active automatically, so applicants can use them right away.</p>
 
             </div>
 
@@ -719,6 +776,8 @@ function openAddModal() {
     form.elements.form_type.value = 'downloadable';
     form.elements.form_schema.value = '';
     toggleFormFields('downloadable');
+    document.getElementById('formStatusGroup').style.display = 'none';
+    document.getElementById('formAutoNote').style.display = '';
     document.getElementById('formModalTitle').textContent = 'Add Application Form';
     form.querySelector('[type="submit"]').innerHTML = '<i class="fa fa-floppy-disk"></i> Save Form';
     openModal('addModal');
@@ -741,6 +800,8 @@ document.getElementById('formsBody').addEventListener('click', function (event) 
     toggleFormFields(formData.form_type || 'downloadable');
     /* Keep the current file when editing: a new file is only required if none is on file */
     form.elements.form_file.required = (formData.form_type || 'downloadable') === 'downloadable' && !formData.file_path;
+    document.getElementById('formStatusGroup').style.display = '';
+    document.getElementById('formAutoNote').style.display = 'none';
     document.getElementById('formModalTitle').textContent = 'Edit Application Form';
     form.querySelector('[type="submit"]').innerHTML = '<i class="fa fa-floppy-disk"></i> Update Form';
     openModal('addModal');
@@ -804,6 +865,34 @@ document.querySelectorAll('.delete-btn').forEach(btn => {
             })
             .catch(() => showToast('error', 'Something went wrong. Please try again.'));
     });
+});
+
+/* ── One-click Active / Hidden switch ── */
+document.getElementById('formsBody').addEventListener('click', function (event) {
+    const sw = event.target.closest('.fm-switch');
+    if (!sw || sw.disabled) return;
+    const turnOn = sw.getAttribute('aria-checked') !== 'true';
+    const fd = new FormData();
+    fd.append('action', 'toggle');
+    fd.append('id', sw.dataset.id);
+    fd.append('status', turnOn ? 'active' : 'inactive');
+    fd.append('csrf_token', window.FORMS_CSRF);
+    sw.disabled = true;
+    fetch('', { method: 'POST', body: fd })
+        .then(async res => { const t = await res.text(); try { return JSON.parse(t); } catch { throw new Error('bad'); } })
+        .then(data => {
+            if (data.ok) {
+                const on = data.status === 'active';
+                sw.classList.toggle('is-on', on);
+                sw.setAttribute('aria-checked', on ? 'true' : 'false');
+                sw.querySelector('.fm-label').textContent = on ? 'Active' : 'Hidden';
+                const editBtn = sw.closest('tr').querySelector('.edit-btn');
+                if (editBtn) { const d = JSON.parse(editBtn.dataset.form); d.status = data.status; editBtn.dataset.form = JSON.stringify(d); }
+            }
+            showToast(data.ok ? 'success' : 'error', data.message);
+        })
+        .catch(() => showToast('error', 'Something went wrong. Please try again.'))
+        .finally(() => { sw.disabled = false; });
 });
 
 /* ── Toast ── */
