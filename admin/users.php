@@ -306,12 +306,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
     }
 
     if (!$createErrors) {
-        $createdEmail = generateEmail($firstName, $lastName, $role);
+        /* Two people can share a name: APjcruz@…, then APjcruz2@…, APjcruz3@… */
+        $baseEmail    = generateEmail($firstName, $lastName, $role);
+        $createdEmail = $baseEmail;
         $check = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        for ($n = 2; $n <= 200; $n++) {
+            $check->execute([$createdEmail]);
+            if (!$check->fetch()) break;
+            $createdEmail = preg_replace('/@/', $n . '@', $baseEmail, 1);
+        }
         $check->execute([$createdEmail]);
 
         if ($check->fetch()) {
-            $createErrors[] = 'Generated email already exists. Try a different name.';
+            $createErrors[] = 'No free email could be generated for this name. Please contact the system administrator.';
         } else {
             try {
                 $pdo->prepare("
@@ -335,7 +342,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
 
                 $createSuccess = true;
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
-                $_SESSION['flash'] = "Account created successfully for {$firstName} {$lastName}.";
+                $_SESSION['flash'] = "Account created for {$firstName} {$lastName}. Sign-in email: {$createdEmail}";
                 header('Location: dashboard.php?page=users');
                 exit();
             } catch (PDOException $e) {
@@ -550,37 +557,29 @@ $reopenCreateModal = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['use
 $reopenEditModal   = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit']) && !empty($editErrors)) || ($editUser !== null && isset($_GET['edit_id']));
 
 /* =========================
-   PAGINATION
+   USERS
+   All users are loaded and paged in the browser (10 per page), so search and the
+   filters look through every account, not only the 10 on the current page.
 ========================= */
-$page    = max(1, (int) ($_GET['p'] ?? 1));
-$limit   = 10;
-$offset  = ($page - 1) * $limit;
-
-if ($isCampusCoordinator) {
-    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE campus_id = ? AND LOWER(REPLACE(user_role, '_', ' ')) = 'applicant'");
-    $countStmt->execute([$currentCampusId]);
-    $totalUsers = (int)$countStmt->fetchColumn();
-} else {
-    $totalUsers = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-}
-$totalPages = max(1, (int)ceil($totalUsers / $limit));
-
+$limit = 10;
 $stmt = $pdo->prepare("
-    SELECT u.id, u.first_name, u.last_name, u.extension_name, u.user_role, u.account_type,
+    SELECT u.id, u.first_name, u.last_name, u.extension_name, u.email, u.user_role, u.account_type,
+           u.student_id_number, u.employee_id_number,
            u.campus_id, c.campus_name, u.status, u.created_at
     FROM users u
     LEFT JOIN campuses c ON c.id = u.campus_id
     WHERE (:campus_id = 0 OR (
-        u.campus_id = :campus_id
+        u.campus_id = :campus_id2
         AND LOWER(REPLACE(u.user_role, '_', ' ')) = 'applicant'
     ))
-    ORDER BY u.id DESC LIMIT :limit OFFSET :offset
+    ORDER BY u.id DESC
 ");
 $stmt->bindValue(':campus_id', $isCampusCoordinator ? $currentCampusId : 0, PDO::PARAM_INT);
-$stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->bindValue(':campus_id2', $isCampusCoordinator ? $currentCampusId : 0, PDO::PARAM_INT);
 $stmt->execute();
 $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$totalUsers = count($users);
+$activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u['status']) === 'active'));
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
@@ -601,6 +600,16 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 .um-note i { margin-top: 3px; color: #1d3f93; }
 .um-note a { color: #1d3f93; font-weight: 700; }
 .badge.badge-inbound { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.um-saved { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: .85rem; font-weight: 600; color: #047857; transition: opacity .6s; }
+.um-saved i { color: #16a34a; }
+.um-saved.is-gone { opacity: 0; }
+.um-sub { display: block; font-size: .75rem; color: #64748b; font-weight: 500; }
+.um-cell-text { display: flex; flex-direction: column; min-width: 0; }
+.um-pw-row { display: flex; gap: 8px; }
+.um-pw-row input { flex: 1; }
+.um-gen { flex-shrink: 0; padding: 0 14px; border-radius: 8px; border: 1px solid #c4d2ec; background: #fff; color: #1d3f93; font-weight: 600; font-size: .82rem; cursor: pointer; white-space: nowrap; }
+.um-gen:hover { background: #eef3fb; }
+#umNoMatch td { text-align: center; padding: 28px; color: #64748b; }
 </style>
 
 <div class="content">
@@ -613,9 +622,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <?php endif; ?>
 
     <?php if (isset($_SESSION['flash'])): ?>
-        <div class="success-box" role="status">
-            <i class="fa-solid fa-circle-check"></i> <?= h($_SESSION['flash']) ?>
-        </div>
+        <div class="um-saved" id="umSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= h($_SESSION['flash']) ?></div>
         <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
 
@@ -627,7 +634,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by name">
+            <input type="text" id="searchInput" placeholder="Search by name, email or ID number">
         </div>
         <select class="filter-select" id="roleFilter" aria-label="Filter by role">
             <option value="">All Roles</option>
@@ -640,6 +647,19 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <option value="applicant">Applicant</option>
             <option value="inbound">Inbound Participant</option>
         </select>
+        <select class="filter-select" id="statusFilter" aria-label="Filter by status">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+        </select>
+        <?php if (!$isCampusCoordinator && $campuses): ?>
+            <select class="filter-select" id="campusFilter" aria-label="Filter by campus">
+                <option value="">All Campuses</option>
+                <?php foreach ($campuses as $campus): ?>
+                    <option value="<?= (int)$campus['id'] ?>"><?= h($campus['campus_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
         <button class="create-btn" id="openModalBtn" type="button">
             <i class="fa fa-plus"></i> Add Account
         </button>
@@ -669,15 +689,21 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         $role   = strtolower(str_replace('_', ' ', (string)$u['user_role']));
                         $status = strtolower($u['status']);
                         $rowInbound = isInboundAccount($u['account_type'] ?? '');
+                        $rowId = trim((string)(($u['student_id_number'] ?? '') ?: ($u['employee_id_number'] ?? '')));
                     ?>
-                    <tr data-name="<?= h(mb_strtolower($fullname)) ?>"
+                    <tr data-name="<?= h(mb_strtolower($fullname . ' ' . ($u['email'] ?? '') . ' ' . $rowId)) ?>"
                         data-role="<?= h($role) ?>"
+                        data-status="<?= h($status) ?>"
+                        data-campus="<?= (int)($u['campus_id'] ?? 0) ?>"
                         data-inbound="<?= $rowInbound ? '1' : '0' ?>">
 
                         <td>
                             <div class="user-name-cell">
                                 <div class="user-avatar"><?= h(initials($fullname)) ?></div>
-                                <span><?= h($fullname) ?></span>
+                                <span class="um-cell-text">
+                                    <span><?= h($fullname) ?></span>
+                                    <span class="um-sub"><?= h($u['email'] ?? '') ?><?= $rowId !== '' ? ' · ' . h($rowId) : '' ?></span>
+                                </span>
                             </div>
                         </td>
                         <td>
@@ -696,7 +722,7 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 <?= h(ucfirst($u['status'])) ?>
                             </span>
                         </td>
-                        <td><?= date('M d, Y', strtotime($u['created_at'])) ?></td>
+                        <td><?= !empty($u['created_at']) && strtotime((string)$u['created_at']) > 0 ? date('M d, Y', strtotime((string)$u['created_at'])) : '—' ?></td>
                         <td>
                             <div class="actions">
                                 <a href="?page=users&edit_id=<?= (int)$u['id'] ?>"
@@ -739,39 +765,13 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     </td>
                 </tr>
             <?php endif; ?>
+                <tr id="umNoMatch" style="display:none;"><td colspan="7">No users match your search or filters.</td></tr>
             </tbody>
         </table>
 
         <div class="pagination">
-            <span>Showing <?= count($users) ?> of <?= $totalUsers ?> user<?= $totalUsers === 1 ? '' : 's' ?></span>
-            <div class="pages">
-                <?php
-                    $baseQ = $_GET;
-                    unset($baseQ['p'], $baseQ['edit_id']);
-                ?>
-                <?php if ($page > 1): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>">
-                        <i class="fa fa-angle-left"></i>
-                    </a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-left"></i></button>
-                <?php endif; ?>
-
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>"
-                       class="<?= $i === $page ? 'active' : '' ?>">
-                        <?= $i ?>
-                    </a>
-                <?php endfor; ?>
-
-                <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>">
-                        <i class="fa fa-angle-right"></i>
-                    </a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-right"></i></button>
-                <?php endif; ?>
-            </div>
+            <span id="pageInfo">Showing <?= min($limit, $totalUsers) ?> of <?= $totalUsers ?> user<?= $totalUsers === 1 ? '' : 's' ?> · <?= $activeUsers ?> active</span>
+            <div class="pages" id="pageButtons"></div>
         </div>
     </div>
 </div>
@@ -855,14 +855,19 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <label>System Role <span class="required">*</span></label>
                         <select name="role" id="roleSelect" required>
                             <?php
+                            /* Every role the server accepts; Super Admin and Campus Coordinator only for Super Admins */
                             $roles = [
-                                'super admin' => 'Super Admin',
-                                'admin' => 'Admin',
-                                'applicant' => 'Applicant',
+                                'applicant'          => 'Applicant',
+                                'admin'              => 'Admin',
+                                'campus coordinator' => 'Campus Coordinator',
+                                'ovplia staff'       => 'OVPLIA Staff',
+                                'approving official' => 'Approving Official',
+                                'bor secretary'      => 'BOR Secretary',
+                                'super admin'        => 'Super Admin',
                             ];
-                            if (!$isSuperAdmin) unset($roles['super admin']);
+                            if (!$isSuperAdmin) unset($roles['super admin'], $roles['campus coordinator']);
                             if ($isCampusCoordinator) $roles = ['applicant' => 'Applicant'];
-                            $selectedCRole = $_POST['role'] ?? '';
+                            $selectedCRole = $_POST['role'] ?? 'applicant';
                             foreach ($roles as $val => $label):
                             ?>
                                 <option value="<?= h($val) ?>" <?= $selectedCRole === $val ? 'selected' : '' ?>>
@@ -926,12 +931,15 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <div class="form-group col-6">
                         <label>Generated Email Preview</label>
                         <input type="text" id="emailPreview" readonly placeholder="Fill in name and role to preview">
-                        <p class="form-instructions">Generated from the role and name; cannot be edited.</p>
+                        <p class="form-instructions">Generated from the role and name. If it is taken, a number is added (e.g. APjcruz2@psuxizn.com).</p>
                     </div>
                     <div class="form-group col-12">
                         <label>Initial Password <span class="required">*</span></label>
-                        <input type="password" name="password" required minlength="8" placeholder="Minimum 8 characters">
-                        <p class="form-instructions">Set a secure initial password. Share this with the user so they can log in.</p>
+                        <div class="um-pw-row">
+                            <input type="password" name="password" id="createPassword" required minlength="8" placeholder="Minimum 8 characters" autocomplete="new-password">
+                            <button type="button" class="um-gen" id="genPassword"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate</button>
+                        </div>
+                        <p class="form-instructions">Set a secure initial password, or click Generate (it is shown so you can copy it). Share it with the user securely.</p>
                     </div>
                 </div>
 
@@ -1200,20 +1208,79 @@ $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
     var searchInput = document.getElementById('searchInput');
     var roleFilter  = document.getElementById('roleFilter');
 
+    var statusFilter = document.getElementById('statusFilter');
+    var campusFilter = document.getElementById('campusFilter');
+    var rows         = Array.prototype.slice.call(document.querySelectorAll('#tableBody tr[data-name]'));
+    var noMatch      = document.getElementById('umNoMatch');
+    var pageInfo     = document.getElementById('pageInfo');
+    var pageButtons  = document.getElementById('pageButtons');
+    var PAGE_SIZE    = <?= (int)$limit ?>;
+    var currentPage  = 1;
+
+    /* Search and filters look through every user; then 10 per page */
     function filterTable() {
         var search = (searchInput.value || '').toLowerCase().trim();
         var role   = (roleFilter.value || '').toLowerCase();
-        document.querySelectorAll('#tableBody tr[data-name]').forEach(function (row) {
-            var name     = row.dataset.name || '';
+        var status = statusFilter ? statusFilter.value : '';
+        var campus = campusFilter ? campusFilter.value : '';
+        var matches = rows.filter(function (row) {
             var userRole = row.dataset.role || '';
             var roleOk = !role || (role === 'inbound' ? row.dataset.inbound === '1'
                                                       : (userRole === role && (role !== 'applicant' || row.dataset.inbound !== '1')));
-            row.style.display = (!search || name.includes(search)) && roleOk ? '' : 'none';
+            return (!search || (row.dataset.name || '').includes(search)) && roleOk
+                && (!status || row.dataset.status === status)
+                && (!campus || row.dataset.campus === campus);
         });
+        var totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        var first = (currentPage - 1) * PAGE_SIZE;
+        var onPage = matches.slice(first, first + PAGE_SIZE);
+        rows.forEach(function (row) { row.style.display = onPage.indexOf(row) !== -1 ? '' : 'none'; });
+        if (noMatch) noMatch.style.display = rows.length && !matches.length ? '' : 'none';
+        if (pageInfo) pageInfo.textContent = 'Showing ' + onPage.length + ' of ' + matches.length + ' user' + (matches.length === 1 ? '' : 's');
+        if (!pageButtons) return;
+        pageButtons.innerHTML = '';
+        function addButton(html, page, opts) {
+            var el;
+            if (opts.disabled) { el = document.createElement('button'); el.disabled = true; }
+            else {
+                el = document.createElement('a'); el.href = '#';
+                el.addEventListener('click', function (e) { e.preventDefault(); currentPage = page; filterTable(); });
+            }
+            el.innerHTML = html;
+            if (opts.arrow) el.classList.add('page-arrow');
+            if (opts.active) el.classList.add('active');
+            if (opts.label) el.setAttribute('aria-label', opts.label);
+            pageButtons.appendChild(el);
+        }
+        addButton('<i class="fa fa-angle-left"></i>', currentPage - 1, { arrow: true, label: 'Previous page', disabled: currentPage <= 1 });
+        for (var i = 1; i <= totalPages; i++) addButton(String(i), i, { active: i === currentPage, label: 'Page ' + i });
+        addButton('<i class="fa fa-angle-right"></i>', currentPage + 1, { arrow: true, label: 'Next page', disabled: currentPage >= totalPages });
     }
+    function refilter() { currentPage = 1; filterTable(); }
 
-    if (searchInput) searchInput.addEventListener('input',  filterTable);
-    if (roleFilter)  roleFilter.addEventListener('change', filterTable);
+    if (searchInput)  searchInput.addEventListener('input',  refilter);
+    if (roleFilter)   roleFilter.addEventListener('change', refilter);
+    if (statusFilter) statusFilter.addEventListener('change', refilter);
+    if (campusFilter) campusFilter.addEventListener('change', refilter);
+    filterTable();
+
+    /* Quiet saved line fades away */
+    var umSaved = document.getElementById('umSaved');
+    if (umSaved) setTimeout(function () { umSaved.classList.add('is-gone'); setTimeout(function () { umSaved.remove(); }, 700); }, 5000);
+
+    /* Generate a strong initial password (shown so it can be copied) */
+    var genBtn = document.getElementById('genPassword');
+    if (genBtn) genBtn.addEventListener('click', function () {
+        var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        var arr = new Uint32Array(12), out = '';
+        (window.crypto || window.msCrypto).getRandomValues(arr);
+        for (var i = 0; i < arr.length; i++) out += chars[arr[i] % chars.length];
+        var pw = document.getElementById('createPassword');
+        pw.type = 'text';
+        pw.value = out;
+        pw.select();
+    });
 
     /* ---------- Toast ---------- */
     var toast        = document.getElementById('toast');

@@ -21,6 +21,8 @@ if (!canManageActivities() && !isAdmin()) {
 }
 
 $pdo = db();
+date_default_timezone_set('Asia/Manila');
+try { $pdo->exec("SET time_zone = '+08:00'"); } catch (Throwable $e) { /* keep server time */ }
 
 if (!function_exists('h')) {
     function h($value): string {
@@ -160,6 +162,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     } catch (PDOException $e) {
         error_log('travel update failed: ' . $e->getMessage());
         $tvJson(['success' => false, 'message' => 'Database error. Please try again.']);
+    }
+}
+
+/* =========================================================
+   AJAX: MARK ARRIVED / UNDO
+   Sir Kim: how to know the participant has arrived. The participant checks in on
+   their Mobility & Travel page ("I have arrived"); the office can also record it here.
+========================================================= */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), ['arrived', 'not_arrived'], true)) {
+    if (!hash_equals($csrfToken, (string)($_POST['csrf_token'] ?? ''))) {
+        $tvJson(['success' => false, 'message' => 'Your session expired. Please refresh the page.']);
+    }
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id <= 0) {
+        $tvJson(['success' => false, 'message' => 'Invalid data.']);
+    }
+    try {
+        $st = $pdo->prepare("SELECT * FROM travel_information WHERE id = ?");
+        $st->execute([$id]);
+        $trip = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$trip) {
+            $tvJson(['success' => false, 'message' => 'This travel record no longer exists.']);
+        }
+        $tripStatus = strtolower(trim((string)($trip['travel_status'] ?? 'pending'))) ?: 'pending';
+        if (!$has('arrival_confirmed_at')) {
+            // first use on an older database (same column as config/migration_inbound_portal.sql)
+            $pdo->exec("ALTER TABLE travel_information ADD COLUMN arrival_confirmed_at DATETIME NULL DEFAULT NULL");
+            $tvCols['arrival_confirmed_at'] = true;
+        }
+        if ($_POST['action'] === 'arrived') {
+            if (in_array($tripStatus, ['rejected', 'completed'], true)) {
+                $tvJson(['success' => false, 'message' => 'This trip is ' . ($tripStatus === 'rejected' ? 'cancelled' : 'already completed') . '.']);
+            }
+            $pdo->prepare("UPDATE travel_information SET arrival_confirmed_at = COALESCE(arrival_confirmed_at, NOW())"
+                        . ($has('travel_status') ? ", travel_status = IF(LOWER(COALESCE(travel_status,'')) IN ('', 'pending'), 'traveling', travel_status)" : '')
+                        . " WHERE id = ?")->execute([$id]);
+            // Arrived at the host institution = the program is ongoing
+            if ($has('application_id') && !empty($trip['application_id'])) {
+                $pdo->prepare("UPDATE applications SET status = 'traveling' WHERE id = ? AND LOWER(TRIM(status)) = 'approved'")
+                    ->execute([(int)$trip['application_id']]);
+            }
+            $tvAudit('travel_arrived', 'Travel record #' . $id . ' marked as arrived');
+            if (!empty($trip['user_id'])) {
+                try {
+                    require_once __DIR__ . '/../config/notify.php';
+                    if (function_exists('notifyUser')) {
+                        notifyUser($pdo, (int)$trip['user_id'], 'mobility', 'Arrival recorded',
+                            'The Internationalization Office recorded your arrival. Have a great program!',
+                            '?page=travel_information' . (!empty($trip['application_id']) ? '&id=' . (int)$trip['application_id'] : ''),
+                            'travel_arrived:' . $id);
+                    }
+                } catch (Throwable $e) { error_log('travel arrival notify: ' . $e->getMessage()); }
+            }
+            $tvJson(['success' => true, 'message' => 'Marked as arrived.']);
+        }
+        $pdo->prepare("UPDATE travel_information SET arrival_confirmed_at = NULL WHERE id = ?")->execute([$id]);
+        $tvAudit('travel_not_arrived', 'Arrival removed from travel record #' . $id);
+        $tvJson(['success' => true, 'message' => 'Arrival removed.']);
+    } catch (Throwable $e) {
+        error_log('travel arrival failed: ' . $e->getMessage());
+        $tvJson(['success' => false, 'message' => 'The arrival could not be saved. Please try again.']);
     }
 }
 
@@ -327,6 +390,10 @@ $search       = trim((string)($_GET['search'] ?? ''));
 $statusFilter = (string)($_GET['status'] ?? '');
 if (!isset($tiStatuses[$statusFilter])) $statusFilter = '';
 $progFilter = $hasApps ? max(0, (int)($_GET['prog'] ?? 0)) : 0;
+/* Arrival: yes = arrival confirmed, no = trip still active but no arrival yet */
+$hasArrival = $has('arrival_confirmed_at');
+$arrFilter  = (string)($_GET['arrival'] ?? '');
+if (!in_array($arrFilter, ['yes', 'no'], true) || !$hasArrival) $arrFilter = '';
 $perPage = 25;
 $pageNo  = max(1, (int)($_GET['p'] ?? 1));
 
@@ -365,6 +432,11 @@ if ($progFilter > 0) {
     $where[] = 'p.id = ?';
     $params[] = $progFilter;
 }
+if ($arrFilter === 'yes') {
+    $where[] = 't.arrival_confirmed_at IS NOT NULL';
+} elseif ($arrFilter === 'no') {
+    $where[] = "t.arrival_confirmed_at IS NULL AND $statusSql IN ('pending', 'traveling')";
+}
 $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
 /* =========================================================
@@ -374,7 +446,7 @@ $travel = [];
 $upcoming = [];
 $participants = [];
 $programs = [];
-$stats = ['total' => 0, 'pending' => 0, 'traveling' => 0, 'completed' => 0, 'rejected' => 0];
+$stats = ['total' => 0, 'pending' => 0, 'traveling' => 0, 'completed' => 0, 'rejected' => 0, 'arrived' => 0];
 $totalRecords = 0;
 $loadError = '';
 $todayStr = date('Y-m-d');
@@ -385,6 +457,9 @@ try {
     foreach ($pdo->query($statsSql) as $r) {
         $stats['total'] += (int)$r['n'];
         if (isset($stats[$r['s']])) $stats[$r['s']] += (int)$r['n'];
+    }
+    if ($hasArrival) {
+        $stats['arrived'] = (int)$pdo->query("SELECT COUNT(*) FROM travel_information WHERE arrival_confirmed_at IS NOT NULL")->fetchColumn();
     }
 
     $st = $pdo->prepare("SELECT COUNT(*) $from $whereSql");
@@ -490,6 +565,16 @@ $tvCountdown = static function (array $t, string $status) use ($tvDays): array {
     }
     return ['', ''];
 };
+/** Arrival state: [key, label]. arrived = confirmed; unconfirmed = arrival date passed, nobody confirmed */
+$tvArrival = static function (array $t, string $status) use ($tvDays): array {
+    if (!empty($t['arrival_confirmed_at']) && ($ts = strtotime((string)$t['arrival_confirmed_at']))) {
+        return ['arrived', 'Arrived ' . date('M j', $ts)];
+    }
+    if (!in_array($status, ['pending', 'traveling'], true)) return ['', ''];
+    $d = $tvDays(($t['arrival_date'] ?? '') ?: ($t['departure_date'] ?? ''));
+    if ($d !== null && $d < 0) return ['unconfirmed', 'Arrival not confirmed'];
+    return ['', ''];
+};
 $tvName = static function (array $t): string {
     $n = trim(($t['first_name'] ?? '') . ' ' . ($t['last_name'] ?? ''));
     if ($n === '') $n = trim((string)($t['applicant_name'] ?? ''));
@@ -532,6 +617,8 @@ $tvDetail = static function (array $t) use ($tiStatuses, $tiWhen, $tvName, $tvPl
         'source' => !empty($t['submitted_by_applicant']) ? 'Submitted by the participant' : 'Entered by the office',
         'review' => $reviewOn ? travelReviewState($t)[1] : '', 'reviewNote' => (string)($t['review_remark'] ?? ''),
         'doc' => !empty($t['itinerary_path']) ? 'file.php?path=' . rawurlencode((string)$t['itinerary_path']) : '',
+        'arrivedAt' => !empty($t['arrival_confirmed_at']) && strtotime((string)$t['arrival_confirmed_at']) ? date('M j, Y · g:i A', strtotime((string)$t['arrival_confirmed_at'])) : '',
+        'arrivalNote' => (string)($t['arrival_note'] ?? ''),
         'added' => !empty($t['created_at']) && strtotime((string)$t['created_at']) ? date('M j, Y', strtotime((string)$t['created_at'])) : '',
         'raw' => $raw,
     ];
@@ -557,17 +644,17 @@ $tiUrl = static function (array $changes): string {
 .tv-page .pp-head-sub{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:var(--text-soft,#64748b)}
 
 /* stats (click to filter) */
-.tv-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.tv-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .tv-stat{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s,box-shadow .15s,transform .15s}
 .tv-stat:hover{border-color:#c7d6f3;transform:translateY(-1px)}
 .tv-stat.active{border-color:#1d3f93;box-shadow:0 0 0 3px rgba(29,63,147,.12)}
 .tv-stat > i{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .tv-stat b{display:block;font-size:22px;line-height:1.1;color:#0c1f4a;font-variant-numeric:tabular-nums}
 .tv-stat span{font-size:12.5px;color:#64748b}
-.c-all{background:#eef3fc;color:#1d3f93}.c-pending{background:#fdf6e3;color:#b98512}.c-traveling{background:#e0f2fe;color:#0369a1}.c-completed{background:#dcfce7;color:#15803d}.c-rejected{background:#fef2f2;color:#b91c1c}
+.c-all{background:#eef3fc;color:#1d3f93}.c-pending{background:#fdf6e3;color:#b98512}.c-traveling{background:#e0f2fe;color:#0369a1}.c-completed{background:#dcfce7;color:#15803d}.c-rejected{background:#fef2f2;color:#b91c1c}.c-arrived{background:#ecfdf5;color:#047857}
 
 /* upcoming departures */
-.tv-up{margin-bottom:18px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#fff;box-shadow:0 12px 28px -18px rgba(12,31,74,.6)}
+.tv-up{margin-bottom:18px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#1d3f93,#2f62c9);color:#fff;box-shadow:0 12px 28px -18px rgba(12,31,74,.6)}
 .tv-up-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#f0b429}
 .tv-up-head span{margin-left:auto;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#c7d6f3}
 .tv-up-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
@@ -608,7 +695,7 @@ $tiUrl = static function (array $changes): string {
 .tv-table tr:last-child td{border-bottom:none}
 .tv-table tbody tr:hover{background:#fbfcfe}
 .tv-person{display:flex;align-items:center;gap:10px;min-width:170px}
-.tv-avatar{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1d3f93,#0c1f4a);color:#fff;font-size:13px;font-weight:700;box-shadow:0 0 0 2px #fff,0 0 0 4px #f0b429}
+.tv-avatar{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1d3f93,#0c1f4a);color:#fff;font-size:13px;font-weight:700}
 .tv-person b{display:block;color:#0c1f4a;font-size:13.5px}
 .tv-person small{color:#94a3b8;font-size:12px;overflow-wrap:anywhere}
 .tv-prog-tag{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:2px 8px;border-radius:999px;background:#fdf6e3;color:#92400e;font-size:11.5px;font-weight:600;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -729,6 +816,12 @@ $tiUrl = static function (array $changes): string {
 .tv-toast i{font-size:18px;color:#f0b429}
 .tv-toast.is-error i{color:#fff}
 
+/* arrival */
+.tv-arr{display:block;width:max-content;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent}
+.tv-arr.is-arrived{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.tv-arr.is-unconfirmed{background:#fff7ed;color:#c2410c;border-color:#fed7aa}
+.tv-undo{display:block;margin-top:3px;padding:0;border:0;background:none;color:#64748b;font-size:11.5px;text-decoration:underline;cursor:pointer;font-family:inherit}
+.tv-icon.arrive:hover{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
 @media (max-width:1100px){.tv-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.tv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tv-facts,.tv-grid{grid-template-columns:1fr}}
 </style>
@@ -748,10 +841,11 @@ $tiUrl = static function (array $changes): string {
     <?php endif; ?>
 
     <div class="tv-stats">
-        <a class="tv-stat<?= $statusFilter === '' ? ' active' : '' ?>" href="<?= h($tiUrl(['status' => '', 'p' => ''])) ?>"><i class="ti ti-plane c-all"></i><div><b><?= (int)$stats['total'] ?></b><span>All trips</span></div></a>
+        <a class="tv-stat<?= $statusFilter === '' && $arrFilter === '' ? ' active' : '' ?>" href="<?= h($tiUrl(['status' => '', 'arrival' => '', 'p' => ''])) ?>"><i class="ti ti-plane c-all"></i><div><b><?= (int)$stats['total'] ?></b><span>All trips</span></div></a>
         <?php foreach ($tiStatuses as $key => [$label, $icon]): ?>
-            <a class="tv-stat<?= $statusFilter === $key ? ' active' : '' ?>" href="<?= h($tiUrl(['status' => $key, 'p' => ''])) ?>"><i class="ti <?= h($icon) ?> c-<?= h($key) ?>"></i><div><b><?= (int)$stats[$key] ?></b><span><?= h($label) ?></span></div></a>
+            <a class="tv-stat<?= $statusFilter === $key ? ' active' : '' ?>" href="<?= h($tiUrl(['status' => $key, 'arrival' => '', 'p' => ''])) ?>"><i class="ti <?= h($icon) ?> c-<?= h($key) ?>"></i><div><b><?= (int)$stats[$key] ?></b><span><?= h($label) ?></span></div></a>
         <?php endforeach; ?>
+        <a class="tv-stat<?= $arrFilter === 'yes' ? ' active' : '' ?>" href="<?= h($tiUrl(['arrival' => 'yes', 'status' => '', 'p' => ''])) ?>" title="Participant checked in, or the office marked the arrival"><i class="ti ti-map-pin-check c-arrived"></i><div><b><?= (int)$stats['arrived'] ?></b><span>Arrived</span></div></a>
     </div>
 
     <?php if ($upcoming): ?>
@@ -777,7 +871,7 @@ $tiUrl = static function (array $changes): string {
 
     <div class="tv-card">
         <form class="tv-toolbar" method="get">
-            <?php foreach ($_GET as $k => $v): if (in_array($k, ['search', 'status', 'prog', 'p'], true) || !is_scalar($v)) continue; ?>
+            <?php foreach ($_GET as $k => $v): if (in_array($k, ['search', 'status', 'prog', 'arrival', 'p'], true) || !is_scalar($v)) continue; ?>
                 <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">
             <?php endforeach; ?>
             <?php if (!isset($_GET['page'])): ?><input type="hidden" name="page" value="travel_information"><?php endif; ?>
@@ -799,9 +893,16 @@ $tiUrl = static function (array $changes): string {
                 <?php endforeach; ?>
             </select>
             <?php endif; ?>
+            <?php if ($hasArrival): ?>
+            <select name="arrival" class="tv-select" aria-label="Arrival" onchange="this.form.submit()">
+                <option value="">All arrivals</option>
+                <option value="yes"<?= $arrFilter === 'yes' ? ' selected' : '' ?>>Arrived</option>
+                <option value="no"<?= $arrFilter === 'no' ? ' selected' : '' ?>>Not yet arrived</option>
+            </select>
+            <?php endif; ?>
             <button type="submit" class="tv-btn is-primary"><i class="ti ti-search"></i> Search</button>
-            <?php if ($search !== '' || $statusFilter !== '' || $progFilter > 0): ?>
-                <a class="tv-chip" href="<?= h($tiUrl(['search' => '', 'status' => '', 'prog' => '', 'p' => ''])) ?>"><i class="ti ti-x"></i> Clear filters</a>
+            <?php if ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== ''): ?>
+                <a class="tv-chip" href="<?= h($tiUrl(['search' => '', 'status' => '', 'prog' => '', 'arrival' => '', 'p' => ''])) ?>"><i class="ti ti-x"></i> Clear filters</a>
             <?php endif; ?>
             <button type="button" class="tv-btn is-gold" onclick="tvForm(null)"><i class="ti ti-plus"></i> Add travel info</button>
         </form>
@@ -824,6 +925,7 @@ $tiUrl = static function (array $changes): string {
                     $d = $tvDetail($t);
                     $status = $d['status'];
                     [$cdText, $cdClass] = $tvCountdown($t, $status);
+                    [$arrKey, $arrLabel] = $tvArrival($t, $status);
                     $json = $tvAttr($d);
                 ?>
                     <tr>
@@ -869,6 +971,10 @@ $tiUrl = static function (array $changes): string {
                                 [$rvKey, $rvLabel] = travelReviewState($t); ?>
                                 <span class="tv-review is-<?= h($rvKey) ?>" title="<?= h((string)($t['review_remark'] ?? '')) ?>"><?= h($rvKey === 'approved' ? 'Requirements approved' : ($rvKey === 'incomplete' ? 'Incomplete' : 'For review')) ?></span>
                             <?php endif; ?>
+                            <?php if ($arrKey !== ''): ?>
+                                <span class="tv-arr is-<?= h($arrKey) ?>"<?= $arrKey === 'arrived' ? ' title="' . h('Confirmed ' . $d['arrivedAt'] . ($d['arrivalNote'] !== '' ? ' — ' . $d['arrivalNote'] : '')) . '"' : ' title="The arrival date has passed. Follow up, or mark the arrival."' ?>><?= h($arrLabel) ?></span>
+                                <?php if ($arrKey === 'arrived'): ?><button type="button" class="tv-undo" onclick='tvArrive(<?= $json ?>, false)'>Undo arrival</button><?php endif; ?>
+                            <?php endif; ?>
                             <?php if (!empty($t['itinerary_path'])): ?>
                                 <a class="tv-doc" href="file.php?path=<?= rawurlencode((string)$t['itinerary_path']) ?>" target="_blank" rel="noopener"><i class="ti ti-file-text"></i> Travel document</a>
                             <?php endif; ?>
@@ -880,6 +986,9 @@ $tiUrl = static function (array $changes): string {
                                 <?php if ($reviewOn && strtolower((string)($t['review_status'] ?? 'pending')) !== 'approved'): ?>
                                     <button type="button" class="tv-icon done" title="Approve travel requirements" aria-label="Approve travel requirements" onclick="tvReview(<?= (int)$t['id'] ?>, 'approved')"><i class="ti ti-file-check"></i></button>
                                     <button type="button" class="tv-icon cancel" title="Mark incomplete (send feedback)" aria-label="Mark travel requirements incomplete" onclick="tvReview(<?= (int)$t['id'] ?>, 'incomplete')"><i class="ti ti-file-alert"></i></button>
+                                <?php endif; ?>
+                                <?php if ($arrKey !== 'arrived' && in_array($status, ['pending', 'traveling'], true)): ?>
+                                    <button type="button" class="tv-icon arrive" title="Mark as arrived" aria-label="Mark as arrived" onclick='tvArrive(<?= $json ?>, true)'><i class="ti ti-map-pin-check"></i></button>
                                 <?php endif; ?>
                                 <?php if ($hasStatus && $status === 'pending'): ?>
                                     <button type="button" class="tv-icon go" title="Mark as traveling" aria-label="Mark as traveling" onclick='tvAsk(<?= $json ?>, "traveling")'><i class="ti ti-plane-departure"></i></button>
@@ -900,9 +1009,9 @@ $tiUrl = static function (array $changes): string {
         </div>
         <?php else: ?>
             <div class="tv-empty">
-                <i class="ti ti-<?= ($search !== '' || $statusFilter !== '' || $progFilter > 0) ? 'search' : 'plane-off' ?>"></i>
-                <h3><?= ($search !== '' || $statusFilter !== '' || $progFilter > 0) ? 'No trips match your filters' : 'No travel records yet' ?></h3>
-                <p><?= ($search !== '' || $statusFilter !== '' || $progFilter > 0) ? 'Try another search word or status.' : 'Click “Add travel info” to record where a participant is going and when they fly.' ?></p>
+                <i class="ti ti-<?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'search' : 'plane-off' ?>"></i>
+                <h3><?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'No trips match your filters' : 'No travel records yet' ?></h3>
+                <p><?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'Try another search word or status.' : 'Click “Add travel info” to record where a participant is going and when they fly.' ?></p>
             </div>
         <?php endif; ?>
 
@@ -1143,7 +1252,9 @@ $tiUrl = static function (array $changes): string {
         if (d.term) facts.push(['Term', d.term]);
         facts.push(['Travel details', d.source]);
         if (d.review) facts.push(['Requirements review', d.review + (d.reviewNote ? ' – ' + d.reviewNote : '')]);
-        facts.push(['Status', d.label], ['Flight number', d.flight || 'Not set']);
+        facts.push(['Status', d.label]);
+        facts.push(['Arrival', d.arrivedAt ? 'Arrived ' + d.arrivedAt + (d.arrivalNote ? '\n' + d.arrivalNote : '') : 'Not confirmed yet']);
+        facts.push(['Flight number', d.flight || 'Not set']);
         if (d.airline) facts.push(['Airline', d.airline]);
         if (d.booking) facts.push(['Booking reference', d.booking]);
         if (d.ret) facts.push(['Return flight', d.ret + (d.retFlight ? ' · ' + d.retFlight : '')]);
@@ -1262,15 +1373,34 @@ $tiUrl = static function (array $changes): string {
         const go = $('tvaGo');
         go.disabled = true;
         const fd = new FormData();
-        fd.append('action', 'update_status');
         fd.append('id', pending.id);
-        fd.append('status', pending.status);
+        if ('arrival' in pending) {
+            fd.append('action', pending.arrival ? 'arrived' : 'not_arrived');
+        } else {
+            fd.append('action', 'update_status');
+            fd.append('status', pending.status);
+        }
         const data = await post(fd);
-        if (!data.success) { go.disabled = false; toast(data.message || 'Failed to update status.', true); return; }
+        if (!data.success) { go.disabled = false; toast(data.message || 'Failed to update.', true); return; }
         close($('tvAskWin'));
-        toast('Status changed to ' + data.label + '.');
+        toast(data.message || ('Status changed to ' + data.label + '.'));
         setTimeout(() => location.reload(), 700);
     });
+
+    /* ---------- arrival ---------- */
+    window.tvArrive = (d, arrived) => {
+        pending = { id: d.id, arrival: arrived };
+        $('tvaTitle').textContent = arrived ? 'Mark as arrived?' : 'Remove the arrival?';
+        $('tvaText').textContent = arrived
+            ? 'Record that ' + d.name + ' has arrived' + (d.place ? ' in ' + d.place : '') + '. A pending trip becomes Traveling, and the participant is notified.'
+            : 'The recorded arrival of ' + d.name + ' will be removed.';
+        $('tvaIcon').className = 'ti ' + (arrived ? 'ti-map-pin-check c-arrived' : 'ti-arrow-back-up c-pending');
+        const go = $('tvaGo');
+        go.textContent = arrived ? 'Mark arrived' : 'Remove arrival';
+        go.className = 'tv-btn is-primary';
+        go.disabled = false;
+        open($('tvAskWin'), go);
+    };
 
     /* ---------- review of the participant's travel requirements ---------- */
     window.tvReview = async (id, decision) => {

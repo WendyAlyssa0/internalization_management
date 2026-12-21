@@ -37,16 +37,20 @@ $notice  = (string)($_SESSION['inbound_notice'] ?? '');
 $savedId = (int)($_SESSION['inbound_saved_id'] ?? 0);
 unset($_SESSION['inbound_notice'], $_SESSION['inbound_saved_id']);
 
-/** Stay state from the dates: [key, label] */
-function inboundStayState(?string $arrival, ?string $departure): array
+/** Stay state: [key, label]. A confirmed arrival (arrived_at, set with "Mark arrived") wins over the planned dates. */
+function inboundStayState(?string $arrival, ?string $departure, ?string $arrivedAt = null): array
 {
     $today = date('Y-m-d');
     $a = $arrival ? substr($arrival, 0, 10) : '';
     $d = $departure ? substr($departure, 0, 10) : '';
+    $past = $d !== '' && $d !== '0000-00-00' && $today > $d;
+    if (!empty($arrivedAt) && strtotime((string)$arrivedAt) > 0) {
+        return $past ? ['completed', 'Stay completed'] : ['arrived', 'Arrived ' . date('M d', strtotime((string)$arrivedAt))];
+    }
+    if ($past)                             return ['completed', 'Stay completed'];
     if ($a === '' || $a === '0000-00-00') return ['unscheduled', 'Dates to be set'];
     if ($today < $a)                       return ['upcoming', 'Arriving soon'];
-    if ($d !== '' && $d !== '0000-00-00' && $today > $d) return ['completed', 'Stay completed'];
-    return ['ongoing', 'At PSU now'];
+    return ['due', 'Expected, not confirmed'];
 }
 
 /** Name / institution compared without case or extra spaces (duplicate check) */
@@ -149,6 +153,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare('DELETE FROM inbound_participants WHERE id = ?');
                 $stmt->execute([$id]);
                 $_SESSION['inbound_notice'] = 'Participant removed.';
+                header('Location: dashboard.php?page=inbound_students');
+                exit;
+            }
+
+            /* Sir Kim: how to know the participant has arrived. The office confirms it here. */
+            if (($action === 'arrived' || $action === 'not_arrived') && $id > 0) {
+                if (!inboundHasColumn($pdo, 'inbound_participants', 'arrived_at')) {
+                    // first use on an older database: add the column (same as config/migration_inbound_portal.sql)
+                    $pdo->exec("ALTER TABLE inbound_participants ADD COLUMN arrived_at DATETIME NULL DEFAULT NULL");
+                }
+                $who = $pdo->prepare('SELECT first_name, last_name, user_id FROM inbound_participants WHERE id = ?');
+                $who->execute([$id]);
+                $rowWho = $who->fetch(PDO::FETCH_ASSOC);
+                if (!$rowWho) throw new RuntimeException('Inbound participant not found.');
+                $name = trim($rowWho['first_name'] . ' ' . $rowWho['last_name']);
+                if ($action === 'arrived') {
+                    $pdo->prepare('UPDATE inbound_participants SET arrived_at = COALESCE(arrived_at, NOW()) WHERE id = ?')->execute([$id]);
+                    if (!empty($rowWho['user_id'])) {
+                        notifyUser($pdo, (int)$rowWho['user_id'], 'mobility', 'Welcome to PSU',
+                            'Your arrival at Pangasinan State University has been recorded by the Internationalization Office. Enjoy your stay!',
+                            '?page=home', 'inbound_arrived:' . $id);
+                    }
+                    $_SESSION['inbound_notice'] = $name . ' marked as arrived.';
+                } else {
+                    $pdo->prepare('UPDATE inbound_participants SET arrived_at = NULL WHERE id = ?')->execute([$id]);
+                    $_SESSION['inbound_notice'] = 'Arrival removed for ' . $name . '.';
+                }
+                $_SESSION['inbound_saved_id'] = $id;
                 header('Location: dashboard.php?page=inbound_students');
                 exit;
             }
@@ -413,10 +445,10 @@ foreach (["SELECT country_name FROM countries", "SELECT DISTINCT country_name FR
 natcasesort($countrySet);
 $countries = array_values($countrySet);
 
-$stayCounts = ['upcoming' => 0, 'ongoing' => 0, 'completed' => 0, 'unscheduled' => 0];
+$stayCounts = ['upcoming' => 0, 'due' => 0, 'arrived' => 0, 'completed' => 0, 'unscheduled' => 0];
 $withPortal = 0;
 foreach ($participants as $pRow) {
-    $stayCounts[inboundStayState($pRow['arrival_date'] ?? null, $pRow['departure_date'] ?? null)[0]]++;
+    $stayCounts[inboundStayState($pRow['arrival_date'] ?? null, $pRow['departure_date'] ?? null, $pRow['arrived_at'] ?? null)[0]]++;
     if (!empty($pRow['user_id'])) $withPortal++;
 }
 $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-00') ? date('M d, Y', strtotime((string)$d)) : '—';
@@ -428,7 +460,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
 
 <style>
     /* Inbound participants: additions to users.css (same look as User Management) */
-    .ib-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+    .ib-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
     .ib-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-radius: 14px; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
     .ib-stat i { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 12px; background: #eef3fb; color: #1d3f93; }
     .ib-stat strong { display: block; font-size: 1.35rem; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
@@ -438,6 +470,12 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
     .ib-stay.ongoing     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
     .ib-stay.completed   { background: #eef3fb; color: #1d3f93; border-color: #c4d2ec; }
     .ib-stay.unscheduled { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+    .ib-stay.arrived     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .ib-stay.due         { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .ib-arrive { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border-radius: 8px; border: 1px solid #a7f3d0; background: #fff; color: #047857; font-size: .74rem; font-weight: 700; cursor: pointer; }
+    .ib-arrive:hover { background: #ecfdf5; }
+    .ib-undo { margin-top: 4px; padding: 0; border: 0; background: none; color: #64748b; font-size: .72rem; text-decoration: underline; cursor: pointer; }
+    .ib-arrive-form { display: block; margin: 0; }
     /* Sign-in details card (neutral, not a success banner) */
     .ib-account { position: relative; display: flex; gap: 14px; align-items: flex-start; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; background: #fff; border: 1px solid #c4d2ec; color: #0c1f4a; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
     .ib-account > i { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 10px; background: #eef3fb; color: #1d3f93; font-size: 1rem; }
@@ -460,7 +498,8 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
     .ib-hint a { color: inherit; font-weight: 700; }
     .ib-linked { margin: 6px 0 0; font-size: .78rem; color: #047857; font-weight: 600; }
     .ib-linked[hidden] { display: none; }
-    @media (max-width: 900px) { .ib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1100px) { .ib-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .ib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 
 <div class="content">
@@ -500,7 +539,8 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
     <div class="ib-stats" aria-label="Inbound summary">
         <div class="ib-stat"><i class="fa-solid fa-users" aria-hidden="true"></i><div><strong><?= count($participants) ?></strong><span>Participants</span></div></div>
         <div class="ib-stat"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i><div><strong><?= $stayCounts['upcoming'] ?></strong><span>Arriving soon</span></div></div>
-        <div class="ib-stat"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><div><strong><?= $stayCounts['ongoing'] ?></strong><span>At PSU now</span></div></div>
+        <div class="ib-stat"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><div><strong><?= $stayCounts['arrived'] ?></strong><span>Arrived (at PSU)</span></div></div>
+        <div class="ib-stat"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><div><strong><?= $stayCounts['due'] ?></strong><span>Expected, not confirmed</span></div></div>
         <div class="ib-stat"><i class="fa-regular fa-id-badge" aria-hidden="true"></i><div><strong><?= $withPortal ?></strong><span>With portal account</span></div></div>
     </div>
 
@@ -524,7 +564,8 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
         <select class="filter-select" id="stayFilter">
             <option value="">All Stays</option>
             <option value="upcoming">Arriving soon</option>
-            <option value="ongoing">At PSU now</option>
+            <option value="arrived">Arrived (at PSU)</option>
+            <option value="due">Expected, not confirmed</option>
             <option value="completed">Stay completed</option>
             <option value="unscheduled">Dates to be set</option>
         </select>
@@ -559,7 +600,8 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
                         $editJson = json_encode($participant, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP
                                     | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}';
                         $progName = $participant['program_name'] ?? '';
-                        [$stayKey, $stayLabel] = inboundStayState($participant['arrival_date'] ?? null, $participant['departure_date'] ?? null);
+                        [$stayKey, $stayLabel] = inboundStayState($participant['arrival_date'] ?? null, $participant['departure_date'] ?? null, $participant['arrived_at'] ?? null);
+                        $isArrived = !empty($participant['arrived_at']);
                     ?>
                     <tr data-name="<?= inboundEscape(mb_strtolower($fullname . ' ' . ($participant['home_institution'] ?? '') . ' ' . ($participant['country_name'] ?? '') . ' ' . ($participant['email'] ?? ''))) ?>"
                         data-type="<?= inboundEscape($ptype) ?>"
@@ -582,7 +624,24 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
                         <td><?= inboundEscape($progName ?: '—') ?></td>
                         <td>
                             <div style="white-space:nowrap;"><?= inboundEscape($ibDay($participant['arrival_date'] ?? null)) ?> – <?= inboundEscape($ibDay($participant['departure_date'] ?? null)) ?></div>
-                            <span class="ib-stay <?= inboundEscape($stayKey) ?>"><?= inboundEscape($stayLabel) ?></span>
+                            <span class="ib-stay <?= inboundEscape($stayKey) ?>"<?= $isArrived ? ' title="Arrival confirmed ' . inboundEscape(date('M d, Y g:i A', strtotime((string)$participant['arrived_at']))) . '"' : '' ?>><?= inboundEscape($stayLabel) ?></span>
+                            <?php if ($stayKey === 'due' || $stayKey === 'upcoming'): ?>
+                                <form method="post" action="inbound_students.php" class="ib-arrive-form"
+                                      onsubmit="return confirm('Record that <?= inboundEscape(addslashes($fullname)) ?> has arrived at PSU?')">
+                                    <input type="hidden" name="csrf_token" value="<?= inboundEscape($csrf) ?>">
+                                    <input type="hidden" name="action" value="arrived">
+                                    <input type="hidden" name="id" value="<?= (int)$participant['id'] ?>">
+                                    <button type="submit" class="ib-arrive"><i class="fa-solid fa-check"></i> Mark arrived</button>
+                                </form>
+                            <?php elseif ($stayKey === 'arrived'): ?>
+                                <form method="post" action="inbound_students.php" class="ib-arrive-form"
+                                      onsubmit="return confirm('Remove the recorded arrival for <?= inboundEscape(addslashes($fullname)) ?>?')">
+                                    <input type="hidden" name="csrf_token" value="<?= inboundEscape($csrf) ?>">
+                                    <input type="hidden" name="action" value="not_arrived">
+                                    <input type="hidden" name="id" value="<?= (int)$participant['id'] ?>">
+                                    <button type="submit" class="ib-undo">Undo</button>
+                                </form>
+                            <?php endif; ?>
                         </td>
                         <td>
                             <?php if (!empty($participant['narrative_report_path']) || !empty($participant['evaluation_path'])): ?>

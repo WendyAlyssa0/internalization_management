@@ -15,6 +15,9 @@ if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
     exit;
 }
 
+date_default_timezone_set('Asia/Manila');   // XAMPP PHP defaults to UTC
+try { $pdo->exec("SET time_zone = '+08:00'"); } catch (Throwable $e) { /* NOW() stays in server time */ }
+
 /* ---------- helpers ---------- */
 $hasCol = static function (PDO $pdo, string $table, string $col): bool {
     static $cache = [];
@@ -272,10 +275,20 @@ $arrNoteCol = $arrCol && $hasCol($pdo, 'travel_information', 'arrival_note');
 $arrTag     = $app ? '[arrival / user #' . $userId . ' / app #' . (int)$app['id'] . ']' : '';
 $arrivedAt  = null;
 $arrNote    = '';
+$arrByOffice = false;   // true when the office recorded it (Mark arrived on the admin pages), not the participant
 if ($app && $travel) {
     if ($arrCol) {
         $arrivedAt = !empty($travel['arrival_confirmed_at']) ? (string)$travel['arrival_confirmed_at'] : null;
         $arrNote   = $arrNoteCol ? (string)($travel['arrival_note'] ?? '') : '';
+        if ($arrivedAt) {
+            try {   // the participant's own check-in leaves a "Participant arrived" notification for staff
+                $st = $pdo->prepare("SELECT 1 FROM notifications WHERE title = 'Participant arrived' AND message LIKE ? LIMIT 1");
+                $st->execute(['%' . $arrTag . '%']);
+                $arrByOffice = !$st->fetchColumn();
+            } catch (Throwable $e) {
+                $arrByOffice = false;
+            }
+        }
     } else {
         try {
             $st = $pdo->prepare("SELECT MIN(created_at) FROM notifications WHERE title = 'Participant arrived' AND message LIKE ?");
@@ -290,7 +303,9 @@ $arrDate     = $travel ? $fmtDate($travel['arrival_date'] ?? null, 'Y-m-d') : nu
 $arrTravelOk = $travel && (!$travelReviewOn || $trKey === 'approved');
 $arrFinished = $app && (strtolower((string)$app['status']) === 'completed' || strtolower((string)($travel['travel_status'] ?? '')) === 'completed');
 $arrLive     = $app && in_array(strtolower((string)$app['status']), $liveStatuses, true);
-$canArrive   = $arrLive && $arrTravelOk && !$arrivedAt && !$arrFinished && $arrDate && date('Y-m-d') >= $arrDate;
+// One day early is allowed: the arrival date is local time at the destination, which can be ahead of Manila
+$canArrive   = $arrLive && $arrTravelOk && !$arrivedAt && !$arrFinished && $arrDate && date('Y-m-d', strtotime('+1 day')) >= $arrDate;
+
 
 if ($app && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mt_arrived'])) {
     $note = trim((string)($_POST['arrival_note'] ?? ''));
@@ -304,8 +319,23 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mt_arrived'])
         $flash = ['error', 'Please keep your note under 300 characters.'];
     } else {
         try {
+            // same columns the admin pages use (config/migration_inbound_portal.sql)
+            try {
+                if (!$arrCol) {
+                    $pdo->exec("ALTER TABLE travel_information ADD COLUMN arrival_confirmed_at DATETIME NULL DEFAULT NULL");
+                    $arrCol = true;
+                }
+                if (!$arrNoteCol) {
+                    $pdo->exec("ALTER TABLE travel_information ADD COLUMN arrival_note VARCHAR(300) NULL DEFAULT NULL");
+                    $arrNoteCol = true;
+                }
+            } catch (Throwable $e) {
+                error_log('travel_information (arrival columns): ' . $e->getMessage());
+            }
             if ($arrCol) {
-                $sql = "UPDATE travel_information SET arrival_confirmed_at = NOW()" . ($arrNoteCol ? ', arrival_note = ?' : '') . " WHERE id = ? AND user_id = ?";
+                $sql = "UPDATE travel_information SET arrival_confirmed_at = NOW()" . ($arrNoteCol ? ', arrival_note = ?' : '')
+                     . (array_key_exists('travel_status', $travel) ? ", travel_status = IF(LOWER(COALESCE(travel_status,'')) IN ('', 'pending'), 'traveling', travel_status)" : '')
+                     . " WHERE id = ? AND user_id = ?";
                 $params = $arrNoteCol ? [$note !== '' ? $note : null, (int)$travel['id'], $userId] : [(int)$travel['id'], $userId];
                 $pdo->prepare($sql)->execute($params);
             }
@@ -317,10 +347,15 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mt_arrived'])
             $ins   = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message) VALUES (?, 'system', 'Participant arrived', ?)");
             foreach ($staff as $sid) $ins->execute([(int)$sid, $msg]);
 
+            // Arrived at the host institution = the program is ongoing (same as Mark arrived on the admin pages)
+            $pdo->prepare("UPDATE applications SET status = 'traveling' WHERE id = ? AND applicant_id = ? AND LOWER(TRIM(status)) = 'approved'")
+                ->execute([(int)$app['id'], $userId]);
+            if (strtolower((string)$app['status']) === 'approved') $app['status'] = 'traveling';
+
             $arrivedAt = date('Y-m-d H:i:s');
             $arrNote   = $note;
             $canArrive = false;
-            $flash = ['success', 'Arrival confirmed. The Internationalization Office has been notified. Have a great program!'];
+            $flash = ['success', 'Arrival confirmed. The office was notified.'];
         } catch (Throwable $e) {
             error_log('travel_information (arrival): ' . $e->getMessage());
             $flash = ['error', 'We could not save your arrival. Please try again.'];
@@ -355,6 +390,7 @@ if ($app) {
 
     if ($isRejected)            { $statusLabel = 'Application not approved'; $statusTone = 'rejected'; }
     elseif ($isCompleted)       { $statusLabel = 'Mobility completed';       $statusTone = 'approved'; }
+    elseif ($arrivedAt)         { $statusLabel = 'Arrived at host';          $statusTone = 'approved'; }
     elseif ($isTraveling)       { $statusLabel = 'Traveling';                $statusTone = 'approved'; }
     elseif ($isApproved)        { $statusLabel = 'Approved';                 $statusTone = 'approved'; }
     elseif ($appStatus === 'under_review') { $statusLabel = 'Under review';  $statusTone = 'pending'; }
@@ -519,6 +555,11 @@ $docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' =
     html body .mt-page .mt-arrived i { margin-top: 2px; font-size: 1.1rem; color: #16a34a; }
     html body .mt-page .mt-arrived strong { display: block; color: #047857; }
 
+    /* Quiet "saved" line (fades out) */
+    html body .mt-page .mt-saved { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .88rem; font-weight: 600; color: #047857; transition: opacity .6s; }
+    html body .mt-page .mt-saved i { color: #16a34a; }
+    html body .mt-page .mt-saved.is-gone { opacity: 0; }
+
     /* Empty state */
     html body .mt-page .mt-empty { text-align: center; padding: 40px 24px; background: #f8fafd; border-radius: 14px; border: 1px dashed #cbd5e1; }
     html body .mt-page .mt-empty-icon { width: 60px; height: 60px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 14px; font-size: 1.4rem; background: var(--mt-tint); color: var(--mt-blue); }
@@ -568,7 +609,9 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
     </div>
 
     <div class="mt-body">
-    <?php if ($flash): ?>
+    <?php if ($flash && $flash[0] === 'success'): ?>
+        <div class="mt-saved" id="mtSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= h($flash[1]) ?></div>
+    <?php elseif ($flash): ?>
         <div class="mt-alert <?= h($flash[0]) ?>" role="status"><i class="fa-solid <?= $flashIcon($flash[0]) ?>" aria-hidden="true"></i><span><?= h($flash[1]) ?></span></div>
     <?php endif; ?>
 
@@ -735,8 +778,13 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
                 </h3>
                 <?php if ($arrivedAt): ?>
                     <div class="mt-arrived" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                        <span><strong>You confirmed your arrival on <?= h($fmtDate($arrivedAt, 'M j, Y g:i A') ?? '') ?>.</strong>
-                        The Internationalization Office was notified.<?= $arrNote !== '' ? ' Your note: “' . h($arrNote) . '”' : '' ?></span>
+                        <?php if ($arrByOffice): ?>
+                            <span><strong>Your arrival was recorded on <?= h($fmtDate($arrivedAt, 'M j, Y g:i A') ?? '') ?>.</strong>
+                            The Internationalization Office confirmed that you are at your host institution.</span>
+                        <?php else: ?>
+                            <span><strong>You confirmed your arrival on <?= h($fmtDate($arrivedAt, 'M j, Y g:i A') ?? '') ?>.</strong>
+                            The Internationalization Office was notified.<?= $arrNote !== '' ? ' Your note: “' . h($arrNote) . '”' : '' ?></span>
+                        <?php endif; ?>
                     </div>
                 <?php elseif ($canArrive): ?>
                     <p class="mt-muted" style="margin:-4px 0 12px;">Arrived safely? Let the Internationalization Office know so they can confirm you are at your host institution.</p>
@@ -754,7 +802,7 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
                 <?php elseif (!$arrDate): ?>
                     <p class="mt-muted">Your arrival date is not set yet. It is needed before you can check in.</p>
                 <?php else: ?>
-                    <p class="mt-muted">You can check in here from your arrival date, <strong><?= h($fmtDate($arrDate)) ?></strong>.</p>
+                    <p class="mt-muted">You can check in here from your arrival date, <strong><?= h($fmtDate($arrDate)) ?></strong>. If you can't, tell the office and they will record it for you.</p>
                 <?php endif; ?>
             </div>
 
@@ -864,3 +912,9 @@ $flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circ
     <?php endif; ?>
     </div>
 </section>
+<script>
+(function () {
+    var saved = document.getElementById('mtSaved');
+    if (saved) setTimeout(function () { saved.classList.add('is-gone'); setTimeout(function () { saved.remove(); }, 700); }, 4000);
+})();
+</script>

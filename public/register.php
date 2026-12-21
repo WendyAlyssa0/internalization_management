@@ -20,6 +20,69 @@ function post_str(string $key): string {
     return is_string($v) ? trim($v) : '';
 }
 
+/* ==================================================================
+ * DUPLICATE ACCOUNTS (Sir Kim #10)
+ * One account per person: the same email (as login or personal email), the same
+ * student / employee number (dashes and spaces ignored: 21-UR-0001 = 21UR0001), or the
+ * same name with the same date of birth means the person is already registered.
+ * ================================================================== */
+function reg_norm_id(string $id): string {
+    return strtoupper(preg_replace('/[\s-]+/', '', $id));
+}
+function reg_email_taken(PDO $pdo, string $email): bool {
+    if ($email === '') return false;
+    $st = $pdo->prepare("SELECT 1 FROM users WHERE LOWER(TRIM(email)) = ? OR LOWER(TRIM(COALESCE(alternate_email, ''))) = ? LIMIT 1");
+    $st->execute([strtolower($email), strtolower($email)]);
+    return (bool)$st->fetchColumn();
+}
+function reg_id_taken(PDO $pdo, string $id): bool {
+    $id = reg_norm_id($id);
+    if ($id === '') return false;
+    $st = $pdo->prepare("SELECT 1 FROM users
+        WHERE REPLACE(REPLACE(UPPER(TRIM(COALESCE(student_id_number, ''))), '-', ''), ' ', '') = ?
+           OR REPLACE(REPLACE(UPPER(TRIM(COALESCE(employee_id_number, ''))), '-', ''), ' ', '') = ? LIMIT 1");
+    $st->execute([$id, $id]);
+    return (bool)$st->fetchColumn();
+}
+function reg_person_taken(PDO $pdo, string $first, string $last, string $dob): bool {
+    if ($first === '' || $last === '' || $dob === '') return false;
+    $st = $pdo->prepare("SELECT 1 FROM users
+        WHERE LOWER(TRIM(first_name)) = ? AND LOWER(TRIM(last_name)) = ? AND birthdate = ? LIMIT 1");
+    $st->execute([mb_strtolower(trim($first)), mb_strtolower(trim($last)), $dob]);
+    return (bool)$st->fetchColumn();
+}
+
+/* Live check while the form is filled in (so the applicant learns at step 1-3, not after step 4).
+   Answers only taken / not taken, and is limited per session. */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'check_duplicate') {
+    header('Content-Type: application/json; charset=utf-8');
+    $now = time();
+    $_SESSION['reg_checks'] = array_values(array_filter($_SESSION['reg_checks'] ?? [], static fn($t) => $t > $now - 600));
+    if (count($_SESSION['reg_checks']) >= 40 || !registration_open()) {
+        echo json_encode(['ok' => false]);
+        exit;
+    }
+    $_SESSION['reg_checks'][] = $now;
+    $field = (string)($_POST['field'] ?? '');
+    $taken = false;
+    try {
+        if ($field === 'email') {
+            $v = strtolower(post_str('value'));
+            $taken = filter_var($v, FILTER_VALIDATE_EMAIL) ? reg_email_taken($pdo, $v) : false;
+        } elseif ($field === 'id') {
+            $taken = reg_id_taken($pdo, post_str('value'));
+        } elseif ($field === 'person') {
+            $d = DateTime::createFromFormat('!Y-m-d', post_str('dob'));
+            $taken = $d ? reg_person_taken($pdo, post_str('first'), post_str('last'), $d->format('Y-m-d')) : false;
+        }
+        echo json_encode(['ok' => true, 'taken' => $taken]);
+    } catch (Throwable $ex) {
+        error_log('register duplicate check: ' . $ex->getMessage());
+        echo json_encode(['ok' => false]);
+    }
+    exit;
+}
+
 $accountTypes = participant_types();
 $yearLevels   = psu_year_levels();
 $facultyRanks = psu_faculty_ranks();
@@ -101,8 +164,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
     $reg_term           = post_str('term');
 
     // Step 3 – account
-    $reg_email     = post_str('email');
-    $reg_alt_email = post_str('alternate_email');
+    $reg_email     = strtolower(post_str('email'));
+    $reg_alt_email = strtolower(post_str('alternate_email'));
 
     // Step 4 – security
     $password    = $_POST['password'] ?? '';
@@ -124,7 +187,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
     }
 
     $dobForDb = null;
-    if ($reg_dob !== '') {
+    if ($reg_dob === '') {
+        $failAt('Please enter your date of birth.', 1);
+    } else {
         $d = DateTime::createFromFormat('!Y-m-d', $reg_dob);
         if (!$d || $d->format('Y-m-d') !== $reg_dob) {
             $failAt('Please enter a valid date of birth.', 1);
@@ -216,23 +281,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
     // Save to database
     if (!$reg_errors) {
         // Neither address may already belong to an account (as login or personal email).
-        $taken = [];
-        $check = $pdo->prepare("SELECT 1 FROM users WHERE email = ? OR alternate_email = ? LIMIT 1");
-        foreach (array_filter([$reg_email, $reg_alt_email]) as $addr) {
-            $check->execute([$addr, $addr]);
-            if ($check->fetchColumn()) $taken[] = $addr;
-        }
+        $taken = array_values(array_filter([$reg_email, $reg_alt_email], static fn($a) => $a !== '' && reg_email_taken($pdo, $a)));
+        $idTaken     = reg_id_taken($pdo, $reg_id_number);                                    // dashes/spaces ignored
+        $personTaken = $dobForDb !== null && reg_person_taken($pdo, $reg_first_name, $reg_last_name, $dobForDb);
 
-        /* One account per student / employee number */
-        $idTaken = false;
-        if ($reg_id_number !== '') {
-            $idCheck = $pdo->prepare("SELECT 1 FROM users
-                WHERE UPPER(TRIM(student_id_number)) = ? OR UPPER(TRIM(employee_id_number)) = ? LIMIT 1");
-            $idCheck->execute([$reg_id_number, $reg_id_number]);
-            $idTaken = (bool)$idCheck->fetchColumn();
-        }
-
-        if ($idTaken) {
+        if ($personTaken) {
+            $failAt('An account for ' . $reg_first_name . ' ' . $reg_last_name . ' with this date of birth already exists. '
+                . 'Log in instead, or contact the Internationalization Office if this is not your account.', 1);
+        } elseif ($idTaken) {
             $failAt('An account with ' . ($isStudent ? 'student' : 'employee') . ' number ' . $reg_id_number
                 . ' already exists. Log in instead, or contact the Internationalization Office if this is not your account.', 2);
         } elseif ($taken) {
@@ -1167,6 +1223,10 @@ if ($setupError !== '') {
         @media (max-width:900px){.hero-lion{position:relative;right:auto;bottom:auto;margin:24px auto 0}.hero-lion .psu-lion{--lion-size:min(360px,80vw)}.hero-seal{top:24px;right:24px;width:72px;height:72px}.hero-seal img{width:60px;height:60px}}
         .stepper[hidden],#registerForm[hidden]{display:none!important}
         .alert-success a{color:inherit;font-weight:700}
+        .dup-note{margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:.84rem;line-height:1.45}
+        .form-group .dup-note{margin:2px 0 0}
+        .dup-note[hidden]{display:none}
+        .dup-note a{color:inherit;font-weight:700;text-decoration:underline}
         .reg-closed{display:flex;gap:12px;align-items:flex-start;margin:8px 0 20px;padding:16px 18px;border-radius:var(--radius,14px);background:#fffbea;border:1px solid #f3d36b;border-left:4px solid var(--psu-gold,#f0b429);color:#5b4a0b}
         .reg-closed svg{flex-shrink:0;margin-top:2px}
         .reg-closed p{margin:0;font-size:.95rem;line-height:1.55}
@@ -1379,10 +1439,12 @@ if ($setupError !== '') {
                             <label class="form-label">Date of Birth *</label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                                <input class="form-input" type="date" name="date_of_birth" required value="<?= e($reg_dob) ?>" max="<?= date('Y-m-d') ?>">
+                                <input class="form-input" type="date" name="date_of_birth" id="date_of_birth" required value="<?= e($reg_dob) ?>" max="<?= date('Y-m-d') ?>">
                             </div>
                         </div>
                     </div>
+
+                    <div class="dup-note" id="personDup" role="alert" hidden>You may already have an account: one exists with this name and date of birth. <a href="user_login.php">Log in</a> instead, or contact the Internationalization Office.</div>
 
                     <div class="form-actions" style="justify-content: flex-end;">
                         <button type="button" class="btn-primary" onclick="nextStep(2, 1)">Next &rarr;</button>
@@ -1413,6 +1475,7 @@ if ($setupError !== '') {
                                    placeholder="e.g. 21-UR-0001" value="<?= e($reg_id_number) ?>">
                         </div>
                         <div class="type-hint" id="idHint">As printed on your PSU ID. Letters, numbers and dashes only. One account per number.</div>
+                        <div class="dup-note" id="idDup" role="alert" hidden>This number already has an account. <a href="user_login.php">Log in</a> instead, or contact the Internationalization Office if it is not yours.</div>
                     </div>
 
                     <!-- Campus comes first; it decides which programs are listed. -->
@@ -1511,6 +1574,7 @@ if ($setupError !== '') {
                             <input class="form-input" type="email" name="alternate_email" id="personal_email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@gmail.com" maxlength="150" value="<?= e($reg_alt_email) ?>">
                         </div>
                         <div class="type-hint" id="loginHint" aria-live="polite"></div>
+                        <div class="dup-note" id="emailDup" role="alert" hidden></div>
                     </div>
 
                     <div class="form-actions">
@@ -1779,6 +1843,58 @@ if ($setupError !== '') {
     document.querySelectorAll('.form-input').forEach(el => {
         el.addEventListener('blur', () => el.classList.add('touched'));
         el.addEventListener('change', () => el.classList.add('touched'));
+    });
+
+    /* Duplicate accounts: check while typing, so the applicant learns at the step itself.
+       The server checks again when the form is sent. */
+    async function dupCheck(data) {
+        const fd = new FormData();
+        fd.append('action', 'check_duplicate');
+        Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+        try {
+            const r = await fetch('register.php', { method: 'POST', body: fd, credentials: 'same-origin' });
+            const j = await r.json();
+            return j.ok ? !!j.taken : false;   // on any problem, let the server decide on submit
+        } catch (e) { return false; }
+    }
+    const dupMsg = 'Already registered. Log in instead, or contact the Internationalization Office.';
+    function markDup(input, noteId, taken, text) {
+        const note = document.getElementById(noteId);
+        if (text) note.innerHTML = text;
+        note.hidden = !taken;
+        input.setCustomValidity(taken ? dupMsg : '');
+    }
+    // Step 1: same name + date of birth
+    async function checkPerson() {
+        const f = document.querySelector('[name=first_name]').value.trim();
+        const l = document.querySelector('[name=last_name]').value.trim();
+        const dob = document.getElementById('date_of_birth');
+        if (!f || !l || !dob.value) { markDup(dob, 'personDup', false); return; }
+        markDup(dob, 'personDup', await dupCheck({ field: 'person', first: f, last: l, dob: dob.value }));
+    }
+    ['first_name', 'last_name'].forEach(n => document.querySelector('[name=' + n + ']').addEventListener('change', checkPerson));
+    document.getElementById('date_of_birth').addEventListener('change', checkPerson);
+    // Step 2: student / employee number
+    document.getElementById('id_number').addEventListener('change', async function () {
+        if (!/^[A-Z0-9][A-Z0-9-]{3,29}$/.test(this.value)) { document.getElementById('idDup').hidden = true; return; }
+        markDup(this, 'idDup', await dupCheck({ field: 'id', value: this.value }));
+    });
+    // Step 3: either email
+    ['institutional_email', 'personal_email'].forEach(id => {
+        document.getElementById(id).addEventListener('change', async function () {
+            const v = this.value.trim();
+            if (v && this.validity.typeMismatch) return;
+            const taken = v ? await dupCheck({ field: 'email', value: v }) : false;
+            const note = document.getElementById('emailDup');
+            if (taken) {
+                note.dataset.owner = id;
+                markDup(this, 'emailDup', true, '<b></b> already has an account. <a href="user_login.php">Log in</a> instead, or use a different address.');
+                note.querySelector('b').textContent = v;
+            } else if (note.dataset.owner === id) {
+                markDup(this, 'emailDup', false);
+            }
+            if (!taken) checkEmails();
+        });
     });
 
     document.addEventListener('DOMContentLoaded', () => {
