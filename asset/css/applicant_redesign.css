@@ -373,7 +373,7 @@ body.applicant-portal .ap-badge {
     font-size: .76rem;
     font-weight: 700;
 }
-body.applicant-portal .ap-badge-open    { background: #e5484d; color: #fff; border: 0; }
+body.applicant-portal .ap-badge-open    { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
 body.applicant-portal .ap-badge-success { background: var(--rd-ok); color: #fff; border: 0; }
 body.applicant-portal .ap-badge-full    { background: var(--rd-idle-bg); color: var(--rd-idle); border: 0; }
 

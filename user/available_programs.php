@@ -368,7 +368,6 @@ if ($apType === '')                                                  $profileGap
 <div class="content-card ap-page">
     <div class="ap-header">
         <div class="ap-header-text">
-            <span class="ap-eyebrow"><i class="fa-solid fa-earth-asia"></i> Internationalization</span>
             <h2>Available Programs</h2>
             <p><?= h(site_text('portal_intro_programs')) ?></p>
         </div>

@@ -181,7 +181,7 @@ foreach ($notifications as $n) {
     html body .np-page .np-body { padding: 20px 26px 24px; }
 
     /* Filters */
-    html body .np-page .np-filters { scroll-margin-top: calc(var(--topbar-h, 72px) + 16px); display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+    html body .np-page .np-filters { scroll-margin-top: calc(var(--topbar-h, 72px) + 16px); display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding: 2px 2px 6px; }
     html body .np-page .np-filters::-webkit-scrollbar { height: 0; }
     html body .np-page .np-filter-btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; background: #fff; border: 1px solid var(--np-line); color: var(--np-navy); font: 600 .83rem var(--font-body, inherit); transition: background .2s, border-color .2s, color .2s; }
     html body .np-page .np-filter-btn i { color: var(--np-blue); }

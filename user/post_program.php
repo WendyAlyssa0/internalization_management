@@ -17,6 +17,7 @@ if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
 }
 require_once __DIR__ . '/../config/post_program.php';
 require_once __DIR__ . '/../config/inbound.php';
+require_once __DIR__ . '/../config/activity_reports.php';
 
 /* Inbound participants submit against their inbound record (added by the admin), not an application */
 $isInbound = isInboundUser($user ?? []);
@@ -80,6 +81,58 @@ if ($app && !$isInbound) {
     : ($app ? ppNarrativeOpenState((string)$app['status'], $app['end_date'] ?? null, $travelDone) : [false, '']);
 $narrOpen = $narrOpen && $isOpen;
 if ($isOpen && !$narrOpen && $narrReason === '') $narrReason = $closedReason;
+
+/* ---------- Weekly activity reports (during the program) ----------
+   One short report per week while the program runs; the office reads them on admin Post-program
+   and replies. They close when the program is completed; the final reports below take over. */
+$arOn       = $app && arReady($pdo);
+$appDone    = $app && ($isInbound ? strtolower((string)$app['status']) === 'completed' : wfNormalize((string)$app['status']) === 'completed');
+$weeklyOpen = $arOn && $isOpen && !$appDone;
+$curWeek    = $app ? arWeekOf($app['start_date'] ?? null) : 1;
+$weekly     = $arOn ? arReports($pdo, (int)$userId, $appId, $isInbound) : [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ar_submit'])) {
+    $week = (int)($_POST['week_number'] ?? 0);
+    $text = trim((string)($_POST['ar_report'] ?? ''));
+    $len  = mb_strlen($text);
+    $done = array_map('intval', array_column($weekly, 'week_number'));
+    if (!checkCsrf()) {
+        $message = 'Your session expired. Please refresh and try again.'; $msgType = 'error';
+    } elseif (!$app || $wantId !== $appId) {
+        $message = 'Please choose which program this report belongs to.'; $msgType = 'error';
+    } elseif (!$weeklyOpen) {
+        $message = $appDone ? 'Your program is completed. Submit your final reports below.' : ($closedReason ?: 'Weekly reports open when your program starts.');
+        $msgType = 'error';
+    } elseif ($week < 1 || $week > $curWeek) {
+        $message = 'Choose a week from 1 to ' . $curWeek . '.'; $msgType = 'error';
+    } elseif (in_array($week, $done, true)) {
+        $message = 'You already sent your report for week ' . $week . '.'; $msgType = 'error';
+    } elseif ($len < AR_MIN_CHARS || $len > AR_MAX_CHARS) {
+        $message = 'Your weekly report must be ' . AR_MIN_CHARS . ' to ' . number_format(AR_MAX_CHARS) . ' characters (currently ' . number_format($len) . ').';
+        $msgType = 'error';
+    } else {
+        try {
+            $pdo->prepare("INSERT INTO activity_monitoring (student_id, " . ($isInbound ? 'inbound_id' : 'application_id') . ", week_number, report, progress, status, created_at)
+                           VALUES (?, ?, ?, ?, ?, 'ongoing', NOW())")
+                ->execute([(int)$userId, $appId, $week, $text, arProgressOf($app['start_date'] ?? null, $app['end_date'] ?? null) ?? 0]);
+            $who = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+            $staff = $pdo->query("SELECT id FROM users WHERE user_role IN ('admin','super admin') AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
+            $hasLink = (bool)$pdo->query("SHOW COLUMNS FROM notifications LIKE 'link'")->fetchColumn();
+            $ins = $pdo->prepare($hasLink
+                ? "INSERT INTO notifications (user_id, type, title, message, link) VALUES (?, 'system', 'Weekly activity report', ?, '?page=activity_reports&show=reply')"
+                : "INSERT INTO notifications (user_id, type, title, message) VALUES (?, 'system', 'Weekly activity report', ?)");
+            foreach ($staff as $sid) $ins->execute([(int)$sid, $who . ' sent the week ' . $week . ' report for ' . ($app['program_name'] ?? 'a program') . '. Read it on Post-program.']);
+            $message = 'Week ' . $week . ' report sent. The Internationalization Office will read it and reply here.';
+            $msgType = 'success';
+            $weekly = arReports($pdo, (int)$userId, $appId, $isInbound);
+        } catch (Throwable $e) {
+            error_log('activity report: ' . $e->getMessage());
+            $message = 'Your weekly report could not be saved. Please try again.'; $msgType = 'error';
+        }
+    }
+}
+$doneWeeks = array_map('intval', array_column($weekly, 'week_number'));
+$openWeeks = array_values(array_diff(range(1, max(1, $curWeek)), $doneWeeks));
 
 /* ---------- Upload / remove ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
@@ -354,6 +407,25 @@ $fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? d
     html body .pp-page .pp-btn:disabled { opacity: .6; cursor: wait; }
     html body .pp-page .pp-btn:focus-visible, html body .pp-page .pp-files a:focus-visible, html body .pp-page .pp-files button:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
 
+    /* Weekly activity reports */
+    html body .pp-page .pp-part { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; font-family: var(--font-heading); font-size: 1rem; font-weight: 800; color: var(--pp-navy); }
+    html body .pp-page .pp-part span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: var(--pp-tint); color: var(--pp-blue); font-size: .8rem; }
+    html body .pp-page .ar-box { margin-bottom: 24px; }
+    html body .pp-page .ar-select { padding: 10px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .88rem; background: #fff; color: var(--pp-navy); }
+    html body .pp-page .ar-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+    html body .pp-page .ar-entry { padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; }
+    html body .pp-page .ar-entry-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    html body .pp-page .ar-entry-head strong { color: var(--pp-navy); font-family: var(--font-heading); }
+    html body .pp-page .ar-entry-head small { color: var(--pp-muted); font-size: .78rem; }
+    html body .pp-page .ar-chip { margin-left: auto; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; }
+    html body .pp-page .ar-waiting  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    html body .pp-page .ar-ok, html body .pp-page .ar-done { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    html body .pp-page .ar-followup { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    html body .pp-page .ar-text { margin: 8px 0 0; color: #334155; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
+    html body .pp-page .ar-feedback { display: flex; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--pp-line); font-size: .86rem; color: #334155; line-height: 1.55; }
+    html body .pp-page .ar-feedback i { margin-top: 3px; color: var(--pp-blue); }
+    html body .pp-page .ar-feedback strong { display: block; color: var(--pp-navy); font-size: .8rem; }
+
     /* Empty states */
     html body .pp-page .empty-state { text-align: center; padding: 40px 20px; border-radius: 14px; background: #f8fafd; border: 1px dashed #cbd5e1; }
     html body .pp-page .empty-state .empty-icon { width: 60px; height: 60px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 14px; background: var(--pp-tint); color: var(--pp-blue); font-size: 1.4rem; box-shadow: none; }
@@ -377,10 +449,10 @@ $fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? d
     <div class="pp-header">
         <div class="pp-tile" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
         <div>
-            <h2>Post-program Submissions</h2>
+            <h2>Post-program</h2>
             <p><?= $isInbound
-                ? 'Submit your narrative report, evaluation, and photos and other documentation requested by the university about your stay at PSU.'
-                : 'After your program, submit your narrative report, evaluation, certificate, and photos and documentation for the university.' ?></p>
+                ? 'During your stay, send a short report each week. At the end, submit your narrative report, evaluation, and photos and documentation for the university.'
+                : 'During your program, send a short report each week. After the program, submit your narrative report, evaluation, certificate, and photos and documentation.' ?></p>
         </div>
     </div>
 
@@ -419,6 +491,82 @@ $fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? d
                     </a>
                 <?php endforeach; ?>
             </nav>
+        <?php endif; ?>
+
+        <?php if ($arOn): ?>
+        <!-- 1. During the program: weekly activity reports -->
+        <h3 class="pp-part"><span>1</span> During the program: weekly activity reports</h3>
+        <section class="pp-item ar-box" id="weekly-reports" aria-labelledby="ar-h">
+            <div class="pp-item-head">
+                <div class="pp-item-title">
+                    <div class="pp-item-icon" aria-hidden="true"><i class="fa-solid fa-calendar-week"></i></div>
+                    <div>
+                        <h4 id="ar-h">Weekly activity report
+                            <span class="pp-req is-required">One per week</span>
+                        </h4>
+                        <p class="help">What you did this week, what you learned and any concerns. The office replies to each report.</p>
+                    </div>
+                </div>
+                <span class="wf-chip <?= $weeklyOpen ? 'submitted' : 'missing' ?>"><i class="fa-solid fa-<?= $weeklyOpen ? 'pen' : 'lock' ?>" aria-hidden="true"></i>
+                    <?= $weeklyOpen ? 'Week ' . $curWeek . ' of your program' : ($appDone ? 'Program completed' : 'Not open yet') ?></span>
+            </div>
+
+            <?php if ($weeklyOpen && $openWeeks): ?>
+                <form class="pp-upload" method="POST" action="?page=post_program&application=<?= $appId ?>#weekly-reports"
+                      data-confirm="Send this weekly report? It cannot be edited after sending.">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                    <input type="hidden" name="application_id" value="<?= $appId ?>">
+                    <div>
+                        <label for="ar-week">Week</label>
+                        <select id="ar-week" name="week_number" class="ar-select">
+                            <?php foreach (array_reverse($openWeeks) as $w): ?>
+                                <option value="<?= $w ?>">Week <?= $w ?><?= $w === $curWeek ? ' (this week)' : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="pp-narr">
+                        <label for="ar-text">Your report</label>
+                        <textarea id="ar-text" name="ar_report" rows="6" maxlength="<?= AR_MAX_CHARS ?>" data-count="ar-cnt" data-min="<?= AR_MIN_CHARS ?>" data-max="<?= AR_MAX_CHARS ?>" required
+                                  placeholder="e.g. Attended classes in software engineering, joined the cultural night, started my research with my host adviser."></textarea>
+                        <div class="pp-narr-foot">
+                            <small><?= AR_MIN_CHARS ?> to <?= number_format(AR_MAX_CHARS) ?> characters.</small>
+                            <small class="pp-count" id="ar-cnt" aria-live="polite">0 / <?= number_format(AR_MAX_CHARS) ?></small>
+                        </div>
+                    </div>
+                    <button type="submit" name="ar_submit" value="1" class="pp-btn"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send report</button>
+                </form>
+            <?php elseif ($weeklyOpen): ?>
+                <p class="pp-note is-locked"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span>Your week <?= $curWeek ?> report is in. Next week's report opens on <?= h(date('M d, Y', strtotime(($app['start_date'] ?? 'today') . ' +' . ($curWeek * 7) . ' days'))) ?>.</span></p>
+            <?php elseif ($appDone): ?>
+                <p class="pp-note"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Your program is completed, so weekly reports are closed. Submit your final reports in part 2 below.</span></p>
+            <?php else: ?>
+                <p class="pp-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> <span><?= h($closedReason ?: 'Weekly reports open when your program starts.') ?></span></p>
+            <?php endif; ?>
+
+            <?php if ($weekly): ?>
+                <ul class="ar-list">
+                    <?php foreach ($weekly as $r): [$rKey, $rLabel] = arStatus($r); ?>
+                        <li class="ar-entry">
+                            <div class="ar-entry-head">
+                                <strong>Week <?= (int)$r['week_number'] ?></strong>
+                                <small>Sent <?= h(date('M d, Y g:i A', strtotime((string)$r['created_at']))) ?></small>
+                                <span class="ar-chip ar-<?= h($rKey) ?>"><?= h($rLabel) ?></span>
+                            </div>
+                            <p class="ar-text"><?= nl2br(h($r['report'])) ?></p>
+                            <?php if (trim((string)$r['supervisor_feedback']) !== ''): ?>
+                                <div class="ar-feedback"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+                                    <div><strong>Reply from the office<?= !empty($r['feedback_at']) ? ' · ' . h(date('M d, Y', strtotime((string)$r['feedback_at']))) : '' ?></strong>
+                                    <?= nl2br(h($r['supervisor_feedback'])) ?></div>
+                                </div>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </section>
+
+        <!-- 2. After the program: final submissions -->
+        <h3 class="pp-part"><span>2</span> After the program: final reports</h3>
         <?php endif; ?>
 
         <?php $pct = (int)round($doneCount / max(1, count($items)) * 100); ?>
@@ -621,11 +769,12 @@ document.querySelectorAll('.pp-page form.pp-upload').forEach(function (form) {
 document.querySelectorAll('.pp-page textarea[data-count]').forEach(function (ta) {
     var out = document.getElementById(ta.dataset.count);
     if (!out) return;
+    var min = parseInt(ta.dataset.min || '300', 10), max = parseInt(ta.dataset.max || '20000', 10);
     var update = function () {
         var n = ta.value.trim().length;
-        out.textContent = n.toLocaleString() + ' / 20,000';
-        out.classList.toggle('is-short', n > 0 && n < 300);
-        out.classList.toggle('is-ok', n >= 300);
+        out.textContent = n.toLocaleString() + ' / ' + max.toLocaleString();
+        out.classList.toggle('is-short', n > 0 && n < min);
+        out.classList.toggle('is-ok', n >= min);
     };
     ta.addEventListener('input', update);
     update();

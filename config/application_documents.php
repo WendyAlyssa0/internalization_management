@@ -182,14 +182,75 @@ if (!function_exists('appDocTypeSql')) {
         ];
     }
 
+    /** user_documents.requirement_source exists (program vs travel uploads). */
+    function appDocUdSourceReady(PDO $pdo): bool {
+        static $ready = null;
+        if ($ready === null) {
+            try { $ready = (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'requirement_source'")->fetchColumn(); }
+            catch (Throwable $e) { $ready = false; }
+        }
+        return $ready;
+    }
+
+    /** Travel requirements can be shown and uploaded (table + source column exist). */
+    function appDocTravelReady(PDO $pdo): bool {
+        static $ready = null;
+        if ($ready === null) {
+            try { $ready = appDocUdSourceReady($pdo) && (bool)$pdo->query("SHOW TABLES LIKE 'travel_requirements'")->fetchColumn(); }
+            catch (Throwable $e) { $ready = false; }
+        }
+        return $ready;
+    }
+
+    /** Template columns + join for travel_requirements (alias $a): its own file, else the linked form. */
+    function appDocTravelTemplateSql(PDO $pdo, string $a = 't'): array {
+        $typeCheck = isset(appDocFormsColumns($pdo)['form_type']) ? " AND (lf.form_type IS NULL OR lf.form_type <> 'online')" : '';
+        return [
+            "COALESCE(NULLIF({$a}.template_path, ''), lf.file_path) AS template_file, lf.id AS form_id, lf.form_name AS form_name",
+            "LEFT JOIN forms lf ON lf.id = {$a}.form_id AND lf.file_path LIKE 'uploads/forms/%'{$typeCheck}",
+        ];
+    }
+
+    /**
+     * Checklist ids: positive = program_requirements.id, negative = travel_requirements.id.
+     * Returns [the real requirement_id, SQL condition on user_documents (alias-free)].
+     */
+    function appDocUploadKey(PDO $pdo, int $checklistId): array {
+        if ($checklistId < 0) {
+            return [-$checklistId, appDocUdSourceReady($pdo) ? " AND requirement_source = 'travel'" : ' AND 1 = 0'];
+        }
+        return [$checklistId, appDocUdSourceReady($pdo) ? " AND COALESCE(requirement_source, 'program') = 'program'" : ''];
+    }
+
+    /** Template of a travel requirement of one of the applicant's own approved applications: [path, name] or null. */
+    function appDocTravelTemplate(PDO $pdo, int $travelId, int $userId, int $appId): ?array {
+        if (!appDocTravelReady($pdo)) return null;
+        [$tCols, $tJoin] = appDocTravelTemplateSql($pdo, 't');
+        $st = $pdo->prepare("
+            SELECT $tCols, COALESCE(r.requirement_name, 'Template') AS requirement_name
+            FROM travel_requirements t
+            LEFT JOIN requirements r ON r.id = t.requirement_id
+            INNER JOIN applications a ON a.program_id = t.program_id
+            $tJoin
+            WHERE t.id = ? AND a.applicant_id = ? AND (? = 0 OR a.id = ?)
+              AND LOWER(TRIM(COALESCE(a.status, ''))) IN ('approved', 'traveling', 'completed')
+            LIMIT 1
+        ");
+        $st->execute([$travelId, $userId, $appId, $appId]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        return $row && !empty($row['template_file']) ? [$row['template_file'], $row['requirement_name']] : null;
+    }
+
     /**
      * The checklist of one application: every requirement of its program for this
      * participant type, with the file uploaded for THIS application (or an older
      * row saved before uploads were tied to an application).
      * Each row gets 'state': missing | pending | approved | rejected.
      */
-    function applicationChecklist(PDO $pdo, int $userId, int $appId, int $programId, string $typeKey): array {
+    function applicationChecklist(PDO $pdo, int $userId, int $appId, int $programId, string $typeKey, bool $withTravel = true): array {
         [$tplCols, $tplJoin] = appDocTemplateSql($pdo, 'pr');
+        $udSrc = appDocUdSourceReady($pdo);
+        $progOnly = $udSrc ? " AND COALESCE(ud2.requirement_source, 'program') = 'program'" : '';
         $withApp = prCol('pr', 'submit_with_application', '0');
         static $hasRemark = null;
         $hasRemark ??= (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'remark'")->fetchColumn();
@@ -200,7 +261,8 @@ if (!function_exists('appDocTypeSql')) {
                    " . appDocReqNameSql('pr', 'r') . " AS requirement_name,
                    " . appDocReqDescSql('pr', 'r') . " AS description,
                    ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
-                   COALESCE(ud.status, 'pending') AS review_status, $remarkCol AS remark
+                   COALESCE(ud.status, 'pending') AS review_status, $remarkCol AS remark,
+                   'program' AS source
             FROM program_requirements pr
             /* LEFT JOIN: a requirement with no row in the Requirements library is still listed
                (INNER JOIN hid it from every applicant page) */
@@ -208,7 +270,7 @@ if (!function_exists('appDocTypeSql')) {
             $tplJoin
             LEFT JOIN user_documents ud ON ud.id = (
                 SELECT ud2.id FROM user_documents ud2
-                WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id
+                WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id{$progOnly}
                   AND (ud2.application_id = ? OR ud2.application_id IS NULL)
                 ORDER BY (ud2.application_id IS NULL) ASC, ud2.uploaded_at DESC
                 LIMIT 1
@@ -218,6 +280,43 @@ if (!function_exists('appDocTypeSql')) {
         ");
         $st->execute([$userId, $appId, $programId]);
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+
+        /* Travel requirements (admin > Travel Requirements): only for an application that passed
+           approval. Their id is negative (-travel_requirements.id) so they never clash with a program
+           requirement of the same number; uploads are saved with requirement_source = 'travel'. */
+        if ($withTravel && appDocTravelReady($pdo)) {
+            $stA = $pdo->prepare("SELECT status FROM applications WHERE id = ? AND applicant_id = ?");
+            $stA->execute([$appId, $userId]);
+            if (wfPassedApproval($stA->fetchColumn() ?: '')) {
+                $k = appDocTypeKey($typeKey);
+                [$tCols, $tJoin] = appDocTravelTemplateSql($pdo, 't');
+                $st = $pdo->prepare("
+                    SELECT -t.id AS id, t.is_required, 0 AS submit_with_application,
+                           $tCols,
+                           COALESCE(r.requirement_name, 'Travel requirement') AS requirement_name,
+                           r.description AS description,
+                           ud.id AS doc_id, ud.file_path AS uploaded_file, ud.uploaded_at,
+                           COALESCE(ud.status, 'pending') AS review_status, $remarkCol AS remark,
+                           'travel' AS source
+                    FROM travel_requirements t
+                    LEFT JOIN requirements r ON r.id = t.requirement_id
+                    $tJoin
+                    LEFT JOIN user_documents ud ON ud.id = (
+                        SELECT ud2.id FROM user_documents ud2
+                        WHERE ud2.user_id = ? AND ud2.requirement_id = t.id AND ud2.requirement_source = 'travel'
+                          AND (ud2.application_id = ? OR ud2.application_id IS NULL)
+                        ORDER BY (ud2.application_id IS NULL) ASC, ud2.uploaded_at DESC
+                        LIMIT 1
+                    )
+                    WHERE t.program_id = ?
+                      AND (t.applicant_type IS NULL OR t.applicant_type = '' OR LOWER(t.applicant_type) = '{$k}')
+                    ORDER BY t.is_required DESC, requirement_name ASC
+                ");
+                $st->execute([$userId, $appId, $programId]);
+                $rows = array_merge($rows, $st->fetchAll(PDO::FETCH_ASSOC));
+            }
+        }
+
         foreach ($rows as &$row) {
             $row['state'] = empty($row['uploaded_file']) ? 'missing' : strtolower((string)$row['review_status']);
             if (!in_array($row['state'], ['missing', 'pending', 'approved', 'rejected'], true)) $row['state'] = 'pending';
@@ -280,7 +379,7 @@ if (!function_exists('appDocTypeSql')) {
 
     /** Recomputes applications.documents_status for one application. */
     function refreshApplicationDocumentsStatus(PDO $pdo, int $appId, int $userId, int $programId, string $typeKey): void {
-        $sum = checklistSummary(applicationChecklist($pdo, $userId, $appId, $programId, $typeKey));
+        $sum = checklistSummary(applicationChecklist($pdo, $userId, $appId, $programId, $typeKey, false));
         $status = $sum['total'] > 0 && $sum['done'] >= $sum['total'] ? 'complete' : 'incomplete';
         $pdo->prepare("UPDATE applications SET documents_status = ? WHERE id = ? AND applicant_id = ?")
             ->execute([$status, $appId, $userId]);

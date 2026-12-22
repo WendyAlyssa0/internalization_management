@@ -89,7 +89,7 @@ if (canManageActivities() || isAdmin()) {
             'outbound_students'  => ['icon' => 'fa-solid fa-user-tie', 'label' => 'Outbound Applicants'],
             'student_management' => ['icon' => 'fa-solid fa-users', 'label' => 'Applicant Directory'],
             'travel_information' => ['icon' => 'fa-solid fa-passport', 'label' => 'Travel Information'],
-            'activity_reports'   => ['icon' => 'fa-solid fa-chart-line', 'label' => 'Activity Reports'],
+            'activity_reports'   => ['icon' => 'fa-solid fa-flag-checkered', 'label' => 'Post-program'],
         ],
     ];
 }

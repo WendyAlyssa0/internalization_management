@@ -1,498 +1,508 @@
 ﻿<?php
+/**
+ * admin/activity_reports.php: Post-program (sidebar: Student Mobility > Post-program)
+ *
+ * One reporting flow per participant mobility:
+ *   During the program  - the participant sends a weekly activity report (user/post_program.php);
+ *                         the office reads it here and replies.
+ *   After the program   - the participant submits the final post-program reports; this page
+ *                         reviews (opens, approves, rejects) them here. Approving every item
+ *                         completes the program (ppSyncCompletion in document_approve.php).
+ */
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/application_workflow.php';
+require_once __DIR__ . '/../config/post_program.php';
+require_once __DIR__ . '/../config/activity_reports.php';
+require_once __DIR__ . '/../config/notify.php';
+require_once __DIR__ . '/role_helpers.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-/* =========================
-   PAGE MODE
-   false = full page (coordinators/admins can update, Super Admin can delete)
-   true  = view-only page (no edit/delete buttons for anyone)
-========================= */
-$AM_VIEW_ONLY_PAGE = false;
-$AM_TITLE = 'Activity & Application Monitoring';
-
-/* =========================
-   AUTHENTICATION
-========================= */
-if (!isset($_SESSION['user_id'])) {
-    header('Location: ../public/login.php');
-    exit();
-}
-
-/* =========================
-   AUTHORIZATION (ROLE CHECK)
-   Login saves the role in $_SESSION['user_role'] with spaces ("super admin"),
-   so both spellings are accepted.
-========================= */
-$role = str_replace([' ', '-'], '_', strtolower(trim((string)($_SESSION['user_role'] ?? $_SESSION['role'] ?? 'applicant'))));
-/* The rest of the admin portal uses short role names (dashboard.php: admin, coordinator,
-   ovplia staff, approver). Without these aliases coordinators and approvers got "Forbidden". */
-$role = [
-    'administrator' => 'admin', 'superadmin' => 'super_admin',
-    'coordinator' => 'campus_coordinator', 'approver' => 'approving_official',
-][$role] ?? $role;
-$allowedRoles = [
-    'super_admin', 'admin',
-    'applicant', 'student', 'faculty',
-    'campus_coordinator', 'ovplia_staff',
-    'approving_official', 'bor_secretary',
-];
-if (!in_array($role, $allowedRoles, true)) {
-    /* A message inside the dashboard instead of exit(), which blanked the whole page */
-    echo '<div class="am-error" style="display:flex;gap:10px;align-items:center;padding:12px 16px;margin:16px 0;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">You do not have access to Activity Reports.</div>';
-    return;
-}
-
-$userId = (int)$_SESSION['user_id'];
-
-/* =========================
-   ROLE-BASED PERMISSION FLAGS (Based on DFD)
-========================= */
-$isSuperAdmin  = $role === 'super_admin';
-$isAdmin       = $role === 'admin';
-$isApplicant   = in_array($role, ['applicant', 'student', 'faculty'], true);
-$isCoordinator = in_array($role, ['campus_coordinator', 'ovplia_staff'], true);
-$isApprover    = in_array($role, ['approving_official', 'bor_secretary'], true);
-
-$canEditStatus = !$AM_VIEW_ONLY_PAGE && ($isSuperAdmin || $isAdmin || $isCoordinator);
-$canDelete     = !$AM_VIEW_ONLY_PAGE && $isSuperAdmin;
-$isReadOnly    = $isApprover || $AM_VIEW_ONLY_PAGE;
+if (session_status() === PHP_SESSION_NONE) session_start();
+if (!isset($_SESSION['user_id'])) { header('Location: ../public/login.php'); exit(); }
+date_default_timezone_set('Asia/Manila');
 
 if (!function_exists('h')) {
     function h($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 }
 
-/* =========================
-   FILTERS (kept in the URL; ?page= belongs to the dashboard, so the list page is ?p=)
-========================= */
-$q       = trim((string)($_GET['q'] ?? ''));
-$stFilter = in_array($_GET['st'] ?? '', ['ongoing', 'completed', 'delayed'], true) ? $_GET['st'] : '';
-$perPage = 25;
-$pageNo  = max(1, (int)($_GET['p'] ?? 1));
-
-$isDone    = "(LOWER(COALESCE(am.status,'')) = 'completed' OR COALESCE(am.progress,0) >= 100)";
-$isDelayed = "(LOWER(COALESCE(am.status,'')) = 'delayed' AND NOT $isDone)";
-
-$where  = [];
-$params = [];
-if ($isApplicant) {                       // applicants see only their own records
-    $where[] = 'am.student_id = :sid';
-    $params['sid'] = $userId;
+/* ---------- Roles ----------
+   Login saves "super admin" with a space; the rest of the portal uses short names. */
+$role = str_replace([' ', '-'], '_', strtolower(trim((string)($_SESSION['user_role'] ?? $_SESSION['role'] ?? ''))));
+$role = ['administrator' => 'admin', 'superadmin' => 'super_admin', 'coordinator' => 'campus_coordinator',
+         'approver' => 'approving_official'][$role] ?? $role;
+$staffRoles = ['super_admin', 'admin', 'campus_coordinator', 'ovplia_staff', 'approving_official', 'bor_secretary'];
+if (!in_array($role, $staffRoles, true)) {
+    echo '<div style="padding:12px 16px;margin:16px 0;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">You do not have access to Post-program.</div>';
+    return;
 }
-$scopeWhere  = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-$scopeParams = $params;
+$canReply = in_array($role, ['super_admin', 'admin', 'campus_coordinator', 'ovplia_staff'], true);
+$staffId  = (int)$_SESSION['user_id'];
+/* Same rule as document_approve.php / document_reject.php */
+$canReview = isApprover() || isAdmin() || isSuperAdmin();
 
-if ($q !== '') {
-    $where[] = "(u.first_name LIKE :q1 OR u.last_name LIKE :q2 OR CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,'')) LIKE :q3 OR am.report LIKE :q4)";
-    foreach (['q1', 'q2', 'q3', 'q4'] as $k) $params[$k] = '%' . $q . '%';
+if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+$csrf = $_SESSION['csrf_token'];
+
+$pdo   = db();
+$ready = arReady($pdo);
+$ppOn  = ppReady($pdo);
+$notice = ''; $noticeType = '';
+
+/* ---------- Reply to a weekly report ---------- */
+if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ar_action'] ?? '') === 'reply') {
+    $rid  = (int)($_POST['report_id'] ?? 0);
+    $text = trim((string)($_POST['feedback'] ?? ''));
+    $stat = in_array($_POST['status'] ?? '', ['ongoing', 'completed', 'delayed'], true) ? $_POST['status'] : 'ongoing';
+    if (!$canReply) {
+        $notice = 'Your role can read weekly reports but not reply to them.'; $noticeType = 'error';
+    } elseif (!hash_equals($csrf, (string)($_POST['csrf_token'] ?? ''))) {
+        $notice = 'Your session expired. Please refresh the page and try again.'; $noticeType = 'error';
+    } elseif ($text === '' || mb_strlen($text) > 3000) {
+        $notice = 'Write a reply of up to 3,000 characters.'; $noticeType = 'error';
+    } else {
+        try {
+            $st = $pdo->prepare("SELECT * FROM activity_monitoring WHERE id = ?");
+            $st->execute([$rid]);
+            $rep = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$rep) throw new RuntimeException('not found');
+            $first = trim((string)$rep['supervisor_feedback']) === '';
+            $pdo->prepare("UPDATE activity_monitoring SET supervisor_feedback = ?, status = ?, feedback_at = NOW(), feedback_by = ? WHERE id = ?")
+                ->execute([$text, $stat, $staffId, $rid]);
+            $owner = (int)($rep['application_id'] ?: $rep['inbound_id']);
+            notifyUser($pdo, (int)$rep['student_id'], 'system',
+                $first ? 'Reply to your weekly report' : 'Updated reply to your weekly report',
+                'The Internationalization Office replied to your week ' . (int)$rep['week_number'] . ' activity report.',
+                '?page=post_program&application=' . $owner . '#weekly-reports');
+            $notice = 'Reply saved'; $noticeType = 'saved';
+        } catch (Throwable $e) {
+            error_log('activity reply: ' . $e->getMessage());
+            $notice = 'The reply could not be saved. Please try again.'; $noticeType = 'error';
+        }
+    }
 }
-if ($stFilter === 'completed') $where[] = $isDone;
-if ($stFilter === 'delayed')   $where[] = $isDelayed;
-if ($stFilter === 'ongoing')   $where[] = "(NOT $isDone AND NOT $isDelayed)";
-$listWhere = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
-/* =========================
-   FETCH
-   activity_monitoring.student_id holds the applicant's users.id,
-   so names come from the users table.
-========================= */
-$activities = [];
-$stats = ['total' => 0, 'ongoing' => 0, 'completed' => 0, 'delayed' => 0];
-$totalRecords = 0;
+/* ---------- Participants who are reporting ----------
+   Outbound / applied: application traveling or completed, or approved with the program started.
+   Inbound: a portal account and an arrival date that has come. Anyone with weekly reports is listed too. */
+$rows = [];
 $loadError = '';
-try {
-    $pdo = db();
-    $from = ' FROM activity_monitoring am LEFT JOIN users u ON u.id = am.student_id ';
+if ($ready) {
+    try {
+        $withReports = "SELECT 1 FROM activity_monitoring x WHERE x.application_id = a.id";
+        $apps = $pdo->query("
+            SELECT a.id, a.applicant_id AS user_id, a.status, COALESCE(NULLIF(a.mobility_type,''), 'Outbound') AS mobility,
+                   p.program_name, p.start_date, p.end_date, u.first_name, u.last_name, u.email
+            FROM applications a
+            JOIN users u ON u.id = a.applicant_id
+            LEFT JOIN programs p ON p.id = a.program_id
+            WHERE LOWER(TRIM(a.status)) IN ('traveling', 'completed')
+               OR (LOWER(TRIM(a.status)) = 'approved' AND p.start_date IS NOT NULL AND p.start_date <= CURDATE())
+               OR EXISTS ($withReports)
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($apps as $a) {
+            $a['inbound'] = false;
+            $a['done'] = wfNormalize($a['status']) === 'completed';
+            $rows[] = $a;
+        }
+        $inb = $pdo->query("
+            SELECT i.id, i.user_id, i.status, 'Inbound' AS mobility, p.program_name,
+                   i.arrival_date AS start_date, i.departure_date AS end_date,
+                   COALESCE(NULLIF(u.first_name,''), i.first_name) AS first_name,
+                   COALESCE(NULLIF(u.last_name,''), i.last_name) AS last_name, u.email
+            FROM inbound_participants i
+            JOIN users u ON u.id = i.user_id
+            LEFT JOIN programs p ON p.id = i.program_id
+            WHERE (i.arrival_date IS NOT NULL AND i.arrival_date <= CURDATE())
+               OR i.arrived_at IS NOT NULL
+               OR EXISTS (SELECT 1 FROM activity_monitoring x WHERE x.inbound_id = i.id)
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($inb as $a) {
+            $a['inbound'] = true;
+            $a['done'] = strtolower((string)$a['status']) === 'completed'
+                      || (!empty($a['end_date']) && $a['end_date'] < date('Y-m-d'));
+            $a['program_name'] = $a['program_name'] ?: 'PSU program';
+            $rows[] = $a;
+        }
 
-    // Stats for everything this user may see (not just this page)
-    $st = $pdo->prepare("SELECT COUNT(*) AS total,
-                                SUM(CASE WHEN $isDone THEN 1 ELSE 0 END) AS completed,
-                                SUM(CASE WHEN $isDelayed THEN 1 ELSE 0 END) AS delayed
-                         $from $scopeWhere");
-    $st->execute($scopeParams);
-    $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
-    $stats['total']     = (int)($r['total'] ?? 0);
-    $stats['completed'] = (int)($r['completed'] ?? 0);
-    $stats['delayed']   = (int)($r['delayed'] ?? 0);
-    $stats['ongoing']   = max(0, $stats['total'] - $stats['completed'] - $stats['delayed']);
-
-    $st = $pdo->prepare("SELECT COUNT(*) $from $listWhere");
-    $st->execute($params);
-    $totalRecords = (int)$st->fetchColumn();
-
-    $totalPages = max(1, (int)ceil($totalRecords / $perPage));
-    $pageNo = min($pageNo, $totalPages);
-
-    $st = $pdo->prepare("SELECT am.*, u.first_name, u.last_name, u.email, u.account_type
-                         $from $listWhere
-                         ORDER BY am.created_at DESC, am.id DESC
-                         LIMIT :limit OFFSET :offset");
-    foreach ($params as $k => $v) $st->bindValue(':' . $k, $v);
-    $st->bindValue(':limit', $perPage, PDO::PARAM_INT);
-    $st->bindValue(':offset', ($pageNo - 1) * $perPage, PDO::PARAM_INT);
-    $st->execute();
-    $activities = $st->fetchAll(PDO::FETCH_ASSOC);
-} catch (Throwable $e) {
-    error_log('activity monitoring: ' . $e->getMessage());
-    $loadError = 'Activity records could not be loaded. Please refresh the page.';
+        foreach ($rows as &$r) {
+            $r['weekly']   = arReports($pdo, (int)$r['user_id'], (int)$r['id'], $r['inbound']);
+            $r['waiting']  = count(array_filter($r['weekly'], static fn($w) => trim((string)$w['supervisor_feedback']) === ''));
+            $r['followup'] = count(array_filter($r['weekly'], static fn($w) => arStatus($w)[0] === 'followup'));
+            $r['week']     = arWeekOf($r['start_date']);
+            $r['weeks']    = ($r['start_date'] && $r['end_date'])
+                ? max(1, (int)ceil((strtotime($r['end_date']) - strtotime($r['start_date']) + 86400) / (7 * 86400))) : null;
+            if ($r['weeks'] && $r['week'] > $r['weeks']) $r['week'] = $r['weeks'];
+            $r['missing']  = $r['done'] ? 0 : max(0, $r['week'] - count($r['weekly']));
+            // final post-program items
+            $r['final'] = []; $r['finalDone'] = 0;
+            $subs = $ppOn ? ppSubmissions($pdo, (int)$r['id'], (int)$r['user_id'], $r['inbound']) : [];
+            foreach (ppItems($r['inbound']) as $key => $item) {
+                $st = ppItemStatus($subs[$key] ?? [], false);
+                $r['final'][$key] = ['label' => $item['label'], 'icon' => $item['icon'], 'state' => $st[0], 'files' => $subs[$key] ?? []];
+                if ($st[0] === 'approved') $r['finalDone']++;
+            }
+            $r['finalAll']     = count($r['final']);
+            $r['finalPending'] = count(array_filter($r['final'], static fn($f) => $f['state'] === 'submitted'));
+        }
+        unset($r);
+    } catch (Throwable $e) {
+        error_log('activity reports: ' . $e->getMessage());
+        $loadError = 'Activity reports could not be loaded right now.';
+    }
 }
-$totalPages = max(1, (int)ceil($totalRecords / $perPage));
 
-foreach ($activities as &$a) {
-    $a['progress'] = max(0, min(100, (int)($a['progress'] ?? 0)));
-    $s = strtolower((string)($a['status'] ?? ''));
-    $a['computed_status'] = ($s === 'completed' || $a['progress'] >= 100) ? 'completed' : ($s === 'delayed' ? 'delayed' : 'ongoing');
-    $name = trim(($a['first_name'] ?? '') . ' ' . ($a['last_name'] ?? ''));
-    $a['display_name'] = $name !== '' ? $name : 'Unknown applicant';
-    $ini = '';
-    foreach (preg_split('/\s+/', $name) as $w) { if ($w !== '') $ini .= mb_strtoupper(mb_substr($w, 0, 1)); if (mb_strlen($ini) === 2) break; }
-    $a['initials'] = $ini !== '' ? $ini : '?';
-}
-unset($a);
+/* ---------- Stats (before filters) ---------- */
+$stats = [
+    'participants' => count($rows),
+    'reports'      => array_sum(array_map(static fn($r) => count($r['weekly']), $rows)),
+    'waiting'      => array_sum(array_column($rows, 'waiting')),
+    'finalDone'    => count(array_filter($rows, static fn($r) => $r['finalAll'] && $r['finalDone'] === $r['finalAll'])),
+    'toReview'     => array_sum(array_column($rows, 'finalPending')),
+];
 
-/** Link to this list with some filters changed (keeps ?page= for the dashboard) */
-$amUrl = static function (array $changes): string {
-    $qs = array_merge($_GET, $changes);
-    foreach ($qs as $k => $v) if ($v === '' || $v === null) unset($qs[$k]);
-    return '?' . http_build_query($qs);
+/* ---------- Filters ---------- */
+$q    = trim((string)($_GET['q'] ?? ''));
+$show = in_array($_GET['show'] ?? '', ['reply', 'behind', 'final_review', 'final_done', 'during', 'after'], true) ? $_GET['show'] : '';
+$type = in_array($_GET['type'] ?? '', ['outbound', 'inbound'], true) ? $_GET['type'] : '';
+$rows = array_values(array_filter($rows, static function ($r) use ($q, $show, $type) {
+    if ($q !== '' && stripos($r['first_name'] . ' ' . $r['last_name'] . ' ' . $r['email'] . ' ' . $r['program_name'], $q) === false) return false;
+    if ($type === 'inbound' && !$r['inbound']) return false;
+    if ($type === 'outbound' && $r['inbound']) return false;
+    return match ($show) {
+        'reply'        => $r['waiting'] > 0,
+        'behind'       => $r['missing'] > 0,
+        'final_review' => $r['finalPending'] > 0,
+        'final_done'   => $r['finalAll'] && $r['finalDone'] === $r['finalAll'],
+        'during'       => !$r['done'],
+        'after'        => $r['done'],
+        default        => true,
+    };
+}));
+// something to do first (files to review, reports to reply to), then most recent program start
+usort($rows, static fn($a, $b) => [$b['finalPending'] + $b['waiting'] > 0, $b['start_date']] <=> [$a['finalPending'] + $a['waiting'] > 0, $a['start_date']]);
+
+$perPage = 8;
+$total   = count($rows);
+$pages   = max(1, (int)ceil($total / $perPage));
+$pageNo  = min(max(1, (int)($_GET['p'] ?? 1)), $pages);
+$rows    = array_slice($rows, ($pageNo - 1) * $perPage, $perPage);
+$openKey = (string)($_GET['open'] ?? ($_POST['row_key'] ?? ''));
+
+$qs = static function (array $over = []) use ($q, $show, $type, $pageNo): string {
+    $p = array_filter(['page' => 'activity_reports', 'q' => $q, 'show' => $show, 'type' => $type, 'p' => $pageNo > 1 ? $pageNo : ''] , 'strlen');
+    foreach ($over as $k => $v) { if ($v === '' || $v === null) unset($p[$k]); else $p[$k] = $v; }
+    return '?' . http_build_query($p);
 };
-
-$roleDescriptions = [
-    'super_admin'        => 'Super Admin: full oversight of activity records, with update and delete rights.',
-    'admin'              => 'Administrator: monitor activity logs and update statuses.',
-    'campus_coordinator' => 'Campus Coordinator: verify reports, update statuses and give feedback.',
-    'ovplia_staff'       => 'OVPLIA Staff: verify reports, update statuses and give feedback.',
-    'approving_official' => 'Approving Official: review reports and progress (read-only).',
-    'bor_secretary'      => 'BOR Secretary: review reports and progress (read-only).',
-];
-$roleDescription = $AM_VIEW_ONLY_PAGE
-    ? 'Weekly reports and progress of participants (view only).'
-    : ($roleDescriptions[$role] ?? 'Track your weekly reports and progress.');
-$statusInfo = [
-    'ongoing'   => ['Ongoing', 'ti-progress'],
-    'completed' => ['Completed', 'ti-circle-check'],
-    'delayed'   => ['Delayed', 'ti-alert-triangle'],
-];
-$showActions = $canEditStatus || $canDelete;
-$canDownloadNarrative = ($isSuperAdmin || $isAdmin || $isCoordinator)
-    || (function_exists('canManageActivities') && canManageActivities());
+$fmt = static fn(?string $d): string => $d ? date('M d, Y', strtotime($d)) : '—';
+$stateLabel = ['missing' => 'Not submitted', 'attention' => 'Needs attention', 'submitted' => 'Pending review', 'approved' => 'Approved'];
+$replyStatus = ['ongoing' => 'On track', 'completed' => 'Completed', 'delayed' => 'Needs follow-up'];
 ?>
-
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
-/* ---- Page wrapper (same reset as the other admin pages) ---- */
-.content.am-page{margin:0!important;padding:0!important;position:static!important;top:auto!important;transform:none!important;min-height:0!important;height:auto!important;display:block!important}
-.content.am-page::before,.content.am-page::after{content:none!important;display:none!important}
-.am-page .pp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 20px}
-.am-page .pp-head-title{font-family:var(--font,'Oswald',sans-serif);font-size:26px;font-weight:600;line-height:1.15;color:var(--ink,#0c1f4a);margin:0}
-.am-page .pp-head-title::after{content:'';display:block;width:44px;height:4px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,var(--gold,#f0b429),var(--gold-deep,#b98512))}
-.am-page .pp-head-sub{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:var(--text-soft,#64748b)}
-.am-role{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#eef3fc;color:#1d3f93;font-size:12.5px;font-weight:600}
-.am-role i{font-size:16px}
-.am-role .ro{margin-left:4px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#b45309;font-size:11px}
-
-/* stats (click to filter) */
-.am-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
-.am-stat{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s,box-shadow .15s,transform .15s}
-.am-stat:hover{border-color:#c7d6f3;transform:translateY(-1px)}
-.am-stat.active{border-color:#1d3f93;box-shadow:0 0 0 3px rgba(29,63,147,.12)}
-.am-stat > i{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
-.am-stat b{display:block;font-size:22px;line-height:1.1;color:#0c1f4a;font-variant-numeric:tabular-nums}
-.am-stat span{font-size:12.5px;color:#64748b}
-.t-all{background:#eef3fc;color:#1d3f93}.t-ongoing{background:#e0f2fe;color:#0369a1}.t-completed{background:#dcfce7;color:#15803d}.t-delayed{background:#fef2f2;color:#b91c1c}
-
-/* card, toolbar */
-.am-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 28px -20px rgba(12,31,74,.3);overflow:hidden}
-.am-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid #eef2f7}
-.am-search{position:relative;flex:1 1 260px;max-width:420px}
-.am-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:17px;pointer-events:none}
-.am-search input{width:100%;box-sizing:border-box;padding:9px 12px 9px 36px;border:1px solid #dbe3ef;border-radius:10px;background:#f8fafd;font-size:13.5px;color:#0f172a}
-.am-search input:focus{outline:none;border-color:#1d3f93;background:#fff;box-shadow:0 0 0 3px rgba(29,63,147,.14)}
-.am-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#334155;text-decoration:none;white-space:nowrap}
-.am-btn:hover{background:#eef3fc;color:#1d3f93;border-color:#c7d6f3}
-.am-btn.is-primary{background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#fff;border-color:transparent}
-.am-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#eef3fc;color:#1d3f93;font-size:12px;font-weight:600;text-decoration:none}
-.am-chip:hover{background:#dbe6fa}
-
-/* table */
-.am-table-wrap{overflow-x:auto}
-.am-table{width:100%;border-collapse:collapse;font-size:13.5px}
-.am-table th{padding:12px 16px;text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#17306b;background:#f8fafd;border-bottom:2px solid #f0b429;white-space:nowrap}
-.am-table td{padding:14px 16px;border-bottom:1px solid #f1f5f9;vertical-align:top;color:#475569}
-.am-table tr:last-child td{border-bottom:none}
-.am-table tbody tr:hover{background:#fbfcfe}
-.am-person{display:flex;align-items:center;gap:10px;min-width:180px}
-.am-avatar{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1d3f93,#0c1f4a);color:#fff;font-size:13px;font-weight:700;box-shadow:0 0 0 2px #fff,0 0 0 4px #f0b429}
-.am-person b{display:block;color:#0c1f4a;font-size:13.5px}
-.am-person small{color:#94a3b8;font-size:12px}
-.am-week{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:52px;height:52px;border-radius:12px;background:#f8fafd;border:1px solid #e6ebf3;color:#0c1f4a;line-height:1}
-.am-week small{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8}
-.am-week b{font-size:18px;margin-top:3px}
-.am-text{max-width:320px;min-width:180px;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.am-text.is-empty{color:#cbd5e1;font-style:italic}
-.am-date{display:block;margin-top:4px;font-size:11.5px;color:#94a3b8}
-.am-progress{min-width:130px}
-.am-bar{height:8px;border-radius:999px;background:#eef2f7;overflow:hidden}
-.am-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#1d3f93,#2f62c9)}
-.am-bar.is-completed i{background:linear-gradient(90deg,#16a34a,#22c55e)}
-.am-bar.is-delayed i{background:linear-gradient(90deg,#dc2626,#f87171)}
-.am-progress small{display:block;margin-top:5px;font-size:12px;font-weight:700;color:#0c1f4a}
-.am-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.am-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
-.am-badge.is-ongoing{background:#e0f2fe;color:#0369a1}
-.am-badge.is-completed{background:#dcfce7;color:#15803d}
-.am-badge.is-delayed{background:#fef2f2;color:#b91c1c}
-.am-actions{display:flex;gap:6px}
-.am-icon{width:34px;height:34px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#64748b;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;text-decoration:none;transition:background .15s,color .15s,border-color .15s}
-.am-icon.view:hover{background:#eef3fc;color:#1d3f93;border-color:#c7d6f3}
-.am-icon.edit:hover{background:#fdf6e3;color:#b98512;border-color:#f6dd9f}
-.am-icon.del:hover{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
-.am-icon:focus-visible,.am-btn:focus-visible,.am-stat:focus-visible{outline:3px solid rgba(29,63,147,.3);outline-offset:2px}
-
-.am-empty{padding:56px 20px;text-align:center;color:#64748b}
-.am-empty i{display:inline-flex;width:72px;height:72px;border-radius:50%;align-items:center;justify-content:center;background:#eef3fc;color:#1d3f93;font-size:34px;margin-bottom:12px;box-shadow:0 0 0 6px #fdf3d6}
-.am-empty h3{margin:0 0 6px;font-size:16px;color:#0c1f4a}
-.am-empty p{margin:0;font-size:13.5px}
-.am-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;font-size:12.5px;color:#64748b;background:#fbfcfe;border-top:1px solid #eef2f7}
-.am-pages{display:flex;gap:4px;flex-wrap:wrap}
-.am-pages a,.am-pages span{min-width:32px;height:32px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:13px;font-weight:600;text-decoration:none}
-.am-pages a:hover{border-color:#c7d6f3;color:#1d3f93;background:#eef3fc}
-.am-pages .active{background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#fff;border-color:transparent}
-.am-pages .disabled{opacity:.4}
-.am-pages .gap{border:none;background:none}
-.am-error{display:flex;gap:10px;align-items:center;padding:12px 16px;margin-bottom:16px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:14px}
-
-/* details window */
-.am-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(12,31,74,.55);backdrop-filter:blur(3px)}
-.am-overlay.open{display:flex}
-.am-modal{width:100%;max-width:640px;max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:20px;box-shadow:0 25px 50px -12px rgba(29,63,147,.4);border-top:4px solid #f0b429}
-.am-mhead{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid #eef2f7}
-.am-mhead h3{margin:0;font-size:17px;color:#0c1f4a}
-.am-mhead p{margin:2px 0 0;font-size:12.5px;color:#64748b}
-.am-x{margin-left:auto;width:34px;height:34px;border-radius:9px;border:none;background:#f1f5f9;color:#475569;font-size:18px;cursor:pointer}
-.am-x:hover{background:#fef2f2;color:#b91c1c}
-.am-mbody{padding:20px 22px;display:grid;gap:16px}
-.am-mbody h4{margin:0 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#b98512}
-.am-mbody p{margin:0;font-size:14px;line-height:1.65;color:#334155;white-space:pre-line;overflow-wrap:anywhere}
-.am-mbody p.is-empty{color:#94a3b8;font-style:italic}
-.am-mmeta{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-.am-mfoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid #eef2f7;background:#f8fafd}
-
-@media (max-width:900px){.am-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
-/* Same blue as the public website and the portals: #2f62c9 → #1d3f93, gold #f0b429 */
-.am-head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.am-page .pp-head-title::after{width:120px;background:linear-gradient(90deg,#1d3f93,#2f62c9 60%,#f0b429)}
-.am-btn.is-primary,.am-pages .active{background:linear-gradient(160deg,#2f62c9,#1d3f93);border-radius:999px;box-shadow:0 8px 18px -10px rgba(29,63,147,.8)}
-.am-btn.is-primary:hover{background:linear-gradient(160deg,#3a70d8,#1d3f93);color:#fff}
-.am-btn.is-primary i{color:#f0b429}
-.am-pages .active{border-radius:8px}
-.am-stat{border-color:#d3ddef;border-radius:16px;position:relative;overflow:hidden;animation:amIn .4s ease both}
-.am-stat::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#1d3f93,#2f62c9 55%,#f0b429)}
-.am-stat:nth-child(2){animation-delay:.05s}.am-stat:nth-child(3){animation-delay:.1s}.am-stat:nth-child(4){animation-delay:.15s}
-.am-stat:hover{transform:translateY(-3px);border-color:#b9c9ea;box-shadow:0 16px 30px -20px rgba(29,63,147,.55)}
-.am-stat > i.t-all{background:linear-gradient(160deg,#2f62c9,#1d3f93);color:#f0b429}
-.am-card{border-color:#d3ddef;border-radius:18px}
-.am-table th{background:#eef3fb;color:#1d3f93}
-.am-table tbody tr{transition:background .15s}
-.am-table tbody tr:hover{background:#f4f7fd}
-.am-avatar{background:linear-gradient(160deg,#2f62c9,#1d3f93)}
-.am-bar i{position:relative;overflow:hidden}
-.am-bar i::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:amShine 2.6s ease-in-out infinite}
-.am-role{background:#eef3fb;border:1px solid #d3ddef}
-@keyframes amIn{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
-@keyframes amShine{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
-@media (prefers-reduced-motion:reduce){.am-stat,.am-bar i::after{animation:none}.am-stat:hover{transform:none}}
+.arp { display: grid; gap: 18px; }
+.arp-card { background: #fff; border: 1px solid #e3e9f3; border-radius: 16px; box-shadow: 0 1px 3px rgba(15, 35, 80, .05); }
+.arp-head { padding: 22px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.arp-tile { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: #eef3fb; color: #1d3f93; font-size: 1.15rem; flex: none; }
+.arp-head h2 { margin: 0; font-size: 1.3rem; color: #0f2350; }
+.arp-head p { margin: 3px 0 0; color: #5b6b86; font-size: .9rem; max-width: 760px; }
+.arp-flow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; padding: 0 24px 22px; }
+.arp-step { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; }
+.arp-step b { display: block; color: #0f2350; font-size: .9rem; }
+.arp-step span { color: #5b6b86; font-size: .82rem; }
+.arp-step .arp-tile { width: 36px; height: 36px; font-size: .95rem; border-radius: 10px; }
+.arp-arrow { color: #9aa8bf; }
+.arp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.arp-stat { padding: 16px 18px; display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
+.arp-stat strong { display: block; font-size: 1.45rem; color: #0f2350; line-height: 1.1; }
+.arp-stat span { color: #5b6b86; font-size: .82rem; }
+.arp-tools { padding: 14px 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.arp-tools input, .arp-tools select { padding: 10px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .88rem; background: #fff; color: #0f2350; }
+.arp-tools input { flex: 1 1 240px; }
+.arp-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 10px; background: #1d3f93; color: #fff; font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; text-decoration: none; }
+.arp-btn:hover { background: #2f62c9; color: #fff; }
+.arp-btn i { color: #f6cf6b; }
+.arp-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid #d3ddef; background: #fff; color: #1d3f93; font-size: .84rem; font-weight: 600; text-decoration: none; }
+.arp-ghost:hover { border-color: #1d3f93; }
+.arp-list { display: grid; gap: 12px; }
+.arp-row { overflow: hidden; }
+.arp-row > summary { list-style: none; cursor: pointer; padding: 16px 20px; display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(170px, 1fr) minmax(220px, 1.4fr) auto; gap: 16px; align-items: center; }
+.arp-row > summary::-webkit-details-marker { display: none; }
+.arp-row[open] > summary { border-bottom: 1px solid #edf1f7; }
+.arp-name { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.arp-av { width: 40px; height: 40px; border-radius: 50%; background: #eef3fb; color: #1d3f93; display: grid; place-items: center; font-weight: 700; flex: none; }
+.arp-name strong { display: block; color: #0f2350; }
+.arp-name small, .arp-sub { display: block; color: #5b6b86; font-size: .8rem; overflow-wrap: anywhere; }
+.arp-lbl { display: block; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8a97ad; margin-bottom: 4px; }
+.arp-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.b-blue { background: #eef3fb; color: #1d3f93; border-color: #d6e2f7; }
+.b-amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.b-green { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.b-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.b-grey { background: #f3f5f9; color: #5b6b86; border-color: #e3e9f3; }
+.arp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.arp-chev { color: #8a97ad; transition: none; }
+.arp-row[open] .arp-chev { transform: rotate(180deg); }
+.arp-body { padding: 18px 20px 20px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: 20px; }
+.arp-body h4 { margin: 0 0 10px; font-size: .92rem; color: #0f2350; display: flex; align-items: center; gap: 8px; }
+.arp-body h4 i { color: #1d3f93; }
+.arp-week { padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; margin-bottom: 10px; }
+.arp-week-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.arp-week-head strong { color: #0f2350; }
+.arp-week-head small { color: #5b6b86; }
+.arp-week-head .arp-badge { margin-left: auto; }
+.arp-week p { margin: 8px 0 0; color: #334155; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
+.arp-reply { margin-top: 10px; display: grid; gap: 8px; }
+.arp-reply textarea { width: 100%; min-height: 70px; padding: 10px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .86rem; resize: vertical; box-sizing: border-box; }
+.arp-reply-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.arp-reply select { padding: 9px 10px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .84rem; }
+.arp-given { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid #e3e9f3; font-size: .85rem; color: #334155; }
+.arp-given b { display: block; font-size: .76rem; color: #1d3f93; }
+.arp-final li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #edf1f7; font-size: .86rem; color: #0f2350; }
+.arp-final li:last-child { border-bottom: 0; }
+.arp-final li .arp-badge { margin-left: auto; }
+.arp-final ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.arp-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px 40px; padding: 8px 10px; border-radius: 10px; background: #f8fafd; border: 1px solid #edf1f7; font-size: .8rem; color: #334155; }
+.arp-file > a { color: #1d3f93; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; flex: 1 1 140px; }
+.arp-file > a:hover { text-decoration: underline; }
+.arp-file .arp-act { display: inline-flex; gap: 6px; margin-left: auto; }
+.arp-file button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; border: 1px solid #d3ddef; background: #fff; color: #1d3f93; }
+.arp-file button.ok { background: #1d3f93; border-color: #1d3f93; color: #fff; }
+.arp-file button.ok i { color: #f6cf6b; }
+.arp-file button:hover { border-color: #1d3f93; }
+.arp-file button.ok:hover { background: #2f62c9; }
+.arp-file button:disabled { opacity: .6; cursor: default; }
+.arp-file .arp-remark { flex-basis: 100%; color: #b91c1c; font-size: .76rem; }
+.arp-narr { margin: 0 0 8px 40px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid #e3e9f3; font-size: .82rem; color: #334155; line-height: 1.55; max-height: 140px; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; }
+.arp-final li { flex-wrap: wrap; }
+.arp-empty { padding: 34px 20px; text-align: center; color: #5b6b86; }
+.arp-empty i { font-size: 1.6rem; color: #9aa8bf; display: block; margin-bottom: 8px; }
+.arp-saved { color: #047857; font-size: .86rem; font-weight: 600; transition: opacity .6s; }
+.arp-error { padding: 12px 16px; border-radius: 12px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.arp-pager { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.arp-pager a, .arp-pager span { min-width: 36px; padding: 8px 10px; border-radius: 10px; text-align: center; font-size: .85rem; text-decoration: none; border: 1px solid #e3e9f3; background: #fff; color: #1d3f93; }
+.arp-pager .on { background: #1d3f93; color: #fff; border-color: #1d3f93; }
+@media (max-width: 1100px) { .arp-row > summary { grid-template-columns: 1fr 1fr; } .arp-body { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .arp-stats { grid-template-columns: 1fr 1fr; } .arp-flow { grid-template-columns: 1fr; } .arp-arrow { display: none; } .arp-row > summary { grid-template-columns: 1fr; } }
 </style>
 
-<div class="content am-page">
-    <header class="pp-head">
-        <div>
-            <h2 class="pp-head-title"><?= h($AM_TITLE) ?></h2>
-            <p class="pp-head-sub"><?= h($roleDescription) ?></p>
+<div class="arp">
+    <div class="arp-card">
+        <div class="arp-head">
+            <div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
+            <div>
+                <h2>Post-program</h2>
+                <p>Follow each participant from the first week of the program to the final reports. Reply to weekly reports and approve the final reports here.</p>
+            </div>
         </div>
-        <div class="am-head-right">
-        <?php if ($canDownloadNarrative): ?>
-            <a class="am-btn is-primary" href="report_download.php?type=narrative" target="_blank" rel="noopener"><i class="ti ti-file-download"></i> Narrative report</a>
-        <?php endif; ?>
-        <span class="am-role"><i class="ti ti-shield-check"></i> <?= h(['bor_secretary' => 'BOR Secretary', 'ovplia_staff' => 'OVPLIA Staff'][$role] ?? ucwords(str_replace('_', ' ', $role))) ?>
-            <?php if ($isReadOnly): ?><span class="ro">Read-only</span><?php endif; ?></span>
+        <div class="arp-flow">
+            <div class="arp-step"><div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-calendar-week"></i></div>
+                <div><b>During the program</b><span>The participant sends one short activity report each week. You reply with feedback.</span></div></div>
+            <i class="fa-solid fa-arrow-right arp-arrow" aria-hidden="true"></i>
+            <div class="arp-step"><div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
+                <div><b>After the program</b><span>Narrative report, evaluation, certificate and photos. Approving all of them completes the program.</span></div></div>
         </div>
-    </header>
+    </div>
 
-    <?php if ($loadError): ?>
-        <div class="am-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
-    <?php endif; ?>
+    <?php if (!$ready): ?>
+        <div class="arp-error"><i class="fa-solid fa-database"></i> Weekly activity reports need a database update. Run <b>database/activity_reports.sql</b> in phpMyAdmin, then reload this page.</div>
+    <?php elseif ($loadError): ?>
+        <div class="arp-error"><?= h($loadError) ?></div>
+    <?php else: ?>
 
-    <div class="am-stats">
-        <a class="am-stat<?= $stFilter === '' ? ' active' : '' ?>" href="<?= h($amUrl(['st' => '', 'p' => ''])) ?>"><i class="ti ti-list-details t-all"></i><div><b><?= (int)$stats['total'] ?></b><span>Total records</span></div></a>
-        <?php foreach ($statusInfo as $key => [$label, $icon]): ?>
-            <a class="am-stat<?= $stFilter === $key ? ' active' : '' ?>" href="<?= h($amUrl(['st' => $key, 'p' => ''])) ?>"><i class="ti <?= h($icon) ?> t-<?= h($key) ?>"></i><div><b><?= (int)$stats[$key] ?></b><span><?= h($label) ?></span></div></a>
+    <?php if ($noticeType === 'error'): ?><div class="arp-error" role="alert"><?= h($notice) ?></div><?php endif; ?>
+
+    <div class="arp-stats">
+        <a class="arp-card arp-stat" href="<?= h($qs(['show' => '', 'p' => ''])) ?>"><div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-users"></i></div><div><strong><?= $stats['participants'] ?></strong><span>Participants reporting</span></div></a>
+        <a class="arp-card arp-stat" href="<?= h($qs(['show' => 'reply', 'p' => ''])) ?>"><div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-comment-dots"></i></div><div><strong><?= $stats['waiting'] ?></strong><span>Weekly reports to reply to</span></div></a>
+        <a class="arp-card arp-stat" href="<?= h($qs(['show' => 'final_review', 'p' => ''])) ?>"><div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-file-circle-check"></i></div><div><strong><?= $stats['toReview'] ?></strong><span>Final files to review</span></div></a>
+        <a class="arp-card arp-stat" href="<?= h($qs(['show' => 'final_done', 'p' => ''])) ?>"><div class="arp-tile" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div><div><strong><?= $stats['finalDone'] ?></strong><span>Final reports complete</span></div></a>
+    </div>
+
+    <form class="arp-card arp-tools" method="GET">
+        <input type="hidden" name="page" value="activity_reports">
+        <input type="search" name="q" value="<?= h($q) ?>" placeholder="Search by name, email or program" aria-label="Search">
+        <select name="show" aria-label="Show">
+            <option value="">All participants</option>
+            <option value="reply" <?= $show === 'reply' ? 'selected' : '' ?>>Weekly report waiting for reply</option>
+            <option value="behind" <?= $show === 'behind' ? 'selected' : '' ?>>Missing weekly reports</option>
+            <option value="during" <?= $show === 'during' ? 'selected' : '' ?>>Program ongoing</option>
+            <option value="after" <?= $show === 'after' ? 'selected' : '' ?>>Program ended</option>
+            <option value="final_review" <?= $show === 'final_review' ? 'selected' : '' ?>>Final reports to review</option>
+            <option value="final_done" <?= $show === 'final_done' ? 'selected' : '' ?>>Final reports complete</option>
+        </select>
+        <select name="type" aria-label="Mobility">
+            <option value="">Outbound and inbound</option>
+            <option value="outbound" <?= $type === 'outbound' ? 'selected' : '' ?>>Outbound</option>
+            <option value="inbound" <?= $type === 'inbound' ? 'selected' : '' ?>>Inbound</option>
+        </select>
+        <button class="arp-btn" type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search</button>
+        <?php if ($q !== '' || $show !== '' || $type !== ''): ?><a class="arp-ghost" href="?page=activity_reports">Clear</a><?php endif; ?>
+        <?php if ($noticeType === 'saved'): ?><span class="arp-saved" id="arpSaved" role="status"><i class="fa-solid fa-check"></i> <?= h($notice) ?></span><?php endif; ?>
+    </form>
+
+    <?php if (!$rows): ?>
+        <div class="arp-card arp-empty"><i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+            <?= ($q !== '' || $show !== '' || $type !== '') ? 'No participants match these filters.' : 'No participant has started a program yet. They appear here once their program starts.' ?>
+        </div>
+    <?php else: ?>
+    <div class="arp-list">
+        <?php foreach ($rows as $r):
+            $key = ($r['inbound'] ? 'i' : 'a') . $r['id'];
+            $name = trim($r['first_name'] . ' ' . $r['last_name']) ?: 'Participant';
+            $initials = strtoupper(mb_substr((string)$r['first_name'], 0, 1) . mb_substr((string)$r['last_name'], 0, 1));
+        ?>
+        <details class="arp-card arp-row" id="row-<?= h($key) ?>" <?= $openKey === $key ? 'open' : '' ?>>
+            <summary>
+                <div class="arp-name">
+                    <div class="arp-av" aria-hidden="true"><?= h($initials ?: '?') ?></div>
+                    <div style="min-width:0"><strong><?= h($name) ?></strong><small><?= h($r['email']) ?></small></div>
+                </div>
+                <div>
+                    <span class="arp-lbl"><?= h(ucfirst(strtolower($r['mobility']))) ?></span>
+                    <span class="arp-sub" style="color:#0f2350;font-weight:600"><?= h($r['program_name'] ?: 'Program') ?></span>
+                    <span class="arp-sub"><?= h($fmt($r['start_date'])) ?> – <?= h($fmt($r['end_date'])) ?></span>
+                </div>
+                <div>
+                    <span class="arp-lbl">Weekly reports</span>
+                    <div class="arp-chips">
+                        <span class="arp-badge b-blue"><?= count($r['weekly']) ?> sent<?= $r['weeks'] ? ' · week ' . $r['week'] . ' of ' . $r['weeks'] : '' ?></span>
+                        <?php if ($r['waiting']): ?><span class="arp-badge b-amber"><?= $r['waiting'] ?> waiting for reply</span><?php endif; ?>
+                        <?php if ($r['missing']): ?><span class="arp-badge b-red"><?= $r['missing'] ?> missing</span><?php endif; ?>
+                        <?php if ($r['done']): ?><span class="arp-badge b-grey">Program ended</span><?php endif; ?>
+                    </div>
+                    <span class="arp-lbl" style="margin-top:8px">Final reports</span>
+                    <span class="arp-badge <?= $r['finalDone'] === $r['finalAll'] ? 'b-green' : ($r['finalPending'] ? 'b-amber' : 'b-grey') ?>">
+                        <?= $r['finalDone'] ?> of <?= $r['finalAll'] ?> approved<?= $r['finalPending'] ? ' · ' . $r['finalPending'] . ' to review' : '' ?></span>
+                </div>
+                <i class="fa-solid fa-chevron-down arp-chev" aria-hidden="true"></i>
+            </summary>
+
+            <div class="arp-body">
+                <div>
+                    <h4><i class="fa-solid fa-calendar-week" aria-hidden="true"></i> During the program: weekly reports</h4>
+                    <?php if (!$r['weekly']): ?>
+                        <p class="arp-sub" style="margin:0">No weekly report yet.<?= $r['done'] ? '' : ' The participant sends them from Post-program on their portal.' ?></p>
+                    <?php endif; ?>
+                    <?php foreach ($r['weekly'] as $w): [$wk, $wl] = arStatus($w);
+                        $cls = ['waiting' => 'b-amber', 'ok' => 'b-green', 'done' => 'b-green', 'followup' => 'b-red'][$wk]; ?>
+                        <div class="arp-week">
+                            <div class="arp-week-head">
+                                <strong>Week <?= (int)$w['week_number'] ?></strong>
+                                <small>Sent <?= h(date('M d, Y g:i A', strtotime((string)$w['created_at']))) ?></small>
+                                <span class="arp-badge <?= $cls ?>"><?= h($wl) ?></span>
+                            </div>
+                            <p><?= nl2br(h($w['report'])) ?></p>
+                            <?php if (trim((string)$w['supervisor_feedback']) !== '' && !$canReply): ?>
+                                <div class="arp-given"><b>Reply<?= $w['feedback_at'] ? ' · ' . h(date('M d, Y', strtotime($w['feedback_at']))) : '' ?></b><?= nl2br(h($w['supervisor_feedback'])) ?></div>
+                            <?php endif; ?>
+                            <?php if ($canReply): ?>
+                                <form class="arp-reply" method="POST" action="<?= h($qs(['open' => $key])) ?>#row-<?= h($key) ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                                    <input type="hidden" name="ar_action" value="reply">
+                                    <input type="hidden" name="report_id" value="<?= (int)$w['id'] ?>">
+                                    <input type="hidden" name="row_key" value="<?= h($key) ?>">
+                                    <label class="arp-lbl" for="fb<?= (int)$w['id'] ?>"><?= trim((string)$w['supervisor_feedback']) === '' ? 'Your reply' : 'Your reply' . ($w['feedback_at'] ? ' · ' . h(date('M d, Y', strtotime($w['feedback_at']))) : '') ?></label>
+                                    <textarea id="fb<?= (int)$w['id'] ?>" name="feedback" maxlength="3000" required placeholder="Feedback the participant will see on their portal"><?= h($w['supervisor_feedback']) ?></textarea>
+                                    <div class="arp-reply-foot">
+                                        <select name="status" aria-label="Status of this week">
+                                            <?php foreach ($replyStatus as $v => $l): ?>
+                                                <option value="<?= $v ?>" <?= strtolower((string)$w['status']) === $v ? 'selected' : '' ?>><?= $l ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button class="arp-btn" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <?= trim((string)$w['supervisor_feedback']) === '' ? 'Send reply' : 'Update reply' ?></button>
+                                    </div>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="arp-final">
+                    <h4><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> After the program: final reports</h4>
+                    <ul>
+                        <?php foreach ($r['final'] as $f):
+                            $cls = ['missing' => 'b-grey', 'attention' => 'b-red', 'submitted' => 'b-amber', 'approved' => 'b-green'][$f['state']] ?? 'b-grey'; ?>
+                            <li><span class="arp-tile" style="width:30px;height:30px;font-size:.8rem;border-radius:8px" aria-hidden="true"><i class="fa-solid <?= h($f['icon']) ?>"></i></span>
+                                <span style="flex:1;min-width:0"><?= h($f['label']) ?></span><span class="arp-badge <?= $cls ?>"><?= h($stateLabel[$f['state']] ?? $f['state']) ?></span></li>
+                            <?php foreach ($f['files'] as $file):
+                                $fs = strtolower((string)$file['status']);
+                                $path = ltrim(str_replace('\\', '/', (string)$file['file_path']), '/');
+                                $isText = str_ends_with(strtolower($path), '.txt');
+                                $name = $isText ? 'Written report' : ((string)($file['original_name'] ?: basename($path)));
+                                if ($isText) {
+                                    $full = realpath(__DIR__ . '/../' . $path);
+                                    $uploads = realpath(__DIR__ . '/../uploads');
+                                    $txt = ($full && $uploads && str_starts_with($full, $uploads) && is_file($full)) ? (string)file_get_contents($full, false, null, 0, 4000) : '';
+                                    $txt = preg_replace('/^\xEF\xBB\xBF/', '', $txt);
+                                } ?>
+                                <?php if ($isText && $txt !== ''): ?><div class="arp-narr"><?= h($txt) ?><?= mb_strlen($txt) >= 3990 ? '…' : '' ?></div><?php endif; ?>
+                                <div class="arp-file" data-id="<?= (int)$file['id'] ?>">
+                                    <a href="file.php?path=<?= rawurlencode($path) ?>" target="_blank" rel="noopener"><i class="fa-regular fa-file" aria-hidden="true"></i> <?= h($isText ? 'Open full report' : $name) ?><?= !empty($file['caption']) ? ' · ' . h($file['caption']) : '' ?></a>
+                                    <small><?= h(date('M d, Y', strtotime((string)$file['uploaded_at']))) ?></small>
+                                    <span class="arp-badge <?= ['approved' => 'b-green', 'rejected' => 'b-red'][$fs] ?? 'b-amber' ?>"><?= h(['approved' => 'Approved', 'rejected' => 'Rejected'][$fs] ?? 'Pending') ?></span>
+                                    <?php if ($canReview): ?>
+                                        <span class="arp-act">
+                                            <?php if ($fs !== 'approved'): ?><button type="button" class="ok" data-act="approve"><i class="fa-solid fa-check" aria-hidden="true"></i> Approve</button><?php endif; ?>
+                                            <?php if ($fs !== 'rejected'): ?><button type="button" data-act="reject"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Reject</button><?php endif; ?>
+                                        </span>
+                                    <?php endif; ?>
+                                    <?php if ($fs === 'rejected' && !empty($file['remark'])): ?><span class="arp-remark">Reason: <?= h($file['remark']) ?></span><?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php if ($r['finalDone'] === $r['finalAll'] && $r['finalAll']): ?>
+                        <p class="arp-sub" style="margin:0"><i class="fa-solid fa-circle-check" style="color:#047857"></i> All final reports approved. The program is completed.</p>
+                    <?php elseif (!array_filter(array_column($r['final'], 'files'))): ?>
+                        <p class="arp-sub" style="margin:0">No final report yet. The participant submits them from Post-program on their portal.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </details>
         <?php endforeach; ?>
     </div>
 
-    <div class="am-card">
-        <form class="am-toolbar" method="get">
-            <?php foreach ($_GET as $k => $v): if (in_array($k, ['q', 'p'], true) || !is_scalar($v)) continue; ?>
-                <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">
-            <?php endforeach; ?>
-            <div class="am-search">
-                <i class="ti ti-search"></i>
-                <input type="search" name="q" value="<?= h($q) ?>" placeholder="<?= $isApplicant ? 'Search your reports' : 'Search by name or report' ?>" aria-label="Search">
-            </div>
-            <button type="submit" class="am-btn is-primary"><i class="ti ti-search"></i> Search</button>
-            <?php if ($q !== '' || $stFilter !== ''): ?>
-                <a class="am-chip" href="<?= h($amUrl(['q' => '', 'st' => '', 'p' => ''])) ?>"><i class="ti ti-x"></i> Clear filters</a>
-            <?php endif; ?>
-        </form>
-
-        <?php if ($activities): ?>
-        <div class="am-table-wrap">
-            <table class="am-table">
-                <thead>
-                    <tr>
-                        <?php if (!$isApplicant): ?><th>Applicant</th><?php endif; ?>
-                        <th>Week</th>
-                        <th>Report / Proposal</th>
-                        <th>Feedback / Review</th>
-                        <th>Progress</th>
-                        <th>Status</th>
-                        <th style="width:1%">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($activities as $a):
-                    $status = $a['computed_status'];
-                    $created = !empty($a['created_at']) ? strtotime((string)$a['created_at']) : 0;
-                    $detail = [
-                        'name' => $a['display_name'], 'week' => $a['week_number'] ?? '',
-                        'report' => (string)($a['report'] ?? ''), 'feedback' => (string)($a['supervisor_feedback'] ?? ''),
-                        'progress' => $a['progress'], 'status' => $statusInfo[$status][0],
-                        'date' => $created ? date('M j, Y g:i A', $created) : '',
-                    ];
-                ?>
-                    <tr>
-                        <?php if (!$isApplicant): ?>
-                        <td>
-                            <div class="am-person">
-                                <span class="am-avatar"><?= h($a['initials']) ?></span>
-                                <div><b><?= h($a['display_name']) ?></b><?php if (!empty($a['account_type'])): ?><small><?= h($a['account_type']) ?></small><?php endif; ?></div>
-                            </div>
-                        </td>
-                        <?php endif; ?>
-                        <td><span class="am-week"><small>Week</small><b><?= h($a['week_number'] ?? '—') ?></b></span></td>
-                        <td>
-                            <div class="am-text<?= trim((string)($a['report'] ?? '')) === '' ? ' is-empty' : '' ?>"><?= h(trim((string)($a['report'] ?? '')) ?: 'No report yet') ?></div>
-                            <?php if ($created): ?><span class="am-date">Submitted <?= h(date('M j, Y', $created)) ?></span><?php endif; ?>
-                        </td>
-                        <td><div class="am-text<?= trim((string)($a['supervisor_feedback'] ?? '')) === '' ? ' is-empty' : '' ?>"><?= h(trim((string)($a['supervisor_feedback'] ?? '')) ?: 'No feedback yet') ?></div></td>
-                        <td>
-                            <div class="am-progress">
-                                <div class="am-bar is-<?= h($status) ?>" role="progressbar" aria-valuenow="<?= (int)$a['progress'] ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><i style="width:<?= (int)$a['progress'] ?>%"></i></div>
-                                <small><?= (int)$a['progress'] ?>%</small>
-                            </div>
-                        </td>
-                        <td><span class="am-badge is-<?= h($status) ?>"><?= h($statusInfo[$status][0]) ?></span></td>
-                        <td>
-                            <div class="am-actions">
-                                <button type="button" class="am-icon view" title="View details" aria-label="View details"
-                                        onclick='amOpen(<?= json_encode($detail, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>)'><i class="ti ti-eye"></i></button>
-                                <?php if ($canEditStatus): ?>
-                                    <a class="am-icon edit" href="update_status.php?id=<?= (int)$a['id'] ?>" title="Update status / feedback" aria-label="Update status / feedback"><i class="ti ti-pencil"></i></a>
-                                <?php endif; ?>
-                                <?php if ($canDelete): ?>
-                                    <a class="am-icon del" href="delete_activity.php?id=<?= (int)$a['id'] ?>" title="Delete (Super Admin only)" aria-label="Delete"
-                                       onclick="return confirm('Delete this record permanently?');"><i class="ti ti-trash"></i></a>
-                                <?php endif; ?>
-                            </div>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <?php else: ?>
-            <div class="am-empty">
-                <i class="ti ti-<?= ($q !== '' || $stFilter !== '') ? 'search' : 'clipboard-list' ?>"></i>
-                <h3><?= ($q !== '' || $stFilter !== '') ? 'No records match your filters' : 'No activity records yet' ?></h3>
-                <p><?= ($q !== '' || $stFilter !== '') ? 'Try another search word or status.' : 'Weekly reports submitted by participants will appear here.' ?></p>
-            </div>
-        <?php endif; ?>
-
-        <div class="am-foot">
-            <span>
-                <?php if ($totalRecords):
-                    $from = ($pageNo - 1) * $perPage + 1; $to = min($pageNo * $perPage, $totalRecords); ?>
-                    Showing <?= $from ?>–<?= $to ?> of <?= $totalRecords ?> record<?= $totalRecords === 1 ? '' : 's' ?>
-                <?php else: ?>No records<?php endif; ?>
-            </span>
-            <?php if ($totalPages > 1): ?>
-            <nav class="am-pages" aria-label="Pages">
-                <?php if ($pageNo > 1): ?><a href="<?= h($amUrl(['p' => $pageNo - 1])) ?>" aria-label="Previous page">&lsaquo;</a><?php else: ?><span class="disabled">&lsaquo;</span><?php endif; ?>
-                <?php
-                $shown = array_unique(array_filter([1, $pageNo - 1, $pageNo, $pageNo + 1, $totalPages], static fn($n) => $n >= 1 && $n <= $totalPages));
-                sort($shown); $prev = 0;
-                foreach ($shown as $n):
-                    if ($n - $prev > 1): ?><span class="gap">…</span><?php endif;
-                    if ($n === $pageNo): ?><span class="active" aria-current="page"><?= $n ?></span><?php else: ?><a href="<?= h($amUrl(['p' => $n])) ?>"><?= $n ?></a><?php endif;
-                    $prev = $n;
-                endforeach; ?>
-                <?php if ($pageNo < $totalPages): ?><a href="<?= h($amUrl(['p' => $pageNo + 1])) ?>" aria-label="Next page">&rsaquo;</a><?php else: ?><span class="disabled">&rsaquo;</span><?php endif; ?>
-            </nav>
-            <?php endif; ?>
-        </div>
-    </div>
+    <?php if ($pages > 1): ?>
+        <nav class="arp-pager" aria-label="Pages">
+            <?php if ($pageNo > 1): ?><a href="<?= h($qs(['p' => $pageNo - 1])) ?>">‹</a><?php endif; ?>
+            <?php for ($i = 1; $i <= $pages; $i++): ?>
+                <?php if ($i === $pageNo): ?><span class="on"><?= $i ?></span><?php else: ?><a href="<?= h($qs(['p' => $i])) ?>"><?= $i ?></a><?php endif; ?>
+            <?php endfor; ?>
+            <?php if ($pageNo < $pages): ?><a href="<?= h($qs(['p' => $pageNo + 1])) ?>">›</a><?php endif; ?>
+        </nav>
+    <?php endif; ?>
+    <?php endif; ?>
+    <?php endif; ?>
 </div>
-
-<!-- Details window -->
-<div class="am-overlay" id="amOverlay">
-    <div class="am-modal" role="dialog" aria-modal="true" aria-labelledby="amTitle">
-        <div class="am-mhead">
-            <span class="am-avatar" id="amAvatar"></span>
-            <div><h3 id="amTitle"></h3><p id="amSub"></p></div>
-            <button type="button" class="am-x" id="amClose" aria-label="Close">&times;</button>
-        </div>
-        <div class="am-mbody">
-            <div class="am-mmeta">
-                <span class="am-badge" id="amBadge"></span>
-                <div class="am-progress" style="flex:1;max-width:260px"><div class="am-bar" id="amBar"><i></i></div><small id="amPct"></small></div>
-            </div>
-            <div><h4>Report / Proposal</h4><p id="amReport"></p></div>
-            <div><h4>Feedback / Review</h4><p id="amFeedback"></p></div>
-        </div>
-        <div class="am-mfoot"><button type="button" class="am-btn" id="amClose2">Close</button></div>
-    </div>
-</div>
-
 <script>
 (function () {
-    const $ = id => document.getElementById(id);
-    const overlay = $('amOverlay');
-    let last = null;
-    const cls = { Ongoing: 'ongoing', Completed: 'completed', Delayed: 'delayed' };
-    window.amOpen = d => {
-        last = document.activeElement;
-        $('amAvatar').textContent = d.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-        $('amTitle').textContent = d.name + (d.week !== '' ? ' · Week ' + d.week : '');
-        $('amSub').textContent = d.date ? 'Submitted ' + d.date : '';
-        $('amBadge').className = 'am-badge is-' + cls[d.status];
-        $('amBadge').textContent = d.status;
-        $('amBar').className = 'am-bar is-' + cls[d.status];
-        $('amBar').firstElementChild.style.width = d.progress + '%';
-        $('amPct').textContent = d.progress + '% complete';
-        const set = (id, text, empty) => { $(id).textContent = text.trim() || empty; $(id).classList.toggle('is-empty', !text.trim()); };
-        set('amReport', d.report, 'No report submitted yet.');
-        set('amFeedback', d.feedback, 'No feedback yet.');
-        overlay.classList.add('open');
-        document.body.style.overflow = 'hidden';
-        $('amClose').focus();
-    };
-    const close = () => { overlay.classList.remove('open'); document.body.style.overflow = ''; if (last) last.focus(); };
-    $('amClose').onclick = close; $('amClose2').onclick = close;
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay.classList.contains('open')) close(); });
+    /* Approve / reject a final file (same endpoints as the Documents page) */
+    var token = <?= json_encode($csrf) ?>;
+    document.querySelectorAll('.arp-file button[data-act]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var act = b.dataset.act, box = b.closest('.arp-file'), remark = '';
+            if (act === 'reject') {
+                remark = window.prompt('Reason for rejecting (the participant will see this):', 'Incomplete – please comply.');
+                if (remark === null) return;
+            } else if (!window.confirm('Approve this file?')) return;
+            box.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+            var fd = new FormData();
+            fd.append('csrf_token', token); fd.append('id', box.dataset.id); fd.append('source', 'postprogram');
+            if (act === 'reject') fd.append('remark', remark);
+            fetch(act === 'approve' ? 'document_approve.php' : 'document_reject.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.success) throw new Error(d.message || 'Could not save');
+                    var row = box.closest('details'), u = new URL(location.href);
+                    u.searchParams.set('open', row ? row.id.replace('row-', '') : '');
+                    u.hash = row ? row.id : '';
+                    u.hash = '';
+                    var t = u.toString();
+                    if (t === location.href.split('#')[0]) location.reload(); else location.replace(t);
+                })
+                .catch(function (e) { alert(e.message); box.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); });
+        });
+    });
+    var s = document.getElementById('arpSaved');
+    if (s) setTimeout(function () { s.style.opacity = '0'; }, 2500);
 })();
 </script>

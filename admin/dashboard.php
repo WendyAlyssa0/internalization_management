@@ -26,10 +26,10 @@ $validPages = [
     'home',
 
     // Master Data
-    'countries', 'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs',
+    'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs',
 
     // Program Management
-    'programs', 'requirements', 'forms', 'program_requirements', 'travel_requirements',
+    'programs', 'forms', 'program_requirements', 'travel_requirements',
 
     // Applications
     'applications', 'documents',
@@ -81,6 +81,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
 }
 
 /* =========================
+   NOTIFICATION BELL
+   The staff member's own notifications (same table as the Notifications page).
+   ?page=notifications&open=ID marks one read and goes to the admin page it points to.
+========================= */
+require_once __DIR__ . '/../config/db.php';
+$bellUser = (int)($_SESSION['user_id'] ?? 0);
+$bellItems = [];
+$bellUnread = 0;
+try {
+    $bellPdo = db();
+    $bellHasLink = (bool)$bellPdo->query("SHOW COLUMNS FROM notifications LIKE 'link'")->fetchColumn();
+    if ($page === 'notifications' && isset($_GET['open'])) {
+        $openId = (int)$_GET['open'];
+        $bellPdo->prepare("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?")->execute([$openId, $bellUser]);
+        $target = '?page=notifications';
+        if ($bellHasLink) {
+            $st = $bellPdo->prepare("SELECT link FROM notifications WHERE id = ? AND user_id = ?");
+            $st->execute([$openId, $bellUser]);
+            $link = (string)$st->fetchColumn();
+            // only admin pages from the whitelist
+            if (preg_match('~^\?page=([a-z_]+)[A-Za-z0-9_=&%.\-]*(#[A-Za-z0-9_\-]+)?$~', $link, $m) && in_array($m[1], $validPages, true)) {
+                $target = $link;
+            }
+        }
+        header('Location: dashboard.php' . $target);
+        exit;
+    }
+    $st = $bellPdo->prepare("SELECT id, type, title, message, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 5");
+    $st->execute([$bellUser]);
+    $bellItems = $st->fetchAll(PDO::FETCH_ASSOC);
+    $st = $bellPdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+    $st->execute([$bellUser]);
+    $bellUnread = (int)$st->fetchColumn();
+} catch (Throwable $e) {
+    error_log('admin bell: ' . $e->getMessage());
+}
+$bellIcon = static fn(string $t): string => match ($t) {
+    'approval' => 'fa-circle-check', 'rejected' => 'fa-circle-xmark', 'document' => 'fa-file-circle-exclamation',
+    'reminder' => 'fa-bell', 'announcement' => 'fa-bullhorn', default => 'fa-circle-info',
+};
+
+/* =========================
    USER CONTEXT
 ========================= */
 $firstName = $_SESSION['first_name'] ?? 'Administrator';
@@ -112,7 +154,7 @@ $adminPageMeta = [
     'applications' => ['Applications', 'fa-file-lines'], 'documents' => ['Documents', 'fa-folder-open'],
     'inbound_students' => ['Inbound Participants', 'fa-plane-arrival'], 'outbound_students' => ['Outbound Participants', 'fa-plane-departure'],
     'student_management' => ['Participant Management', 'fa-users'], 'approved_students' => ['Approved Participants', 'fa-user-check'],
-    'travel_information' => ['Travel Information', 'fa-plane'], 'activity_reports' => ['Activity Reports', 'fa-flag-checkered'],
+    'travel_information' => ['Travel Information', 'fa-plane'], 'activity_reports' => ['Post-program', 'fa-flag-checkered'],
     'notifications' => ['Notifications', 'fa-bell'], 'announcements' => ['Announcements', 'fa-bullhorn'],
     'site_content' => ['Portal Content', 'fa-pen-to-square'], 'office_role' => ['Office & Roles', 'fa-sitemap'], 'website_content' => ['Website Content', 'fa-window-maximize'],
     'users' => ['User Management', 'fa-user-gear'], 'audit_trail' => ['Audit Trail', 'fa-clock-rotate-left'], 'settings' => ['Settings', 'fa-gear'],
@@ -187,6 +229,32 @@ $adminPageMeta = [
         body.admin-portal .page-where-title i { color: #2f62c9; }
         body.admin-portal .alert.info { background: #eef3fb; border: 1px solid #c4d2ec; border-left: 4px solid #2f62c9; color: #1d3f93; border-radius: 12px; }
 
+        /* Notification bell (same look as the applicant portal) */
+        body.admin-portal .topbar-right { display: flex; align-items: center; gap: 12px; }
+        body.admin-portal .adm-bell-wrap { position: relative; }
+        body.admin-portal .adm-bell { position: relative; width: 44px; height: 44px; border-radius: 12px; border: 1px solid #d3ddef; background: #fff; color: #1d3f93; display: grid; place-items: center; font-size: 1.1rem; cursor: pointer; }
+        body.admin-portal .adm-bell:hover, body.admin-portal .adm-bell-wrap.open .adm-bell { border-color: #1d3f93; }
+        body.admin-portal .adm-bell .adm-bell-count { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
+        body.admin-portal .adm-bell-menu { display: none; position: absolute; right: 0; top: calc(100% + 10px); width: 360px; background: #fff; border: 1px solid #e3e9f3; border-radius: 16px; box-shadow: 0 18px 40px -18px rgba(12, 31, 74, .35); overflow: hidden; z-index: 60; }
+        body.admin-portal .adm-bell-wrap.open .adm-bell-menu { display: block; }
+        body.admin-portal .adm-bell-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #edf1f7; }
+        body.admin-portal .adm-bell-head h4 { margin: 0; font-size: .95rem; color: #0c1f4a; }
+        body.admin-portal .adm-bell-head h4 span { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #eef3fb; color: #1d3f93; font-size: .72rem; }
+        body.admin-portal .adm-bell-head a { color: #1d3f93; font-size: .82rem; font-weight: 600; text-decoration: none; }
+        body.admin-portal .adm-bell-list { max-height: 380px; overflow-y: auto; }
+        body.admin-portal .adm-bell-item { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f1f4f9; text-decoration: none; color: inherit; }
+        body.admin-portal .adm-bell-item:last-child { border-bottom: 0; }
+        body.admin-portal .adm-bell-item:hover { background: #f8fafd; }
+        body.admin-portal .adm-bell-item.unread { background: #f6f9ff; }
+        body.admin-portal .adm-bell-item .ic { width: 34px; height: 34px; flex: none; border-radius: 10px; background: #eef3fb; color: #1d3f93; display: grid; place-items: center; font-size: .85rem; }
+        body.admin-portal .adm-bell-item strong { display: block; font-size: .85rem; color: #0c1f4a; }
+        body.admin-portal .adm-bell-item p { margin: 2px 0; font-size: .8rem; color: #475569; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        body.admin-portal .adm-bell-item small { font-size: .72rem; color: #8a97ad; }
+        body.admin-portal .adm-bell-item.unread strong::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #2f62c9; vertical-align: middle; }
+        body.admin-portal .adm-bell-empty { padding: 28px 16px; text-align: center; color: #8a97ad; font-size: .85rem; }
+        body.admin-portal .adm-bell-empty i { display: block; font-size: 1.4rem; margin-bottom: 6px; }
+        @media (max-width: 520px) { body.admin-portal .adm-bell-menu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; } body.admin-portal .adm-bell { width: 40px; height: 40px; } }
+
         @keyframes admDot { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 80%, 100% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
         @media (max-width: 860px) {
             html body.admin-portal > .topbar { height: 64px !important; min-height: 64px !important; }
@@ -214,7 +282,35 @@ $adminPageMeta = [
             </span>
         </span>
     </div>
-<div class="user" title="<?= htmlspecialchars($fullName . ($roleLabel !== '' ? ' · ' . $roleLabel : ''), ENT_QUOTES, 'UTF-8') ?>">
+<div class="topbar-right">
+<div class="adm-bell-wrap" id="admBellWrap">
+    <button class="adm-bell" id="admBell" type="button" aria-expanded="false" aria-controls="admBellMenu"
+            aria-label="Notifications<?= $bellUnread ? ' (' . $bellUnread . ' unread)' : '' ?>">
+        <i class="fa-regular fa-bell" aria-hidden="true"></i>
+        <?php if ($bellUnread): ?><span class="adm-bell-count"><?= $bellUnread > 9 ? '9+' : $bellUnread ?></span><?php endif; ?>
+    </button>
+    <div class="adm-bell-menu" id="admBellMenu">
+        <div class="adm-bell-head">
+            <h4>Notifications<?php if ($bellUnread): ?><span><?= $bellUnread ?> new</span><?php endif; ?></h4>
+            <a href="?page=notifications">View all</a>
+        </div>
+        <div class="adm-bell-list">
+            <?php if ($bellItems): foreach ($bellItems as $n): ?>
+                <a class="adm-bell-item<?= empty($n['is_read']) ? ' unread' : '' ?>" href="?page=notifications&amp;open=<?= (int)$n['id'] ?>">
+                    <span class="ic" aria-hidden="true"><i class="fa-solid <?= htmlspecialchars($bellIcon((string)$n['type']), ENT_QUOTES, 'UTF-8') ?>"></i></span>
+                    <span>
+                        <strong><?= htmlspecialchars((string)$n['title'], ENT_QUOTES, 'UTF-8') ?></strong>
+                        <p><?= htmlspecialchars((string)$n['message'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <small><?= htmlspecialchars(date('M d, g:i A', strtotime((string)$n['created_at'])), ENT_QUOTES, 'UTF-8') ?></small>
+                    </span>
+                </a>
+            <?php endforeach; else: ?>
+                <div class="adm-bell-empty"><i class="fa-regular fa-bell-slash" aria-hidden="true"></i>No notifications yet.</div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+<div class="user" title=""<?= htmlspecialchars($fullName . ($roleLabel !== '' ? ' · ' . $roleLabel : ''), ENT_QUOTES, 'UTF-8') ?>">
     <div class="user-avatar">
         <?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?>
         <span class="status-dot"></span>
@@ -225,6 +321,7 @@ $adminPageMeta = [
             <span class="user-role"><?= htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8') ?></span>
         <?php endif; ?>
     </div>
+</div>
 </div>
 </div>
 
@@ -265,14 +362,12 @@ if ($appearsIn): ?>
 ========================= */
 switch ($page) {
     case 'home':                 require __DIR__ . '/reports.php'; break;
-    case 'countries':            require __DIR__ . '/countries.php'; break;
     case 'countries_addresses':  require __DIR__ . '/countries_addresses.php'; break;
     case 'partners':             require __DIR__ . '/partners.php'; break;
     case 'agreement_types':      require __DIR__ . '/agreement_types.php'; break;
     case 'program_category':     require __DIR__ . '/program_category.php'; break;
     case 'degree_programs':      require __DIR__ . '/degree_programs.php'; break;
     case 'programs':             require __DIR__ . '/programs.php'; break;
-    case 'requirements':         require __DIR__ . '/requirements.php'; break;
     case 'forms':                require __DIR__ . '/forms.php'; break;
     case 'program_requirements': require __DIR__ . '/program_requirements.php'; break;
     case 'travel_requirements':  require __DIR__ . '/travel_requirements.php'; break;
@@ -299,5 +394,15 @@ switch ($page) {
 </div>
 
 <script src="../asset/js/dashboard.js"></script>
+<script>
+(function () {
+    var wrap = document.getElementById('admBellWrap'), btn = document.getElementById('admBell');
+    if (!wrap || !btn) return;
+    var set = function (open) { wrap.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+    btn.addEventListener('click', function (e) { e.stopPropagation(); set(!wrap.classList.contains('open')); });
+    document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+})();
+</script>
 </body>
 </html>

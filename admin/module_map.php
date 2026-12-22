@@ -77,7 +77,7 @@ if (!function_exists('adminAudiences')) {
                 ['admin',  'Flight and travel records'],
                 ['portal', 'Mobility & Travel'],
             ],
-            'activity_reports' => [['admin', 'Activity and application monitoring']],
+            'activity_reports' => [['admin', 'Post-program: weekly reports and final reports']],
 
             // Communication
             'notifications' => [['admin', 'Staff notifications']],

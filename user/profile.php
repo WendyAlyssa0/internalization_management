@@ -692,7 +692,7 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
                 <div class="profile-form-group">
                     <label for="pf_alt"><?= is_psu_institutional_email((string)($user['email'] ?? '')) ? 'Personal Email' : 'PSU Institutional Email' ?><?= $opt ?></label>
                     <div class="input-wrapper"><?= $svg($icon['mail']) ?>
-                        <input type="email" id="pf_alt" name="alternate_email" maxlength="150" autocomplete="email" value="<?= h($user['alternate_email'] ?? '') ?>" placeholder="juan.delacruz@gmail.com"></div>
+                        <input type="email" id="pf_alt" name="alternate_email" maxlength="150" autocomplete="email" value="<?= h($user['alternate_email'] ?? '') ?>" placeholder="<?= is_psu_institutional_email((string)($user['email'] ?? '')) ? 'juan.delacruz@gmail.com' : 'juan.delacruz@' . h(PSU_EMAIL_DOMAIN) ?>"></div>
                 </div>
                 <div class="profile-form-group">
                     <label for="pf_contact">Contact Number</label>

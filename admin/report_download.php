@@ -219,7 +219,7 @@ if ($type === 'evaluation') {
 }
 
 /* ---------- Narrative Report ----------
-   Weekly reports come from activity_monitoring (Student Mobility › Activity Reports):
+   Weekly reports come from activity_monitoring (Student Mobility › Post-program):
    student_id (users.id), week_number, report, supervisor_feedback, progress, status, created_at.
    Older installs with an activity_reports table are included too. */
 if ($type === 'narrative') {
@@ -301,7 +301,7 @@ if ($type === 'narrative') {
     }
 
     if (!$found) {
-        $body = '<p class="muted">No weekly reports yet. They appear here once participants submit reports (Student Mobility › Activity Reports).</p>';
+        $body = '<p class="muted">No weekly reports yet. They appear here once participants submit reports (Student Mobility › Post-program).</p>';
     }
 
     streamPdf(pdfShell('Narrative Report', $body), 'narrative_report_' . date('Ymd') . '.pdf', $hasDompdf);

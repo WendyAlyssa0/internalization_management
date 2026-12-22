@@ -111,11 +111,29 @@ if ($app) {
             LEFT JOIN requirements r ON r.id = pr.requirement_id
             WHERE ud.user_id = ?
               AND (ud.application_id = ? OR ud.application_id IS NULL)
+              " . (appDocUdSourceReady($pdo) ? "AND COALESCE(ud.requirement_source, 'program') = 'program'" : '') . "
               AND $reqName REGEXP 'passport|visa|travel|flight|ticket|itinerary'
             ORDER BY ud.uploaded_at DESC
         ");
         $st->execute([$userId, (int)$app['id']]);
         $docs = $st->fetchAll(PDO::FETCH_ASSOC);
+
+        /* Uploads for the program's Travel Requirements (admin > Travel Requirements).
+           Negative id = travel requirement, the same key the Documents page and downloads use. */
+        if (appDocTravelReady($pdo)) {
+            $st = $pdo->prepare("
+                SELECT -t.id AS requirement_id, ud.status, ud.uploaded_at,
+                       COALESCE(r.requirement_name, 'Travel requirement') AS requirement_name
+                FROM user_documents ud
+                INNER JOIN travel_requirements t ON t.id = ud.requirement_id
+                LEFT JOIN requirements r ON r.id = t.requirement_id
+                WHERE ud.user_id = ? AND ud.requirement_source = 'travel'
+                  AND (ud.application_id = ? OR ud.application_id IS NULL)
+                ORDER BY ud.uploaded_at DESC
+            ");
+            $st->execute([$userId, (int)$app['id']]);
+            $docs = array_merge($st->fetchAll(PDO::FETCH_ASSOC), $docs);
+        }
     } catch (Throwable $e) {
         error_log('travel_information (docs): ' . $e->getMessage());
     }

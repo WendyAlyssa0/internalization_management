@@ -244,7 +244,7 @@ try {
         FROM notifications
         WHERE user_id = ? AND is_read = 0
         ORDER BY created_at DESC, id DESC
-        LIMIT 5
+        LIMIT 3
     ");
     $stmt->execute([$userId]);
     $recentAlerts = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -510,7 +510,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
 } elseif ($activeApp && !$travelInfo && strtolower(trim((string)$activeApp['status'])) === 'approved') {
     $nextStep = ['fa-plane-departure', 'Add your travel details', 'Your application is approved. Add your flight and upload your travel document so the office can prepare your trip.', 'Add travel details', '?page=travel_information'];
 } elseif ($activeApp && strtolower(trim((string)$activeApp['status'])) === 'traveling') {
-    $nextStep = ['fa-pen-to-square', 'Enjoy your mobility and keep the office updated', 'Submit your post-program requirements as you go, so finishing up is easy.', 'Post-program', '?page=post_program&application=' . (int)$activeApp['id']];
+    $nextStep = ['fa-pen-to-square', 'Send your weekly activity report', 'Tell the office what you did this week. After the program, submit your final reports on the same page.', 'Post-program', '?page=post_program&application=' . (int)$activeApp['id']];
 } elseif (in_array($latestStatus, ['submitted', 'pending', 'under_review', ''], true)) {
     $nextStep = ['fa-magnifying-glass', 'Your application is being reviewed', 'Nothing to do for now. We will notify you as soon as the office makes a decision. You can already prepare the required documents.', 'View my application', '?page=my_application_detail&id=' . (int)$latestApp['id']];
 } elseif ($latestStatus === 'rejected') {
@@ -1151,7 +1151,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
             <small>Your next step</small>
             <h3 id="next-title"><?= h($nextStep[1]) ?></h3>
             <p><?= h($nextStep[2]) ?></p>
-            <?php if (empty($isInbound)): ?>
+            <?php if (empty($isInbound) && !$progressApps): /* once applied, the progress section below shows the steps */ ?>
             <ol class="hd-track" aria-label="Your progress">
                 <?php foreach ($trackSteps as $ti => $tLabel):
                     $tState = $ti < $trackAt ? 'done' : ($ti === $trackAt ? 'now' : 'todo'); ?>
@@ -1197,32 +1197,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
         </ul>
     </section>
     <?php endif; ?>
-    <!-- Approved Banner (Moved to top for immediate visibility) -->
-    <?php if ($approved): ?>
-    <div class="approval-banner">
-        <div class="banner-icon">
-            <i class="fa-solid fa-circle-check"></i>
-        </div>
-        <div class="banner-body">
-            <h3>Your application was approved!</h3>
-            <p><strong><?= h($approved['program_name'] ?? 'Approved program') ?></strong>
-               <?php if (!empty($approved['host_country'])): ?> — <?= h($approved['host_country']) ?><?php endif; ?>
-            </p>
-            <?php if (!empty($approved['program_start_date']) && !empty($approved['program_end_date'])): ?>
-                <p class="banner-dates">
-                    <i class="fa-regular fa-calendar"></i> 
-                    <?= h(hdDate($approved['program_start_date'])) ?> – <?= h(hdDate($approved['program_end_date'])) ?>
-                </p>
-            <?php endif; ?>
-            <?php if ($travelInfo && $travelCountText !== ''): ?>
-                <p class="banner-countdown"><i class="fa-solid fa-plane-departure"></i> <?= h($travelCountText) ?></p>
-            <?php endif; ?>
-            <a class="btn-gold" href="?page=my_application_detail&id=<?= (int)$approved['id'] ?>">
-                View Full Details <i class="fa-solid fa-arrow-right"></i>
-            </a>
-        </div>
-    </div>
-    <?php endif; ?>
+    <!-- The approval shows in "Your next step" and in My Application & Mobility Progress below -->
 
     <?php if ($travelInfo):
         $tFrom   = trim((string)($travelInfo['departure_airport'] ?? ''));

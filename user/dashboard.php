@@ -41,8 +41,6 @@ $routes = [
     'my_application_detail' => 'my_application_detail.php',
     'documents'             => 'documents.php',
     'forms_requirements'    => 'documents.php',
-    'partner_directory'     => 'partner_directory.php',
-    'mobility_schedule'     => 'mobility_schedule.php',
     'travel_information'    => 'travel_information.php',
     'post_program'          => 'post_program.php',
     'notifications'         => 'notifications.php',
@@ -84,10 +82,17 @@ if (in_array($page, ['documents', 'forms_requirements', 'apply', 'post_program']
     $disposition = 'inline';
 
     if ($downloadType === 'user_doc') {
+        require_once __DIR__ . '/../config/application_documents.php';
         $appId = (int)($_GET['application'] ?? 0);
-        $stmt = $pdo->prepare('SELECT file_path FROM user_documents WHERE user_id = ? AND requirement_id = ? AND (? = 0 OR application_id = ? OR application_id IS NULL) ORDER BY (application_id IS NULL) ASC, uploaded_at DESC LIMIT 1');
-        $stmt->execute([$userId, $itemId, $appId, $appId]);
+        [$reqId, $srcSql] = appDocUploadKey($pdo, $itemId);   // negative id = travel requirement
+        $stmt = $pdo->prepare('SELECT file_path FROM user_documents WHERE user_id = ? AND requirement_id = ?' . $srcSql . ' AND (? = 0 OR application_id = ? OR application_id IS NULL) ORDER BY (application_id IS NULL) ASC, uploaded_at DESC LIMIT 1');
+        $stmt->execute([$userId, $reqId, $appId, $appId]);
         $storedPath = $stmt->fetchColumn();
+    } elseif ($downloadType === 'template' && $itemId < 0) {
+        /* Template of a travel requirement */
+        require_once __DIR__ . '/../config/application_documents.php';
+        $storedPath = (appDocTravelTemplate($pdo, -$itemId, $userId, (int)($_GET['application'] ?? 0)) ?? [false])[0];
+        $disposition = 'attachment';
     } elseif ($downloadType === 'template') {
         /* Template of one of the applicant's own applications. Every template is open while
            the application is active (not rejected/cancelled), so applicants can prepare early. */
@@ -294,6 +299,7 @@ $pageStyles = [
     'my_application_detail' => ['my_applications.css', 'approval_stepper.css'],
     'profile' => ['profile.css'],
     'settings' => ['apply.css'],
+    'post_program' => ['approval_stepper.css'],
 ];
 ?>
 <!DOCTYPE html>
@@ -314,7 +320,6 @@ $pageStyles = [
     <link rel="stylesheet" href="../asset/css/upload_docs.css">
     <link rel="stylesheet" href="../asset/css/notifications.css">
     <link rel="stylesheet" href="../asset/css/user_dashboard.css">
-    <link rel="stylesheet" href="../asset/css/sidebar-theme.css">
     <?php foreach ($pageStyles[$page] ?? [] as $stylesheet): ?>
         <link rel="stylesheet" href="../asset/css/<?= h($stylesheet) ?>">
     <?php endforeach; ?>
@@ -602,7 +607,7 @@ $pageStyles = [
             transition: background 0.2s;
         }
         .notif-item:hover { background: var(--bg-main); }
-        .notif-item.unread { background: rgba(240, 180, 41, 0.08); box-shadow: inset 3px 0 0 var(--psu-gold); }
+        .notif-item.unread { background: #f6f9ff; box-shadow: none; }
         .notif-icon {
             width: 36px; height: 36px;
             border-radius: 50%;

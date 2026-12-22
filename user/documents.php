@@ -125,8 +125,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->prepare("UPDATE user_documents SET file_path = ?, application_id = ?, status = 'pending', uploaded_at = NOW()" . ($udHasRemark ? ', remark = NULL' : '') . " WHERE id = ? AND user_id = ?")
                         ->execute([$relativePath, $selectedAppId, (int)$reqRow['doc_id'], $user_id]);
                 } else {
-                    $pdo->prepare("INSERT INTO user_documents (user_id, application_id, requirement_id, file_path, status, uploaded_at) VALUES (?, ?, ?, ?, 'pending', NOW())")
-                        ->execute([$user_id, $selectedAppId, $req_id, $relativePath]);
+                    /* Negative checklist id = travel requirement (config/application_documents.php) */
+                    if (appDocUdSourceReady($pdo)) {
+                        $pdo->prepare("INSERT INTO user_documents (user_id, application_id, requirement_id, requirement_source, file_path, status, uploaded_at) VALUES (?, ?, ?, ?, ?, 'pending', NOW())")
+                            ->execute([$user_id, $selectedAppId, abs($req_id), $req_id < 0 ? 'travel' : 'program', $relativePath]);
+                    } else {
+                        $pdo->prepare("INSERT INTO user_documents (user_id, application_id, requirement_id, file_path, status, uploaded_at) VALUES (?, ?, ?, ?, 'pending', NOW())")
+                            ->execute([$user_id, $selectedAppId, $req_id, $relativePath]);
+                    }
                 }
                 appDocDeleteFile($reqRow['uploaded_file'] ?? null);
                 refreshApplicationDocumentsStatus($pdo, $selectedAppId, $user_id, $userProgramId, $typeKey);
@@ -414,7 +420,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
         </div>
         <div class="checklist-info">
             <strong><?= h($req['requirement_name']) ?></strong>
-            <small><?= !empty($req['is_required']) ? 'Required' : 'Optional' ?> · <?= $withApp ? 'Submitted with the application' : 'Submitted after approval' ?></small>
+            <small><?= !empty($req['is_required']) ? 'Required' : 'Optional' ?> · <?= ($req['source'] ?? '') === 'travel' ? '<i class="fa-solid fa-plane-departure"></i> Travel requirement, before departure' : ($withApp ? 'Submitted with the application' : 'Submitted after approval') ?></small>
             <?php if (trim((string)($req['description'] ?? '')) !== ''): ?>
                 <small><?= h($req['description']) ?></small>
             <?php endif; ?>
@@ -831,11 +837,9 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     <div class="docs-header">
         <div>
             <?php if ($isFormsView): ?>
-                <span class="docs-eyebrow"><i class="fa-solid fa-file-signature" aria-hidden="true"></i> My application</span>
                 <h2>Forms &amp; Templates</h2>
                 <p>Forms and templates required for your program. Download, complete and sign them, then upload the signed PDF copy.</p>
             <?php else: ?>
-                <span class="docs-eyebrow"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> My application</span>
                 <h2>Requirements &amp; Documents</h2>
                 <p>Your document checklist for each application, based on the program and your participant type (<?= h($typeLabel) ?>). PDF files only.</p>
             <?php endif; ?>
@@ -943,8 +947,9 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                         Checklist: <?= h($selectedApp['program_name'] ?? 'Your program') ?>
                         <small>Requirements for <?= h($typeLabel) ?> applicants · Application #<?= $selectedAppId ?></small>
                     </div>
-                    <div class="progress-text"><?= $uploadedReqs ?> of <?= $totalReqs ?> required submitted</div>
+                    <?php if ($programHasRequirements): ?><div class="progress-text"><?= $uploadedReqs ?> of <?= $totalReqs ?> required submitted</div><?php endif; ?>
                 </div>
+                <?php if ($programHasRequirements): ?>
                 <div class="progress-bar-bg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $progressPercent ?>">
                     <div class="progress-bar-fill" style="width: <?= $progressPercent ?>%;"></div>
                 </div>
@@ -954,6 +959,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                     <div class="doc-stat"><strong><?= count($summary['missing']) ?></strong><span>Not uploaded</span></div>
                     <div class="doc-stat bad"><strong><?= count($summary['rejected']) ?></strong><span>Rejected</span></div>
                 </div>
+                <?php endif; ?>
 
                 <?php
                 $missingItems = [];
