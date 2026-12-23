@@ -81,7 +81,7 @@
                 (boxes.find(b => !b.value) || boxes[0]).focus();
                 return;
             }
-            if (!resetForm.checkValidity()) { e.preventDefault(); resetForm.reportValidity(); return; }
+            if (!window.accountCheck(resetForm)) { e.preventDefault(); return; }
             const btn = document.getElementById('resetBtn');
             btn.disabled = true;
             btn.querySelector('span').textContent = 'Resetting…';

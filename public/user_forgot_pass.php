@@ -12,6 +12,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/registration.php'; // Allow Applicant Registration toggle
 require_once __DIR__ . '/../config/mailer.php';
+require_once __DIR__ . '/../config/account_help.php'; // "Need help?" line
 
 /* SETTINGS */
 const OTP_TTL_MINUTES    = 10;    // how long a code stays valid
@@ -211,13 +212,12 @@ if ($step !== 'done') {
 $resendWait = $flow ? max(0, OTP_RESEND_SECONDS - (time() - (int)$flow['sent_at'])) : 0;
 
 $titles = [
-    'email' => ['Reset Password', "Enter your registered email and we'll send you a 6-digit verification code."],
-    'otp'   => ['Enter Your Code', 'Type the 6-digit code from your email, then choose a new password.'],
-    'done'  => ['Password Updated', 'Your password has been changed successfully.'],
+    'email' => ['Forgot your password?', "Enter the email you used to register. We'll send you a 6-digit code."],
+    'otp'   => ['Check your email', 'Type the 6-digit code we sent, then choose a new password.'],
+    'done'  => ['All done!', 'Your new password is ready.'],
 ];
 $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -227,16 +227,15 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../asset/css/public/user_forgot_pass.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_forgot_pass.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
 </head>
-<body>
+<body class="account">
 
 <a class="skip-link" href="#main-card">Skip to form</a>
 
 <div class="page">
-    <!-- LEFT HERO SECTION -->
-    <aside class="hero">
-        <svg class="hero-art" viewBox="0 0 660 660" aria-hidden="true" focusable="false"><defs><radialGradient id="lgGlow" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#f0b429" stop-opacity=".18"/><stop offset="1" stop-color="#f0b429" stop-opacity="0"/></radialGradient><linearGradient id="lgArc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0b429" stop-opacity=".15"/><stop offset=".5" stop-color="#f6cf6b" stop-opacity=".95"/><stop offset="1" stop-color="#f0b429" stop-opacity=".25"/></linearGradient></defs><circle cx="330" cy="330" r="310" fill="url(#lgGlow)"/><g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.2"><circle cx="330" cy="330" r="240" stroke-opacity=".22" stroke-width="1.6"/><ellipse cx="330" cy="330" rx="60.0" ry="240"/><ellipse cx="330" cy="330" rx="120.0" ry="240"/><ellipse cx="330" cy="330" rx="180.0" ry="240"/><ellipse cx="330" cy="330" rx="240.0" ry="240"/><ellipse cx="330" cy="122.2" rx="120.0" ry="19.2"/><ellipse cx="330" cy="210.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="330.0" rx="240.0" ry="38.4"/><ellipse cx="330" cy="450.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="537.8" rx="120.0" ry="19.2"/></g><ellipse cx="330" cy="330" rx="288" ry="92.2" fill="none" stroke="#f0b429" stroke-opacity=".22" stroke-width="1.2" transform="rotate(-18 330 330)" stroke-dasharray="2 7" stroke-linecap="round"/><path d="M205,250 Q312.5,110.0 420,190" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M420,190 Q445.0,215.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M205,250 Q245.0,387.5 285,445" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M360,300 Q415.0,280.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M285,445 Q322.5,302.5 360,300" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><circle cx="205" cy="250" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="205" cy="250" r="4.2" fill="#f6cf6b"/><circle cx="420" cy="190" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="420" cy="190" r="4.2" fill="#f6cf6b"/><circle cx="470" cy="380" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="470" cy="380" r="4.2" fill="#f6cf6b"/><circle cx="285" cy="445" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="285" cy="445" r="4.2" fill="#f6cf6b"/><circle cx="360" cy="300" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="360" cy="300" r="4.2" fill="#f6cf6b"/><g transform="translate(318 168) rotate(12) scale(1.05)" fill="#ffffff" fill-opacity=".9"><path d="M-14 0 L6 -2 L13 -9 L16 -9 L12 -1 L18 0 L12 1 L16 9 L13 9 L6 2 L-14 0 Z"/><path d="M-14 0 L-18 -5 L-16 -5 L-10 -1 Z M-14 0 L-18 5 L-16 5 L-10 1 Z"/></g></svg>
-        <span class="hero-dots" aria-hidden="true"></span>
+    <!-- LOGO -->
+    <header class="hero">
         <div class="hero-top">
             <a href="website.php" class="brand">
                 <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
@@ -244,20 +243,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                 PSU Internationalization
             </a>
         </div>
-
-        <div class="hero-body">
-            <div class="eyebrow"><i></i> Account Recovery</div>
-            <h2>We've got you <em>covered</em>.</h2>
-            <p class="lead">Don't worry if you've forgotten your password. Enter your registered email address and we'll send you a 6-digit code to verify it's you.</p>
-            <ul class="features">
-                <li><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg><span class="num">1</span></div><strong>Enter your<br>email</strong></li>
-                <li><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><span class="num">2</span></div><strong>Enter the<br>6-digit code</strong></li>
-                <li><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="num">3</span></div><strong>Set a new<br>password</strong></li>
-            </ul>
-        </div>
-
-        <div class="hero-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</div>
-    </aside>
+    </header>
 
     <!-- RIGHT FORM CARD -->
     <main class="form-side">
@@ -272,15 +258,6 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
             </div>
 
             <div class="register-header">
-                <div class="user-plus-icon">
-                    <?php if ($step === 'done'): ?>
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                    <?php elseif ($step === 'otp'): ?>
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-                    <?php else: ?>
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    <?php endif; ?>
-                </div>
                 <h1><?= e($titles[$step][0]) ?></h1>
                 <p><?= e($titles[$step][1]) ?></p>
             </div>
@@ -298,17 +275,17 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                     <input type="hidden" name="action" value="send">
                     <div class="form-group">
-                        <label class="form-label" for="email">Email Address</label>
+                        <label class="form-label" for="email">Email</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="email" id="email" placeholder="e.g. juan.delacruz@psu.edu.ph" required autofocus autocomplete="email" autocapitalize="off" spellcheck="false" value="<?= e($prefillEmail) ?>">
                         </div>
                     </div>
                     <button type="submit" class="btn-primary" id="sendBtn">
-                        <span>Send Verification Code</span>
+                        <span>Send me the code</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
-                    <a href="user_login.php" class="btn-secondary">Back to Login</a>
+                    <a href="user_login.php" class="btn-secondary">Back to login</a>
                 </form>
 
             <?php elseif ($step === 'otp'): ?>
@@ -321,7 +298,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     <input type="hidden" name="otp" id="otpValue">
 
                     <div class="form-group">
-                        <label class="form-label" id="otpLabel">Verification code</label>
+                        <label class="form-label" id="otpLabel">6-digit code</label>
                         <div class="otp-row" role="group" aria-labelledby="otpLabel">
                             <?php for ($i = 0; $i < 6; $i++): ?>
                                 <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" aria-label="Digit <?= $i + 1 ?>" <?= $i === 0 ? 'autocomplete="one-time-code" autofocus' : 'autocomplete="off"' ?>>
@@ -342,16 +319,16 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="pw2">Confirm new password</label>
+                        <label class="form-label" for="pw2">Type the new password again</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            <input class="form-input" type="password" name="confirm_password" id="pw2" required autocomplete="new-password" placeholder="Re-enter your password">
+                            <input class="form-input" type="password" name="confirm_password" id="pw2" required autocomplete="new-password" placeholder="Same password">
                         </div>
                         <div class="match-text" id="matchText" aria-live="polite"></div>
                     </div>
 
                     <button type="submit" class="btn-primary" id="resetBtn">
-                        <span>Reset Password</span>
+                        <span>Save new password</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
                 </form>
@@ -374,17 +351,19 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                 <div class="done-state">
                     <div class="done-ic"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
                     <p>You can now log in with your new password.</p>
-                    <a href="user_login.php" class="btn-primary">Go to Login</a>
+                    <a href="user_login.php" class="btn-primary">Go to login</a>
                 </div>
 
             <?php endif; ?>
 
+            <?= account_help_html() ?>
             <?php if ($step !== 'done' && registration_open()): ?>
             <div class="login-link">
                 Don't have an account? <a href="register.php">Create one</a>
             </div>
             <?php endif; ?>
         </div>
+            <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>
     </main>
 </div>
 
@@ -393,6 +372,7 @@ window.USER_FORGOT_PASS_DATA = {
     RESEND_WAIT: <?= (int)$resendWait ?>,
 };
 </script>
+<script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/user_forgot_pass.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/user_forgot_pass.js') ?>"></script>
 
 </body>

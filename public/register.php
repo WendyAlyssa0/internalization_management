@@ -2,7 +2,7 @@
 session_start();
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/participant_profile.php';
-require_once __DIR__ . '/../config/brand.php';
+require_once __DIR__ . '/../config/account_help.php'; // "Need help?" line
 require_once __DIR__ . '/../config/registration.php';
 require_once __DIR__ . '/../config/email_verification.php'; // Require Email Verification toggle
 
@@ -84,6 +84,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'check
 }
 
 $accountTypes = participant_types();
+$typeIcons = [
+    'Student' => '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+    'Faculty' => '<path d="M3 4h18M4 4v10h16V4M12 14v4M8 21l4-3 4 3"/>',
+    'Non-teaching' => '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+];
 $yearLevels   = psu_year_levels();
 $facultyRanks = psu_faculty_ranks();
 
@@ -374,19 +379,17 @@ if ($setupError !== '') {
     <title>Create Account — PSU Internationalization</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="../asset/img/psu_logo.png">
-    <link rel="stylesheet" href="../asset/css/psu_lion.css">
     <link rel="stylesheet" href="../asset/css/public/register.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/register.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
 </head>
-<body>
+<body class="account">
 
 <a class="skip-link" href="#step-1">Skip to form</a>
 
 <div class="page">
-    <!-- LEFT HERO SECTION -->
-    <aside class="hero">
-        <svg class="hero-art" viewBox="0 0 660 660" aria-hidden="true" focusable="false"><defs><radialGradient id="lgGlow" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#f0b429" stop-opacity=".18"/><stop offset="1" stop-color="#f0b429" stop-opacity="0"/></radialGradient><linearGradient id="lgArc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0b429" stop-opacity=".15"/><stop offset=".5" stop-color="#f6cf6b" stop-opacity=".95"/><stop offset="1" stop-color="#f0b429" stop-opacity=".25"/></linearGradient></defs><circle cx="330" cy="330" r="310" fill="url(#lgGlow)"/><g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.2"><circle cx="330" cy="330" r="240" stroke-opacity=".22" stroke-width="1.6"/><ellipse cx="330" cy="330" rx="60.0" ry="240"/><ellipse cx="330" cy="330" rx="120.0" ry="240"/><ellipse cx="330" cy="330" rx="180.0" ry="240"/><ellipse cx="330" cy="330" rx="240.0" ry="240"/><ellipse cx="330" cy="122.2" rx="120.0" ry="19.2"/><ellipse cx="330" cy="210.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="330.0" rx="240.0" ry="38.4"/><ellipse cx="330" cy="450.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="537.8" rx="120.0" ry="19.2"/></g><ellipse cx="330" cy="330" rx="288" ry="92.2" fill="none" stroke="#f0b429" stroke-opacity=".22" stroke-width="1.2" transform="rotate(-18 330 330)" stroke-dasharray="2 7" stroke-linecap="round"/><path d="M205,250 Q312.5,110.0 420,190" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M420,190 Q445.0,215.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M205,250 Q245.0,387.5 285,445" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M360,300 Q415.0,280.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M285,445 Q322.5,302.5 360,300" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><circle cx="205" cy="250" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="205" cy="250" r="4.2" fill="#f6cf6b"/><circle cx="420" cy="190" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="420" cy="190" r="4.2" fill="#f6cf6b"/><circle cx="470" cy="380" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="470" cy="380" r="4.2" fill="#f6cf6b"/><circle cx="285" cy="445" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="285" cy="445" r="4.2" fill="#f6cf6b"/><circle cx="360" cy="300" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="360" cy="300" r="4.2" fill="#f6cf6b"/><g transform="translate(318 168) rotate(12) scale(1.05)" fill="#ffffff" fill-opacity=".9"><path d="M-14 0 L6 -2 L13 -9 L16 -9 L12 -1 L18 0 L12 1 L16 9 L13 9 L6 2 L-14 0 Z"/><path d="M-14 0 L-18 -5 L-16 -5 L-10 -1 Z M-14 0 L-18 5 L-16 5 L-10 1 Z"/></g></svg>
-        <span class="hero-dots" aria-hidden="true"></span>
+    <!-- LOGO -->
+    <header class="hero">
         <div class="hero-top">
             <a href="website.php" class="brand">
                 <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
@@ -394,43 +397,14 @@ if ($setupError !== '') {
                 PSU Internationalization
             </a>
         </div>
-
-        <div class="hero-body">
-            <div class="eyebrow"><i></i> Student, Faculty &amp; Staff Mobility Portal</div>
-            <h2>Your journey to the <em>world</em> starts here.</h2>
-            <p class="lead">Create your account to explore international exchange, study abroad, and global learning programs offered by Pangasinan State University.</p>
-
-            <ul class="features">
-                <li>
-                    <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></div>
-                    <div><strong>Explore<br>Programs</strong></div>
-                </li>
-                <li>
-                    <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-                    <div><strong>Build<br>Global Connections</strong></div>
-                </li>
-                <li>
-                    <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div>
-                    <div><strong>Broaden<br>Your Horizons</strong></div>
-                </li>
-            </ul>
-        </div>
-
-        <div class="hero-seal"><img src="../asset/img/psu_logo.png" alt="Pangasinan State University seal"></div>
-        <div class="hero-lion"><?= psu_lion() ?></div>
-
-        <div class="hero-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</div>
-    </aside>
+    </header>
 
     <!-- RIGHT FORM CARD -->
     <main class="form-side">
-        <div class="register-card">
+        <div class="register-card is-wide">
             <div class="register-header">
-                <div class="user-plus-icon">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-                </div>
-                <h1>Create Account</h1>
-                <p><?= $registrationOpen ? 'Join PSU Internationalization to apply for global programs' : 'Registration is closed' ?></p>
+                <h1>Create your account</h1>
+                <p><?= $registrationOpen ? '4 short steps. Have your PSU ID and an email ready.' : 'Registration is closed' ?></p>
             </div>
 
             <?php if (!$registrationOpen): ?>
@@ -441,13 +415,13 @@ if ($setupError !== '') {
             <?php else: ?>
             <!-- Stepper -->
             <div class="stepper" id="stepper"<?= $reg_verify !== null ? ' hidden' : '' ?>>
-                <div class="st" data-s="1"><div class="dot"><span>1</span></div><div class="lbl">Personal</div></div>
+                <div class="st" data-s="1"><div class="dot"><span>1</span></div><div class="lbl">You</div></div>
                 <div class="line"><i></i></div>
-                <div class="st" data-s="2"><div class="dot"><span>2</span></div><div class="lbl">Role &amp; Profile</div></div>
+                <div class="st" data-s="2"><div class="dot"><span>2</span></div><div class="lbl">Role</div></div>
                 <div class="line"><i></i></div>
-                <div class="st" data-s="3"><div class="dot"><span>3</span></div><div class="lbl">Account</div></div>
+                <div class="st" data-s="3"><div class="dot"><span>3</span></div><div class="lbl">Email</div></div>
                 <div class="line"><i></i></div>
-                <div class="st" data-s="4"><div class="dot"><span>4</span></div><div class="lbl">Security</div></div>
+                <div class="st" data-s="4"><div class="dot"><span>4</span></div><div class="lbl">Password</div></div>
             </div>
 
             <?php if (!empty($reg_errors)): ?>
@@ -477,32 +451,32 @@ if ($setupError !== '') {
 
                 <!-- STEP 1: PERSONAL INFO -->
                 <div class="form-step <?= ($reg_step === 1) ? 'active' : '' ?>" id="step-1">
-                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div><div><h3>Personal information</h3><p>Step 1 of 4 &middot; Tell us about yourself</p></div></div>
+                    <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div><div><h3>About you</h3><p>Step 1 of 4. Write your name as it appears on your PSU ID.</p></div></div>
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">First Name *</label>
+                            <label class="form-label">First name</label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                <input class="form-input" type="text" name="first_name" placeholder="Enter your first name" required value="<?= e($reg_first_name) ?>">
+                                <input class="form-input" type="text" name="first_name" placeholder="e.g. Juan" autocomplete="given-name" required value="<?= e($reg_first_name) ?>">
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Last Name *</label>
+                            <label class="form-label">Last name</label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                <input class="form-input" type="text" name="last_name" placeholder="Enter your last name" required value="<?= e($reg_last_name) ?>">
+                                <input class="form-input" type="text" name="last_name" placeholder="e.g. Dela Cruz" autocomplete="family-name" required value="<?= e($reg_last_name) ?>">
                             </div>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">Sex *</label>
+                            <label class="form-label">Sex</label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="4"/><path d="M12 14v7M8 18h8M19 5l-3 3M17 3l2 2"/></svg>
                                 <select class="form-input" name="sex" required>
-                                    <option value="">Select sex</option>
+                                    <option value="">Choose one</option>
                                     <option value="Male" <?= $reg_sex === 'Male' ? 'selected' : '' ?>>Male</option>
                                     <option value="Female" <?= $reg_sex === 'Female' ? 'selected' : '' ?>>Female</option>
                                     <option value="Prefer not to say" <?= $reg_sex === 'Prefer not to say' ? 'selected' : '' ?>>Prefer not to say</option>
@@ -510,7 +484,7 @@ if ($setupError !== '') {
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Date of Birth *</label>
+                            <label class="form-label">Date of birth</label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                                 <input class="form-input" type="date" name="date_of_birth" id="date_of_birth" required value="<?= e($reg_dob) ?>" max="<?= date('Y-m-d') ?>">
@@ -521,19 +495,19 @@ if ($setupError !== '') {
                     <div class="dup-note" id="personDup" role="alert" hidden>You may already have an account: one exists with this name and date of birth. <a href="user_login.php">Log in</a> instead, or contact the Internationalization Office.</div>
 
                     <div class="form-actions" style="justify-content: flex-end;">
-                        <button type="button" class="btn-primary" onclick="nextStep(2, 1)">Next &rarr;</button>
+                        <button type="button" class="btn-primary" onclick="nextStep(2, 1)">Next</button>
                     </div>
                 </div>
 
                 <!-- STEP 2: CLASSIFICATION, CAMPUS & PROFILE -->
                 <div class="form-step <?= ($reg_step === 2) ? 'active' : '' ?>" id="step-2">
-                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg></div><div><h3>Your role at PSU</h3><p>Step 2 of 4 &middot; Classification, campus and profile</p></div></div>
+                    <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg></div><div><h3>Your role at PSU</h3><p>Step 2 of 4. This helps us show the programs open to you.</p></div></div>
 
                     <div class="form-group">
-                        <label class="form-label">I am a... *</label>
+                        <label class="form-label">I am a</label>
                         <div class="radio-group">
                             <?php foreach ($accountTypes as $typeValue => $typeLabel): ?>
-                                <label class="radio-pill"><input type="radio" name="account_type" value="<?= e($typeValue) ?>" <?= $reg_account_type === $typeValue ? 'checked' : '' ?> onclick="toggleAccountType(this.value)" required><span><?= e($typeLabel) ?></span></label>
+                                <label class="radio-pill"><input type="radio" name="account_type" value="<?= e($typeValue) ?>" <?= $reg_account_type === $typeValue ? 'checked' : '' ?> onclick="toggleAccountType(this.value)" required><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $typeIcons[$typeValue] ?? '' ?></svg><?= e($typeLabel) ?></span></label>
                             <?php endforeach; ?>
                         </div>
                         <div class="type-hint" id="typeHint"></div>
@@ -541,23 +515,23 @@ if ($setupError !== '') {
 
                     <!-- Student number / employee number: one account per number -->
                     <div class="form-group">
-                        <label class="form-label" id="idLabel">Student Number *</label>
+                        <label class="form-label" id="idLabel">Student number</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h4"/></svg>
                             <input class="form-input" type="text" name="id_number" id="id_number" maxlength="30" required
                                    pattern="[A-Za-z0-9][A-Za-z0-9\-]{3,29}" autocapitalize="characters" spellcheck="false" autocomplete="off"
                                    placeholder="e.g. 21-UR-0001" value="<?= e($reg_id_number) ?>">
                         </div>
-                        <div class="type-hint" id="idHint">As printed on your PSU ID. Letters, numbers and dashes only. One account per number.</div>
+                        <div class="type-hint" id="idHint">It is printed on your PSU ID.</div>
                         <div class="dup-note" id="idDup" role="alert" hidden>This number already has an account. <a href="user_login.php">Log in</a> instead, or contact the Internationalization Office if it is not yours.</div>
                     </div>
 
                     <!-- Campus comes first; it decides which programs are listed. -->
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">PSU Campus *</label>
+                            <label class="form-label">PSU campus</label>
                             <select class="form-input no-ic" name="campus_id" id="campus_id" required onchange="filterPrograms()">
-                                <option value="">Select your campus</option>
+                                <option value="">Choose your campus</option>
                                 <?php foreach ($campuses as $campusId => $campusName): ?>
                                     <option value="<?= (int)$campusId ?>" <?= $reg_campus_id === (int)$campusId ? 'selected' : '' ?>><?= e($campusName) ?></option>
                                 <?php endforeach; ?>
@@ -565,7 +539,7 @@ if ($setupError !== '') {
                         </div>
                         <!-- STUDENT / TEACHING: program offered on the selected campus -->
                         <div class="form-group" id="program-field">
-                            <label class="form-label" id="programLabel">Program *</label>
+                            <label class="form-label" id="programLabel">Program</label>
                             <select class="form-input no-ic" name="program" id="program" disabled>
                                 <option value="">Select a campus first</option>
                             </select>
@@ -576,26 +550,26 @@ if ($setupError !== '') {
                         <div class="profile-box-title">Profile details <span>Type these in as they appear on your PSU records.</span></div>
                         <div class="form-row">
                             <div class="form-group" style="grid-column: 1 / -1;">
-                                <label class="form-label" id="departmentLabel">Department *</label>
+                                <label class="form-label" id="departmentLabel">Department</label>
                                 <input class="form-input no-ic" type="text" name="department" id="department" maxlength="150" placeholder="e.g. College of Engineering" value="<?= e($reg_department) ?>">
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="form-group">
-                                <label class="form-label" id="positionLabel">Position / Role *</label>
+                                <label class="form-label" id="positionLabel">Position</label>
                                 <input class="form-input no-ic" type="text" name="position" id="position" maxlength="150" placeholder="e.g. Instructor I, Program Chair" value="<?= e($reg_position) ?>">
                             </div>
                             <div class="form-group">
-                                <label class="form-label" id="officeLabel">Office / Unit</label>
+                                <label class="form-label" id="officeLabel">Office or unit</label>
                                 <input class="form-input no-ic" type="text" name="office" id="office" maxlength="150" placeholder="e.g. Registrar's Office" value="<?= e($reg_office) ?>">
                             </div>
                         </div>
                         <div class="form-row">
                             <!-- STUDENT -->
                             <div class="form-group" id="year-field">
-                                <label class="form-label">Year Level *</label>
+                                <label class="form-label">Year level</label>
                                 <select class="form-input no-ic" name="year_level" id="student_year">
-                                    <option value="">Select</option>
+                                    <option value="">Choose one</option>
                                     <?php foreach ($yearLevels as $level): ?>
                                         <option value="<?= e($level) ?>" <?= $reg_year_level === $level ? 'selected' : '' ?>><?= e($level) ?></option>
                                     <?php endforeach; ?>
@@ -603,9 +577,9 @@ if ($setupError !== '') {
                             </div>
                             <!-- TEACHING -->
                             <div class="form-group" id="rank-field">
-                                <label class="form-label">Academic Rank *</label>
+                                <label class="form-label">Academic rank</label>
                                 <select class="form-input no-ic" name="faculty_rank" id="faculty_rank">
-                                    <option value="">Select</option>
+                                    <option value="">Choose one</option>
                                     <?php foreach ($facultyRanks as $rank): ?>
                                         <option value="<?= e($rank) ?>" <?= $reg_faculty_rank === $rank ? 'selected' : '' ?>><?= e($rank) ?></option>
                                     <?php endforeach; ?>
@@ -616,25 +590,25 @@ if ($setupError !== '') {
                                 <input class="form-input no-ic" type="text" name="term" placeholder="1st Sem 2026" value="<?= e($reg_term) ?>">
                             </div>
                         </div>
+                        <button type="button" class="more-fields" id="moreFields" aria-expanded="false" hidden></button>
                     </div>
 
                     <div class="form-actions">
-                        <button type="button" class="btn-secondary" onclick="nextStep(1)">&larr; Back</button>
-                        <button type="button" class="btn-primary" onclick="nextStep(3, 2)">Next &rarr;</button>
+                        <button type="button" class="btn-secondary" onclick="nextStep(1)">Back</button>
+                        <button type="button" class="btn-primary" onclick="nextStep(3, 2)">Next</button>
                     </div>
                 </div>
 
                 <!-- STEP 3: ACCOUNT (one email is required, the other optional) -->
                 <div class="form-step <?= ($reg_step === 3) ? 'active' : '' ?>" id="step-3">
-                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg></div><div><h3>Your account</h3><p>Step 3 of 4 &middot; One email is enough to sign in</p></div></div>
+                    <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg></div><div><h3>Your email</h3><p>Step 3 of 4. You will use it to log in.</p></div></div>
 
                     <div class="account-note" role="note">
-                        <strong>No institutional account yet?</strong> That's fine. Enter at least <em>one</em> email below.
-                        If you give your PSU email, it is your login; otherwise your personal email is.
+                        <strong>One email is enough.</strong> No PSU email yet? Just enter your personal email.
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">PSU Institutional Email <span class="opt">(Optional if you give a personal email)</span></label>
+                        <label class="form-label">PSU email <span class="opt">(if you have one)</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="email" id="institutional_email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@<?= e(PSU_EMAIL_DOMAIN) ?>" maxlength="150" value="<?= e($reg_email) ?>">
@@ -642,7 +616,7 @@ if ($setupError !== '') {
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Personal Email <span class="opt">(Optional if you give a PSU email)</span></label>
+                        <label class="form-label">Personal email</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="alternate_email" id="personal_email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@gmail.com" maxlength="150" value="<?= e($reg_alt_email) ?>">
@@ -652,17 +626,17 @@ if ($setupError !== '') {
                     </div>
 
                     <div class="form-actions">
-                        <button type="button" class="btn-secondary" onclick="nextStep(2)">&larr; Back</button>
-                        <button type="button" class="btn-primary" onclick="nextStep(4, 3)">Next &rarr;</button>
+                        <button type="button" class="btn-secondary" onclick="nextStep(2)">Back</button>
+                        <button type="button" class="btn-primary" onclick="nextStep(4, 3)">Next</button>
                     </div>
                 </div>
 
                 <!-- STEP 4: SECURITY -->
                 <div class="form-step <?= ($reg_step === 4) ? 'active' : '' ?>" id="step-4">
-                    <div class="step-title"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><h3>Secure your account</h3><p>Step 4 of 4 &middot; Create a password</p></div></div>
+                    <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><h3>Your password</h3><p>Step 4 of 4. Last step!</p></div></div>
 
                     <div class="form-group">
-                        <label class="form-label">Password *</label>
+                        <label class="form-label">Password</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input class="form-input" type="password" name="password" id="pw" placeholder="Create a password" required minlength="8" autocomplete="new-password" style="padding-right:46px;">
@@ -672,14 +646,14 @@ if ($setupError !== '') {
                         </div>
                         <div class="strength" id="strength"><i></i><i></i><i></i><i></i></div>
                         <div class="strength-text" id="strengthText"></div>
-                        <div class="pw-rule">Use at least 8 characters. Mix letters, numbers and symbols for a stronger password.</div>
+                        <div class="pw-rule">Use at least 8 characters. Adding numbers and symbols makes it stronger.</div>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Confirm Password *</label>
+                        <label class="form-label">Type the password again</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                            <input class="form-input" type="password" name="confirm_password" id="pw2" placeholder="Confirm password" required autocomplete="new-password" style="padding-right:46px;">
+                            <input class="form-input" type="password" name="confirm_password" id="pw2" placeholder="Same password" required autocomplete="new-password" style="padding-right:46px;">
                              <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
@@ -693,20 +667,22 @@ if ($setupError !== '') {
                     </label>
 
                     <div class="form-actions">
-                        <button type="button" class="btn-secondary" onclick="nextStep(3)">&larr; Back</button>
-                        <button type="submit" class="btn-primary" id="submitBtn" onclick="return validateFinal()">Register Account &rarr;</button>
+                        <button type="button" class="btn-secondary" onclick="nextStep(3)">Back</button>
+                        <button type="submit" class="btn-primary" id="submitBtn" onclick="return validateFinal()">Create my account</button>
                     </div>
                 </div>
 
             </form>
             <?php endif; ?>
 
+            <?= account_help_html() ?>
             <div class="login-link">
                 Already have an account? <a href="user_login.php">Log in</a>
             </div>
             <a class="back-link" href="website.php">&larr; Back to programs</a>
 
         </div>
+            <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>
     </main>
 </div>
 
@@ -720,6 +696,7 @@ window.REGISTER_DATA = {
     accountType: <?= json_encode($reg_account_type) ?>,
 };
 </script>
+<script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/register.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/register.js') ?>"></script>
 <?php endif; ?>
 

@@ -15,13 +15,8 @@ function updateStepper(step) {
 }
 
 function validateStep(n) {
-    // Visible fields only; this also catches custom rules such as "one email is required".
-    const inputs = document.getElementById('step-' + n).querySelectorAll('input, select');
-    for (const input of inputs) {
-        if (input.type !== 'radio' && input.offsetParent === null) continue;
-        if (!input.checkValidity()) { input.reportValidity(); return false; }
-    }
-    return true;
+    // Shows a message under every field that needs attention (account.js)
+    return window.accountCheck(document.getElementById('step-' + n));
 }
 
 function nextStep(step, validateFrom = null) {
@@ -29,6 +24,7 @@ function nextStep(step, validateFrom = null) {
     document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
     document.getElementById('step-' + step).classList.add('active');
     updateStepper(step);
+    document.querySelector('#step-' + step + ' .step-title').focus({ preventScroll: true });
     const card = document.querySelector('.register-card');
     if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -56,7 +52,7 @@ document.getElementById('registerForm').addEventListener('submit', () => {
 window.addEventListener('pageshow', e => {
     if (!e.persisted) return;
     const b = document.getElementById('submitBtn');
-    b.disabled = false; b.innerHTML = 'Register Account &rarr;';
+    b.disabled = false; b.textContent = 'Create my account';
 });
 
 function validateFinal() {
@@ -90,9 +86,9 @@ document.getElementById('pw').addEventListener('input', function () {
 });
 
 const TYPE_HINTS = {
-    'Student': 'Enrolled PSU students applying for exchange, internship, research or training programs.',
-    'Faculty': 'Teaching personnel (instructors and professors).',
-    'Non-teaching': 'Administrative and support staff. Type your office/unit and position.'
+    'Student': 'You are enrolled at PSU.',
+    'Faculty': 'You are an instructor or professor.',
+    'Non-teaching': 'You work in an office or in support services.'
 };
 const ID_PLACEHOLDER = { 'Student': 'e.g. 21-UR-0001', 'Faculty': 'e.g. PSU-2015-0123', 'Non-teaching': 'e.g. PSU-2015-0123' };
 
@@ -111,8 +107,8 @@ function filterPrograms() {
     select.innerHTML = '';
     const programs = campusId ? (PROGRAMS_BY_CAMPUS[campusId] || []) : [];
     const placeholder = new Option(
-        !campusId ? 'Select a campus first'
-            : (programs.length ? 'Select' : 'No programs listed for this campus'), '');
+        !campusId ? 'Choose a campus first'
+            : (programs.length ? 'Choose your program' : 'No programs listed for this campus'), '');
     select.add(placeholder);
     programs.forEach(name => select.add(new Option(name, name, false, name === selectedProgram)));
     select.disabled = !campusId || programs.length === 0;
@@ -125,7 +121,7 @@ function showField(id, visible, requiredInputId = null) {
 }
 
 function setLabel(id, text, required) {
-    document.getElementById(id).innerHTML = text + (required ? ' *' : ' <span class="opt">(Optional)</span>');
+    document.getElementById(id).innerHTML = text + (required ? '' : ' <span class="opt">(optional)</span>');
 }
 
 function toggleAccountType(type) {
@@ -142,18 +138,42 @@ function toggleAccountType(type) {
     document.getElementById('department').required = !isNonTeaching;
     document.getElementById('office').required = isNonTeaching;
     document.getElementById('position').required = !isStudent;
-    setLabel('departmentLabel', isStudent ? 'Department / College' : 'Department', !isNonTeaching);
-    setLabel('officeLabel', 'Office / Unit', isNonTeaching);
-    setLabel('positionLabel', 'Position / Role', !isStudent);
-    setLabel('idLabel', isStudent ? 'Student Number' : 'Employee Number', true);
+    setLabel('departmentLabel', isStudent ? 'Department or college' : 'Department', !isNonTeaching);
+    setLabel('officeLabel', 'Office or unit', isNonTeaching);
+    setLabel('positionLabel', 'Position', !isStudent);
+    setLabel('idLabel', isStudent ? 'Student number' : 'Employee number', true);
     document.getElementById('id_number').placeholder = ID_PLACEHOLDER[type] || '';
     document.getElementById('position').placeholder = isStudent ? 'e.g. Student, Class President'
         : (isFaculty ? 'e.g. Instructor I, Program Chair' : 'e.g. Administrative Officer II');
 
-    document.getElementById('programLabel').textContent = (isFaculty ? 'Program you teach in' : 'Program') + ' *';
+    document.getElementById('programLabel').textContent = (isFaculty ? 'Program you teach in' : 'Program');
     document.getElementById('typeHint').textContent = TYPE_HINTS[type] || '';
     filterPrograms();
+    foldOptional();
 }
+
+// Optional profile fields stay behind one link, so the step is short
+const moreFields = document.getElementById('moreFields');
+function foldOptional() {
+    const box = document.querySelector('.profile-box');
+    let any = false, filled = false;
+    box.querySelectorAll('.form-group').forEach(g => {
+        const f = g.querySelector('input, select');
+        const extra = !f.required && g.style.display !== 'none';
+        g.classList.toggle('is-extra', extra);
+        if (!extra) return;
+        any = true;
+        if (f.value) filled = true;
+    });
+    if (filled) box.classList.add('show-more');
+    moreFields.hidden = !any || box.classList.contains('show-more');
+    moreFields.textContent = '+ Add more details (optional)';
+}
+moreFields.addEventListener('click', () => {
+    document.querySelector('.profile-box').classList.add('show-more');
+    moreFields.hidden = true;
+    document.querySelector('.profile-box .is-extra input').focus();
+});
 
 // Student / employee number: capital letters, no spaces, clear message when the format is wrong
 (function () {

@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/registration.php'; // Allow Applicant Registration toggle
 require_once __DIR__ . '/../config/email_verification.php'; // Require Email Verification toggle
+require_once __DIR__ . '/../config/account_help.php'; // "Need help?" line
 
 $pdo = db();
 
@@ -160,7 +161,7 @@ if ($page === 'browse') {
 }
 
 $pageTitles = [
-    'login'    => 'Sign In — PSU Internationalization',
+    'login'    => 'Log in — PSU Internationalization',
     'browse'   => 'PSU Internationalization — Student Programs Portal',
 ];
 $pageTitle = $pageTitles[$page];
@@ -180,9 +181,10 @@ $pageTitle = $pageTitles[$page];
         <link rel="stylesheet" href="../asset/css/website.css">
     <?php endif; ?>
     <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
 </head>
 
-<body>
+<body<?= $page === 'login' ? ' class="account"' : '' ?>>
 
 <?php if ($page === 'login'): ?>
 
@@ -203,12 +205,10 @@ $pageTitle = $pageTitles[$page];
         </div>
     </div>
 
-    <a class="skip-link" href="#username">Skip to sign in</a>
+    <a class="skip-link" href="#username">Skip to login</a>
     <div class="page">
-        <!-- HERO PANEL -->
-        <aside class="hero">
-            <svg class="hero-art" viewBox="0 0 660 660" aria-hidden="true" focusable="false"><defs><radialGradient id="lgGlow" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#f0b429" stop-opacity=".18"/><stop offset="1" stop-color="#f0b429" stop-opacity="0"/></radialGradient><linearGradient id="lgArc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0b429" stop-opacity=".15"/><stop offset=".5" stop-color="#f6cf6b" stop-opacity=".95"/><stop offset="1" stop-color="#f0b429" stop-opacity=".25"/></linearGradient></defs><circle cx="330" cy="330" r="310" fill="url(#lgGlow)"/><g fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.2"><circle cx="330" cy="330" r="240" stroke-opacity=".22" stroke-width="1.6"/><ellipse cx="330" cy="330" rx="60.0" ry="240"/><ellipse cx="330" cy="330" rx="120.0" ry="240"/><ellipse cx="330" cy="330" rx="180.0" ry="240"/><ellipse cx="330" cy="330" rx="240.0" ry="240"/><ellipse cx="330" cy="122.2" rx="120.0" ry="19.2"/><ellipse cx="330" cy="210.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="330.0" rx="240.0" ry="38.4"/><ellipse cx="330" cy="450.0" rx="207.8" ry="33.3"/><ellipse cx="330" cy="537.8" rx="120.0" ry="19.2"/></g><ellipse cx="330" cy="330" rx="288" ry="92.2" fill="none" stroke="#f0b429" stroke-opacity=".22" stroke-width="1.2" transform="rotate(-18 330 330)" stroke-dasharray="2 7" stroke-linecap="round"/><path d="M205,250 Q312.5,110.0 420,190" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M420,190 Q445.0,215.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M205,250 Q245.0,387.5 285,445" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M360,300 Q415.0,280.0 470,380" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><path d="M285,445 Q322.5,302.5 360,300" fill="none" stroke="url(#lgArc)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round"/><circle cx="205" cy="250" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="205" cy="250" r="4.2" fill="#f6cf6b"/><circle cx="420" cy="190" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="420" cy="190" r="4.2" fill="#f6cf6b"/><circle cx="470" cy="380" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="470" cy="380" r="4.2" fill="#f6cf6b"/><circle cx="285" cy="445" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="285" cy="445" r="4.2" fill="#f6cf6b"/><circle cx="360" cy="300" r="11" fill="#f0b429" fill-opacity=".14"/><circle cx="360" cy="300" r="4.2" fill="#f6cf6b"/><g transform="translate(318 168) rotate(12) scale(1.05)" fill="#ffffff" fill-opacity=".9"><path d="M-14 0 L6 -2 L13 -9 L16 -9 L12 -1 L18 0 L12 1 L16 9 L13 9 L6 2 L-14 0 Z"/><path d="M-14 0 L-18 -5 L-16 -5 L-10 -1 Z M-14 0 L-18 5 L-16 5 L-10 1 Z"/></g></svg>
-            <span class="hero-dots" aria-hidden="true"></span>
+        <!-- LOGO -->
+        <header class="hero">
             <div class="hero-top">
                 <a href="website.php" class="brand">
                     <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
@@ -216,40 +216,14 @@ $pageTitle = $pageTitles[$page];
                     PSU Internationalization
                 </a>
             </div>
-
-            <div class="hero-body">
-                <div class="eyebrow"><i></i> Student Mobility &amp; Internship Portal</div>
-                <h2>Welcome back to your <em>global</em> journey.</h2>
-                <p class="lead">Sign in to continue your applications, track your status, and discover new international programs from Pangasinan State University.</p>
-
-                <ul class="features">
-                    <li>
-                        <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></div>
-                        <div><strong>Explore<br>Programs</strong></div>
-                    </li>
-                    <li>
-                        <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-                        <div><strong>Build<br>Global Connections</strong></div>
-                    </li>
-                    <li>
-                        <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div>
-                        <div><strong>Broaden<br>Your Horizons</strong></div>
-                    </li>
-                </ul>
-            </div>
-
-            <div class="hero-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</div>
-        </aside>
+        </header>
 
         <!-- FORM SIDE -->
         <main class="form-side">
             <div class="login-card">
                 <div class="login-header">
-                    <div class="user-plus-icon">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-                    </div>
-                    <h1>Welcome Back</h1>
-                    <p>Sign in to your PSU Internationalization account</p>
+                    <h1>Welcome back</h1>
+                    <p>Log in with the email you used to register.</p>
                 </div>
 
                 <?php if ($login_error): ?>
@@ -272,7 +246,7 @@ $pageTitle = $pageTitles[$page];
 
                 <form method="POST" action="?page=login" id="loginForm">
                     <div class="form-group">
-                        <label class="form-label" for="username">Email Address</label>
+                        <label class="form-label" for="username">Email</label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="username" id="username"
@@ -280,7 +254,6 @@ $pageTitle = $pageTitles[$page];
                                 value="<?= e($login_username) ?>"
                                 required autocomplete="username" autofocus autocapitalize="off" spellcheck="false" inputmode="email">
                         </div>
-                        <small class="field-hint">Use the email address you registered with.</small>
                     </div>
 
                     <div class="form-group">
@@ -309,27 +282,29 @@ $pageTitle = $pageTitles[$page];
                     </div>
 
                     <button type="submit" class="btn-submit" id="submitBtn">
-                        <span>Sign In</span>
+                        <span>Log in</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
                 </form>
 
-                <div class="divider">OR</div>
+                <div class="divider">New here?</div>
 
                 <?php if (!registration_open()): ?>
                 <p class="login-reg-closed" role="status"><?= htmlspecialchars(registration_closed_message(), ENT_QUOTES, 'UTF-8') ?></p>
                 <?php else: ?>
                 <a href="register.php" class="btn-register">
-                    Create an Account
+                    Create an account
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </a>
                 <?php endif; ?>
 
+                <?= account_help_html() ?>
                 <div class="login-footer">
-                    By signing in, you agree to our <a href="#">Terms of Service</a> and<br><a href="#">Privacy Policy</a>.
+                    By logging in, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.
                     <div class="card-links"><a class="back-link" href="website.php">&larr; Back to programs</a></div>
                 </div>
             </div>
+            <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>
         </main>
     </div>
 
@@ -338,6 +313,7 @@ window.USER_LOGIN_DATA = {
     loginFailed: <?= $login_error ? 'true' : 'false' ?>,
 };
 </script>
+<script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/user_login.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/user_login.js') ?>"></script>
 
 <?php elseif ($page === 'browse'): ?>

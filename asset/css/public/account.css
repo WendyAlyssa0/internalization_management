@@ -1,0 +1,118 @@
+/* Shared look of user_login.php, register.php and user_forgot_pass.php.
+   Loads after each page's own CSS. Same colours as the website: one blue, one yellow. */
+.account{--navy:#14254f;--blue:#2f529f;--gold:#e9c45c;--line:#dce1ea;--soft:#f3f5f9;--text:#3a4256;--muted:#5f687c;--bad:#b4232f}
+.account{min-height:100vh;margin:0;background:var(--blue)}
+
+/* ---------- The lion stays still behind the card ---------- */
+.account::before{content:'';position:fixed;inset:0;z-index:0;opacity:.8;mix-blend-mode:lighten;pointer-events:none;background:url('../../img/psu-lion-hero.jpg') 50% 12%/auto 150vh no-repeat;-webkit-mask-image:radial-gradient(ellipse 60% 75% at 50% 45%,#000 45%,transparent);mask-image:radial-gradient(ellipse 60% 75% at 50% 45%,#000 45%,transparent)}
+.account .page{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:28px 20px 20px;background:none}
+
+/* ---------- Logo above the card ---------- */
+.account .hero{position:static;display:block;flex:0 0 auto;width:auto;height:auto;min-height:0;margin:0 0 20px;padding:0;border-radius:0;overflow:visible;background:none;color:#fff}
+.account .hero::before,.account .hero::after{display:none}
+.account .hero-top{position:static;display:block;width:auto;margin:0;padding:0;transform:none}
+.account .brand{display:inline-flex;gap:12px;font-size:1.08rem;color:#fff;text-shadow:none}
+
+/* ---------- White card ---------- */
+.account .form-side{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;margin:0;padding:0;background:none}
+.account .login-card,.account .register-card{position:relative;width:100%;max-width:460px;margin:0 auto;padding:34px 38px 28px;border:0;border-top:6px solid var(--gold);border-radius:22px;background:#fff;box-shadow:0 30px 70px -20px rgba(8,18,50,.6);overflow:visible;animation:none}
+.account .register-card.is-wide{max-width:640px}
+.account .account-foot{margin:20px 0 0;font-size:.86rem;line-height:1.5;color:#fff;text-align:center}
+.account .login-card::before,.account .register-card::before{display:none}
+.account .login-header,.account .register-header{margin:0 0 26px;text-align:center}
+.account .login-header h1,.account .register-header h1{margin:0 0 6px;font-size:1.9rem;line-height:1.25;letter-spacing:-.02em;color:var(--navy)}
+.account .login-header p,.account .register-header p{margin:0;font-size:1.02rem;line-height:1.55;color:var(--muted)}
+
+.account .form-group{margin-bottom:18px}
+.account .form-row{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:0}
+.account .form-label{display:block;margin-bottom:7px;font-size:.95rem;font-weight:600;color:var(--navy)}
+.account .form-label .opt{font-weight:400;color:var(--muted)}
+.account .form-input{height:50px;border:1.5px solid #c5cddb;border-radius:12px;background-color:#fff;box-shadow:none;font-size:1rem;color:var(--navy)}
+.account .form-input::placeholder{color:#737c90}
+.account .form-input:hover{border-color:#94a1ba}
+.account .form-input:focus{border-color:var(--blue);background-color:#fff;outline:0;box-shadow:0 0 0 3px rgba(47,82,159,.2)}
+.account .form-input:disabled{background-color:var(--soft);color:var(--muted);opacity:1}
+.account .field-hint,.account .type-hint,.account .pw-rule,.account .strength-text,.account .match-text{font-size:.9rem;line-height:1.5;color:var(--muted)}
+.account .match-text.ok{color:#0f6237}
+.account .match-text.bad{color:var(--bad)}
+
+/* friendly messages under a field */
+.account .form-input[aria-invalid]{border-color:var(--bad);background-color:#fff}
+.account .form-input[aria-invalid]:focus{box-shadow:0 0 0 3px rgba(180,35,47,.16)}
+.account .field-error{margin:7px 0 0;font-size:.92rem;font-weight:500;line-height:1.45;color:var(--bad)}
+.account .checkbox-group + .field-error{margin:-8px 0 18px}
+
+.account .btn-submit,.account .btn-primary,.account .btn-secondary,.account .btn-register{min-height:52px;border-radius:12px;font-size:1.02rem;font-weight:700;letter-spacing:0;box-shadow:none;text-transform:none;transform:none}
+.account .btn-submit,.account .btn-primary{border:0;background:var(--blue);color:#fff}
+.account .btn-submit:hover,.account .btn-primary:hover{background:var(--navy);box-shadow:none;transform:none}
+.account .btn-submit::after,.account .btn-primary::after{display:none}
+.account .btn-secondary,.account .btn-register{border:1.5px solid #c5cddb;background:#fff;color:var(--navy)}
+.account .btn-secondary:hover,.account .btn-register:hover{border:1.5px solid var(--blue);background:var(--soft);color:var(--navy)}
+.account :is(button,a,input[type=checkbox]):focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+.account .form-options{margin:0 0 22px;font-size:.95rem}
+.account input[type=checkbox]{width:19px;height:19px;flex-shrink:0;accent-color:var(--blue)}
+.account .divider{margin:22px 0 14px;font-size:.95rem;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.account .login-footer,.account .login-link{margin-top:24px;padding-top:18px;border-top:1px solid var(--line);font-size:.92rem;line-height:1.6;color:var(--muted);text-align:center}
+.account .back-link{display:block;margin-top:8px;font-weight:600;text-align:center}
+.account .account-help{margin:16px auto 0;padding:12px 16px;border-radius:12px;background:var(--soft);font-size:.92rem;line-height:1.55;color:var(--text);text-align:center}
+.account .login-header p,.account .register-header p{text-wrap:pretty}
+.account .account-help a{font-weight:600;color:var(--blue);overflow-wrap:anywhere}
+.account .alert-error,.account .dup-note{border:1px solid #f0c4c8;border-left:4px solid var(--bad);border-radius:10px;background:#fdf1f2;color:#7d1a23;font-size:.95rem;line-height:1.55}
+
+/* ---------- Create account ---------- */
+.account .stepper{margin:0 0 28px}
+.account .stepper .lbl{font-size:.86rem;font-weight:600}
+.account .step-title{align-items:center;margin-bottom:20px}
+.account .step-title:focus{outline:0}
+.account .step-title .ic{display:none}
+.account .step-title h3{margin:0 0 3px;font-size:1.25rem;color:var(--navy)}
+.account .step-title p{font-size:.95rem;color:var(--muted)}
+.account .radio-group{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.account .radio-pill{display:block;margin:0}
+.account .radio-pill span{position:relative;display:grid;place-items:center;align-content:center;gap:7px;height:100%;min-height:92px;padding:10px 6px;border:1.5px solid #c5cddb;border-radius:14px;background:#fff;box-shadow:none;font-size:.95rem;font-weight:600;line-height:1.3;color:var(--navy);text-align:center;white-space:normal;transform:none}
+.account .radio-pill svg{width:27px;height:27px;color:var(--blue)}
+.account .radio-pill:hover span{border-color:var(--blue)}
+.account .radio-pill input:checked + span{border-color:var(--blue);background:#fff;box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--navy)}
+.account .radio-pill input:checked + span::after{content:'\2713';position:absolute;top:8px;right:8px;display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--gold);font-size:.78rem;font-weight:800}
+.account .radio-pill input:focus-visible + span{outline:3px solid var(--gold);outline-offset:2px}
+.account .profile-box{margin:0;padding:0;border:0;background:none;box-shadow:none}
+.account .profile-box-title{display:none}
+.account .profile-box .form-row{display:contents}
+.account .profile-box{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.account .more-fields{grid-column:1/-1;justify-self:start;min-height:44px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--blue);font:inherit;font-size:.95rem;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.account .profile-box:not(.show-more) .is-extra,.account .more-fields[hidden]{display:none}
+.account .account-note{margin-bottom:20px;padding:14px 16px;border:0;border-left:4px solid var(--gold);border-radius:10px;background:var(--soft);color:var(--text);font-size:.95rem;line-height:1.55}
+.account .checkbox-group{display:flex;align-items:flex-start;gap:10px;margin:6px 0 20px;font-size:.95rem;line-height:1.5}
+.account .form-actions{display:flex;flex-direction:row;gap:12px;margin-top:8px}
+.account .form-actions .btn-primary{flex:1}
+.account .form-actions .btn-secondary{flex:0 0 auto;width:auto;min-width:112px}
+
+/* ---------- Forgot password ---------- */
+.account .otp-stepper{justify-content:center;margin-bottom:26px}
+.account .sent-to{margin:0 0 22px;padding:14px 16px;border-radius:12px;background:var(--soft);font-size:.95rem;line-height:1.6;color:var(--text);text-align:left}
+.account .otp-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.account .otp-box{width:100%;min-width:0;height:58px;border:1.5px solid #c5cddb;border-radius:12px;background:#fff;font-size:1.5rem;font-weight:700;color:var(--navy);text-align:center}
+.account .otp-box:focus{border-color:var(--blue);outline:0;box-shadow:0 0 0 3px rgba(47,82,159,.2)}
+.account #emailForm .btn-secondary{display:flex;align-items:center;justify-content:center;margin-top:10px}
+
+/* ---------- Phone ---------- */
+@media (max-width:640px){
+  .account .page{padding:16px 12px 16px}
+  .account .hero{margin-bottom:14px}
+  .account .brand{font-size:.98rem}
+  .account .brand-logo{width:42px;height:42px}
+  .account .brand-logo img{width:100%;height:100%}
+  .account .login-card,.account .register-card{padding:26px 20px 22px;border-radius:18px}
+  .account .login-header,.account .register-header{margin-bottom:20px}
+  .account .login-header h1,.account .register-header h1{font-size:1.6rem}
+}
+@media (max-width:480px){
+  .account .form-row,.account .profile-box{grid-template-columns:minmax(0,1fr)}
+  .account .radio-group{gap:8px}
+  .account .radio-pill span{font-size:.88rem}
+  .account .stepper .lbl{display:block;font-size:.76rem;white-space:nowrap}
+  .account .form-actions .btn-secondary{min-width:88px;padding-inline:14px}
+  .account .otp-row{gap:6px}
+  .account .otp-box{height:52px;font-size:1.3rem}
+}
