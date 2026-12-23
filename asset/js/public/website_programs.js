@@ -142,7 +142,11 @@
       return;
     }
     // Moving logo strip when there are enough partners (and the visitor allows motion)
+<<<<<<< HEAD
     const marquee = institutionList.length > 12 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+=======
+    const marquee = institutionList.length >= 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+>>>>>>> 76f8c7ad2f58c246aa07c0e4c76357bfec2017e1
     let target = grid;
     if (marquee) {
       grid.classList.add('is-marquee');

@@ -319,7 +319,20 @@ $personInitials = static function (string $name): string {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/psu_lion.css">
 <link rel="stylesheet" href="../asset/css/responsive.css">
+<<<<<<< HEAD
 <link rel="stylesheet" href="../asset/css/public/website.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website.css') ?>">
+=======
+<?php
+  // Layout refresh. The ?v= number changes whenever the file changes, so browsers never keep an old copy.
+  $refreshCss = __DIR__ . '/../asset/css/website-mockup.css';
+  if (is_file($refreshCss)):
+?>
+<link rel="stylesheet" href="../asset/css/website-mockup.css?v=<?= (int)filemtime($refreshCss) ?>">
+<?php else: ?>
+<!-- asset/css/website-mockup.css was not found: upload it to asset/css/. Basic tab styles below keep the page usable. -->
+<link rel="stylesheet" href="../asset/css/public/website_tabs_fallback.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_tabs_fallback.css') ?>">
+<?php endif; ?>
+>>>>>>> 76f8c7ad2f58c246aa07c0e4c76357bfec2017e1
 </head>
 <body>
 <a class="skip-link" href="#programs">Skip to programs</a>
@@ -983,6 +996,12 @@ window.WEBSITE_PROGRAMS_DATA = {
 };
 </script>
 <script src="../asset/js/public/website_programs.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_programs.js') ?>"></script>
+<<<<<<< HEAD
 <script src="../asset/js/website.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/website.js') ?>"></script>
+=======
+<script src="../asset/js/website.js"></script>
+<script src="../asset/js/public/website_effects.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_effects.js') ?>"></script>
+<script src="../asset/js/public/website_audience_icons.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_audience_icons.js') ?>"></script>
+>>>>>>> 76f8c7ad2f58c246aa07c0e4c76357bfec2017e1
 </body>
 </html>
