@@ -720,7 +720,7 @@ $keepParams = $_GET;
 unset($keepParams['type'], $keepParams['p']);
 ?>
 
-<div class="content docs-page">
+<div class="content docs-page apps-page">
 
     <header class="pp-head">
         <h2 class="pp-head-title">Document Management</h2>

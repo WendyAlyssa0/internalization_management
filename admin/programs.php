@@ -550,13 +550,13 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <link rel="stylesheet" href="../asset/css/programs.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-<div class="content">
-    <div class="page-header">
-        <h2>Program Management</h2>
-        <p>Manage international programs, eligibility, and application windows</p>
-    </div>
+<div class="content apps-page">
+    <header class="pp-head">
+        <h2 class="pp-head-title">Program Management</h2>
+        <p class="pp-head-sub">Manage international programs, eligibility, and application windows</p>
+    </header>
 
-    <div class="toolbar">
+    <div class="toolbar apps-toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
             <input type="text" id="searchInput" value="<?= h($search) ?>"

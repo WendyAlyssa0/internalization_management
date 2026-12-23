@@ -197,14 +197,14 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="../asset/css/agreement_types.css">
 
-<div class="content">
+<div class="content apps-page">
 
-  <div class="page-header">
-    <h2>Agreement Type Management</h2>
-    <p>Define and manage agreement types used across applicant contracts.</p>
-  </div>
+  <header class="pp-head">
+        <h2 class="pp-head-title">Agreement Type Management</h2>
+        <p class="pp-head-sub">Define and manage agreement types used across applicant contracts.</p>
+    </header>
 
-  <div class="toolbar">
+  <div class="toolbar apps-toolbar">
     <div class="search-wrap">
       <i class="fa-solid fa-magnifying-glass"></i>
       <input type="text" id="searchInput" placeholder="Search agreement types…">
@@ -307,7 +307,7 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 <!-- PAGINATION -->
         <div class="pagination">
-            <span>
+            <span id="paginationText">
                 Showing <?= count($agreementTypes) ?> of <?= $totalCount ?> Agreement Types
             </span>
             <div class="pages">
@@ -422,7 +422,28 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
   </div>
 </div>
 
-<!-- ... DELETE MODAL and TOAST remain unchanged ... -->
+<!-- DELETE CONFIRM MODAL (same as the Applications confirm modal) -->
+<div class="modal-overlay" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-header-left">
+        <div><h3 id="deleteTitle">Delete Agreement Type</h3></div>
+      </div>
+      <button type="button" class="modal-close" id="deleteModalClose" aria-label="Close"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="text-align:center; margin-bottom:14px;"><i class="fa fa-times-circle" style="color:#b91c1c;font-size:2.2rem;"></i></div>
+      <p style="text-align:center; color:#475569; margin:0;">Delete this agreement type? This cannot be undone. Agreement types used by a partner cannot be deleted.</p>
+    </div>
+    <div class="modal-footer form-actions" style="display:flex;justify-content:flex-end;gap:10px;">
+      <button type="button" class="btn-secondary btn-cancel" id="deleteCancel">Cancel</button>
+      <button type="button" class="btn-submit" id="deleteConfirm" style="background:#b91c1c;color:#fff;border:0;">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast" role="status" aria-live="polite"><i class="fa fa-check-circle"></i><span id="toastMessage"></span></div>
 
 <script>
 window.AGREEMENTS_CSRF = <?= json_encode($csrfToken) ?>;

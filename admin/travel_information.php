@@ -668,6 +668,7 @@ $tiUrl = static function (array $changes): string {
 .tv-up-card i.tag{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:999px;background:#f0b429;color:#0c1f4a;font-style:normal;font-size:11px;font-weight:700}
 
 /* card, toolbar */
+.apps-page .tv-table thead tr{border-bottom:2px solid #f0b429}.apps-page .tv-table thead th{color:#17306b}
 .tv-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 28px -20px rgba(12,31,74,.3);overflow:hidden}
 .tv-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid #eef2f7}
 .tv-search{position:relative;flex:1 1 260px;max-width:420px}
@@ -826,12 +827,10 @@ $tiUrl = static function (array $changes): string {
 @media (max-width:640px){.tv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tv-facts,.tv-grid{grid-template-columns:1fr}}
 </style>
 
-<div class="content tv-page">
+<div class="content tv-page apps-page">
     <header class="pp-head">
-        <div>
-            <h2 class="pp-head-title">Travel Information</h2>
-            <p class="pp-head-sub">Where each participant is going, when they fly, and their flight details.</p>
-        </div>
+        <h2 class="pp-head-title">Travel Information</h2>
+        <p class="pp-head-sub">Where each participant is going, when they fly, and their flight details.</p>
     </header>
 
     <?php if ($loadError): ?>
@@ -840,13 +839,6 @@ $tiUrl = static function (array $changes): string {
         <div class="tv-error is-warn" role="status"><i class="ti ti-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>config/migration_travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
     <?php endif; ?>
 
-    <div class="tv-stats">
-        <a class="tv-stat<?= $statusFilter === '' && $arrFilter === '' ? ' active' : '' ?>" href="<?= h($tiUrl(['status' => '', 'arrival' => '', 'p' => ''])) ?>"><i class="ti ti-plane c-all"></i><div><b><?= (int)$stats['total'] ?></b><span>All trips</span></div></a>
-        <?php foreach ($tiStatuses as $key => [$label, $icon]): ?>
-            <a class="tv-stat<?= $statusFilter === $key ? ' active' : '' ?>" href="<?= h($tiUrl(['status' => $key, 'arrival' => '', 'p' => ''])) ?>"><i class="ti <?= h($icon) ?> c-<?= h($key) ?>"></i><div><b><?= (int)$stats[$key] ?></b><span><?= h($label) ?></span></div></a>
-        <?php endforeach; ?>
-        <a class="tv-stat<?= $arrFilter === 'yes' ? ' active' : '' ?>" href="<?= h($tiUrl(['arrival' => 'yes', 'status' => '', 'p' => ''])) ?>" title="Participant checked in, or the office marked the arrival"><i class="ti ti-map-pin-check c-arrived"></i><div><b><?= (int)$stats['arrived'] ?></b><span>Arrived</span></div></a>
-    </div>
 
     <?php if ($upcoming): ?>
     <section class="tv-up" aria-label="Upcoming departures">
@@ -869,43 +861,54 @@ $tiUrl = static function (array $changes): string {
     </section>
     <?php endif; ?>
 
-    <div class="tv-card">
-        <form class="tv-toolbar" method="get">
-            <?php foreach ($_GET as $k => $v): if (in_array($k, ['search', 'status', 'prog', 'arrival', 'p'], true) || !is_scalar($v)) continue; ?>
-                <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">
+    <div class="apps-toolbar">
+        <div class="search-wrap">
+            <i class="fa fa-search"></i>
+            <input type="search" name="search" form="tvFilter" value="<?= h($search) ?>" placeholder="Search participant / program / country / flight" aria-label="Search">
+        </div>
+        <div class="apps-tabs" aria-label="Trip status">
+            <a class="<?= $statusFilter === '' && $arrFilter === '' ? 'active' : '' ?>" href="<?= h($tiUrl(['status' => '', 'arrival' => '', 'p' => ''])) ?>">All<?php if ((int)$stats['total']): ?><span class="tab-count"><?= (int)$stats['total'] ?></span><?php endif; ?></a>
+            <?php foreach ($tiStatuses as $key => [$label, $icon]): ?>
+                <a class="<?= $statusFilter === $key ? 'active' : '' ?>" href="<?= h($tiUrl(['status' => $key, 'arrival' => '', 'p' => ''])) ?>"><?= h($label) ?><?php if ((int)$stats[$key]): ?><span class="tab-count"><?= (int)$stats[$key] ?></span><?php endif; ?></a>
             <?php endforeach; ?>
-            <?php if (!isset($_GET['page'])): ?><input type="hidden" name="page" value="travel_information"><?php endif; ?>
-            <div class="tv-search">
-                <i class="ti ti-search"></i>
-                <input type="search" name="search" value="<?= h($search) ?>" placeholder="Search participant, program, country or flight" aria-label="Search">
-            </div>
-            <select name="status" class="tv-select" aria-label="Status" onchange="this.form.submit()">
-                <option value="">All statuses</option>
-                <?php foreach ($tiStatuses as $key => [$label]): ?>
-                    <option value="<?= h($key) ?>"<?= $statusFilter === $key ? ' selected' : '' ?>><?= h($label) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <?php if ($hasApps): ?>
-            <select name="prog" class="tv-select tv-prog" aria-label="Program" onchange="this.form.submit()">
-                <option value="">All programs</option>
-                <?php foreach ($programs as $pid => $pname): ?>
-                    <option value="<?= (int)$pid ?>"<?= $progFilter === (int)$pid ? ' selected' : '' ?>><?= h($pname) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <?php endif; ?>
-            <?php if ($hasArrival): ?>
-            <select name="arrival" class="tv-select" aria-label="Arrival" onchange="this.form.submit()">
-                <option value="">All arrivals</option>
-                <option value="yes"<?= $arrFilter === 'yes' ? ' selected' : '' ?>>Arrived</option>
-                <option value="no"<?= $arrFilter === 'no' ? ' selected' : '' ?>>Not yet arrived</option>
-            </select>
-            <?php endif; ?>
-            <button type="submit" class="tv-btn is-primary"><i class="ti ti-search"></i> Search</button>
-            <?php if ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== ''): ?>
-                <a class="tv-chip" href="<?= h($tiUrl(['search' => '', 'status' => '', 'prog' => '', 'arrival' => '', 'p' => ''])) ?>"><i class="ti ti-x"></i> Clear filters</a>
-            <?php endif; ?>
-            <button type="button" class="tv-btn is-gold" onclick="tvForm(null)"><i class="ti ti-plus"></i> Add travel info</button>
-        </form>
+            <a class="<?= $arrFilter === 'yes' ? 'active' : '' ?>" href="<?= h($tiUrl(['arrival' => 'yes', 'status' => '', 'p' => ''])) ?>" title="Participant checked in, or the office marked the arrival">Arrived<?php if ((int)$stats['arrived']): ?><span class="tab-count"><?= (int)$stats['arrived'] ?></span><?php endif; ?></a>
+        </div>
+    </div>
+
+    <form class="apps-filter" method="get" id="tvFilter">
+        <?php foreach ($_GET as $k => $v): if (in_array($k, ['search', 'status', 'prog', 'arrival', 'p'], true) || !is_scalar($v)) continue; ?>
+            <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">
+        <?php endforeach; ?>
+        <?php if (!isset($_GET['page'])): ?><input type="hidden" name="page" value="travel_information"><?php endif; ?>
+        <select name="status"  aria-label="Status" onchange="this.form.submit()">
+            <option value="">All statuses</option>
+            <?php foreach ($tiStatuses as $key => [$label]): ?>
+                <option value="<?= h($key) ?>"<?= $statusFilter === $key ? ' selected' : '' ?>><?= h($label) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?php if ($hasApps): ?>
+        <select name="prog" class="tv-prog" aria-label="Program" onchange="this.form.submit()">
+            <option value="">All programs</option>
+            <?php foreach ($programs as $pid => $pname): ?>
+                <option value="<?= (int)$pid ?>"<?= $progFilter === (int)$pid ? ' selected' : '' ?>><?= h($pname) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?php endif; ?>
+        <?php if ($hasArrival): ?>
+        <select name="arrival"  aria-label="Arrival" onchange="this.form.submit()">
+            <option value="">All arrivals</option>
+            <option value="yes"<?= $arrFilter === 'yes' ? ' selected' : '' ?>>Arrived</option>
+            <option value="no"<?= $arrFilter === 'no' ? ' selected' : '' ?>>Not yet arrived</option>
+        </select>
+        <?php endif; ?>
+        <button type="submit" class="apps-btn"><i class="fa fa-filter"></i> Filter</button>
+        <?php if ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== ''): ?>
+            <a class="apps-btn is-light" href="<?= h($tiUrl(['search' => '', 'status' => '', 'prog' => '', 'arrival' => '', 'p' => ''])) ?>"><i class="fa fa-rotate-left"></i> Reset</a>
+        <?php endif; ?>
+        <button type="button" class="apps-btn" onclick="tvForm(null)"><i class="fa fa-plus"></i> Add travel info</button>
+    </form>
+
+    <div class="tv-card">
 
         <?php if ($travel): ?>
         <div class="tv-table-wrap">

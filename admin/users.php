@@ -612,7 +612,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
 #umNoMatch td { text-align: center; padding: 28px; color: #64748b; }
 </style>
 
-<div class="content">
+<div class="content apps-page">
 
     <?php if (isset($_SESSION['error'])): ?>
         <div class="error-box" role="alert">
@@ -626,16 +626,22 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
         <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
 
-    <div class="page-header">
-        <h2>User Management</h2>
-        <p><?= $isCampusCoordinator ? 'Manage applicant accounts for your campus.' : 'Manage system accounts, coordinator assignments, and applicant types.' ?></p>
-    </div>
+    <header class="pp-head">
+        <h2 class="pp-head-title">User Management</h2>
+        <p class="pp-head-sub"><?= $isCampusCoordinator ? 'Manage applicant accounts for your campus.' : 'Manage system accounts, coordinator assignments, and applicant types.' ?></p>
+    </header>
 
-    <div class="toolbar">
+    <div class="apps-toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by name, email or ID number">
+            <input type="text" id="searchInput" placeholder="Search by name / email / ID number">
         </div>
+        <button class="apps-btn" id="openModalBtn" type="button">
+            <i class="fa fa-plus"></i> Add Account
+        </button>
+    </div>
+
+    <div class="apps-filter">
         <select class="filter-select" id="roleFilter" aria-label="Filter by role">
             <option value="">All Roles</option>
             <option value="super admin">Super Admin</option>
@@ -660,9 +666,6 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                 <?php endforeach; ?>
             </select>
         <?php endif; ?>
-        <button class="create-btn" id="openModalBtn" type="button">
-            <i class="fa fa-plus"></i> Add Account
-        </button>
     </div>
 
     <div class="table-card">

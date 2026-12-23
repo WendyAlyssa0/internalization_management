@@ -205,46 +205,45 @@ $filters = [
 }
 </style>
 
-<div class="content nt-page">
+<div class="content nt-page apps-page">
     <header class="pp-head">
-        <div>
-            <h2 class="pp-head-title">Notifications</h2>
-            <p class="pp-head-sub">System-wide alerts and updates about applications, approvals, documents and announcements.</p>
-        </div>
+        <h2 class="pp-head-title">Notifications</h2>
+        <p class="pp-head-sub">System-wide alerts and updates about applications, approvals, documents and announcements.</p>
     </header>
 
     <?php if ($loadError): ?>
         <div class="nt-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
     <?php endif; ?>
 
-    <div class="nt-stats">
-        <div class="nt-stat"><i class="ti ti-inbox s-all"></i><div><b id="statAll"><?= (int)$counts['all'] ?></b><span>Total</span></div></div>
-        <div class="nt-stat"><i class="ti ti-bell-ringing s-unread"></i><div><b id="statUnread"><?= (int)$counts['unread'] ?></b><span>Unread</span></div></div>
-        <div class="nt-stat"><i class="ti ti-checks s-read"></i><div><b id="statRead"><?= (int)($counts['all'] - $counts['unread']) ?></b><span>Read</span></div></div>
+    <div class="review-hint" role="note" aria-label="Notification summary">
+        <span class="rh-step"><i class="fa-solid fa-inbox" aria-hidden="true"></i> <b id="statAll"><?= (int)$counts['all'] ?></b> Total</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-bell" aria-hidden="true"></i> <b id="statUnread"><?= (int)$counts['unread'] ?></b> Unread</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-check-double" aria-hidden="true"></i> <b id="statRead"><?= (int)($counts['all'] - $counts['unread']) ?></b> Read</span>
     </div>
 
-    <div class="nt-card">
-        <div class="nt-toolbar">
-            <div class="nt-search">
-                <i class="ti ti-search"></i>
-                <input type="search" id="ntSearch" placeholder="Search notifications" aria-label="Search notifications">
-            </div>
-            <div class="nt-toolbar-actions">
-                <button type="button" class="nt-btn" id="ntSort" title="Change the order"><i class="ti ti-sort-descending"></i> <span>Newest first</span></button>
-                <button type="button" class="nt-btn is-primary" id="ntMarkAll" <?= $counts['unread'] ? '' : 'disabled' ?>><i class="ti ti-checks"></i> Mark all as read</button>
-                <button type="button" class="nt-btn is-danger" id="ntClearAll" <?= $counts['all'] ? '' : 'disabled' ?>><i class="ti ti-trash"></i> Clear all</button>
-            </div>
+    <div class="apps-toolbar">
+        <div class="search-wrap">
+            <i class="fa fa-search"></i>
+            <input type="search" id="ntSearch" placeholder="Search notifications" aria-label="Search notifications">
         </div>
-
-        <div class="nt-tabs" role="tablist" aria-label="Filter notifications">
+        <div class="apps-tabs" role="tablist" aria-label="Filter notifications">
             <?php foreach ($filters as $key => [$label, $icon]):
                 $n = $key === 'all' ? $counts['all'] : ($counts[$key] ?? 0); ?>
                 <button type="button" class="nt-tab<?= $key === 'all' ? ' active' : '' ?>" data-filter="<?= h($key) ?>" role="tab" aria-selected="<?= $key === 'all' ? 'true' : 'false' ?>">
-                    <i class="ti <?= h($icon) ?>"></i> <?= h($label) ?> <span class="n" data-count="<?= h($key) ?>"><?= (int)$n ?></span>
+                    <?= h($label) ?> <span class="n tab-count" data-count="<?= h($key) ?>"><?= (int)$n ?></span>
                 </button>
             <?php endforeach; ?>
         </div>
+    </div>
 
+    <div class="apps-filter">
+        <span style="flex:1;color:#64748b;font-size:.85rem">Open a notification to go to the page it is about.</span>
+        <button type="button" class="apps-btn is-light" id="ntSort" title="Change the order"><i class="ti ti-sort-descending"></i> <span>Newest first</span></button>
+        <button type="button" class="apps-btn" id="ntMarkAll" <?= $counts['unread'] ? '' : 'disabled' ?>><i class="fa fa-check-double"></i> Mark all as read</button>
+        <button type="button" class="apps-btn is-light" id="ntClearAll" style="color:#b91c1c" <?= $counts['all'] ? '' : 'disabled' ?>><i class="fa fa-trash"></i> Clear all</button>
+    </div>
+
+    <div class="nt-card">
         <div class="nt-bulk">
             <label><input type="checkbox" id="ntSelectAll"> Select all shown</label>
             <div class="nt-bulk-actions" id="ntBulk">

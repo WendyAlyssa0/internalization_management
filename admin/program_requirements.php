@@ -715,18 +715,26 @@ $copy = $pageCopy[$pageCategory];
 .pp-modal .program-picker input[type="checkbox"] { -webkit-appearance: checkbox !important; appearance: checkbox !important; width: 16px !important; height: 16px !important; margin: 0; flex-shrink: 0; accent-color: #1d3f93; }
 </style>
 
-<div class="content pp-page">
+<div class="content pp-page apps-page">
 
     <header class="pp-head">
         <h2 class="pp-head-title"><?= h($copy['label']) ?></h2>
         <p class="pp-head-sub"><?= h($copy['sub']) ?></p>
     </header>
 
-    <div class="toolbar">
+    <div class="apps-toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by program, mobility program or requirement..." aria-label="Search requirements">
+            <input type="text" id="searchInput" placeholder="Search by program / mobility program / requirement" aria-label="Search requirements">
         </div>
+        <?php if (!$travelLocked): ?>
+        <button class="apps-btn" id="openModalBtn" type="button">
+            <i class="fa fa-plus"></i> <?= $isTravel ? 'Assign Travel Requirement' : 'Assign Requirement' ?>
+        </button>
+        <?php endif; ?>
+    </div>
+
+    <div class="apps-filter">
         <?php if ($showCategory): ?>
         <select class="pp-select" id="programCategoryFilter" aria-label="Mobility program">
             <option value="">All Mobility Programs</option>
@@ -747,11 +755,6 @@ $copy = $pageCopy[$pageCategory];
             <option value="required">Required</option>
             <option value="optional">Optional</option>
         </select>
-        <?php if (!$travelLocked): ?>
-        <button class="pp-create" id="openModalBtn" type="button">
-            <i class="fa fa-plus"></i> <?= $isTravel ? 'Assign Travel Requirement' : 'Assign Requirement' ?>
-        </button>
-        <?php endif; ?>
     </div>
 
     <div class="table-card">

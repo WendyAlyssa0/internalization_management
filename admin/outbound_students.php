@@ -258,7 +258,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
     @media (max-width: 700px)  { .ob-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 
-<div class="content">
+<div class="content apps-page">
 
     <?php if ($error !== ''): ?>
         <div class="error-box" style="margin-bottom:20px;" role="alert">
@@ -266,28 +266,31 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
         </div>
     <?php endif; ?>
 
-    <div class="page-header">
-        <h2>Outbound Participants</h2>
-        <p>PSU students, faculty and staff applying to go abroad. Once approved, see who has arrived at their host institution: participants check in on Mobility &amp; Travel, or the office marks them here.</p>
-    </div>
+    <header class="pp-head">
+        <h2 class="pp-head-title">Outbound Participants</h2>
+        <p class="pp-head-sub">PSU students, faculty and staff applying to go abroad. Once approved, see who has arrived at their host institution: participants check in on Mobility &amp; Travel, or the office marks them here.</p>
+    </header>
 
     <?php if ($notice !== ''): ?>
         <div class="ob-saved" id="obSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= outboundEscape($notice) ?></div>
     <?php endif; ?>
 
-    <div class="ob-stats" aria-label="Outbound summary">
-        <div class="ob-stat"><i class="fa-solid fa-users" aria-hidden="true"></i><div><strong><?= $counts['total'] ?></strong><span>Applications</span></div></div>
-        <div class="ob-stat"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><div><strong><?= $counts['review'] ?></strong><span>For review</span></div></div>
-        <div class="ob-stat"><i class="fa-solid fa-user-check" aria-hidden="true"></i><div><strong><?= $counts['approved'] ?></strong><span>Approved</span></div></div>
-        <div class="ob-stat"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i><div><strong><?= $counts['arrived'] ?></strong><span>Arrived at host</span></div></div>
-        <div class="ob-stat"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i><div><strong><?= $counts['waiting'] ?></strong><span>Not yet arrived</span></div></div>
+    <div class="review-hint" role="note" aria-label="Outbound summary">
+        <span class="rh-step"><i class="fa-solid fa-users" aria-hidden="true"></i> <b><?= $counts['total'] ?></b> Applications</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> <b><?= $counts['review'] ?></b> For review</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-user-check" aria-hidden="true"></i> <b><?= $counts['approved'] ?></b> Approved</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i> <b><?= $counts['arrived'] ?></b> Arrived at host</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <b><?= $counts['waiting'] ?></b> Not yet arrived</span>
     </div>
 
-    <div class="toolbar">
+    <div class="apps-toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by name, email, program or mobility program..." value="<?= outboundEscape($search) ?>">
+            <input type="text" id="searchInput" placeholder="Search by name / email / program / mobility program" value="<?= outboundEscape($search) ?>">
         </div>
+    </div>
+
+    <div class="apps-filter">
         <select class="filter-select" id="typeFilter" aria-label="Participant type">
             <option value="">All Types</option>
             <option value="student">Student</option>

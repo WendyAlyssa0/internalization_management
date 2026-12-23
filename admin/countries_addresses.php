@@ -450,13 +450,13 @@ unset($keepQ['p'], $keepQ['f_country'], $keepQ['f_region'], $keepQ['f_province']
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 
-<div class="content">
-  <div class="page-header">
-    <h2>Country & Address Management</h2>
-    <p>Manage partner countries and their associated addresses.</p>
-  </div>
+<div class="content apps-page">
+  <header class="pp-head">
+        <h2 class="pp-head-title">Country & Address Management</h2>
+        <p class="pp-head-sub">Manage partner countries and their associated addresses.</p>
+    </header>
 
-  <form method="get" id="searchForm" class="toolbar">
+  <form method="get" id="searchForm" class="toolbar apps-toolbar">
     <?php /* keep ?page=countries_addresses (and anything else) so the dashboard stays on this page */ ?>
     <?php foreach ($keepQ as $k => $v): if (!is_scalar($v)) continue; ?>
       <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">

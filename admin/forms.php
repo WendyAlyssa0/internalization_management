@@ -496,7 +496,7 @@ try {
 }
 </style>
 
-<div class="content-card pp-page">
+<div class="content-card pp-page apps-page">
 
     <header class="pp-head">
         <h2 class="pp-head-title">Application Forms</h2>

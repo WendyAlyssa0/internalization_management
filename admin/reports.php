@@ -140,406 +140,317 @@ $recentApplications = $pdo->query("
 $canDownloadReports = (canManageActivities() || isAdmin());
 $statusTotal = max(1, (int)array_sum(array_column($mobilityStatuses, 'cnt')));
 $totalMobility = $outboundStudents + $inboundStudents + $outboundFaculty + $inboundFaculty + $inboundStaff;
+/* Needs your attention: work waiting for staff. Each count is its own query, so a missing
+   table (older database) shows 0 instead of stopping the page. */
+$countOf = static function (string $sql) use ($pdo): int {
+    try { return (int)$pdo->query($sql)->fetchColumn(); } catch (Throwable $e) { return 0; }
+};
+$attention = [
+    ['Applications to review', 'fa-file-circle-question', '?page=applications&view=new',
+        $countOf("SELECT COUNT(*) FROM applications WHERE LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending', '')"),
+        'Submitted and waiting for approval'],
+    ['Documents to check', 'fa-folder-open', '?page=documents',
+        $countOf("SELECT COUNT(*) FROM user_documents WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')")
+        + $countOf("SELECT COUNT(*) FROM applicant_passports WHERE file_path IS NOT NULL AND file_path <> '' AND LOWER(TRIM(status)) IN ('pending', 'submitted', '')"),
+        'Uploads and passports waiting for review'],
+    ['Weekly reports to reply to', 'fa-comment-dots', '?page=activity_reports&view=reply',
+        $countOf("SELECT COUNT(*) FROM activity_monitoring WHERE supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = ''"),
+        'Participants waiting for your feedback'],
+    ['Final reports to review', 'fa-flag-checkered', '?page=activity_reports&view=review',
+        $countOf("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')"),
+        'Post-program files waiting for approval'],
+];
+$attentionTotal = array_sum(array_column($attention, 3));
+
 $hour = (int)date('G');
 $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 ?>
 
 <style>
-    /* S34 Dashboard Cards Layout */
-    .dashboard-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-        gap: 20px;
-        margin-bottom: 30px;
-    }
-    .stat-card {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 20px;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        position: relative;
-        overflow: hidden;
-    }
-    .stat-icon {
-        width: 48px; height: 48px;
-        border-radius: 12px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 24px; flex-shrink: 0;
-    }
-    .stat-icon--blue   { background: #e0f2fe; color: #0284c7; }
-    .stat-icon--green  { background: #dcfce7; color: #16a34a; }
-    .stat-icon--purple { background: #f3e8ff; color: #7e22ce; }
-    .stat-icon--orange { background: #ffedd5; color: #ea580c; }
-    .stat-icon--cyan   { background: #cffafe; color: #0891b2; }
-    .stat-icon--pink   { background: #fce7f3; color: #db2777; }
+/* ============================================================
+   Dashboard: same design as Applications and the other admin pages.
+   White cards (1px #e3e9f3, 16px radius), light icon tiles, solid blue
+   buttons with gold icons, gold line under table headers, no animation.
+   ============================================================ */
+.rp-page { display: grid; gap: 20px; }
+.rp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #f0b429; border-radius: 12px; box-shadow: 0 1px 2px rgba(12,31,74,.06); font-size: .82rem; color: #475569; }
+.rp-strip .rh-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; background: #eef3fc; color: #1d3f93; font-weight: 500; }
+.rp-strip .rh-step b { font-variant-numeric: tabular-nums; }
+.rp-strip .rh-sep { font-size: .65rem; color: #cbd5e1; }
 
-    .stat-info h4 { margin: 0 0 4px; font-size: 0.85rem; color: #64748b; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
-    .stat-info h2 { margin: 0; font-size: 1.8rem; font-weight: 700; color: #0f172a; }
-    .stat-info a { font-size: 0.8rem; color: #2563eb; text-decoration: none; display: inline-block; margin-top: 8px; font-weight: 600; cursor: pointer; }
-    .stat-info a:hover { text-decoration: underline; }
+.rp-card { background: #fff; border: 1px solid #e3e9f3; border-radius: 16px; box-shadow: 0 1px 3px rgba(15, 35, 80, .05); }
+.rp-tile { width: 44px; height: 44px; flex: none; border-radius: 12px; display: grid; place-items: center; background: #eef3fb; color: #1d3f93; font-size: 1.05rem; }
 
-    /* S34 Bottom Grid */
-    .dashboard-bottom {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 20px;
-    }
-    @media (max-width: 900px) { .dashboard-bottom { grid-template-columns: 1fr; } }
+.rp-section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.rp-section-title h3 { margin: 0; font-size: 1rem; font-weight: 700; color: #0c1f4a; display: flex; align-items: center; gap: 8px; }
+.rp-section-title h3 i { color: #1d3f93; }
+.rp-section-title a { font-size: .82rem; font-weight: 600; color: #1d3f93; text-decoration: none; }
+.rp-section-title a:hover { text-decoration: underline; }
 
-    .panel-card {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 20px;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-    }
-    .panel-card h3 {
-        margin: 0 0 16px;
-        font-size: 1rem;
-        font-weight: 600;
-        color: #0f172a;
-        padding-bottom: 12px;
-        border-bottom: 1px solid #e2e8f0;
-    }
+/* Needs your attention */
+.rp-attn { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.rp-attn a { display: flex; gap: 12px; align-items: center; padding: 16px; text-decoration: none; color: inherit; }
+.rp-attn a:hover { border-color: #c4d2ec; }
+.rp-attn strong { display: block; font-size: 1.45rem; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
+.rp-attn .lbl { display: block; font-size: .84rem; font-weight: 600; color: #0c1f4a; }
+.rp-attn small { display: block; font-size: .74rem; color: #64748b; }
+.rp-attn .has-work .rp-tile { background: #fdf6e3; color: #b98512; }
+.rp-attn .has-work strong { color: #b45309; }
+.rp-attn-clear { padding: 14px 16px; display: flex; align-items: center; gap: 10px; color: #047857; font-size: .88rem; font-weight: 600; }
 
-    .status-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.875rem; }
-    .status-row:last-child { border-bottom: none; }
-    .status-label { color: #475569; font-weight: 500; text-transform: capitalize; }
-    .status-count { font-weight: 700; color: #0f172a; background: #f1f5f9; padding: 2px 10px; border-radius: 20px; font-size: 0.8rem; }
+/* Mobility cards */
+.rp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.rp-stat { padding: 18px; display: flex; gap: 14px; align-items: flex-start; }
+.rp-stat h4 { margin: 0 0 2px; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.rp-stat .num { font-size: 1.8rem; font-weight: 800; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
+.rp-stat .sub { display: block; margin-top: 2px; font-size: .76rem; color: #047857; font-weight: 600; }
+.rp-stat a, .rp-stat button.rp-linkbtn { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font: inherit; font-size: .8rem; font-weight: 600; color: #1d3f93; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+.rp-stat a:hover, .rp-stat button.rp-linkbtn:hover { text-decoration: underline; }
 
-    .recent-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    .recent-table th { text-align: left; padding: 10px 0; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; font-size: 0.8rem; text-transform: uppercase; }
-    .recent-table td { padding: 12px 0; border-bottom: 1px solid #f1f5f9; color: #334155; }
+/* Two columns: recent applications + status */
+.rp-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.rp-table thead { border-bottom: 2px solid #f0b429; }
+.rp-table th { padding: 12px 16px; text-align: left; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #17306b; background: #f8fafd; }
+.rp-table td { padding: 12px 16px; border-top: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+.rp-table tbody tr { cursor: pointer; }
+.rp-table tbody tr:hover { background: #eef3fc; }
+.rp-person { display: flex; align-items: center; gap: 10px; }
+.rp-av { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #1d3f93, #0c1f4a); color: #fff; border: 2px solid #f0b429; font-size: .74rem; font-weight: 700; }
+.rp-person strong { display: block; color: #0c1f4a; }
+.rp-person small, .rp-muted { color: #64748b; font-size: .76rem; }
+.rp-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 600; white-space: nowrap; background: #eef3fc; color: #1d3f93; }
+.rp-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.rp-badge.is-approved { background: #dcfce7; color: #15803d; }
+.rp-badge.is-completed { background: #0c1f4a; color: #fff; }
+.rp-badge.is-rejected, .rp-badge.is-cancelled { background: #fef2f2; color: #b91c1c; }
+.rp-badge.is-submitted, .rp-badge.is-pending, .rp-badge.is-under_review { background: #fdf6e3; color: #92400e; }
+.rp-foot { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #f1f5f9; }
+.rp-foot a { font-size: .82rem; font-weight: 600; color: #1d3f93; text-decoration: none; }
+.rp-foot a:hover { text-decoration: underline; }
+.rp-empty { padding: 26px 16px; text-align: center; color: #64748b; font-size: .86rem; }
 
-    .badge-status { font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; font-weight: 600; text-transform: capitalize; background: #f1f5f9; color: #475569; }
-    .badge-status--approved  { background: #dcfce7; color: #15803d; }
-    .badge-status--pending   { background: #fef9c3; color: #a16207; }
-    .badge-status--rejected  { background: #fee2e2; color: #b91c1c; }
-    .badge-status--submitted { background: #e0f2fe; color: #0369a1; }
+.rp-status { padding: 6px 18px 14px; }
+.rp-srow { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: .84rem; }
+.rp-srow:last-child { border-bottom: 0; }
+.rp-srow .lbl { color: #334155; font-weight: 600; text-transform: capitalize; }
+.rp-bar { height: 8px; border-radius: 99px; background: #edf1f7; overflow: hidden; }
+.rp-bar span { display: block; height: 100%; border-radius: 99px; background: #2f62c9; }
+.rp-srow.s-approved .rp-bar span, .rp-srow.s-traveling .rp-bar span { background: #22a35a; }
+.rp-srow.s-completed .rp-bar span { background: #0c1f4a; }
+.rp-srow.s-rejected .rp-bar span, .rp-srow.s-cancelled .rp-bar span { background: #dc2626; }
+.rp-srow.s-submitted .rp-bar span, .rp-srow.s-pending .rp-bar span, .rp-srow.s-under_review .rp-bar span { background: #f0b429; }
+.rp-srow .cnt { min-width: 28px; text-align: center; padding: 2px 8px; border-radius: 999px; background: #eef3fc; color: #1d3f93; font-weight: 700; font-size: .78rem; }
 
-    /* S35 Accreditation Reports Grid */
-    .accreditation-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 20px;
-        margin-top: 16px;
-    }
-    .accreditation-card {
-        border: 1px dashed #cbd5e1;
-        border-radius: 10px;
-        padding: 24px;
-        text-align: center;
-        background: #f8fafc;
-        transition: all 0.2s;
-    }
-    .accreditation-card:hover { border-color: #2563eb; background: #eff6ff; }
-    .accreditation-card i { font-size: 2rem; color: #94a3b8; margin-bottom: 12px; }
-    .accreditation-card h4 { margin: 0 0 8px; font-size: 1rem; color: #0f172a; }
-    .accreditation-card p { margin: 0 0 16px; font-size: 0.8rem; color: #64748b; }
-    .accreditation-card .btn-download {
-        display: inline-flex; align-items: center; gap: 6px;
-        padding: 8px 16px; border-radius: 6px; font-size: 0.8rem;
-        font-weight: 600; color: #fff; background: #2563eb; text-decoration: none;
-    }
-    .accreditation-card .btn-download:hover { background: #1d4ed8; }
+/* Reports */
+.rp-reports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0 18px 18px; }
+.rp-report { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #e3e9f3; border-radius: 14px; background: #fbfcfe; }
+.rp-report h4 { margin: 0; font-size: .92rem; color: #0c1f4a; }
+.rp-report p { margin: 0; font-size: .8rem; color: #64748b; flex: 1; }
+.rp-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; background: #1d3f93; color: #fff; font-size: .82rem; font-weight: 600; text-decoration: none; }
+.rp-btn:hover { background: #2f62c9; color: #fff; }
+.rp-btn i { color: #f6cf6b; }
+.rp-card-head { padding: 16px 18px 12px; }
+.rp-card-head p { margin: 4px 0 0; font-size: .84rem; color: #64748b; }
 
-    /* Modal Styles */
-    .modal-backdrop {
-        display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px);
-        z-index: 9999; align-items: center; justify-content: center; padding: 20px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-box {
-        background: #fff; border-radius: 12px; width: 100%; max-width: 440px;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); padding: 24px;
-    }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px; }
-    .modal-header h3 { margin: 0; font-size: 1.1rem; color: #0f172a; }
-    .modal-close { background: none; border: none; font-size: 1.2rem; color: #64748b; cursor: pointer; }
+/* Program breakdown modal (same shell as the Applications modals) */
+.rp-modal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(12, 31, 74, .45); align-items: center; justify-content: center; padding: 20px; }
+.rp-modal.open { display: flex; }
+.rp-modal-box { width: 100%; max-width: 440px; background: #fff; border-radius: 16px; box-shadow: 0 24px 48px -12px rgba(12, 31, 74, .35); overflow: hidden; }
+.rp-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid #e2e8f0; }
+.rp-modal-head h3 { margin: 0; font-size: 1.05rem; color: #0c1f4a; }
+.rp-modal-close { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; cursor: pointer; }
+.rp-modal-body { padding: 8px 22px 12px; }
+.rp-modal-foot { display: flex; justify-content: flex-end; padding: 14px 22px; border-top: 1px solid #e2e8f0; }
+.rp-modal-foot button { height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; color: #1d3f93; font: inherit; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 1100px) { .rp-attn { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-cols { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .rp-reports { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .rp-attn, .rp-stats { grid-template-columns: 1fr; } .rp-table th:nth-child(3), .rp-table td:nth-child(3) { display: none; } }
 </style>
 
-<?php /* Same blue as the public website, sign-in pages and applicant portal: #2f62c9 → #1d3f93, gold #f0b429. */ ?>
-<style>
-    .rp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid #d3ddef; position: relative; }
-    .rp-head::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #1d3f93, #2f62c9 60%, #f0b429); }
-    .rp-head h2 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 800; color: #0c1f4a; letter-spacing: -.02em; }
-    .rp-head p { margin: 0; color: #475569; font-size: .92rem; }
-    .rp-head-pills { display: flex; gap: 8px; flex-wrap: wrap; }
-    .rp-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid #d3ddef; color: #1d3f93; font-size: .82rem; font-weight: 700; box-shadow: 0 6px 16px -12px rgba(29, 63, 147, .5); }
-    .rp-pill i { color: #b98512; }
-    .rp-pill strong { color: #0c1f4a; font-variant-numeric: tabular-nums; }
-    .dashboard-grid .stat-card { border-color: #d3ddef; border-radius: 16px; transition: transform .2s, box-shadow .2s, border-color .2s; animation: rpIn .45s ease both; }
-    .dashboard-grid .stat-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
-    .dashboard-grid .stat-card:nth-child(2) { animation-delay: .05s; } .dashboard-grid .stat-card:nth-child(3) { animation-delay: .1s; }
-    .dashboard-grid .stat-card:nth-child(4) { animation-delay: .15s; } .dashboard-grid .stat-card:nth-child(n+5) { animation-delay: .2s; }
-    .dashboard-grid .stat-card:hover { transform: translateY(-3px); border-color: #b9c9ea; box-shadow: 0 20px 36px -22px rgba(29, 63, 147, .55); }
-    .dashboard-grid .stat-icon { width: 54px; height: 54px; border-radius: 14px; background: linear-gradient(160deg, #2f62c9, #1d3f93) !important; color: #f0b429 !important; box-shadow: 0 10px 20px -10px rgba(29, 63, 147, .8); transition: transform .25s; }
-    .dashboard-grid .stat-card:hover .stat-icon { transform: rotate(-6deg) scale(1.06); }
-    .dashboard-grid .stat-icon--green, .dashboard-grid .stat-icon--orange { background: linear-gradient(160deg, #f6cf6b, #f0b429) !important; color: #0c1f4a !important; box-shadow: 0 10px 20px -10px rgba(240, 180, 41, .8); }
-    .stat-info h4 { color: #475569; font-weight: 700; font-size: .75rem; letter-spacing: .08em; }
-    .stat-info h2 { color: #0c1f4a; font-size: 2rem; font-variant-numeric: tabular-nums; }
-    .stat-info a { color: #1d3f93; }
-    /* Six cards: always 3 per row (2 rows), 2 per row on tablets, 1 on phones; same height per row */
-    .dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
-    .dashboard-grid .stat-card { height: 100%; }
-    @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 640px)  { .dashboard-grid { grid-template-columns: 1fr; } }
-    .stat-info .rp-sub { display: block; margin-top: 2px; font-size: .76rem; font-weight: 600; color: #047857; }
+<div class="content apps-page rp-page">
+    <header class="pp-head" style="margin:0">
+        <h2 class="pp-head-title">Dashboard Overview</h2>
+        <p class="pp-head-sub"><?= h($greeting) ?>, <?= h($_SESSION['first_name'] ?? 'Administrator') ?>. Here is your mobility snapshot.</p>
+    </header>
 
-    .panel-card { border-color: #d3ddef; border-radius: 16px; position: relative; overflow: hidden; }
-    .panel-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
-    .panel-card h3 { display: flex; align-items: center; gap: 10px; color: #0c1f4a; font-weight: 800; }
-    .panel-card h3 > i { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 50%; background: linear-gradient(160deg, #2f62c9, #1d3f93); color: #f0b429; font-size: .8rem; }
-    .recent-table tbody tr { cursor: pointer; transition: background .2s; }
-    .recent-table tbody tr:hover { background: #eef3fb; }
-    .recent-table td:first-child, .recent-table th:first-child { padding-left: 10px; }
-    .recent-table td small { color: #64748b; font-size: .78rem; }
-    .badge-status--under_review, .badge-status--traveling { background: #eef3fb; color: #1d3f93; }
-    .badge-status--completed { background: #0c1f4a; color: #fff; }
-    .rp-link { font-size: .82rem; color: #1d3f93 !important; text-decoration: none; font-weight: 700; }
-    .rp-link:hover { text-decoration: underline; }
-
-    .status-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 14px; }
-    .status-bar { height: 10px; border-radius: 99px; background: #e8edf6; overflow: hidden; }
-    .status-bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #2f62c9, #1d3f93); transform-origin: left; animation: rpGrow .9s ease both; }
-    .status-row.s-approved .status-bar span, .status-row.s-completed .status-bar span { background: linear-gradient(90deg, #22c55e, #15803d); }
-    .status-row.s-rejected .status-bar span { background: linear-gradient(90deg, #f87171, #dc2626); }
-    .status-row.s-pending .status-bar span, .status-row.s-submitted .status-bar span { background: linear-gradient(90deg, #f6cf6b, #f0b429); }
-    .status-count { background: #eef3fb; color: #1d3f93; }
-
-    .accreditation-card { border-color: #c4d2ec; background: #f7f9fc; border-radius: 14px; transition: transform .2s, border-color .2s, background .2s; }
-    .accreditation-card:hover { transform: translateY(-3px); border-color: #2f62c9; background: #eef3fb; }
-    .accreditation-card i { color: #2f62c9; }
-    .accreditation-card .btn-download { background: linear-gradient(160deg, #2f62c9, #1d3f93); border-radius: 999px; }
-    .accreditation-card .btn-download i { color: #f0b429; font-size: 1em; margin: 0; }
-    .modal-box { border-top: 4px solid #f0b429; border-radius: 16px; }
-
-    @keyframes rpIn    { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
-    @keyframes rpGrow  { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-    @media (max-width: 600px) { .status-row { grid-template-columns: 1fr auto; } .status-bar { grid-column: 1 / -1; grid-row: 2; } }
-    @media (prefers-reduced-motion: reduce) {
-        .dashboard-grid .stat-card, .status-bar span { animation: none; }
-        .dashboard-grid .stat-card:hover, .accreditation-card:hover, .dashboard-grid .stat-card:hover .stat-icon { transform: none; }
-    }
-</style>
-
-<div class="rp-head">
-    <div>
-        <h2>Dashboard Overview</h2>
-        <p><?= h($greeting) ?>, <?= h($_SESSION['first_name'] ?? 'Administrator') ?>. Here is your mobility snapshot.</p>
-    </div>
-    <div class="rp-head-pills">
-        <span class="rp-pill"><i class="fa-regular fa-calendar"></i> <?= h(date('D, M j, Y')) ?></span>
-        <span class="rp-pill"><i class="fa-solid fa-earth-asia"></i> <strong data-count="<?= (int)$totalMobility ?>"><?= number_format($totalMobility) ?></strong> in mobility</span>
-    </div>
-</div>
-
-<!-- S34: Top Stat Cards -->
-<div class="dashboard-grid">
-    <div class="stat-card accent-blue">
-        <div class="stat-icon stat-icon--blue"><i class="fa-solid fa-handshake"></i></div>
-        <div class="stat-info">
-            <h4>Total Partners</h4>
-            <h2 data-count="<?= (int)$totalPartners ?>"><?= number_format($totalPartners) ?></h2>
-            <a href="?page=partners">View all partners <i class="fa fa-arrow-right"></i></a>
-        </div>
+    <div class="rp-strip" role="note">
+        <span class="rh-step"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= h(date('D, M j, Y')) ?></span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-earth-asia" aria-hidden="true"></i> <b><?= number_format($totalMobility) ?></b> in mobility</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-list-check" aria-hidden="true"></i> <b><?= number_format($attentionTotal) ?></b> waiting for review</span>
     </div>
 
-    <div class="stat-card accent-green">
-        <div class="stat-icon stat-icon--green"><i class="fa-solid fa-graduation-cap"></i></div>
-        <div class="stat-info">
-            <h4>Total Programs</h4>
-            <h2 data-count="<?= (int)$totalPrograms ?>"><?= number_format($totalPrograms) ?></h2>
-            <a href="javascript:void(0)" onclick="openProgramModal()"><i class="fa fa-chart-pie"></i> Breakdown by type</a>
-        </div>
-    </div>
-
-    <div class="stat-card accent-purple">
-        <div class="stat-icon stat-icon--purple"><i class="fa-solid fa-plane-departure"></i></div>
-        <div class="stat-info">
-            <h4>Outbound Students</h4>
-            <h2 data-count="<?= (int)$outboundStudents ?>"><?= number_format($outboundStudents) ?></h2>
-        </div>
-    </div>
-
-    <div class="stat-card accent-teal">
-        <div class="stat-icon stat-icon--cyan"><i class="fa-solid fa-plane-arrival"></i></div>
-        <div class="stat-info">
-            <h4>Inbound Students</h4>
-            <h2 data-count="<?= (int)$inboundStudents ?>"><?= number_format($inboundStudents) ?></h2>
-            <?php if ($inboundRecords['student']['here'] > 0): ?><small class="rp-sub"><?= (int)$inboundRecords['student']['here'] ?> at PSU now</small><?php endif; ?>
-            <a href="?page=inbound_students">View inbound participants <i class="fa fa-arrow-right"></i></a>
-        </div>
-    </div>
-
-    <div class="stat-card accent-orange">
-        <div class="stat-icon stat-icon--orange"><i class="fa-solid fa-chalkboard-user"></i></div>
-        <div class="stat-info">
-            <h4>Outbound Faculty</h4>
-            <h2 data-count="<?= (int)$outboundFaculty ?>"><?= number_format($outboundFaculty) ?></h2>
-        </div>
-    </div>
-
-    <div class="stat-card" style="--accent:#db2777;">
-        <div class="stat-icon stat-icon--pink"><i class="fa-solid fa-user-tie"></i></div>
-        <div class="stat-info">
-            <h4>Inbound Faculty</h4>
-            <h2 data-count="<?= (int)$inboundFaculty ?>"><?= number_format($inboundFaculty) ?></h2>
-            <?php if ($inboundStaff > 0 || $inboundRecords['faculty']['here'] > 0): ?>
-                <small class="rp-sub"><?= implode(' · ', array_filter([
-                    $inboundRecords['faculty']['here'] > 0 ? (int)$inboundRecords['faculty']['here'] . ' at PSU now' : '',
-                    $inboundStaff > 0 ? '+' . (int)$inboundStaff . ' non-teaching staff' : '',
-                ])) ?></small>
-            <?php endif; ?>
-            <a href="?page=inbound_students">View inbound participants <i class="fa fa-arrow-right"></i></a>
-        </div>
-    </div>
-</div>
-
-<!-- U13: Recent applications directly under the overview cards -->
-<div class="panel-card" style="margin-bottom:20px;">
-    <h3><i class="fa-regular fa-file-lines" aria-hidden="true"></i> Recent Applications</h3>
-    <?php if (empty($recentApplications)): ?>
-        <p style="color:#94a3b8; font-size:0.875rem;">No recent applications found.</p>
-    <?php else: ?>
-        <table class="recent-table">
-            <thead>
-                <tr>
-                    <th>Applicant</th>
-                    <th>Program</th>
-                    <th>Applied</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($recentApplications as $app): ?>
-                    <?php $statusClass = 'badge-status--' . strtolower(str_replace(' ', '_', (string)$app['status'])); ?>
-                    <tr onclick="location.href='?page=applications'" title="Open Applications">
-                        <td><strong><?= h($app['applicant_name'] ?? 'Unknown') ?></strong></td>
-                        <td><?= h($app['program_name'] ?? 'N/A') ?></td>
-                        <td><small><?= !empty($app['created_at']) ? h(date('M j, Y', strtotime((string)$app['created_at']))) : '—' ?></small></td>
-                        <td><span class="badge-status <?= h($statusClass) ?>"><?= h(str_replace('_', ' ', (string)$app['status'])) ?></span></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-        <div style="text-align:right; margin-top:12px;">
-            <a href="?page=applications" class="rp-link">View all applications <i class="fa fa-arrow-right"></i></a>
-        </div>
-    <?php endif; ?>
-</div>
-
-<!-- Mobility status -->
-<div class="dashboard-bottom">
-    <div class="panel-card">
-        <h3><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Application Status</h3>
-        <?php if (empty($mobilityStatuses)): ?>
-            <p style="color:#94a3b8; font-size:0.875rem;">No application data available yet.</p>
+    <!-- Needs your attention -->
+    <section aria-labelledby="rp-attn-h">
+        <div class="rp-section-title"><h3 id="rp-attn-h"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Needs your attention</h3></div>
+        <?php if ($attentionTotal === 0): ?>
+            <div class="rp-card rp-attn-clear"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> All caught up. Nothing is waiting for review.</div>
         <?php else: ?>
-            <?php foreach ($mobilityStatuses as $ms):
-                $sKey = strtolower(str_replace(' ', '_', trim((string)$ms['status']))) ?: 'submitted';
-                $sPct = round((int)$ms['cnt'] / $statusTotal * 100, 1); ?>
-                <div class="status-row s-<?= h($sKey) ?>">
-                    <span class="status-label"><?= h(str_replace('_', ' ', (string)($ms['status'] ?: 'submitted'))) ?></span>
-                    <span class="status-bar" role="img" aria-label="<?= h($sPct) ?>%"><span style="width: <?= h($sPct) ?>%"></span></span>
-                    <span class="status-count"><?= h($ms['cnt']) ?></span>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
-</div>
-
-<!-- S35: Accreditation Reports -->
-<div class="panel-card" style="margin-top: 20px;">
-    <h3><i class="fa-solid fa-award" aria-hidden="true"></i> Accreditation &amp; Documentation Reports</h3>
-    <p style="margin:0 0 16px; font-size:0.875rem; color:#64748b;">Download required documentation for institutional accreditation, evaluation, and reporting.</p>
-
-    <?php if (!$canDownloadReports): ?>
-        <p style="color:#94a3b8; font-size:0.875rem;">Report downloads are available to coordinators and administrators.</p>
-    <?php else: ?>
-    <div class="accreditation-grid">
-        <div class="accreditation-card">
-            <i class="fa-solid fa-file-invoice"></i>
-            <h4>Evaluation Reports</h4>
-            <p>Annual performance and mobility evaluations.</p>
-            <a href="report_download.php?type=evaluation" class="btn-download"><i class="fa fa-download"></i> Download PDF</a>
-        </div>
-
-        <div class="accreditation-card">
-            <i class="fa-solid fa-book-open"></i>
-            <h4>Narrative Reports</h4>
-            <p>Participants' weekly activity reports and supervisor feedback.</p>
-            <a href="report_download.php?type=narrative" class="btn-download"><i class="fa fa-download"></i> Download PDF</a>
-        </div>
-
-        <div class="accreditation-card">
-            <i class="fa-solid fa-images"></i>
-            <h4>Pictures / Documentation</h4>
-            <p>Visual evidence of programs and events.</p>
-            <a href="report_download.php?type=pictures" class="btn-download"><i class="fa fa-file-zipper"></i> Download ZIP</a>
-        </div>
-    </div>
-    <?php endif; ?>
-</div>
-
-<!-- PROGRAM BREAKDOWN MODAL (S34) -->
-<div id="programModal" class="modal-backdrop" onclick="closeProgramModalOutside(event)">
-    <div class="modal-box">
-        <div class="modal-header">
-            <h3>Program Breakdown by Type</h3>
-            <button class="modal-close" onclick="closeProgramModal()" aria-label="Close"><i class="fa fa-times"></i></button>
-        </div>
-        <div>
-            <?php if (empty($programTypes)): ?>
-                <p style="color:#94a3b8; font-size:0.875rem;">No program data available.</p>
-            <?php else: ?>
-                <?php foreach ($programTypes as $pt): ?>
-                    <div class="status-row">
-                        <span class="status-label"><?= h($pt['type_name']) ?></span>
-                        <span class="status-count"><?= h($pt['cnt']) ?></span>
-                    </div>
+            <div class="rp-attn">
+                <?php foreach ($attention as [$label, $icon, $href, $n, $hint]): ?>
+                    <a class="rp-card<?= $n > 0 ? ' has-work' : '' ?>" href="<?= h($href) ?>">
+                        <span class="rp-tile" aria-hidden="true"><i class="fa-solid <?= h($icon) ?>"></i></span>
+                        <span><strong><?= number_format($n) ?></strong><span class="lbl"><?= h($label) ?></span><small><?= h($hint) ?></small></span>
+                    </a>
                 <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+
+    <!-- Mobility -->
+    <section aria-labelledby="rp-mob-h">
+        <div class="rp-section-title"><h3 id="rp-mob-h"><i class="fa-solid fa-plane" aria-hidden="true"></i> Mobility</h3></div>
+        <div class="rp-stats">
+            <div class="rp-card rp-stat">
+                <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-plane-departure"></i></span>
+                <div><h4>Outbound Students</h4><div class="num"><?= number_format($outboundStudents) ?></div>
+                    <a href="?page=outbound_students">View outbound participants <i class="fa fa-arrow-right"></i></a></div>
+            </div>
+            <div class="rp-card rp-stat">
+                <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-chalkboard-user"></i></span>
+                <div><h4>Outbound Faculty</h4><div class="num"><?= number_format($outboundFaculty) ?></div>
+                    <a href="?page=outbound_students">View outbound participants <i class="fa fa-arrow-right"></i></a></div>
+            </div>
+            <div class="rp-card rp-stat">
+                <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+                <div><h4>Programs</h4><div class="num"><?= number_format($totalPrograms) ?></div>
+                    <button type="button" class="rp-linkbtn" data-open-modal><i class="fa fa-chart-pie"></i> Breakdown by type</button></div>
+            </div>
+            <div class="rp-card rp-stat">
+                <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-plane-arrival"></i></span>
+                <div><h4>Inbound Students</h4><div class="num"><?= number_format($inboundStudents) ?></div>
+                    <?php if ($inboundRecords['student']['here'] > 0): ?><span class="sub"><?= (int)$inboundRecords['student']['here'] ?> at PSU now</span><?php endif; ?>
+                    <a href="?page=inbound_students">View inbound participants <i class="fa fa-arrow-right"></i></a></div>
+            </div>
+            <div class="rp-card rp-stat">
+                <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-user-tie"></i></span>
+                <div><h4>Inbound Faculty</h4><div class="num"><?= number_format($inboundFaculty) ?></div>
+                    <?php if ($inboundStaff > 0 || $inboundRecords['faculty']['here'] > 0): ?>
+                        <span class="sub"><?= h(implode(' · ', array_filter([
+                            $inboundRecords['faculty']['here'] > 0 ? (int)$inboundRecords['faculty']['here'] . ' at PSU now' : '',
+                            $inboundStaff > 0 ? '+' . (int)$inboundStaff . ' non-teaching staff' : '',
+                        ]))) ?></span>
+                    <?php endif; ?>
+                    <a href="?page=inbound_students">View inbound participants <i class="fa fa-arrow-right"></i></a></div>
+            </div>
+            <div class="rp-card rp-stat">
+                <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-handshake"></i></span>
+                <div><h4>Partners</h4><div class="num"><?= number_format($totalPartners) ?></div>
+                    <a href="?page=partners">View all partners <i class="fa fa-arrow-right"></i></a></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Recent applications + status -->
+    <div class="rp-cols">
+        <section class="rp-card" aria-labelledby="rp-recent-h" style="overflow:hidden">
+            <div class="rp-card-head rp-section-title" style="margin:0"><h3 id="rp-recent-h"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> Recent Applications</h3></div>
+            <?php if (empty($recentApplications)): ?>
+                <div class="rp-empty">No applications yet.</div>
+            <?php else: ?>
+                <table class="rp-table">
+                    <thead><tr><th>Applicant</th><th>Program</th><th>Applied</th><th>Status</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($recentApplications as $app):
+                        $name = trim((string)($app['applicant_name'] ?? '')) ?: 'Unknown';
+                        $ini = '';
+                        foreach (explode(' ', $name) as $part) { if ($part !== '') $ini .= mb_strtoupper(mb_substr($part, 0, 1)); if (mb_strlen($ini) >= 2) break; }
+                        $st = strtolower(str_replace(' ', '_', trim((string)$app['status']))) ?: 'submitted'; ?>
+                        <tr onclick="location.href='?page=applications'" title="Open Applications">
+                            <td><div class="rp-person"><span class="rp-av" aria-hidden="true"><?= h($ini ?: '?') ?></span><span><strong><?= h($name) ?></strong><small><?= h(ucfirst(strtolower((string)($app['mobility_type'] ?: 'Outbound')))) ?></small></span></div></td>
+                            <td><?= h($app['program_name'] ?? '—') ?></td>
+                            <td class="rp-muted" style="white-space:nowrap"><?= !empty($app['created_at']) ? h(date('M j, Y', strtotime((string)$app['created_at']))) : '—' ?></td>
+                            <td><span class="rp-badge is-<?= h($st) ?>"><?= h(ucwords(str_replace('_', ' ', $st))) ?></span></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <div class="rp-foot"><a href="?page=applications">View all applications <i class="fa fa-arrow-right"></i></a></div>
             <?php endif; ?>
+        </section>
+
+        <section class="rp-card" aria-labelledby="rp-status-h">
+            <div class="rp-card-head rp-section-title" style="margin:0"><h3 id="rp-status-h"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Application Status</h3></div>
+            <div class="rp-status">
+                <?php if (empty($mobilityStatuses)): ?>
+                    <div class="rp-empty">No application data yet.</div>
+                <?php else: foreach ($mobilityStatuses as $ms):
+                    $sKey = strtolower(str_replace(' ', '_', trim((string)$ms['status']))) ?: 'submitted';
+                    $sPct = round((int)$ms['cnt'] / $statusTotal * 100, 1); ?>
+                    <div class="rp-srow s-<?= h($sKey) ?>">
+                        <span class="lbl"><?= h(str_replace('_', ' ', $sKey)) ?></span>
+                        <span class="rp-bar" role="img" aria-label="<?= h($sPct) ?>%"><span style="width: <?= h($sPct) ?>%"></span></span>
+                        <span class="cnt"><?= (int)$ms['cnt'] ?></span>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </section>
+    </div>
+
+    <!-- Accreditation reports -->
+    <section class="rp-card" aria-labelledby="rp-rep-h">
+        <div class="rp-card-head">
+            <div class="rp-section-title" style="margin:0"><h3 id="rp-rep-h"><i class="fa-solid fa-award" aria-hidden="true"></i> Accreditation &amp; Documentation Reports</h3></div>
+            <p>Download required documentation for institutional accreditation, evaluation, and reporting.</p>
         </div>
-        <div style="text-align:right; margin-top:20px;">
-            <button class="btn-cancel" onclick="closeProgramModal()" style="padding:8px 16px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; cursor:pointer;">Close</button>
+        <?php if (!$canDownloadReports): ?>
+            <div class="rp-empty" style="text-align:left;padding-top:0">Report downloads are available to coordinators and administrators.</div>
+        <?php else: ?>
+            <div class="rp-reports">
+                <div class="rp-report">
+                    <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-file-invoice"></i></span>
+                    <h4>Evaluation Reports</h4>
+                    <p>Annual performance and mobility evaluations.</p>
+                    <a href="report_download.php?type=evaluation" class="rp-btn"><i class="fa fa-download"></i> Download PDF</a>
+                </div>
+                <div class="rp-report">
+                    <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-book-open"></i></span>
+                    <h4>Narrative Reports</h4>
+                    <p>Participants' weekly activity reports and the office's feedback.</p>
+                    <a href="report_download.php?type=narrative" class="rp-btn"><i class="fa fa-download"></i> Download PDF</a>
+                </div>
+                <div class="rp-report">
+                    <span class="rp-tile" aria-hidden="true"><i class="fa-solid fa-images"></i></span>
+                    <h4>Pictures / Documentation</h4>
+                    <p>Visual evidence of programs and events.</p>
+                    <a href="report_download.php?type=pictures" class="rp-btn"><i class="fa fa-file-zipper"></i> Download ZIP</a>
+                </div>
+            </div>
+        <?php endif; ?>
+    </section>
+</div>
+
+<!-- PROGRAM BREAKDOWN MODAL -->
+<div id="programModal" class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rp-modal-h">
+    <div class="rp-modal-box">
+        <div class="rp-modal-head">
+            <h3 id="rp-modal-h">Programs by Type</h3>
+            <button type="button" class="rp-modal-close" data-close-modal aria-label="Close"><i class="fa fa-times"></i></button>
         </div>
+        <div class="rp-modal-body">
+            <?php if (empty($programTypes)): ?>
+                <div class="rp-empty">No program data yet.</div>
+            <?php else: foreach ($programTypes as $pt):
+                $pPct = round((int)$pt['cnt'] / max(1, $totalPrograms) * 100, 1); ?>
+                <div class="rp-srow">
+                    <span class="lbl"><?= h($pt['type_name']) ?></span>
+                    <span class="rp-bar"><span style="width: <?= h($pPct) ?>%"></span></span>
+                    <span class="cnt"><?= (int)$pt['cnt'] ?></span>
+                </div>
+            <?php endforeach; endif; ?>
+        </div>
+        <div class="rp-modal-foot"><button type="button" data-close-modal>Close</button></div>
     </div>
 </div>
 
 <script>
-    function openProgramModal() {
-        document.getElementById('programModal').classList.add('open');
-    }
-    function closeProgramModal() {
-        document.getElementById('programModal').classList.remove('open');
-    }
-    function closeProgramModalOutside(e) {
-        if (e.target.id === 'programModal') closeProgramModal();
-    }
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeProgramModal();
-    });
-
-    /* Numbers count up when the page opens (skipped when the device asks for less motion) */
-    (function () {
-        if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        document.querySelectorAll('[data-count]').forEach(function (el) {
-            var end = parseInt(el.dataset.count, 10) || 0, t0 = null;
-            if (end < 2) return;
-            function step(ts) {
-                if (!t0) t0 = ts;
-                var p = Math.min(1, (ts - t0) / 900), v = Math.round(end * (1 - Math.pow(1 - p, 3)));
-                el.textContent = v.toLocaleString();
-                if (p < 1) requestAnimationFrame(step);
-            }
-            el.textContent = '0';
-            requestAnimationFrame(step);
-        });
-    })();
+(function () {
+    var modal = document.getElementById('programModal');
+    function open() { modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+    function close() { modal.classList.remove('open'); document.body.style.overflow = ''; }
+    document.querySelectorAll('[data-open-modal]').forEach(function (b) { b.addEventListener('click', open); });
+    modal.addEventListener('click', function (e) { if (e.target === modal || e.target.closest('[data-close-modal]')) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
 </script>

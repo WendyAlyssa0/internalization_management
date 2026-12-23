@@ -135,13 +135,13 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <link rel="stylesheet" href="../asset/css/category.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-<div class="content">
-    <div class="page-header">
-        <h2>Program Category Management</h2>
-        <p>Manage program categories used in mobility and internationalization programs.</p>
-    </div>
+<div class="content apps-page">
+    <header class="pp-head">
+        <h2 class="pp-head-title">Program Category Management</h2>
+        <p class="pp-head-sub">Manage program categories used in mobility and internationalization programs.</p>
+    </header>
 
-    <div class="toolbar">
+    <div class="toolbar apps-toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
             <input type="text" id="searchInput" placeholder="Search category...">

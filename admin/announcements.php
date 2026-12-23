@@ -218,43 +218,40 @@ textarea.an-input{min-height:150px;resize:vertical;line-height:1.6}
 @media (prefers-reduced-motion:reduce){.an-modal{animation:none}}
 </style>
 
-<div class="content an-page">
+<div class="content an-page apps-page">
     <header class="pp-head">
-        <div>
-            <h2 class="pp-head-title">Announcement Management</h2>
-            <p class="pp-head-sub">Create and manage announcements and invitations shown on the public website.</p>
-        </div>
-        <button type="button" class="an-btn is-primary" onclick="openAddModal()"><i class="ti ti-plus"></i> New Announcement</button>
+        <h2 class="pp-head-title">Announcement Management</h2>
+        <p class="pp-head-sub">Create and manage announcements and invitations shown on the public website.</p>
     </header>
 
     <?php if ($loadError): ?>
         <div class="an-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
     <?php endif; ?>
 
-    <div class="an-stats">
-        <div class="an-stat"><i class="ti ti-speakerphone tone-all"></i><div><b><?= (int)$counts['all'] ?></b><span>Total</span></div></div>
-        <div class="an-stat"><i class="ti ti-broadcast tone-live"></i><div><b><?= (int)$counts['live'] ?></b><span>Live on website</span></div></div>
-        <div class="an-stat"><i class="ti ti-calendar-time tone-scheduled"></i><div><b><?= (int)$counts['scheduled'] ?></b><span>Scheduled</span></div></div>
-        <div class="an-stat"><i class="ti ti-archive tone-ended"></i><div><b><?= (int)$counts['ended'] ?></b><span>Ended</span></div></div>
+
+    <div class="apps-toolbar">
+        <div class="search-wrap">
+            <i class="fa fa-search"></i>
+            <input type="search" id="searchAnnouncement" placeholder="Search by title / content" aria-label="Search announcements">
+        </div>
+        <div class="apps-toolbar-right">
+            <div class="apps-tabs" role="tablist" aria-label="Filter announcements">
+                <?php foreach (['all' => ['All', 'ti-list']] + $stateInfo as $key => [$label, $icon]): ?>
+                    <button type="button" class="an-tab<?= $key === 'all' ? ' active' : '' ?>" data-filter="<?= h($key) ?>" role="tab" aria-selected="<?= $key === 'all' ? 'true' : 'false' ?>">
+                        <?= h($label) ?><?php if ((int)$counts[$key]): ?><span class="tab-count"><?= (int)$counts[$key] ?></span><?php endif; ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="apps-filter">
+        <span style="flex:1;color:#64748b;font-size:.85rem"><i class="ti ti-world"></i> Live announcements show on the public website.</span>
+        <a class="apps-btn is-light" href="../public/website.php#announcements" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square"></i> View on website</a>
+        <button type="button" class="apps-btn" onclick="openAddModal()"><i class="fa fa-plus"></i> New Announcement</button>
     </div>
 
     <div class="an-card">
-        <div class="an-toolbar">
-            <div class="an-search">
-                <i class="ti ti-search"></i>
-                <input type="search" id="searchAnnouncement" placeholder="Search by title or content" aria-label="Search announcements">
-            </div>
-            <a class="an-btn" href="../public/website.php#announcements" target="_blank" rel="noopener noreferrer"><i class="ti ti-external-link"></i> View on website</a>
-        </div>
-
-        <div class="an-tabs" role="tablist" aria-label="Filter announcements">
-            <?php foreach (['all' => ['All', 'ti-list']] + $stateInfo as $key => [$label, $icon]): ?>
-                <button type="button" class="an-tab<?= $key === 'all' ? ' active' : '' ?>" data-filter="<?= h($key) ?>" role="tab" aria-selected="<?= $key === 'all' ? 'true' : 'false' ?>">
-                    <i class="ti <?= h($icon) ?>"></i> <?= h($label) ?> <span class="n"><?= (int)$counts[$key] ?></span>
-                </button>
-            <?php endforeach; ?>
-        </div>
-
         <div class="an-table-wrap">
             <table class="an-table">
                 <thead>

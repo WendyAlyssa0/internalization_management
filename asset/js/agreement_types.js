@@ -63,6 +63,8 @@
       $("formSubmitLabel").textContent = "Update Agreement Type";
       $("agreement_name").value = editBtn.dataset.name;
       $("description").value = editBtn.dataset.desc;
+      if ($("start_date")) $("start_date").value = editBtn.dataset.start || "";
+      if ($("end_date")) $("end_date").value = editBtn.dataset.end || "";
       $("status").value = editBtn.dataset.status;
       $("statusGroup").style.display = "flex";
       openModal(agreementModal);
@@ -166,19 +168,6 @@
       btn.disabled = false;
     }
   });
-
-  // Inside your edit-btn click handler:
-const btn = e.target.closest('.edit-btn');
-document.getElementById('formId').value = btn.dataset.id;
-document.getElementById('agreement_name').value = btn.dataset.name;
-document.getElementById('description').value = btn.dataset.desc;
-
-// ADD THESE TWO LINES:
-document.getElementById('start_date').value = btn.dataset.start || '';
-document.getElementById('end_date').value = btn.dataset.end || '';
-
-document.getElementById('status').value = btn.dataset.status;
-// ... rest of your modal open logic
 
   /* ── row count ── */
   function updateCount() {

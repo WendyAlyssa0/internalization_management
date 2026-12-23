@@ -1001,6 +1001,8 @@ $pageStyles = [
         </div>
         
         <div class="topbar-actions">
+            <!-- New-user help: reopens the welcome window (config/portal_guide.php) -->
+            <button type="button" class="pg-help-link" data-open-welcome title="How the portal works"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>How it works</span></button>
             <!-- Notification Bell -->
             <div class="notif-wrapper" id="notifWrapper">
                 <button class="notification-bell<?= $unreadCount > 0 ? ' has-unread' : '' ?>" id="notifToggle" type="button"
@@ -1081,7 +1083,13 @@ $pageStyles = [
     </header>
 
     <div class="page-body">
+        <?php $guidePage = (string)$page; $guideFirstName = (string)($user['first_name'] ?? ''); /* pages may reuse $page / $user */ ?>
         <?php include __DIR__ . '/' . $route; ?>
+        <?php
+        /* New-user help: welcome window + "How this page works" (moved under the page title by its script) */
+        require_once __DIR__ . '/../config/portal_guide.php';
+        portalGuideRender($guidePage, (bool)$isInbound, (int)$userId, $guideFirstName, portalGuideContact($pdo));
+        ?>
     </div>
 </main>
 

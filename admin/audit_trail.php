@@ -167,29 +167,36 @@ $hasFilter = ($search !== '' || $action !== '');
 <link rel="stylesheet" href="../asset/css/audit_trail.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-<div class="content">
+<div class="content apps-page">
 
-    <div class="page-header">
-        <h2>Audit Trail</h2>
-        <p>System activity records and user tracking.</p>
+    <header class="pp-head">
+        <h2 class="pp-head-title">Audit Trail</h2>
+        <p class="pp-head-sub">System activity records and user tracking.</p>
+    </header>
+
+    <div class="review-hint" role="note">
+        <span class="rh-step"><i class="fa-solid fa-bolt" aria-hidden="true"></i> <b><?= $todayCount ?></b> actions today</span>
     </div>
 
-    <form class="toolbar" method="get" action="dashboard.php" id="auditFilter">
-        <input type="hidden" name="page" value="audit_trail">
+    <div class="apps-toolbar">
         <div class="search-wrap">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" name="q" value="<?= h($search) ?>" placeholder="Search action, description or user..." aria-label="Search the audit trail">
+            <input type="text" name="q" form="auditFilter" value="<?= h($search) ?>" placeholder="Search action / description / user" aria-label="Search the audit trail">
         </div>
-        <select name="action" class="filter-select" aria-label="Action type" onchange="this.form.submit()">
+    </div>
+
+    <form class="apps-filter" method="get" action="dashboard.php" id="auditFilter">
+        <input type="hidden" name="page" value="audit_trail">
+        <select name="action" aria-label="Action type" onchange="this.form.submit()">
             <option value="">All Actions</option>
             <?php foreach ($actionTypes as $t): ?>
                 <option value="<?= h($t) ?>" <?= $action === $t ? 'selected' : '' ?>><?= h(ucwords(str_replace('_', ' ', (string)$t))) ?></option>
             <?php endforeach; ?>
         </select>
         <?php if ($hasFilter): ?>
-            <a class="clear-btn" href="dashboard.php?page=audit_trail"><i class="fa-solid fa-xmark"></i> Clear</a>
+            <a class="apps-btn is-light" href="dashboard.php?page=audit_trail"><i class="fa fa-rotate-left"></i> Reset</a>
         <?php endif; ?>
-        <span class="today-pill"><i class="fa-solid fa-bolt"></i> <?= $todayCount ?> today</span>
+        <button type="submit" class="apps-btn"><i class="fa fa-filter"></i> Filter</button>
     </form>
 
     <div class="table-card">

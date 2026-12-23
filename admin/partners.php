@@ -770,7 +770,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countr
 #viewLogo { max-width: 140px; max-height: 140px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; background: #fff; }
 </style>
 
-<div class="content partners-page">
+<div class="content partners-page apps-page">
     <header class="pp-head">
         <h2 class="pp-head-title">Partner Institution Management</h2>
         <p class="pp-head-sub">Manage international partner database, MOA/MOU agreements, collaboration records, and institutional profiles.</p>

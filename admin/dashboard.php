@@ -153,7 +153,7 @@ $adminPageMeta = [
     'program_requirements' => ['Program Requirements', 'fa-clipboard-list'], 'travel_requirements' => ['Travel Requirements', 'fa-suitcase-rolling'],
     'applications' => ['Applications', 'fa-file-lines'], 'documents' => ['Documents', 'fa-folder-open'],
     'inbound_students' => ['Inbound Participants', 'fa-plane-arrival'], 'outbound_students' => ['Outbound Participants', 'fa-plane-departure'],
-    'student_management' => ['Participant Management', 'fa-users'], 'approved_students' => ['Approved Participants', 'fa-user-check'],
+    'student_management' => ['Applicant Directory', 'fa-users'], 'approved_students' => ['Approved Participants', 'fa-user-check'],
     'travel_information' => ['Travel Information', 'fa-plane'], 'activity_reports' => ['Post-program', 'fa-flag-checkered'],
     'notifications' => ['Notifications', 'fa-bell'], 'announcements' => ['Announcements', 'fa-bullhorn'],
     'site_content' => ['Portal Content', 'fa-pen-to-square'], 'office_role' => ['Office & Roles', 'fa-sitemap'], 'website_content' => ['Website Content', 'fa-window-maximize'],
@@ -255,6 +255,73 @@ $adminPageMeta = [
         body.admin-portal .adm-bell-empty i { display: block; font-size: 1.4rem; margin-bottom: 6px; }
         @media (max-width: 520px) { body.admin-portal .adm-bell-menu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; } body.admin-portal .adm-bell { width: 40px; height: 40px; } }
 
+        /* ============================================================
+           Applications design, shared by every list page (.apps-page):
+           header with gold underline, summary strip, search + tabs,
+           gold-topped filter bar, table with gold header line.
+           Pages only add class "apps-page" and use these class names.
+           ============================================================ */
+        body.admin-portal .apps-page {
+            --brand-900: #0c1f4a; --brand-800: #17306b; --blue-700: #1d3f93;
+            --gold: #f0b429; --gold-deep: #b98512;
+            --gradient-primary: linear-gradient(135deg, #2f62c9, #1d3f93);
+            --gradient-primary-hover: linear-gradient(135deg, #2755b5, #17306b);
+            --tint: #eef3fc; --focus-ring: rgba(29, 63, 147, .22);
+            --line: #e2e8f0; --muted: #64748b; --soft: #475569;
+        }
+        body.admin-portal .content.apps-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+        body.admin-portal .apps-page .pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 18px; }
+        body.admin-portal .apps-page .pp-head-title { font-family: var(--font, 'Oswald', sans-serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--brand-900); margin: 0; }
+        body.admin-portal .apps-page .pp-head-title::after { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+        body.admin-portal .apps-page .pp-head-sub { margin: 0; max-width: 760px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+        body.admin-portal .apps-page .review-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 18px; padding: 12px 16px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; box-shadow: 0 1px 2px rgba(12,31,74,.06); font-size: .82rem; color: var(--soft); }
+        body.admin-portal .apps-page .review-hint .rh-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; background: var(--tint); color: var(--blue-700); font-weight: 500; text-decoration: none; }
+        body.admin-portal .apps-page .review-hint .rh-step b { font-variant-numeric: tabular-nums; }
+        body.admin-portal .apps-page .review-hint a.rh-step:hover, body.admin-portal .apps-page .review-hint .rh-step.active { background: var(--blue-700); color: #fff; }
+        body.admin-portal .apps-page .review-hint .rh-sep { font-size: .65rem; color: #cbd5e1; }
+        body.admin-portal .apps-page .apps-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+        body.admin-portal .apps-page .apps-toolbar .search-wrap { flex: 1; min-width: 250px; max-width: 460px; margin: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 9999px; box-shadow: 0 1px 2px rgba(12,31,74,.06); box-sizing: border-box; }
+        body.admin-portal .apps-page .apps-toolbar .search-wrap > i { position: static; color: #64748b; font-size: .9rem; flex-shrink: 0; transform: none; }
+        body.admin-portal .apps-page .apps-toolbar .search-wrap input { flex: 1; min-width: 0; width: auto; height: auto; border: none; outline: none; padding: 0; margin: 0; font-size: .9rem; font-family: inherit; color: #0f172a; background: transparent; box-shadow: none; }
+        body.admin-portal .apps-page .apps-toolbar .search-wrap input::placeholder { color: #94a3b8; }
+        body.admin-portal .apps-page .apps-toolbar .search-wrap:focus-within { border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+        body.admin-portal .apps-page .apps-toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        body.admin-portal .apps-page .apps-tabs { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 9999px; padding: 4px; box-shadow: 0 1px 2px rgba(12,31,74,.06); flex-wrap: wrap; }
+        body.admin-portal .apps-page .apps-tabs > a, body.admin-portal .apps-page .apps-tabs > button { border: 0; background: transparent; font: inherit; font-size: .875rem; font-weight: 500; color: var(--soft); padding: 6px 16px; border-radius: 9999px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: background .2s, color .2s; }
+        body.admin-portal .apps-page .apps-tabs > a:hover:not(.active), body.admin-portal .apps-page .apps-tabs > button:hover:not(.active) { background: var(--tint); color: var(--blue-700); }
+        body.admin-portal .apps-page .apps-tabs > .active { background: var(--gradient-primary); color: #fff; box-shadow: 0 4px 10px -4px rgba(29,63,147,.5); }
+        body.admin-portal .apps-page .apps-tabs .tab-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #fdf6e3; color: var(--gold-deep); font-size: .7rem; font-weight: 700; display: inline-grid; place-items: center; }
+        body.admin-portal .apps-page .apps-tabs > .active .tab-count { background: rgba(255,255,255,.2); color: #fff; }
+        body.admin-portal .apps-page .apps-btn { height: 40px; padding: 0 18px; border-radius: 12px; border: none; background: var(--gradient-primary); color: #fff; font: inherit; font-weight: 600; font-size: .875rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; box-shadow: 0 6px 14px -6px rgba(29,63,147,.45); transition: background .2s, transform .2s; text-decoration: none; box-sizing: border-box; }
+        body.admin-portal .apps-page .apps-btn:hover { background: var(--gradient-primary-hover); color: #fff; transform: translateY(-1px); }
+        body.admin-portal .apps-page .apps-btn.is-light { background: #fff; color: var(--blue-700); border: 1px solid var(--line); box-shadow: none; }
+        body.admin-portal .apps-page .apps-btn.is-light:hover { background: var(--tint); }
+        body.admin-portal .apps-page .apps-filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 16px; box-shadow: 0 1px 2px rgba(12,31,74,.06); }
+        body.admin-portal .apps-page .apps-filter select, body.admin-portal .apps-page .apps-filter input[type=date] { flex: 1 1 180px; width: auto; min-width: 0; height: 40px; padding: 0 34px 0 12px; margin: 0; font-size: .875rem; font-family: inherit; color: #0f172a; border: 1px solid var(--line); border-radius: 12px; background-color: #f7f9fc; cursor: pointer; appearance: none; -webkit-appearance: none; box-shadow: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 12px center; }
+        body.admin-portal .apps-page .apps-filter input[type=date] { background-image: none; padding-right: 12px; }
+        body.admin-portal .apps-page .apps-filter select:focus, body.admin-portal .apps-page .apps-filter input:focus { outline: none; background-color: #fff; border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+        body.admin-portal .apps-page .apps-filter .apps-btn { flex: none; }
+        body.admin-portal .apps-page .table-card thead { border-bottom: 2px solid var(--gold); }
+        body.admin-portal .apps-page .table-card thead th { color: var(--brand-800); }
+        body.admin-portal .apps-page .table-card tbody tr:hover { background: var(--tint); }
+        body.admin-portal .apps-page .pages a.active { background: var(--gradient-primary); color: #fff; border-color: var(--blue-700); }
+        @media (max-width: 640px) {
+            body.admin-portal .apps-page .apps-toolbar { flex-direction: column; align-items: stretch; }
+            body.admin-portal .apps-page .apps-toolbar .search-wrap { max-width: none; }
+            body.admin-portal .apps-page .apps-filter select, body.admin-portal .apps-page .apps-filter .apps-btn { flex: 1 1 100%; }
+        }
+
+        /* Popups (users.css modals): the button row placed directly in the box, or in its form,
+           gets its own padding instead of touching the edges; dropdowns keep their arrow when focused. */
+        body.admin-portal .modal-box { overflow: hidden; }
+        body.admin-portal .modal-box > .form-actions,
+        body.admin-portal .modal-box > form > .form-actions { margin: 0; padding: 16px 24px; border-top: 1px solid #e2e8f0; background: #fff; flex-shrink: 0; }
+        body.admin-portal .modal-box .form-group select,
+        body.admin-portal .modal-box .form-group select:focus {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; appearance: none; -webkit-appearance: none; }
         @keyframes admDot { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 80%, 100% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
         @media (max-width: 860px) {
             html body.admin-portal > .topbar { height: 64px !important; min-height: 64px !important; }

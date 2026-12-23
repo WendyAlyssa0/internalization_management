@@ -502,7 +502,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
     @media (max-width: 700px) { .ib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 
-<div class="content">
+<div class="content apps-page">
 
     <?php if ($error !== ''): ?>
         <div class="error-box" style="margin-bottom:20px;">
@@ -510,10 +510,10 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
         </div>
     <?php endif; ?>
 
-    <div class="page-header">
-        <h2>Inbound Participants</h2>
-        <p>Record visiting students, faculty, and non-teaching staff and assign their PSU program. Inbound participants do not pre-register. Add an email to give them a portal account for post-program submissions (narrative report, evaluation, documentation).</p>
-    </div>
+    <header class="pp-head">
+        <h2 class="pp-head-title">Inbound Participants</h2>
+        <p class="pp-head-sub">Record visiting students, faculty, and non-teaching staff and assign their PSU program. Inbound participants do not pre-register. Add an email to give them a portal account for post-program submissions (narrative report, evaluation, documentation).</p>
+    </header>
 
     <?php if ($notice !== '' && !(is_array($newAccount) && !empty($newAccount['password']))): ?>
         <div class="ib-saved" id="ibSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= inboundEscape($notice) ?></div>
@@ -536,19 +536,25 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
         </div>
     <?php endif; ?>
 
-    <div class="ib-stats" aria-label="Inbound summary">
-        <div class="ib-stat"><i class="fa-solid fa-users" aria-hidden="true"></i><div><strong><?= count($participants) ?></strong><span>Participants</span></div></div>
-        <div class="ib-stat"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i><div><strong><?= $stayCounts['upcoming'] ?></strong><span>Arriving soon</span></div></div>
-        <div class="ib-stat"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><div><strong><?= $stayCounts['arrived'] ?></strong><span>Arrived (at PSU)</span></div></div>
-        <div class="ib-stat"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><div><strong><?= $stayCounts['due'] ?></strong><span>Expected, not confirmed</span></div></div>
-        <div class="ib-stat"><i class="fa-regular fa-id-badge" aria-hidden="true"></i><div><strong><?= $withPortal ?></strong><span>With portal account</span></div></div>
+    <div class="review-hint" role="note" aria-label="Inbound summary">
+        <span class="rh-step"><i class="fa-solid fa-users" aria-hidden="true"></i> <b><?= count($participants) ?></b> Participants</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-plane-arrival" aria-hidden="true"></i> <b><?= $stayCounts['upcoming'] ?></b> Arriving soon</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <b><?= $stayCounts['arrived'] ?></b> Arrived (at PSU)</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> <b><?= $stayCounts['due'] ?></b> Expected, not confirmed</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-regular fa-id-badge" aria-hidden="true"></i> <b><?= $withPortal ?></b> With portal account</span>
     </div>
 
-    <div class="toolbar">
+    <div class="apps-toolbar">
         <div class="search-wrap">
             <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Search by name, institution, country or email...">
+            <input type="text" id="searchInput" placeholder="Search by name / institution / country / email">
         </div>
+        <button class="apps-btn" id="openModalBtn" type="button">
+            <i class="fa fa-plus"></i> Add Participant
+        </button>
+    </div>
+
+    <div class="apps-filter">
         <select class="filter-select" id="typeFilter">
             <option value="">All Types</option>
             <option value="student">Student</option>
@@ -569,9 +575,6 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
             <option value="completed">Stay completed</option>
             <option value="unscheduled">Dates to be set</option>
         </select>
-        <button class="create-btn" id="openModalBtn" type="button">
-            <i class="fa fa-plus"></i> Add Participant
-        </button>
     </div>
 
     <div class="table-card">
