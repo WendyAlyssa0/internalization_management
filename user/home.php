@@ -689,6 +689,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
                     <?php endif; ?>
                 </p>
             <?php endif; ?>
+            <?php if ($pendingReqs): ?><div class="hd-scroll"><!-- long list: scrolls inside the card --><?php endif; ?>
             <?php foreach ($pendingReqs as $appId => $group): ?>
                 <div class="req-group">
                     <div class="req-group-head">
@@ -712,6 +713,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
                     </ul>
                 </div>
             <?php endforeach; ?>
+            <?php if ($pendingReqs): ?></div><?php endif; ?>
         </section>
         <?php endif; ?>
 
@@ -723,7 +725,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
             <?php if (!$recentAlerts): ?>
                 <p class="action-empty"><i class="fa-solid fa-circle-check" style="color:#16a34a"></i> You're all caught up. No unread notifications.</p>
             <?php else: ?>
-                <ul class="action-list alerts">
+                <ul class="action-list alerts hd-scroll">
                     <?php foreach ($recentAlerts as $alert): [$aTone, $aIcon] = alertTypeStyle((string)$alert['type']); ?>
                         <li>
                             <span class="alert-icon pill <?= h($aTone) ?>"><i class="fa-solid <?= h($aIcon) ?>"></i></span>
@@ -759,6 +761,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
             </div>
         <?php endif; ?>
 
+        <?php if (count($progressApps) > 1): ?><div class="hd-scroll hd-scroll-apps"><!-- more than one application --><?php endif; ?>
         <?php foreach ($progressApps as $pa):
             $status  = strtolower(trim((string)$pa['status']));
             $pa['status'] = $status;
@@ -812,6 +815,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
             </div>
         </div>
         <?php endforeach; ?>
+        <?php if (count($progressApps) > 1): ?></div><?php endif; ?>
 
     </section>
     <?php endif; ?>

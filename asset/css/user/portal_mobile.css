@@ -1,0 +1,44 @@
+/* Applicant portal, MOBILE: phones and tablets, up to 860px wide (loaded in user/dashboard.php after portal_ui.css).
+   Nothing here changes the website on a computer. */
+
+/* ---------- Quick menu at the bottom, and room for it ---------- */
+@media (max-width:860px){
+  .quick-nav{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;border-top:1px solid #dce1ea;background:#fff;padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -8px 24px -18px rgba(20,37,79,.5)}
+  .quick-nav > *{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:60px;padding:6px 2px;border:0;background:none;color:#566079;font:600 .73rem/1.2 var(--font-body,Inter,sans-serif);text-decoration:none;cursor:pointer}
+  .quick-nav i{font-size:1.15rem}
+  .quick-nav .is-on{color:#2f529f;font-weight:700}
+  .quick-nav .is-on::before{content:'';position:absolute;top:-1px;left:22%;right:22%;height:4px;border-radius:0 0 4px 4px;background:#e9c45c}
+  .quick-nav :focus-visible,.quick-nav > :focus-visible{outline:3px solid #e9c45c;outline-offset:-3px}
+  html:has(> body.applicant-portal){scroll-padding-bottom:84px}  /* moving with the keyboard: nothing stops behind the quick menu */
+  html body.applicant-portal .page-body{padding-bottom:92px !important}
+  /* the menu button is in the quick menu, so the title has room */
+  html body.applicant-portal .topbar .sidebar-toggle{display:none !important}
+  html body.applicant-portal .topbar .topbar-title{font-size:1.15rem !important}
+  html body.applicant-portal .topbar .pg-help-link{display:none}
+  /* bars that stick to the bottom stay above the quick menu */
+  html body.applicant-portal #mainContent :is(.pf-savebar,.pd-actions){bottom:60px}
+}
+
+/* ---------- Phones ---------- */
+@media (max-width:640px){
+  html body.applicant-portal #mainContent .hd-next{display:block;padding:22px 20px}
+  html body.applicant-portal #mainContent .hd-next::before{width:100%;opacity:.32}
+  html body.applicant-portal #mainContent .hd-next-icon{display:none}
+  html body.applicant-portal #mainContent .hd-next-body h3{font-size:1.35rem}
+  html body.applicant-portal #mainContent .hd-next-btn{display:flex;justify-content:center;width:100%;margin-top:18px}
+  html body.applicant-portal #mainContent .hd-track-label{font-size:.72rem}
+  html body.applicant-portal #mainContent .stat-grid{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px}
+  html body.applicant-portal #mainContent .stat-card{display:flex !important;flex-direction:column !important;align-items:flex-start !important;gap:8px !important;padding:14px !important}
+  html body.applicant-portal #mainContent .stat-go{display:none}
+  html body.applicant-portal #mainContent .stat-icon{flex:0 0 34px !important;width:34px !important;min-width:0;height:34px !important;font-size:.95rem}
+  html body.applicant-portal #mainContent .stat-label{font-size:.8rem;overflow-wrap:normal;word-break:normal}
+  html body.applicant-portal #mainContent .hd-open-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+  html body.applicant-portal #mainContent .hd-open-list .hd-open-due{grid-column:1;justify-self:start}
+  html body.applicant-portal #mainContent .hd-open-list .hd-open-btn{grid-column:2;grid-row:1}
+  html body.applicant-portal #mainContent .np-filters{display:flex;flex-wrap:nowrap;margin-inline:-4px;padding:4px;overflow-x:auto;scrollbar-width:none}
+  html body.applicant-portal #mainContent .notif-tag{display:none}  /* the icon and filters already say it */
+  html body.applicant-portal #mainContent .np-filters > *{flex:0 0 auto;min-height:42px}
+}
+
+/* ---------- Very small phones ---------- */
+@media (max-width:350px){.quick-nav > *{font-size:.64rem}}

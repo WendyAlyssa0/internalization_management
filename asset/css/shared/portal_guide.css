@@ -1,39 +1,100 @@
-/* Styles for config/portal_guide.php */
-/* ---- New-user help (config/portal_guide.php) ---- */
-.pg-guide { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 20px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-left: 4px solid #f0b429; border-radius: 12px; box-shadow: 0 1px 2px rgba(12,31,74,.05); }
-.pg-guide[hidden] { display: none; }
-.pg-guide-icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: #fdf6e3; color: #b98512; }
-.pg-guide-body { flex: 1; min-width: 0; }
-.pg-guide-body h3 { margin: 2px 0 8px; font-size: .92rem; font-weight: 700; color: #0c1f4a; }
-.pg-guide-body ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; counter-reset: pg; }
-.pg-guide-body li { counter-increment: pg; display: flex; gap: 8px; font-size: .82rem; line-height: 1.45; color: #475569; }
-.pg-guide-body li::before { content: counter(pg); flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #eef3fc; color: #1d3f93; font-size: .7rem; font-weight: 700; margin-top: 1px; }
-.pg-guide-close { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e3e9f3; background: #fff; color: #64748b; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; }
-.pg-guide-close:hover { color: #1d3f93; border-color: #c7d6f3; }
-.pg-guide-show { display: inline-flex; align-items: center; gap: 6px; margin: -8px 0 16px; padding: 0; border: 0; background: none; color: #1d3f93; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
-.pg-guide-show[hidden] { display: none; }
-.pg-guide-show:hover { text-decoration: underline; }
-.pg-help-link { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #e3e9f3; background: #fff; color: #1d3f93; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.pg-help-link:hover { border-color: #c7d6f3; background: #f6f9ff; }
-.pg-welcome { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(12, 31, 74, .5); }
-.pg-welcome.open { display: flex; }
-.pg-welcome-box { width: 100%; max-width: 620px; max-height: calc(100vh - 40px); overflow-y: auto; background: #fff; border-radius: 18px; box-shadow: 0 24px 48px -12px rgba(12,31,74,.4); }
-.pg-welcome-head { padding: 24px 26px 6px; }
-.pg-welcome-head small { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b98512; }
-.pg-welcome-head h2 { margin: 6px 0 6px; font-size: 1.4rem; color: #0c1f4a; }
-.pg-welcome-head p { margin: 0; font-size: .9rem; color: #64748b; line-height: 1.5; }
-.pg-welcome-steps { list-style: none; margin: 0; padding: 18px 26px 6px; display: grid; gap: 10px; }
-.pg-welcome-steps li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border: 1px solid #e3e9f3; border-radius: 12px; background: #fbfcfe; }
-.pg-welcome-steps .n { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: #eef3fb; color: #1d3f93; position: relative; }
-.pg-welcome-steps .n b { position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #f0b429; color: #0c1f4a; font-size: .7rem; }
-.pg-welcome-steps strong { display: block; color: #0c1f4a; font-size: .92rem; }
-.pg-welcome-steps span { font-size: .82rem; color: #64748b; }
-.pg-welcome-contact { margin: 10px 26px 0; padding: 10px 14px; border-radius: 10px; background: #eef3fc; color: #1d3f93; font-size: .8rem; line-height: 1.5; }
-.pg-welcome-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 18px 26px 22px; }
-.pg-welcome-foot a, .pg-welcome-foot button { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 10px; font: inherit; font-size: .86rem; font-weight: 600; text-decoration: none; cursor: pointer; }
-.pg-welcome-foot .pg-light { background: #fff; border: 1px solid #e3e9f3; color: #1d3f93; }
-.pg-welcome-foot .pg-primary { background: #1d3f93; border: 1px solid #1d3f93; color: #fff; }
-.pg-welcome-foot .pg-primary:hover { background: #2f62c9; }
-.pg-welcome-foot .pg-primary i { color: #f6cf6b; }
-@media (max-width: 760px) { .pg-guide-body ol { grid-template-columns: 1fr; } .pg-guide { position: relative; } .pg-guide-icon { display: none; } .pg-guide-close { position: absolute; top: 10px; right: 10px; } .pg-guide-body h3 { padding-right: 76px; } .pg-help-link span { display: none; } }
-@media (max-width: 520px) { .pg-welcome-foot > * { flex: 1 1 100%; justify-content: center; } }
+/* Applicant portal, WEBSITE: the look shared by every page (loaded in user/dashboard.php).
+   Phone and tablet styles are in portal_mobile.css, loaded right after this file.
+   Same blue and yellow as the public website. Page styles stay in their own files;
+   the long selectors here are needed because those files load later. */
+html body.applicant-portal{
+  --ui-navy:#14254f;--ui-blue:#2f529f;--ui-gold:#e9c45c;--ui-line:#dce1ea;--ui-soft:#f3f5f9;--ui-text:#3a4256;--ui-muted:#566079;
+  --psu-navy:#14254f;--psu-blue:#2f529f;--psu-gold:#e9c45c;--psu-gold-light:#e9c45c;--psu-gold-deep:#7a5f17;
+  background:var(--ui-soft)}
+
+/* ---------- Side menu ---------- */
+html body.applicant-portal #mainSidebar{--sb-navy:#14254f;--sb-blue:#2f529f;--sb-gold:#e9c45c;--sb-gold-light:#e9c45c;--sb-text:rgba(255,255,255,.94);--sb-muted:rgba(255,255,255,.82);
+  padding-top:18px;background:#2f529f !important;box-shadow:none}
+html body.applicant-portal #mainSidebar::after{background:#e9c45c}
+html body.applicant-portal #mainSidebar .brand{margin-bottom:8px;padding-bottom:14px}
+html body.applicant-portal #mainSidebar .brand-logo::after{display:none}
+html body.applicant-portal #mainSidebar .brand-text small{font-size:.78rem;font-weight:600;letter-spacing:0;text-transform:none}
+html body.applicant-portal #mainSidebar .nav-section{margin:11px 10px 3px;font-size:.78rem;font-weight:700;letter-spacing:0;text-transform:none}
+html body.applicant-portal #mainSidebar .nav-section:first-child{display:none}
+html body.applicant-portal #mainSidebar .nav-link{padding:4px 9px;font-size:.94rem}
+html body.applicant-portal #mainSidebar .nav-link:not(.active):not(.is-locked):hover{transform:none}
+html body.applicant-portal #mainSidebar .nav-link > i:first-child{background:none;box-shadow:none}
+html body.applicant-portal #mainSidebar .nav-link.active{box-shadow:none}
+html body.applicant-portal #mainSidebar .nav-link.active > i:first-child{background:none;box-shadow:none;color:#2f529f}
+html body.applicant-portal #mainSidebar .nav-link.active::before{display:none}
+html body.applicant-portal #mainSidebar .nav-link em{animation:none;box-shadow:none}
+html body.applicant-portal #mainSidebar .nav-link em.nav-countdown{background:#e9c45c;color:#14254f}
+html body.applicant-portal #mainSidebar .nav-link.is-locked{opacity:.72}
+html body.applicant-portal #mainSidebar .nav-locked-note{margin:2px 4px;padding:8px 11px;border:0;background:rgba(255,255,255,.12);font-size:.8rem}
+html body.applicant-portal #mainSidebar .nav-sublink{font-size:.86rem}
+html body.applicant-portal #mainSidebar .nav-sublink.is-current{background:rgba(255,255,255,.12)}
+@media (min-width:861px) and (max-height:900px){html body.applicant-portal #mainSidebar .sidebar-foot{display:none}}
+
+/* ---------- Top bar: the page title lives here, once ---------- */
+html body.applicant-portal .topbar::after{height:3px !important;background:var(--ui-gold) !important}
+html body.applicant-portal .topbar .topbar-title{color:var(--ui-navy)}
+html body.applicant-portal .topbar .topbar-title-icon,html body.applicant-portal .topbar .user-avatar,html body.applicant-portal .notif-dropdown .notif-header{background:var(--ui-blue) !important}
+html body.applicant-portal .topbar .topbar-title-icon,html body.applicant-portal .topbar .user-avatar{color:#fff !important;box-shadow:none !important}
+html body.applicant-portal #mainContent :is(.ap-header,.apps-header,.docs-header,.np-header,.mt-header,.pp-header) h2{display:none}
+html body.applicant-portal #mainContent :is(.ap-header,.apps-header,.docs-header,.np-header,.mt-header,.pp-header) p{max-width:70ch;margin:0;font-size:1rem;line-height:1.55;color:var(--ui-text)}
+
+/* ---------- Buttons and chosen items: one blue ---------- */
+html body.applicant-portal #mainContent :is(.ap-btn-primary,.ma-btn.primary,.btn-gold,.docs-btn-gold,.ib-btn,.mt-btn:not(.is-light):not(.ghost),.pp-btn,.btn-save,.btn-mark-all,.notif-open,.pg-primary,.upload-btn,.wf-btn-primary,.wf-btn:not(.wf-btn-ghost),.btn-apply:not(:disabled),.pd-btn.is-primary),
+html body.applicant-portal #mainContent :is(.np-filter-btn.active,.np-pager-pages .active,.ap-filter-btn.is-active){border-color:var(--ui-blue) !important;background:var(--ui-blue) !important;color:#fff !important;box-shadow:none !important}
+html body.applicant-portal #mainContent :is(.ap-btn-primary,.ma-btn.primary,.btn-gold,.docs-btn-gold,.ib-btn,.pp-btn,.btn-save,.btn-mark-all,.notif-open,.pg-primary):hover{border-color:var(--ui-navy) !important;background:var(--ui-navy) !important}
+html body.applicant-portal #mainContent :is(.profile-avatar-large,.pf-tab-count){background:var(--ui-blue)}
+html body.applicant-portal #mainContent :is(.bar,.ib-bar,.mt-bar,.pp-bar) > span{background:var(--ui-blue)}
+html body.applicant-portal #mainContent :is(a,button,summary,input,select,textarea):focus-visible{outline:3px solid var(--ui-gold);outline-offset:2px}
+
+/* ---------- "How this page works" ---------- */
+html body.applicant-portal #mainContent .pg-guide{border-left-color:var(--ui-gold);box-shadow:none}
+html body.applicant-portal #mainContent .pg-guide-icon{background:var(--ui-gold);color:var(--ui-navy)}
+html body.applicant-portal #mainContent .pg-guide-icon i{color:var(--ui-navy)}
+html body.applicant-portal #mainContent .pg-guide-body h3{font-size:1rem;color:var(--ui-navy)}
+html body.applicant-portal #mainContent .pg-guide-body li{font-size:.92rem;color:var(--ui-text)}
+html body.applicant-portal #mainContent .pg-guide-close{font-size:.86rem;color:var(--ui-muted)}
+html body.applicant-portal #mainContent .pg-guide-show{min-height:40px;margin:0 0 12px;font-size:.94rem;color:var(--ui-blue)}
+html body.applicant-portal #mainContent .n > b{background:var(--ui-gold)}
+
+/* ---------- Home: the next step is the first thing you see ---------- */
+html body.applicant-portal #mainContent .hd-next{position:relative;overflow:hidden;padding:28px 30px;border:0;border-radius:20px;background:var(--ui-blue);color:#fff;box-shadow:0 18px 40px -24px rgba(20,37,79,.7)}
+html body.applicant-portal #mainContent .hd-next::before{content:'';position:absolute;inset:0 0 0 auto;width:62%;opacity:.5;mix-blend-mode:lighten;pointer-events:none;background:url('../../img/psu-lion-hero.jpg') 60% 30%/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
+html body.applicant-portal #mainContent .hd-next > *{position:relative;z-index:1}
+html body.applicant-portal #mainContent .hd-next-icon{background:var(--ui-gold);border:0}
+html body.applicant-portal #mainContent .hd-next-icon i{color:var(--ui-navy)}
+html body.applicant-portal #mainContent .hd-next-body small{font-size:.9rem;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ui-gold)}
+html body.applicant-portal #mainContent .hd-next-body h3{margin:2px 0 4px;font-size:1.5rem;line-height:1.3;color:#fff}
+html body.applicant-portal #mainContent .hd-next-body p{font-size:1rem;color:#fff}
+html body.applicant-portal #mainContent .hd-next-btn{min-height:50px;padding-inline:24px;border:0;border-radius:12px;background:var(--ui-gold) !important;color:var(--ui-navy) !important;font-size:1rem;font-weight:700;box-shadow:none}
+html body.applicant-portal #mainContent .hd-next-btn i{color:var(--ui-navy)}
+html body.applicant-portal #mainContent .hd-next-btn:hover{background:#fff !important}
+html body.applicant-portal #mainContent .hd-track-label{font-size:.84rem;color:rgba(255,255,255,.88)}
+html body.applicant-portal #mainContent .is-now .hd-track-label{color:#fff;font-weight:700}
+html body.applicant-portal #mainContent .hd-track-dot{border-color:rgba(255,255,255,.7);background:var(--ui-blue);color:#fff;box-shadow:none}
+html body.applicant-portal #mainContent .is-done .hd-track-dot{border-color:var(--ui-gold);background:var(--ui-gold);color:var(--ui-navy)}
+html body.applicant-portal #mainContent .is-now .hd-track-dot{border-color:#fff;background:#fff;color:var(--ui-blue);box-shadow:0 0 0 4px rgba(255,255,255,.28)}
+
+/* ---------- Program cards: no empty gaps, simple rows ---------- */
+html body.applicant-portal #mainContent .ap-card{gap:12px}
+html body.applicant-portal #mainContent .ap-card-title{margin:0 20px;font-size:1.2rem;color:var(--ui-navy)}
+html body.applicant-portal #mainContent .ap-card-desc{flex:0 0 auto;min-height:0;margin:0 20px;font-size:.95rem;color:var(--ui-text)}
+html body.applicant-portal #mainContent .ap-facts{gap:0;margin:0 20px;padding:0;border:0;border-radius:0;background:none}
+html body.applicant-portal #mainContent .ap-fact{gap:12px;padding:9px 0;border:0;border-top:1px solid var(--ui-line);border-radius:0;background:none}
+html body.applicant-portal #mainContent .ap-fact small{font-size:.84rem;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ui-muted)}
+html body.applicant-portal #mainContent .ap-fact strong{font-size:.96rem}
+html body.applicant-portal #mainContent .ap-chip{font-size:.84rem}
+html body.applicant-portal #mainContent .ap-chip i{color:inherit}
+html body.applicant-portal #mainContent .ap-card-actions .ap-btn{min-height:46px;font-size:.96rem}
+
+html body.applicant-portal #programModal .ap-modal-header{background:var(--ui-blue) !important}
+
+/* ---------- Easier to read ---------- */
+html body.applicant-portal #mainContent :is(.progress-sub,.notif-text,.notif-message,.pf-hint,.form-hint,.mt-muted,.pp-sub,.alert-body span,.req-feedback){font-size:.94rem}
+html body.applicant-portal #mainContent :is(.stat-label,.pill,.notif-tag,.alert-body small,.notif-time){font-size:.84rem}
+
+/* The phone menu never shows on the website. Phone styles are in portal_mobile.css */
+@media (min-width:861px){.quick-nav{display:none !important}}
+
+/* Scrolling: a scrollbar that is easy to see */
+html body.applicant-portal #mainSidebar{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#e9c45c rgba(255,255,255,.16)}
+html body.applicant-portal :is(.notif-list,#modalBody,.pg-welcome-box){overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#2f529f #e6ebf4}

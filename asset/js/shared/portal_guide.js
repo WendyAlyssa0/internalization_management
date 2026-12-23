@@ -19,7 +19,9 @@
         }
         var key = 'guide.' + guide.dataset.guideKey;
         function set(hidden) { guide.hidden = hidden; show.hidden = !hidden; }
-        set(store.get(key) === 'hidden');
+        // On a phone the help starts closed, so the page itself comes first
+        var saved = store.get(key);
+        set(saved === 'hidden' || (saved !== 'shown' && window.innerWidth <= 760));
         document.getElementById('pgGuideClose').addEventListener('click', function () { set(true); store.set(key, 'hidden'); show.focus(); });
         show.addEventListener('click', function () { set(false); store.set(key, 'shown'); });
     }

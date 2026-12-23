@@ -607,3 +607,16 @@ html body.applicant-portal .home-dashboard .hd-next {
 html body.applicant-portal .home-dashboard .action-grid.is-single { grid-template-columns: 1fr !important; }
 @media (max-width: 900px)  { html body.applicant-portal .home-dashboard .action-grid { grid-template-columns: 1fr !important; } }
 @media (max-width: 520px)  { html body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: 1fr !important; } }
+
+/* ---------- Long lists scroll inside their own box ----------
+   A short list keeps its normal height. To show more or less, change the max-height numbers. */
+html body.applicant-portal .home-dashboard .hd-scroll {
+    max-height: 400px; overflow-y: auto; padding-right: 10px;
+    scrollbar-width: auto; scrollbar-color: #2f529f #e6ebf4;
+}
+html body.applicant-portal .home-dashboard .hd-scroll-apps { max-height: 640px; display: flex; flex-direction: column; gap: 16px; }
+html body.applicant-portal .home-dashboard .hd-scroll-apps > .progress-card { flex-shrink: 0; }
+@media (max-width: 760px) {
+    html body.applicant-portal .home-dashboard .hd-scroll { max-height: 340px; }
+    html body.applicant-portal .home-dashboard .hd-scroll-apps { max-height: 70vh; }
+}

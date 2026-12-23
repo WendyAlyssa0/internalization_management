@@ -265,7 +265,7 @@ $pageMeta = [
     'my_applications'       => ['My Applications', 'fa-file-lines'],
     'application_status'    => ['Application Status', 'fa-file-lines'],
     'my_application_detail' => ['Application Details', 'fa-file-lines'],
-    'documents'             => ['Requirements & Documents', 'fa-folder-open'],
+    'documents'             => ['Documents', 'fa-folder-open'],
     'forms_requirements'    => ['Forms & Templates', 'fa-file-signature'],
     'partner_directory'     => ['Partner Directory', 'fa-building-columns'],
     'mobility_schedule'     => ['Mobility Schedule', 'fa-calendar-days'],
@@ -333,6 +333,11 @@ $pageStyles = [
 
     <link rel="stylesheet" href="../asset/css/user/dashboard.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/dashboard.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
+    <!-- Shared look of the portal: website colours, next step, quick menu for phones -->
+    <link rel="stylesheet" href="../asset/css/user/portal_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_ui.css') ?>">
+    <link rel="stylesheet" href="../asset/css/user/portal_mobile.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_mobile.css') ?>" media="(max-width: 860px)">
+    <!-- Safety: the phone menu stays hidden on a computer even if a CSS file is missing -->
+    <style>@media (min-width: 861px) { .quick-nav { display: none !important; } }</style>
 </head>
 <body class="applicant-portal">
 
@@ -444,7 +449,23 @@ $pageStyles = [
     </div>
 </main>
 
-<script src="../asset/js/sidebar.js"></script>
+<?php
+/* Quick menu at the bottom of the screen, for phones and tablets (asset/css/user/portal_ui.css) */
+$quickNav = $isInbound
+    ? [['home', 'fa-house', 'Home', []], ['post_program', 'fa-flag-checkered', 'Reports', []],
+       ['notifications', 'fa-bell', 'Updates', []], ['profile', 'fa-user', 'Profile', []]]
+    : [['home', 'fa-house', 'Home', []], ['available_programs', 'fa-globe', 'Programs', ['program_detail', 'apply']],
+       ['my_applications', 'fa-file-lines', 'Applications', ['application_status', 'my_application_detail']],
+       ['documents', 'fa-folder-open', 'Documents', []]];
+?>
+<nav class="quick-nav" aria-label="Quick menu">
+    <?php foreach ($quickNav as [$qPage, $qIcon, $qLabel, $qAlso]): $qOn = $guidePage === $qPage || in_array($guidePage, $qAlso, true); ?>
+    <a href="?page=<?= h($qPage) ?>"<?= $qOn ? ' class="is-on" aria-current="page"' : '' ?>><i class="fa-solid <?= h($qIcon) ?>" aria-hidden="true"></i><?= h($qLabel) ?></a>
+    <?php endforeach; ?>
+    <button type="button" onclick="event.stopPropagation(); document.getElementById('sidebarToggle').click()" aria-controls="mainSidebar"><i class="fa-solid fa-bars" aria-hidden="true"></i>Menu</button>
+</nav>
+
+<script src="../asset/js/sidebar.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/sidebar.js') ?>"></script>
 <script src="../asset/js/applicant_portal.js"></script>
 <script src="../asset/js/user_scrollspy.js"></script>
 <script src="../asset/js/user/dashboard.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/dashboard.js') ?>"></script>
