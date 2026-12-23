@@ -3,7 +3,7 @@
  * Shared helpers for outbound PSU participant registration and profile:
  * classification (student / faculty / non-teaching), institutional email,
  * and campus-first program selection backed by the campuses and
- * degree_programs tables (see admin/migrations/20261125_admin_comments.sql).
+ * degree_programs tables (see database/migrations/20261125_admin_comments.sql).
  */
 
 if (!defined('PSU_INSTITUTION')) {
@@ -34,7 +34,7 @@ if (!function_exists('participant_types')) {
         return $office;
     }
 
-    /** True when the users table has the office_unit column (config/migration_client_feedback_dec2026.sql). */
+    /** True when the users table has the office_unit column (database/migrations/migration_client_feedback_dec2026.sql). */
     function psu_has_office_column(PDO $pdo): bool {
         static $has = null;
         if ($has === null) {

@@ -13,7 +13,7 @@
  *
  * Only accounts with a pending token are blocked, so existing accounts, accounts created
  * by staff and inbound participants are never affected.
- * Columns: config/migration_add_email_verification.sql. Without them verification is off.
+ * Columns: database/migrations/migration_add_email_verification.sql. Without them verification is off.
  */
 
 require_once __DIR__ . '/db.php';

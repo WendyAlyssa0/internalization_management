@@ -8,4 +8,6 @@ New install or reset (phpMyAdmin), run in this order:
   4. drop_unused_tables.sql                (removes tables no page uses)
 
 Then check config/db.php: $db = 'internationalization_management';
-These four files replace the old migration_*.sql files that were in config/.
+These four files replace the old migration_*.sql files, now kept in migrations/ (only for updating an older database).
+legacy/db_init.sql is the first version of the database: do not use it for a new install.
+data/ holds data files the pages read (world_institutions.json).

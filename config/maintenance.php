@@ -94,21 +94,7 @@ if (!function_exists('maintenance_on')) {
     <meta name="robots" content="noindex">
     <title>Under maintenance · PSU Internationalization</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <style>
-        *{box-sizing:border-box}
-        body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Inter,system-ui,sans-serif;color:#1e293b;
-             background:radial-gradient(700px 380px at 90% 0%,rgba(240,180,41,.18),transparent 60%),linear-gradient(160deg,#0c1f4a,#12296b 60%,#1d3f93)}
-        .card{width:100%;max-width:480px;background:#fff;border-radius:20px;padding:36px 32px;text-align:center;border-top:5px solid #f0b429;box-shadow:0 25px 50px -12px rgba(4,12,34,.55)}
-        .logo{width:64px;height:64px;object-fit:contain;margin-bottom:12px}
-        .icon{width:58px;height:58px;border-radius:50%;background:#fef3c7;color:#b45309;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
-        h1{font:800 1.5rem/1.25 'Plus Jakarta Sans',sans-serif;color:#0c1f4a;margin:0 0 10px}
-        p{margin:0 0 24px;line-height:1.65;color:#475569;white-space:pre-line}
-        .btns{display:grid;gap:10px}
-        a{display:block;padding:12px 18px;border-radius:999px;text-decoration:none;font-weight:600;font-size:.95rem}
-        .primary{background:linear-gradient(135deg,#1d3f93,#0c1f4a);color:#fff}
-        .ghost{border:1.5px solid #dbe3ef;color:#0c1f4a}
-        small{display:block;margin-top:18px;color:#94a3b8;font-size:.78rem}
-    </style>
+    <link rel="stylesheet" href="../asset/css/shared/maintenance.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/maintenance.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>
 <body>

@@ -1,0 +1,42 @@
+/* Styles for admin/inbound_students.php */
+/* Inbound participants: additions to users.css (same look as User Management) */
+.ib-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.ib-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-radius: 14px; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
+.ib-stat i { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 12px; background: #eef3fb; color: #1d3f93; }
+.ib-stat strong { display: block; font-size: 1.35rem; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
+.ib-stat span { font-size: .78rem; color: #64748b; font-weight: 600; }
+.ib-stay { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.ib-stay.upcoming    { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.ib-stay.ongoing     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.ib-stay.completed   { background: #eef3fb; color: #1d3f93; border-color: #c4d2ec; }
+.ib-stay.unscheduled { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+.ib-stay.arrived     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.ib-stay.due         { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.ib-arrive { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border-radius: 8px; border: 1px solid #a7f3d0; background: #fff; color: #047857; font-size: .74rem; font-weight: 700; cursor: pointer; }
+.ib-arrive:hover { background: #ecfdf5; }
+.ib-undo { margin-top: 4px; padding: 0; border: 0; background: none; color: #64748b; font-size: .72rem; text-decoration: underline; cursor: pointer; }
+.ib-arrive-form { display: block; margin: 0; }
+/* Sign-in details card (neutral, not a success banner) */
+.ib-account { position: relative; display: flex; gap: 14px; align-items: flex-start; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; background: #fff; border: 1px solid #c4d2ec; color: #0c1f4a; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
+.ib-account > i { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 10px; background: #eef3fb; color: #1d3f93; font-size: 1rem; }
+.ib-account h4 { margin: 0 0 4px; font-size: .96rem; color: #0c1f4a; }
+.ib-account p { margin: 0 0 10px; font-size: .85rem; line-height: 1.5; color: #475569; }
+.ib-account .ib-dismiss { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; }
+.ib-account .ib-dismiss:hover { background: #f1f5f9; color: #0c1f4a; }
+.ib-cred { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ib-cred code { padding: 6px 10px; border-radius: 8px; background: #f8fafd; border: 1px solid #e3e9f3; color: #0c1f4a; font-size: .9rem; font-weight: 700; letter-spacing: .02em; }
+/* Quiet saved line, fades out */
+.ib-saved { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 12px; font-size: .84rem; font-weight: 600; color: #047857; transition: opacity .6s; }
+.ib-saved i { color: #16a34a; }
+.ib-saved.is-gone { opacity: 0; }
+#tableBody tr.ib-just-saved td { background: #f0fdf4; transition: background 1.2s; }
+#tableBody tr.ib-just-saved.is-faded td { background: transparent; }
+.ib-copy { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 0; background: #1d3f93; color: #fff; font-weight: 700; font-size: .8rem; cursor: pointer; }
+.ib-copy:hover { background: #2f62c9; }
+.ib-copy i { color: #f6cf6b; }
+.ib-hint { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: .78rem; }
+.ib-hint a { color: inherit; font-weight: 700; }
+.ib-linked { margin: 6px 0 0; font-size: .78rem; color: #047857; font-weight: 600; }
+.ib-linked[hidden] { display: none; }
+@media (max-width: 1100px) { .ib-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .ib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

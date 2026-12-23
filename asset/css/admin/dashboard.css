@@ -1,0 +1,155 @@
+/* Styles for admin/dashboard.php */
+/* Same blue as the public website, sign-in pages and applicant portal:
+   #2f62c9 → #1d3f93, gold #f0b429. Loaded last; scoped to body.admin-portal. */
+body.admin-portal { background-color: #eef3fb; background-image: radial-gradient(rgba(29, 63, 147, .08) 1px, transparent 1px); background-size: 22px 22px; }
+body.admin-portal ::selection { background: #f0b429; color: #0c1f4a; }
+
+/* Sidebar */
+html body.admin-portal .sidebar {
+    background:
+        radial-gradient(320px 260px at 100% 0%, rgba(240, 180, 41, .22), transparent 62%),
+        radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+        linear-gradient(180deg, #2f62c9 0%, #1d3f93 55%, #17306b 100%) !important;
+    box-shadow: 6px 0 24px -12px rgba(12, 31, 74, .55);
+}
+
+/* Top bar: full height, page title with icon, blue-gold line */
+html body.admin-portal > .topbar {
+    min-height: 72px !important; height: 72px !important; position: sticky; top: 0; z-index: 30;
+    background: rgba(255, 255, 255, .94) !important; backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px -18px rgba(12, 31, 74, .55) !important; border-bottom: 0 !important;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 0; padding-bottom: 0;
+}
+body.admin-portal .topbar .user-info { display: flex; flex-direction: column; line-height: 1.2; }
+html body.admin-portal > .topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 4px;
+    background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429);
+}
+body.admin-portal .topbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+body.admin-portal .topbar-page { display: flex; align-items: center; gap: 12px; min-width: 0; }
+body.admin-portal .topbar-page-icon {
+    width: 44px; height: 44px; flex: 0 0 44px; display: inline-grid; place-items: center; border-radius: 12px;
+    background: linear-gradient(160deg, #2f62c9, #1d3f93); color: #f0b429; font-size: 1.05rem;
+    box-shadow: 0 10px 20px -10px rgba(29, 63, 147, .8);
+}
+body.admin-portal .topbar-page-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+body.admin-portal .topbar-page-text small { font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #b98512; }
+html body.admin-portal .topbar-title { font-size: 1.25rem !important; font-weight: 800; color: #0c1f4a !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+body.admin-portal .topbar .user { display: flex; align-items: center; gap: 12px; padding: 6px 18px 6px 6px; border-radius: 999px; background: #fff; border: 1px solid #d3ddef; transition: border-color .2s, box-shadow .2s; }
+body.admin-portal .topbar .user:hover { border-color: #2f62c9; box-shadow: 0 8px 18px -12px rgba(29, 63, 147, .6); }
+html body.admin-portal .topbar .user-avatar {
+    position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(160deg, #2f62c9, #1d3f93) !important; color: #f0b429 !important; font-weight: 800;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 3px #f0b429;
+}
+body.admin-portal .topbar .user-name { font-weight: 700; color: #0c1f4a; }
+body.admin-portal .topbar .user-role { font-size: .74rem; color: #475569; }
+body.admin-portal .topbar .status-dot { animation: admDot 2.4s ease-out infinite; }
+
+/* "Where this appears" strip and flash message */
+body.admin-portal .page-where { background: #fff; border: 1px solid #d3ddef; border-left: 4px solid #2f62c9; border-radius: 12px; }
+body.admin-portal .page-where-title i { color: #2f62c9; }
+body.admin-portal .alert.info { background: #eef3fb; border: 1px solid #c4d2ec; border-left: 4px solid #2f62c9; color: #1d3f93; border-radius: 12px; }
+
+/* Notification bell (same look as the applicant portal) */
+body.admin-portal .topbar-right { display: flex; align-items: center; gap: 12px; }
+body.admin-portal .adm-bell-wrap { position: relative; }
+body.admin-portal .adm-bell { position: relative; width: 44px; height: 44px; border-radius: 12px; border: 1px solid #d3ddef; background: #fff; color: #1d3f93; display: grid; place-items: center; font-size: 1.1rem; cursor: pointer; }
+body.admin-portal .adm-bell:hover, body.admin-portal .adm-bell-wrap.open .adm-bell { border-color: #1d3f93; }
+body.admin-portal .adm-bell .adm-bell-count { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
+body.admin-portal .adm-bell-menu { display: none; position: absolute; right: 0; top: calc(100% + 10px); width: 360px; background: #fff; border: 1px solid #e3e9f3; border-radius: 16px; box-shadow: 0 18px 40px -18px rgba(12, 31, 74, .35); overflow: hidden; z-index: 60; }
+body.admin-portal .adm-bell-wrap.open .adm-bell-menu { display: block; }
+body.admin-portal .adm-bell-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #edf1f7; }
+body.admin-portal .adm-bell-head h4 { margin: 0; font-size: .95rem; color: #0c1f4a; }
+body.admin-portal .adm-bell-head h4 span { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #eef3fb; color: #1d3f93; font-size: .72rem; }
+body.admin-portal .adm-bell-head a { color: #1d3f93; font-size: .82rem; font-weight: 600; text-decoration: none; }
+body.admin-portal .adm-bell-list { max-height: 380px; overflow-y: auto; }
+body.admin-portal .adm-bell-item { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f1f4f9; text-decoration: none; color: inherit; }
+body.admin-portal .adm-bell-item:last-child { border-bottom: 0; }
+body.admin-portal .adm-bell-item:hover { background: #f8fafd; }
+body.admin-portal .adm-bell-item.unread { background: #f6f9ff; }
+body.admin-portal .adm-bell-item .ic { width: 34px; height: 34px; flex: none; border-radius: 10px; background: #eef3fb; color: #1d3f93; display: grid; place-items: center; font-size: .85rem; }
+body.admin-portal .adm-bell-item strong { display: block; font-size: .85rem; color: #0c1f4a; }
+body.admin-portal .adm-bell-item p { margin: 2px 0; font-size: .8rem; color: #475569; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body.admin-portal .adm-bell-item small { font-size: .72rem; color: #8a97ad; }
+body.admin-portal .adm-bell-item.unread strong::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #2f62c9; vertical-align: middle; }
+body.admin-portal .adm-bell-empty { padding: 28px 16px; text-align: center; color: #8a97ad; font-size: .85rem; }
+body.admin-portal .adm-bell-empty i { display: block; font-size: 1.4rem; margin-bottom: 6px; }
+@media (max-width: 520px) { body.admin-portal .adm-bell-menu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; } body.admin-portal .adm-bell { width: 40px; height: 40px; } }
+
+/* ============================================================
+   Applications design, shared by every list page (.apps-page):
+   header with gold underline, summary strip, search + tabs,
+   gold-topped filter bar, table with gold header line.
+   Pages only add class "apps-page" and use these class names.
+   ============================================================ */
+body.admin-portal .apps-page {
+    --brand-900: #0c1f4a; --brand-800: #17306b; --blue-700: #1d3f93;
+    --gold: #f0b429; --gold-deep: #b98512;
+    --gradient-primary: linear-gradient(135deg, #2f62c9, #1d3f93);
+    --gradient-primary-hover: linear-gradient(135deg, #2755b5, #17306b);
+    --tint: #eef3fc; --focus-ring: rgba(29, 63, 147, .22);
+    --line: #e2e8f0; --muted: #64748b; --soft: #475569;
+}
+body.admin-portal .content.apps-page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+body.admin-portal .apps-page .pp-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 0 18px; }
+body.admin-portal .apps-page .pp-head-title { font-family: var(--font, 'Oswald', sans-serif); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--brand-900); margin: 0; }
+body.admin-portal .apps-page .pp-head-title::after { content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px; background: linear-gradient(90deg, var(--gold), var(--gold-deep)); }
+body.admin-portal .apps-page .pp-head-sub { margin: 0; max-width: 760px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+body.admin-portal .apps-page .review-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 18px; padding: 12px 16px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; box-shadow: 0 1px 2px rgba(12,31,74,.06); font-size: .82rem; color: var(--soft); }
+body.admin-portal .apps-page .review-hint .rh-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; background: var(--tint); color: var(--blue-700); font-weight: 500; text-decoration: none; }
+body.admin-portal .apps-page .review-hint .rh-step b { font-variant-numeric: tabular-nums; }
+body.admin-portal .apps-page .review-hint a.rh-step:hover, body.admin-portal .apps-page .review-hint .rh-step.active { background: var(--blue-700); color: #fff; }
+body.admin-portal .apps-page .review-hint .rh-sep { font-size: .65rem; color: #cbd5e1; }
+body.admin-portal .apps-page .apps-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+body.admin-portal .apps-page .apps-toolbar .search-wrap { flex: 1; min-width: 250px; max-width: 460px; margin: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 9999px; box-shadow: 0 1px 2px rgba(12,31,74,.06); box-sizing: border-box; }
+body.admin-portal .apps-page .apps-toolbar .search-wrap > i { position: static; color: #64748b; font-size: .9rem; flex-shrink: 0; transform: none; }
+body.admin-portal .apps-page .apps-toolbar .search-wrap input { flex: 1; min-width: 0; width: auto; height: auto; border: none; outline: none; padding: 0; margin: 0; font-size: .9rem; font-family: inherit; color: #0f172a; background: transparent; box-shadow: none; }
+body.admin-portal .apps-page .apps-toolbar .search-wrap input::placeholder { color: #94a3b8; }
+body.admin-portal .apps-page .apps-toolbar .search-wrap:focus-within { border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+body.admin-portal .apps-page .apps-toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+body.admin-portal .apps-page .apps-tabs { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 9999px; padding: 4px; box-shadow: 0 1px 2px rgba(12,31,74,.06); flex-wrap: wrap; }
+body.admin-portal .apps-page .apps-tabs > a, body.admin-portal .apps-page .apps-tabs > button { border: 0; background: transparent; font: inherit; font-size: .875rem; font-weight: 500; color: var(--soft); padding: 6px 16px; border-radius: 9999px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: background .2s, color .2s; }
+body.admin-portal .apps-page .apps-tabs > a:hover:not(.active), body.admin-portal .apps-page .apps-tabs > button:hover:not(.active) { background: var(--tint); color: var(--blue-700); }
+body.admin-portal .apps-page .apps-tabs > .active { background: var(--gradient-primary); color: #fff; box-shadow: 0 4px 10px -4px rgba(29,63,147,.5); }
+body.admin-portal .apps-page .apps-tabs .tab-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #fdf6e3; color: var(--gold-deep); font-size: .7rem; font-weight: 700; display: inline-grid; place-items: center; }
+body.admin-portal .apps-page .apps-tabs > .active .tab-count { background: rgba(255,255,255,.2); color: #fff; }
+body.admin-portal .apps-page .apps-btn { height: 40px; padding: 0 18px; border-radius: 12px; border: none; background: var(--gradient-primary); color: #fff; font: inherit; font-weight: 600; font-size: .875rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; box-shadow: 0 6px 14px -6px rgba(29,63,147,.45); transition: background .2s, transform .2s; text-decoration: none; box-sizing: border-box; }
+body.admin-portal .apps-page .apps-btn:hover { background: var(--gradient-primary-hover); color: #fff; transform: translateY(-1px); }
+body.admin-portal .apps-page .apps-btn.is-light { background: #fff; color: var(--blue-700); border: 1px solid var(--line); box-shadow: none; }
+body.admin-portal .apps-page .apps-btn.is-light:hover { background: var(--tint); }
+body.admin-portal .apps-page .apps-filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 16px; box-shadow: 0 1px 2px rgba(12,31,74,.06); }
+body.admin-portal .apps-page .apps-filter select, body.admin-portal .apps-page .apps-filter input[type=date] { flex: 1 1 180px; width: auto; min-width: 0; height: 40px; padding: 0 34px 0 12px; margin: 0; font-size: .875rem; font-family: inherit; color: #0f172a; border: 1px solid var(--line); border-radius: 12px; background-color: #f7f9fc; cursor: pointer; appearance: none; -webkit-appearance: none; box-shadow: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; }
+body.admin-portal .apps-page .apps-filter input[type=date] { background-image: none; padding-right: 12px; }
+body.admin-portal .apps-page .apps-filter select:focus, body.admin-portal .apps-page .apps-filter input:focus { outline: none; background-color: #fff; border-color: var(--blue-700); box-shadow: 0 0 0 3px var(--focus-ring); }
+body.admin-portal .apps-page .apps-filter .apps-btn { flex: none; }
+body.admin-portal .apps-page .table-card thead { border-bottom: 2px solid var(--gold); }
+body.admin-portal .apps-page .table-card thead th { color: var(--brand-800); }
+body.admin-portal .apps-page .table-card tbody tr:hover { background: var(--tint); }
+body.admin-portal .apps-page .pages a.active { background: var(--gradient-primary); color: #fff; border-color: var(--blue-700); }
+@media (max-width: 640px) {
+    body.admin-portal .apps-page .apps-toolbar { flex-direction: column; align-items: stretch; }
+    body.admin-portal .apps-page .apps-toolbar .search-wrap { max-width: none; }
+    body.admin-portal .apps-page .apps-filter select, body.admin-portal .apps-page .apps-filter .apps-btn { flex: 1 1 100%; }
+}
+
+/* Popups (users.css modals): the button row placed directly in the box, or in its form,
+   gets its own padding instead of touching the edges; dropdowns keep their arrow when focused. */
+body.admin-portal .modal-box { overflow: hidden; }
+body.admin-portal .modal-box > .form-actions,
+body.admin-portal .modal-box > form > .form-actions { margin: 0; padding: 16px 24px; border-top: 1px solid #e2e8f0; background: #fff; flex-shrink: 0; }
+body.admin-portal .modal-box .form-group select,
+body.admin-portal .modal-box .form-group select:focus {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; appearance: none; -webkit-appearance: none; }
+@keyframes admDot { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 80%, 100% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
+@media (max-width: 860px) {
+    html body.admin-portal > .topbar { height: 64px !important; min-height: 64px !important; }
+    body.admin-portal .topbar-page-text small { display: none; }
+    html body.admin-portal .topbar-title { font-size: 1.05rem !important; }
+}
+@media (max-width: 520px) { body.admin-portal .topbar-page-icon, body.admin-portal .topbar .user-info { display: none; } body.admin-portal .topbar .user { padding: 6px; } }
+@media (prefers-reduced-motion: reduce) { body.admin-portal .topbar .status-dot { animation: none; } }

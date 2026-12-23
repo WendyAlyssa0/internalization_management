@@ -4,7 +4,7 @@
  *
  * Event notifications (sent when something happens):
  *   - application under review / approved / rejected / traveling / completed
- *       -> DB trigger notify_user_status_change (config/migration_add_notification_links.sql)
+ *       -> DB trigger notify_user_status_change (database/migrations/migration_add_notification_links.sql)
  *   - document, passport and post-program review results  -> notifyDocumentReview()
  *   - travel status and travel details changes            -> notifyTravelUpdate()
  *

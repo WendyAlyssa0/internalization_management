@@ -33,17 +33,7 @@ if (!function_exists('dlFail')) {
         $back = $code === 403 ? '../public/user_login.php' : 'dashboard.php?page=' . rawurlencode(is_string($_GET['page'] ?? null) ? $_GET['page'] : 'home');
         $backLabel = $code === 403 ? 'Go to log in' : 'Back to the portal';
         echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-           . '<title>' . $e($title) . ' · PSU Internationalization</title><style>'
-           . 'body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:Inter,system-ui,sans-serif;color:#0f172a;'
-           . 'background:radial-gradient(520px 300px at 100% 0%,rgba(240,180,41,.18),transparent 60%),linear-gradient(160deg,#0c1f4a 0%,#12296b 55%,#1d3f93 120%)}'
-           . '.card{max-width:440px;width:100%;background:#fff;border-radius:20px;padding:34px 30px 30px;text-align:center;border-top:5px solid #f0b429;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}'
-           . '.ic{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font:800 1.6rem system-ui;'
-           . 'background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#f0b429;box-shadow:0 0 0 8px rgba(240,180,41,.14)}'
-           . 'h1{margin:0 0 8px;font:800 1.3rem "Plus Jakarta Sans",system-ui,sans-serif;color:#0c1f4a}'
-           . 'p{margin:0 0 22px;color:#475569;line-height:1.6}'
-           . 'a{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:10px;background:#f0b429;color:#0c1f4a;font-weight:700;text-decoration:none}'
-           . 'a:hover{background:#f6cf6b}a:focus-visible{outline:3px solid #1d3f93;outline-offset:3px}'
-           . '</style></head><body><main class="card" role="alert"><div class="ic" aria-hidden="true">!</div>'
+           . '<title>' . $e($title) . ' · PSU Internationalization</title><link rel="stylesheet" href="../asset/css/user/download_error.css"></head><body><main class="card" role="alert"><div class="ic" aria-hidden="true">!</div>'
            . '<h1>' . $e($title) . '</h1><p>' . $e($text) . '</p>'
            . '<a href="' . $e($back) . '">&larr; ' . $e($backLabel) . '</a></main></body></html>';
         exit;

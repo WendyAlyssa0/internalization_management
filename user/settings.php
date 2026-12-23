@@ -76,74 +76,7 @@ $pwFields = [
 ];
 ?>
 
-<style>
-    /* Security settings: clean style (same as Home and Profile). Scoped under .st-page. */
-    html body .st-page, html body .st-page * { box-sizing: border-box; }
-    html body section.content-card.st-page {
-        --st-navy: #0c1f4a; --st-blue: #1d3f93; --st-blue2: #2f62c9; --st-line: #e3e9f3; --st-tint: #eef3fb; --st-muted: #64748b;
-        max-width: 680px; padding: 0 !important; overflow: hidden; background: #fff !important;
-        border: 1px solid var(--st-line) !important; border-radius: 16px !important;
-        box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -18px rgba(12, 31, 74, .25) !important;
-    }
-    html body .st-page .st-header { display: flex; align-items: center; gap: 16px; padding: 22px 26px; border-bottom: 1px solid #edf1f7; }
-    html body .st-page .st-tile { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; border-radius: 14px; background: var(--st-tint); color: var(--st-blue); font-size: 1.15rem; }
-    html body .st-page .st-header h2 { margin: 0 0 4px; color: var(--st-navy); font-family: var(--font-heading); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 800; }
-    html body .st-page .st-header p { margin: 0; color: var(--st-muted); font-size: .9rem; }
-    html body .st-page .st-body { padding: 22px 26px 26px; }
-
-    html body .st-page .alert-box { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 20px; border-radius: 12px; font-size: .9rem; font-weight: 600; border: 1px solid; }
-    html body .st-page .alert-success { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    html body .st-page .alert-error { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-
-    html body .st-page .settings-form { display: flex; flex-direction: column; gap: 18px; }
-    html body .st-page .form-group { display: flex; flex-direction: column; gap: 6px; }
-    html body .st-page .form-label { font-size: .82rem; font-weight: 700; color: var(--st-navy); }
-    html body .st-page .input-wrapper { position: relative; display: flex; align-items: center; }
-    html body .st-page .lead-icon { position: absolute; left: 14px; width: 18px; height: 18px; color: #94a3b8; pointer-events: none; transition: color .2s; }
-    html body .st-page .form-control { width: 100%; padding: 11px 46px 11px 44px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .92rem; color: var(--st-navy); background: #fff; outline: none; transition: border-color .2s, box-shadow .2s; }
-    html body .st-page .form-control:focus { border-color: var(--st-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
-    html body .st-page .input-wrapper:focus-within .lead-icon { color: var(--st-blue2); }
-    html body .st-page .toggle-password { position: absolute; right: 6px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer; transition: background .2s, color .2s; }
-    html body .st-page .toggle-password:hover, html body .st-page .toggle-password[aria-pressed="true"] { background: var(--st-tint); color: var(--st-blue); }
-
-    html body .st-page .st-strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; }
-    html body .st-page .st-strength span { height: 5px; border-radius: 99px; background: #e7edf7; transition: background .2s; }
-    html body .st-page .st-strength[data-level="1"] span:nth-child(-n+1) { background: #dc2626; }
-    html body .st-page .st-strength[data-level="2"] span:nth-child(-n+2) { background: #f59e0b; }
-    html body .st-page .st-strength[data-level="3"] span:nth-child(-n+3) { background: #2f62c9; }
-    html body .st-page .st-strength[data-level="4"] span { background: #16a34a; }
-    html body .st-page .st-hint { font-size: .76rem; color: var(--st-muted); min-height: 1em; }
-    html body .st-page .st-hint.ok { color: #047857; font-weight: 700; }
-    html body .st-page .st-hint.bad { color: #b91c1c; font-weight: 700; }
-
-    html body .st-page .btn-submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 4px; padding: 12px; border: 0; border-radius: 10px; background: var(--st-blue); color: #fff; font: 700 .95rem var(--font-heading); cursor: pointer; transition: background .2s; }
-    html body .st-page .btn-submit i { color: #f6cf6b; }
-    html body .st-page .btn-submit:hover { background: var(--st-blue2); }
-    html body .st-page .btn-submit:focus-visible, html body .st-page .toggle-password:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
-    html body .st-page .st-tip { margin: 18px 0 0; padding: 11px 14px; border-radius: 10px; background: var(--st-tint); color: var(--st-navy); font-size: .84rem; line-height: 1.5; }
-    html body .st-page .st-tip i { color: var(--st-blue); margin-right: 4px; }
-    html body .st-page .st-tip a { color: var(--st-blue); font-weight: 700; }
-
-    /* Inbound: account details and temporary-password notice */
-    html body .st-page .st-temp { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 20px; padding: 12px 14px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: .87rem; line-height: 1.5; }
-    html body .st-page .st-temp i { margin-top: 3px; color: #b45309; }
-    html body .st-page .st-temp strong { color: #92400e; }
-    html body .st-page .st-section { margin: 0 0 12px; font-family: var(--font-heading); font-size: .98rem; font-weight: 800; color: var(--st-navy); }
-    html body .st-page .st-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
-    html body .st-page .st-facts div { padding: 10px 12px; border-radius: 10px; background: #f8fafd; border: 1px solid #edf1f7; min-width: 0; }
-    html body .st-page .st-facts .wide { grid-column: 1 / -1; }
-    html body .st-page .st-facts dt { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--st-muted); }
-    html body .st-page .st-facts dd { margin: 2px 0 0; font-weight: 700; font-size: .9rem; color: var(--st-navy); overflow-wrap: anywhere; }
-    html body .st-page .st-managed { margin: 0 0 22px; font-size: .8rem; color: var(--st-muted); }
-    html body .st-page .st-managed i { color: var(--st-blue); margin-right: 4px; }
-    html body .st-page .st-divider { height: 1px; margin: 0 0 20px; background: #edf1f7; border: 0; }
-
-    @media (max-width: 600px) {
-        html body .st-page .st-facts { grid-template-columns: 1fr; }
-        html body .st-page .st-header { padding: 18px 16px; }
-        html body .st-page .st-body { padding: 18px 16px 22px; }
-    }
-</style>
+<link rel="stylesheet" href="../asset/css/user/settings.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/settings.css') ?>">
 
 <section class="content-card st-page" aria-labelledby="settings-title">
     <header class="st-header">
@@ -225,43 +158,4 @@ $pwFields = [
     </div>
 </section>
 
-<script>
-(function () {
-    /* Show / hide password */
-    document.querySelectorAll('.st-page .toggle-password').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var input = document.getElementById(btn.dataset.for);
-            if (!input) return;
-            var show = input.type === 'password';
-            input.type = show ? 'text' : 'password';
-            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
-            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-            btn.title = show ? 'Hide password' : 'Show password';
-            var icon = btn.querySelector('i');
-            if (icon) icon.className = 'fa-regular ' + (show ? 'fa-eye-slash' : 'fa-eye');
-        });
-    });
-
-    /* Strength and match */
-    var pw = document.getElementById('new-password'), pc = document.getElementById('confirm-password');
-    var meter = document.getElementById('stStrength'), text = document.getElementById('stStrengthText'), match = document.getElementById('stMatch');
-    function strength(v) {
-        if (!v) return 0;
-        var s = 0;
-        if (v.length >= 8) s++;
-        if (v.length >= 12) s++;
-        if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
-        if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
-        return Math.max(1, Math.min(4, s));
-    }
-    function update() {
-        var lvl = strength(pw.value);
-        meter.dataset.level = lvl;
-        text.textContent = 'Strength: ' + ['not set', 'weak', 'fair', 'good', 'strong'][lvl] + (pw.value && pw.value.length < 8 ? ' (at least 8 characters)' : '');
-        if (!pc.value) { match.textContent = ''; match.className = 'st-hint'; }
-        else if (pc.value === pw.value) { match.textContent = 'Passwords match'; match.className = 'st-hint ok'; }
-        else { match.textContent = 'Passwords do not match yet'; match.className = 'st-hint bad'; }
-    }
-    if (pw && pc && meter && text && match) { pw.addEventListener('input', update); pc.addEventListener('input', update); }
-})();
-</script>
+<script src="../asset/js/user/settings.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/settings.js') ?>"></script>

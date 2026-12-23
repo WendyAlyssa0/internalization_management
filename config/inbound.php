@@ -11,7 +11,7 @@
  * items (narrative report, evaluation, other requested documentation). Outbound pages
  * (programs, apply, applications, documents, forms, travel) are not available to them.
  *
- * Tables: config/migration_inbound_portal.sql
+ * Tables: database/migrations/migration_inbound_portal.sql
  */
 
 if (!function_exists('isInboundUser')) {

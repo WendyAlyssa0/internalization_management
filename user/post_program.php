@@ -308,141 +308,7 @@ foreach ($items as $key => $def) {
 $fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? date('M d, Y', $t) : 'TBA';
 ?>
 <link rel="stylesheet" href="../asset/css/workflow_ui.css">
-<style>
-    /* Post-program page: clean style (same as Home and Documents). Scoped under .pp-page. */
-    html body .pp-page, html body .pp-page * { box-sizing: border-box; }
-    html body div.content-card.pp-page {
-        --pp-navy: #0c1f4a; --pp-blue: #1d3f93; --pp-blue2: #2f62c9; --pp-line: #e3e9f3; --pp-tint: #eef3fb; --pp-muted: #64748b;
-        --pp-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -18px rgba(12, 31, 74, .25);
-        padding: 0 !important; overflow: hidden; background: #fff !important;
-        border: 1px solid var(--pp-line) !important; border-radius: 16px !important; box-shadow: var(--pp-shadow) !important;
-    }
-
-    /* Header (white) */
-    html body .pp-page .pp-header { display: flex; align-items: center; gap: 16px; padding: 22px 26px; border-bottom: 1px solid #edf1f7; background: #fff; }
-    html body .pp-page .pp-tile { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; border-radius: 14px; background: var(--pp-tint); color: var(--pp-blue); font-size: 1.15rem; }
-    html body .pp-page .pp-header h2 { margin: 0 0 4px; color: var(--pp-navy); font-family: var(--font-heading); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 800; }
-    html body .pp-page .pp-header p { margin: 0; max-width: 70ch; color: var(--pp-muted); font-size: .9rem; line-height: 1.55; }
-
-    html body .pp-page .pp-body { padding: 22px 26px 26px; }
-    html body .pp-page .program-alert { border-radius: 12px; border-left-width: 4px; margin-bottom: 16px; }
-
-    /* Summary card */
-    html body .pp-page .pp-intro { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; background: #f8fafd; border: 1px solid #edf1f7; border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; }
-    html body .pp-page .pp-intro h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-family: var(--font-heading); color: var(--pp-navy); font-size: 1.08rem; font-weight: 800; }
-    html body .pp-page .pp-intro h3 i { width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 10px; font-size: .85rem; background: var(--pp-tint); color: var(--pp-blue); }
-    html body .pp-page .pp-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 0 44px; }
-    html body .pp-page .pp-meta span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--pp-line); color: var(--pp-navy); font-size: .78rem; font-weight: 600; }
-    html body .pp-page .pp-meta i { color: var(--pp-blue); }
-    html body .pp-page .pp-progress { min-width: 240px; }
-    html body .pp-page .pp-progress strong { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-family: var(--font-heading); color: var(--pp-navy); font-size: .88rem; }
-    html body .pp-page .pp-progress strong b { color: var(--pp-blue); }
-    html body .pp-page .pp-bar { height: 8px; background: #e2e9f5; border-radius: 999px; overflow: hidden; }
-    html body .pp-page .pp-bar span { display: block; height: 100%; border-radius: 999px; background: var(--pp-blue); }
-
-    /* Items */
-    html body .pp-page .pp-grid { display: flex; flex-direction: column; gap: 14px; }
-    html body .pp-page .pp-item { padding: 20px 22px; border-radius: 14px; background: #fff; border: 1px solid var(--pp-line); border-left: 4px solid var(--pp-line); scroll-margin-top: calc(var(--topbar-h, 72px) + 16px); }
-    html body .pp-page .pp-item.s-approved  { border-left-color: #16a34a; }
-    html body .pp-page .pp-item.s-submitted { border-left-color: #f0b429; }
-    html body .pp-page .pp-item.s-attention { border-left-color: #dc2626; }
-    html body .pp-page .pp-item-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
-    html body .pp-page .pp-item-title { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
-    html body .pp-page .pp-item-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px; font-size: 1.05rem; background: var(--pp-tint); color: var(--pp-blue); }
-    html body .pp-page .pp-item.s-approved .pp-item-icon  { background: #ecfdf5; color: #16a34a; }
-    html body .pp-page .pp-item.s-attention .pp-item-icon { background: #fef2f2; color: #dc2626; }
-    html body .pp-page .pp-item h4 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-family: var(--font-heading); color: var(--pp-navy); font-size: 1.02rem; font-weight: 800; }
-    html body .pp-page .pp-req { padding: 2px 9px; border-radius: 999px; font: 700 .68rem var(--font-body, inherit); letter-spacing: .04em; text-transform: uppercase; }
-    html body .pp-page .pp-req.is-required { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
-    html body .pp-page .pp-req.is-optional { background: #fff; color: var(--pp-muted); border: 1px solid var(--pp-line); }
-    html body .pp-page .pp-item p.help { margin: 0; max-width: 640px; color: var(--pp-muted); font-size: .86rem; line-height: 1.55; }
-    html body .pp-page .pp-item-head > .wf-chip { padding: 5px 12px; font-size: .76rem; border-radius: 999px; }
-
-    /* Notes and template line */
-    html body .pp-page .pp-template, html body .pp-page .pp-note { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; font-size: .84rem; line-height: 1.5; color: var(--pp-navy); background: var(--pp-tint); border: 0; }
-    html body .pp-page .pp-template i, html body .pp-page .pp-note i { margin-top: 3px; color: var(--pp-blue); }
-    html body .pp-page .pp-template a { color: var(--pp-blue); font-weight: 700; }
-    html body .pp-page .pp-note.is-locked { background: #ecfdf5; color: #065f46; }
-    html body .pp-page .pp-note.is-locked i { color: #16a34a; }
-    html body .pp-page .pp-note.is-wait { background: #fffbeb; color: #78350f; }
-    html body .pp-page .pp-note.is-wait i { color: #b45309; }
-
-    /* Submitted files */
-    html body .pp-page .pp-files { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
-    html body .pp-page .pp-files li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; font-size: .86rem; }
-    html body .pp-page .pp-file-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px; }
-    html body .pp-page .pp-thumb { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: #fff; color: var(--pp-blue); font-size: 1.15rem; border: 1px solid var(--pp-line); }
-    html body .pp-page .pp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    html body .pp-page .pp-thumb.is-pdf { color: #dc2626; }
-    html body .pp-page .pp-files .f-name { font-weight: 700; color: var(--pp-navy); overflow-wrap: anywhere; }
-    html body .pp-page .pp-files .f-meta { color: var(--pp-muted); font-size: .78rem; }
-    html body .pp-page .pp-files .f-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    html body .pp-page .pp-files .f-actions form { margin: 0; }
-    html body .pp-page .pp-files .f-actions a, html body .pp-page .pp-files .f-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; cursor: pointer; font: 700 .76rem var(--font-body, inherit); text-decoration: none; border: 1px solid transparent; transition: background .2s, color .2s; }
-    html body .pp-page .pp-files .f-actions a { background: #fff; color: var(--pp-blue); border-color: #c4d2ec; }
-    html body .pp-page .pp-files .f-actions a:hover { background: var(--pp-blue); border-color: var(--pp-blue); color: #fff; }
-    html body .pp-page .pp-files .f-actions button { background: #fff; color: #b91c1c; border-color: #fecaca; }
-    html body .pp-page .pp-files .f-actions button:hover { background: #fef2f2; }
-    html body .pp-page .f-remark { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: .8rem; }
-
-    /* Upload form */
-    html body .pp-page .pp-upload { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-top: 16px; padding: 16px; border-radius: 12px; background: #f8fafd; border: 1px dashed #c4d2ec; }
-    html body .pp-page .pp-upload label { display: block; margin-bottom: 6px; font-size: .8rem; font-weight: 700; color: var(--pp-navy); }
-    html body .pp-page .pp-upload input[type=file] { font: inherit; font-size: .84rem; color: var(--pp-muted); max-width: 100%; }
-    html body .pp-page .pp-upload input[type=file]::file-selector-button { margin-right: 10px; padding: 8px 14px; border: 1px solid #c4d2ec; border-radius: 8px; cursor: pointer; background: #fff; color: var(--pp-blue); font: 700 .82rem var(--font-heading); }
-    html body .pp-page .pp-upload input[type=text], html body .pp-page .pp-narr textarea { width: 280px; max-width: 100%; padding: 10px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .88rem; background: #fff; transition: border-color .2s, box-shadow .2s; }
-    html body .pp-page .pp-upload input[type=text]:focus, html body .pp-page .pp-narr textarea:focus { outline: none; border-color: var(--pp-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
-    html body .pp-page .pp-upload small { display: block; margin-top: 5px; color: var(--pp-muted); font-size: .76rem; }
-    html body .pp-page .pp-narr { flex: 1 1 100%; order: -1; }
-    html body .pp-page .pp-narr textarea { width: 100%; min-height: 200px; resize: vertical; line-height: 1.6; }
-    html body .pp-page .pp-narr-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    html body .pp-page .pp-count { font-weight: 700; font-variant-numeric: tabular-nums; }
-    html body .pp-page .pp-count.is-short { color: #b45309; }
-    html body .pp-page .pp-count.is-ok { color: #047857; }
-    html body .pp-page .pp-or { display: flex; align-items: center; gap: 10px; flex: 1 1 100%; color: var(--pp-muted); font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-    html body .pp-page .pp-or::before, html body .pp-page .pp-or::after { content: ""; flex: 1; height: 1px; background: #d3ddef; }
-    html body .pp-page .pp-btn { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 10px 20px; border: 0; border-radius: 10px; cursor: pointer; background: var(--pp-blue); color: #fff; font: 700 .86rem var(--font-heading); transition: background .2s; }
-    html body .pp-page .pp-btn i { color: #f6cf6b; }
-    html body .pp-page .pp-btn:hover { background: var(--pp-blue2); }
-    html body .pp-page .pp-btn:disabled { opacity: .6; cursor: wait; }
-    html body .pp-page .pp-btn:focus-visible, html body .pp-page .pp-files a:focus-visible, html body .pp-page .pp-files button:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
-
-    /* Weekly activity reports */
-    html body .pp-page .pp-part { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; font-family: var(--font-heading); font-size: 1rem; font-weight: 800; color: var(--pp-navy); }
-    html body .pp-page .pp-part span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: var(--pp-tint); color: var(--pp-blue); font-size: .8rem; }
-    html body .pp-page .ar-box { margin-bottom: 24px; }
-    html body .pp-page .ar-select { padding: 10px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .88rem; background: #fff; color: var(--pp-navy); }
-    html body .pp-page .ar-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
-    html body .pp-page .ar-entry { padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; }
-    html body .pp-page .ar-entry-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    html body .pp-page .ar-entry-head strong { color: var(--pp-navy); font-family: var(--font-heading); }
-    html body .pp-page .ar-entry-head small { color: var(--pp-muted); font-size: .78rem; }
-    html body .pp-page .ar-chip { margin-left: auto; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; }
-    html body .pp-page .ar-waiting  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-    html body .pp-page .ar-ok, html body .pp-page .ar-done { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    html body .pp-page .ar-followup { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-    html body .pp-page .ar-text { margin: 8px 0 0; color: #334155; font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
-    html body .pp-page .ar-feedback { display: flex; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--pp-line); font-size: .86rem; color: #334155; line-height: 1.55; }
-    html body .pp-page .ar-feedback i { margin-top: 3px; color: var(--pp-blue); }
-    html body .pp-page .ar-feedback strong { display: block; color: var(--pp-navy); font-size: .8rem; }
-
-    /* Empty states */
-    html body .pp-page .empty-state { text-align: center; padding: 40px 20px; border-radius: 14px; background: #f8fafd; border: 1px dashed #cbd5e1; }
-    html body .pp-page .empty-state .empty-icon { width: 60px; height: 60px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 14px; background: var(--pp-tint); color: var(--pp-blue); font-size: 1.4rem; box-shadow: none; }
-    html body .pp-page .empty-state .btn-gold { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 18px; border-radius: 10px; background: var(--pp-blue); color: #fff; font-weight: 700; text-decoration: none; box-shadow: none; }
-    html body .pp-page .empty-state .btn-gold i { color: #f6cf6b; }
-    html body .pp-page .empty-state .btn-gold:hover { background: var(--pp-blue2); }
-
-    @media (max-width: 640px) {
-        html body .pp-page .pp-header { padding: 18px 16px; align-items: flex-start; }
-        html body .pp-page .pp-body { padding: 16px 14px 20px; }
-        html body .pp-page .pp-meta { margin-left: 0; }
-        html body .pp-page .pp-progress { min-width: 0; width: 100%; }
-        html body .pp-page .pp-item { padding: 16px 14px; }
-        html body .pp-page .pp-upload input[type=text] { width: 100%; }
-        html body .pp-page .pp-btn { width: 100%; justify-content: center; margin-left: 0; }
-    }
-</style>
+<link rel="stylesheet" href="../asset/css/user/post_program.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/post_program.css') ?>">
 
 
 <div class="content-card pp-page">
@@ -468,7 +334,7 @@ $fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? d
         <div class="empty-state">
             <div class="empty-icon"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i></div>
             <h4>Post-program submissions are not set up yet</h4>
-            <p>Please ask the administrator to run <code>config/migration_requirements_catchup.sql</code>.</p>
+            <p>Please ask the administrator to run <code>database/migrations/migration_requirements_catchup.sql</code>.</p>
         </div>
     <?php elseif (!$app): ?>
         <div class="empty-state">
@@ -729,54 +595,4 @@ $fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? d
     </div>
 </div>
 
-<script>
-/* File checks before upload (type, size, how many at a time) */
-document.querySelectorAll('.pp-page .pp-upload input[type=file]').forEach(function (input) {
-    input.addEventListener('change', function () {
-        var max = parseInt(input.dataset.max || '1', 10);
-        var images = input.accept.indexOf('image/') !== -1;
-        if (input.files.length > max) {
-            alert('Please choose up to ' + max + ' files at a time.');
-            input.value = ''; return;
-        }
-        for (var i = 0; i < input.files.length; i++) {
-            var f = input.files[i];
-            var okType = images ? /\.(pdf|jpe?g|png)$/i.test(f.name) : /\.pdf$/i.test(f.name);
-            if (!okType) { alert(f.name + ': ' + (images ? 'only JPG, PNG or PDF files are accepted.' : 'only PDF files are accepted.')); input.value = ''; return; }
-            if (f.size > 5 * 1024 * 1024) { alert(f.name + ' is larger than 5 MB.'); input.value = ''; return; }
-        }
-    });
-});
-
-/* Confirmations. The narrative report's prompt used to be written with \x27 inside an
-   onclick attribute, which is invalid JavaScript there, so it never showed. */
-document.querySelectorAll('.pp-page form[data-confirm]').forEach(function (form) {
-    form.addEventListener('submit', function (e) {
-        if (!window.confirm(form.dataset.confirm)) e.preventDefault();
-    });
-});
-
-/* One click only: disable the Submit button while the upload is sending */
-document.querySelectorAll('.pp-page form.pp-upload').forEach(function (form) {
-    form.addEventListener('submit', function (e) {
-        if (e.defaultPrevented) return;
-        var btn = form.querySelector('.pp-btn');
-        if (btn) setTimeout(function () { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Sending…'; }, 0);
-    });
-});
-
-/* Narrative report: live character count (300 minimum, 20,000 maximum) */
-document.querySelectorAll('.pp-page textarea[data-count]').forEach(function (ta) {
-    var out = document.getElementById(ta.dataset.count);
-    if (!out) return;
-    var min = parseInt(ta.dataset.min || '300', 10), max = parseInt(ta.dataset.max || '20000', 10);
-    var update = function () {
-        var n = ta.value.trim().length;
-        out.textContent = n.toLocaleString() + ' / ' + max.toLocaleString();
-        out.classList.toggle('is-short', n > 0 && n < min);
-        out.classList.toggle('is-ok', n >= min);
-    };
-    ta.addEventListener('input', update);
-    update();
-});
-</script>
+<script src="../asset/js/user/post_program.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/post_program.js') ?>"></script>

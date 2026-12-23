@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-var API_URL = '/Internalization_management/admin/travel_information_api.php';
+var API_URL = 'travel_information_api.php';
     var formModal      = document.getElementById('form-modal');
     var deleteModal    = document.getElementById('delete-modal');
     var travelForm     = document.getElementById('travel-form');

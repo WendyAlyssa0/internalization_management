@@ -1,0 +1,25 @@
+/* Styles for admin/outbound_students.php */
+/* Outbound participants: additions to users.css (same look as Inbound Participants) */
+.ob-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.ob-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-radius: 14px; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
+.ob-stat i { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 12px; background: #eef3fb; color: #1d3f93; }
+.ob-stat strong { display: block; font-size: 1.35rem; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
+.ob-stat span { font-size: .78rem; color: #64748b; font-weight: 600; }
+.ob-travel { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.ob-travel.arrived   { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.ob-travel.waiting   { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.ob-travel.nodetails { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+.ob-travel.completed { background: #eef3fb; color: #1d3f93; border-color: #c4d2ec; }
+.ob-arrive-form { display: block; margin: 0; }
+.ob-arrive { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border-radius: 8px; border: 1px solid #a7f3d0; background: #fff; color: #047857; font-size: .74rem; font-weight: 700; cursor: pointer; }
+.ob-arrive:hover { background: #ecfdf5; }
+.ob-undo { margin-top: 4px; padding: 0; border: 0; background: none; color: #64748b; font-size: .72rem; text-decoration: underline; cursor: pointer; }
+.ob-sub { display: block; font-size: .75rem; color: #64748b; font-weight: 500; }
+.ob-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #fdf6e3; color: #b98512; font-size: .74rem; font-weight: 600; white-space: nowrap; }
+.ob-saved { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 12px; font-size: .84rem; font-weight: 600; color: #047857; transition: opacity .6s; }
+.ob-saved i { color: #16a34a; }
+.ob-saved.is-gone { opacity: 0; }
+#tableBody tr.ob-just-saved td { background: #f0fdf4; transition: background 1.2s; }
+#tableBody tr.ob-just-saved.is-faded td { background: transparent; }
+@media (max-width: 1100px) { .ob-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px)  { .ob-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

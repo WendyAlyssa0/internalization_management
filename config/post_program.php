@@ -14,7 +14,7 @@
  * Files are reviewed on the admin Documents page (source "postprogram").
  *
  * Tables: post_program_submissions, forms.post_program_item
- * (config/migration_add_post_program.sql).
+ * (database/migrations/migration_add_post_program.sql).
  */
 require_once __DIR__ . '/application_workflow.php';
 require_once __DIR__ . '/application_documents.php';

@@ -1,0 +1,23 @@
+/* Styles for admin/users.php */
+/* Contact number field: phone icon inside the input */
+.contact-input { position: relative; width: 100%; }
+.contact-input > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: #94a3b8; pointer-events: none; }
+.contact-input > input.contact-field { width: 100%; padding-left: 34px !important; }
+.contact-input > input.contact-field:focus + i, .contact-input:focus-within > i { color: #1d3f93; }
+.contact-input > input.contact-field:not(:placeholder-shown):invalid { border-color: #fca5a5; }
+.contact-count { float: right; font-weight: 600; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.contact-count.is-done { color: #15803d; }
+.um-note { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #eef3fb; border: 1px solid #c4d2ec; color: #0c1f4a; font-size: .84rem; line-height: 1.5; }
+.um-note i { margin-top: 3px; color: #1d3f93; }
+.um-note a { color: #1d3f93; font-weight: 700; }
+.badge.badge-inbound { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.um-saved { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: .85rem; font-weight: 600; color: #047857; transition: opacity .6s; }
+.um-saved i { color: #16a34a; }
+.um-saved.is-gone { opacity: 0; }
+.um-sub { display: block; font-size: .75rem; color: #64748b; font-weight: 500; }
+.um-cell-text { display: flex; flex-direction: column; min-width: 0; }
+.um-pw-row { display: flex; gap: 8px; }
+.um-pw-row input { flex: 1; }
+.um-gen { flex-shrink: 0; padding: 0 14px; border-radius: 8px; border: 1px solid #c4d2ec; background: #fff; color: #1d3f93; font-weight: 600; font-size: .82rem; cursor: pointer; white-space: nowrap; }
+.um-gen:hover { background: #eef3fb; }
+#umNoMatch td { text-align: center; padding: 28px; color: #64748b; }

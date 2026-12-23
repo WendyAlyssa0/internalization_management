@@ -4,7 +4,7 @@ $DB_HOST = 'localhost';
 $DB_USER = 'root';
 $DB_PASS = '';
 $DB_NAME = 'internalization_management';
-$SQL_FILE = __DIR__ . '/db_init.sql';
+$SQL_FILE = __DIR__ . '/../database/legacy/db_init.sql';
 
 try {
     $pdo = new PDO(

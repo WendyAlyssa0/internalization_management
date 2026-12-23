@@ -9,9 +9,9 @@
   const hasState = typeof state !== 'undefined';
 
   const AUDIENCES = [
-    { key: 'student',      id: 'studentPrograms',     label: 'Students',      icon: '🎓' },
-    { key: 'faculty',      id: 'facultyPrograms',     label: 'Faculty',       icon: '👩‍🏫' },
-    { key: 'non-teaching', id: 'nonTeachingPrograms', label: 'Non-teaching',  icon: '🧑‍💼' }
+    { key: 'student',      id: 'studentPrograms',     label: 'Students',      icon: 'cap' },
+    { key: 'faculty',      id: 'facultyPrograms',     label: 'Faculty',       icon: 'teacher' },
+    { key: 'non-teaching', id: 'nonTeachingPrograms', label: 'Non-teaching',  icon: 'staff' }
   ];
 
   /* ---------- Toast ---------- */
@@ -27,16 +27,6 @@
     toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
   }
 
-  /* ---------- Skip link ---------- */
-  const skip = document.createElement('a');
-  skip.className = 'skip-link';
-  skip.href = '#studentPrograms';
-  skip.textContent = 'Skip to programs';
-  document.body.prepend(skip);
-
-  /* ---------- Hero copy + search placeholder ---------- */
-  const eyebrow = $('.hero-eyebrow span');
-  if (eyebrow) eyebrow.textContent = 'Student, Faculty & Staff Mobility Portal';
   const searchInput = $('#searchInput');
   if (searchInput) {
     searchInput.placeholder = 'Search programs, countries, institutions';
@@ -52,7 +42,7 @@
     chips.className = 'audience-chips';
     chips.innerHTML = '<div class="chips-label">I am a…</div>' + AUDIENCES.map(a => {
       const n = hasState && state[a.key] ? state[a.key].all.length : '';
-      return `<a class="audience-chip" href="#${a.id}"><span aria-hidden="true">${a.icon}</span>${a.label}${n !== '' ? `<span class="chip-count">${n}</span>` : ''}</a>`;
+      return `<a class="audience-chip" href="#${a.id}">${typeof ic === 'function' ? ic(a.icon) : ''}${a.label}${n !== '' ? `<span class="chip-count">${n}</span>` : ''}</a>`;
     }).join('');
     searchContainer.after(chips);
 
@@ -79,7 +69,7 @@
       box.innerHTML = 'No programs match your search. <button type="button" id="summaryClear">Clear search</button>';
     } else {
       box.innerHTML = `<strong>${total}</strong> match${total === 1 ? 'es' : ''}:` +
-        counts.filter(c => c.n).map(c => `<a href="#${c.id}">${c.icon} ${c.label} (${c.n})</a>`).join('') +
+        counts.filter(c => c.n).map(c => `<a href="#${c.id}">${c.label} (${c.n})</a>`).join('') +
         '<button type="button" id="summaryClear">Clear</button>';
     }
     const clr = $('#summaryClear');
@@ -161,7 +151,7 @@
     btn.type = 'button';
     btn.className = 'filters-toggle';
     btn.setAttribute('aria-expanded', 'false');
-    btn.innerHTML = '<span>⚙ Filters</span><span class="filters-badge" hidden>0</span>';
+    btn.innerHTML = '<span>Filters</span><span class="filters-badge" hidden>0</span>';
     body.prepend(btn);
     const badge = $('.filters-badge', btn);
     function refresh() {
@@ -240,14 +230,4 @@
   document.body.appendChild(top);
   window.addEventListener('scroll', () => top.classList.toggle('show', window.scrollY > 700), { passive: true });
 
-  /* ---------- Scroll reveal ---------- */
-  if ('IntersectionObserver' in window && !reduceMotion) {
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-    }, { threshold: 0.12 });
-    $$('.about-card,.announce-section article,.institution-card,.audience-banner,.section-header').forEach(el => {
-      el.classList.add('reveal');
-      io.observe(el);
-    });
-  }
 })();

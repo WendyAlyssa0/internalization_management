@@ -10,7 +10,7 @@
  *
  * Office holder profiles are managed on Role of the Office (office_role.php).
  *
- * Tables: gallery_photos, history_milestones (config/migration_client_feedback_dec2026.sql).
+ * Tables: gallery_photos, history_milestones (database/migrations/migration_client_feedback_dec2026.sql).
  */
 declare(strict_types=1);
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
@@ -247,7 +247,7 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
     <?php endif; ?>
 
     <?php if (!$wcReady): ?>
-        <div class="wc-card"><h3>Not set up yet</h3><p class="hint">Run <code>config/migration_client_feedback_dec2026.sql</code> on the database first.</p></div>
+        <div class="wc-card"><h3>Not set up yet</h3><p class="hint">Run <code>database/migrations/migration_client_feedback_dec2026.sql</code> on the database first.</p></div>
     <?php else: ?>
 
     <nav class="wc-tabs" aria-label="Website content">
@@ -376,26 +376,4 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
     <?php endif; ?>
 </div>
 
-<script>
-(function () {
-    var input = document.getElementById('wc_photos');
-    if (!input) return;
-    var note = document.getElementById('wc_photos_note');
-    input.addEventListener('change', function () {
-        var bad = [], total = 0;
-        for (var i = 0; i < input.files.length; i++) {
-            var f = input.files[i];
-            total += f.size;
-            if (!/^image\/(jpeg|png|webp)$/.test(f.type)) bad.push(f.name + ' is not a JPG, PNG or WEBP photo');
-            else if (f.size > 5 * 1024 * 1024) bad.push(f.name + ' is larger than 5 MB');
-        }
-        if (bad.length) {
-            alert(bad.join('\n'));
-            input.value = '';
-            note.textContent = '';
-            return;
-        }
-        note.textContent = input.files.length + ' photo' + (input.files.length === 1 ? '' : 's') + ' selected (' + (total / 1048576).toFixed(1) + ' MB).';
-    });
-})();
-</script>
+<script src="../asset/js/admin/website_content.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/website_content.js') ?>"></script>

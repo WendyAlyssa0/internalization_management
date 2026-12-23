@@ -368,147 +368,7 @@ $completeMissing = array_keys(array_filter($completeChecks, static fn($v) => !$v
 $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empty($n['is_read'])));
 ?>
 
-<style>
-    /* =====================================================
-       PROFILE PAGE: clean style (same as Home and Documents). Scoped under .pf-page.
-       ===================================================== */
-    html body .pf-page, html body .pf-page * { box-sizing: border-box; }
-    html body section.content-card.pf-page {
-        --pf-navy: #0c1f4a; --pf-blue: #1d3f93; --pf-blue2: #2f62c9; --pf-line: #e3e9f3; --pf-tint: #eef3fb; --pf-muted: #64748b;
-        --pf-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -18px rgba(12, 31, 74, .25);
-        padding: 0 !important; overflow: visible; background: #fff !important;
-        border: 1px solid var(--pf-line) !important; border-radius: 16px !important; box-shadow: var(--pf-shadow) !important;
-    }
-
-    /* Header (white) */
-    html body .pf-page .pf-header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 24px 26px; background: #fff; border-radius: 16px 16px 0 0; }
-    html body .pf-page .profile-avatar-large { width: 76px; height: 76px; flex: 0 0 76px; border-radius: 50%; display: grid; place-items: center; background: var(--pf-blue); color: #fff; font: 800 1.7rem var(--font-heading); box-shadow: none; }
-    html body .pf-page .pf-who { flex: 1; min-width: 220px; }
-    html body .pf-page .pf-who h2 { margin: 0 0 8px; color: var(--pf-navy); font-family: var(--font-heading); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 800; }
-    html body .pf-page .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    html body .pf-page .pf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; max-width: 100%; background: #f8fafd; border: 1px solid #edf1f7; color: var(--pf-navy); font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
-    html body .pf-page .pf-chip i { color: var(--pf-blue); }
-    html body .pf-page .pf-complete { min-width: 220px; max-width: 300px; padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; }
-    html body .pf-page .pf-complete strong { display: flex; justify-content: space-between; gap: 10px; font: 700 .82rem var(--font-heading); color: var(--pf-navy); }
-    html body .pf-page .pf-complete strong b { color: var(--pf-blue); font-size: 1rem; }
-    html body .pf-page .pf-complete .bar { height: 8px; margin: 8px 0 6px; border-radius: 99px; background: #e2e9f5; overflow: hidden; }
-    html body .pf-page .pf-complete .bar span { display: block; height: 100%; border-radius: 99px; background: var(--pf-blue); }
-    html body .pf-page .pf-complete.is-done .bar span { background: #16a34a; }
-    html body .pf-page .pf-complete small { display: block; color: var(--pf-muted); font-size: .76rem; line-height: 1.45; }
-
-    /* Tabs */
-    html body .pf-page .profile-tabs { display: flex; gap: 4px; margin: 0; padding: 0 26px; border-bottom: 1px solid var(--pf-line); overflow-x: auto; scrollbar-width: none; }
-    html body .pf-page .profile-tabs::-webkit-scrollbar { height: 0; }
-    html body .pf-page .profile-tab { display: inline-flex; align-items: center; gap: 8px; padding: 12px 14px; margin-bottom: -1px; white-space: nowrap; text-decoration: none; border-bottom: 3px solid transparent; color: var(--pf-muted); font: 700 .88rem var(--font-heading); transition: color .2s, border-color .2s; }
-    html body .pf-page .profile-tab i { color: #94a3b8; }
-    html body .pf-page .profile-tab:hover { color: var(--pf-navy); }
-    html body .pf-page .profile-tab.active { color: var(--pf-blue); border-bottom-color: var(--pf-blue); }
-    html body .pf-page .profile-tab.active i { color: var(--pf-blue); }
-    html body .pf-page .profile-tab .pf-tab-count { padding: 0 7px; border-radius: 999px; background: var(--pf-blue); color: #fff; font-size: .7rem; }
-    html body .pf-page .profile-tab.danger-tab { color: #b91c1c; margin-left: auto; }
-    html body .pf-page .profile-tab.danger-tab i { color: #dc2626; }
-    html body .pf-page .profile-tab.danger-tab.active { border-bottom-color: #dc2626; }
-    html body .pf-page .profile-tab:focus-visible { outline: 3px solid #f6cf6b; outline-offset: -3px; border-radius: 8px; }
-
-    html body .pf-page .pf-body { padding: 22px 26px 26px; }
-
-    /* Alerts */
-    html body .pf-page .alert-box { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; margin-bottom: 18px; border-radius: 12px; font-size: .9rem; font-weight: 600; border: 1px solid; }
-    html body .pf-page .alert-box i { margin-top: 3px; }
-    html body .pf-page .alert-box ul { margin: 0; padding-left: 16px; display: grid; gap: 2px; }
-    html body .pf-page .alert-success { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    html body .pf-page .alert-error { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-
-    /* Section cards */
-    html body .pf-page .pf-card { padding: 20px 22px; margin-bottom: 16px; border-radius: 14px; background: #fff; border: 1px solid var(--pf-line); }
-    html body .pf-page .pf-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-family: var(--font-heading); font-size: 1.05rem; font-weight: 800; color: var(--pf-navy); }
-    html body .pf-page .pf-card h3 > i { width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 10px; font-size: .85rem; background: var(--pf-tint); color: var(--pf-blue); }
-    html body .pf-page .pf-card > p.pf-sub { margin: 0 0 18px 44px; color: var(--pf-muted); font-size: .86rem; }
-
-    /* Form */
-    html body .pf-page .profile-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; margin: 0; }
-    html body .pf-page .profile-form-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-    html body .pf-page .profile-form-group.full-width { grid-column: 1 / -1; }
-    html body .pf-page .profile-form-group label { font-size: .82rem; font-weight: 700; color: var(--pf-navy); }
-    html body .pf-page .profile-form-group label .opt { color: var(--pf-muted); font-weight: 500; }
-    html body .pf-page .profile-form-group label .req { color: #dc2626; }
-    html body .pf-page .profile-form-group label .lock { margin-left: 4px; color: var(--pf-muted); font-size: .78em; }
-    html body .pf-page .input-wrapper { position: relative; display: flex; align-items: center; }
-    html body .pf-page .input-wrapper svg { position: absolute; left: 14px; width: 18px; height: 18px; color: #94a3b8; pointer-events: none; transition: color .2s; }
-    html body .pf-page .profile-form-group input, html body .pf-page .profile-form-group select { width: 100%; padding: 11px 14px 11px 44px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-size: .92rem; color: var(--pf-navy); background: #fff; outline: none; transition: border-color .2s, box-shadow .2s; }
-    html body .pf-page .profile-form-group input:focus, html body .pf-page .profile-form-group select:focus { border-color: var(--pf-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
-    html body .pf-page .profile-form-group input:user-invalid, html body .pf-page .profile-form-group select:user-invalid { border-color: #dc2626; }
-    html body .pf-page .input-wrapper:focus-within svg { color: var(--pf-blue2); }
-    html body .pf-page .profile-form-group input:disabled, html body .pf-page .profile-form-group select:disabled { background: #f8fafd; color: var(--pf-muted); cursor: not-allowed; }
-    html body .pf-page .pf-hint { font-size: .76rem; color: var(--pf-muted); }
-    html body .pf-page .pf-show { position: absolute; right: 6px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; cursor: pointer; background: transparent; color: #64748b; font-size: .95rem; transition: background .2s, color .2s; }
-    html body .pf-page .pf-show:hover, html body .pf-page .pf-show[aria-pressed="true"] { background: var(--pf-tint); color: var(--pf-blue); }
-    html body .pf-page .pf-has-toggle input { padding-right: 46px; }
-
-    /* Password strength */
-    html body .pf-page .pf-strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; }
-    html body .pf-page .pf-strength span { height: 5px; border-radius: 99px; background: #e7edf7; transition: background .2s; }
-    html body .pf-page .pf-strength[data-level="1"] span:nth-child(-n+1) { background: #dc2626; }
-    html body .pf-page .pf-strength[data-level="2"] span:nth-child(-n+2) { background: #f59e0b; }
-    html body .pf-page .pf-strength[data-level="3"] span:nth-child(-n+3) { background: #2f62c9; }
-    html body .pf-page .pf-strength[data-level="4"] span { background: #16a34a; }
-    html body .pf-page .pf-match { font-size: .76rem; font-weight: 700; min-height: 1em; }
-    html body .pf-page .pf-match.ok { color: #047857; }
-    html body .pf-page .pf-match.bad { color: #b91c1c; }
-
-    /* Save bar */
-    html body .pf-page .pf-savebar { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px -26px -26px; padding: 14px 26px; background: rgba(255, 255, 255, .96); border-top: 1px solid var(--pf-line); border-radius: 0 0 16px 16px; }
-    html body .pf-page .pf-savebar small { color: var(--pf-muted); }
-    html body .pf-page .btn-save { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 22px; border: 0; border-radius: 10px; cursor: pointer; background: var(--pf-blue); color: #fff; font: 700 .9rem var(--font-heading); box-shadow: none; transition: background .2s; }
-    html body .pf-page .btn-save i { color: #f6cf6b; }
-    html body .pf-page .btn-save:hover { background: var(--pf-blue2); }
-    html body .pf-page .btn-save:focus-visible, html body .pf-page button:focus-visible, html body .pf-page a:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
-
-    /* Notifications tab */
-    html body .pf-page .pf-notifs { display: flex; flex-direction: column; gap: 8px; }
-    html body .pf-page .pf-notif { padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid #edf1f7; }
-    html body .pf-page .pf-notif.is-unread { background: #f6f9ff; border-color: #d3ddef; }
-    html body .pf-page .pf-notif strong { display: block; color: var(--pf-navy); font-size: .93rem; }
-    html body .pf-page .pf-notif p { margin: 4px 0 6px; color: var(--pf-muted); font-size: .86rem; line-height: 1.5; }
-    html body .pf-page .pf-notif small { color: var(--pf-muted); font-size: .76rem; font-weight: 600; }
-    html body .pf-page .pf-more { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 18px; border-radius: 10px; background: var(--pf-blue); color: #fff; font-weight: 700; font-size: .86rem; text-decoration: none; }
-    html body .pf-page .pf-more i { color: #f6cf6b; }
-    html body .pf-page .pf-more:hover { background: var(--pf-blue2); color: #fff; }
-    html body .pf-page .pf-empty { padding: 30px 16px; text-align: center; border-radius: 12px; background: #f8fafd; border: 1px dashed #cbd5e1; color: var(--pf-muted); }
-
-    /* Danger zone */
-    html body .pf-page .danger-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    html body .pf-page .danger-card { padding: 20px 22px; border-radius: 14px; background: #fff; border: 1px solid #fde68a; }
-    html body .pf-page .danger-card.is-delete { border-color: #fecaca; }
-    html body .pf-page .danger-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font: 800 1.02rem var(--font-heading); color: #92400e; }
-    html body .pf-page .danger-card.is-delete h3 { color: #b91c1c; }
-    html body .pf-page .danger-card h3 i { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 10px; background: #fffbeb; color: #b45309; }
-    html body .pf-page .danger-card.is-delete h3 i { background: #fef2f2; color: #dc2626; }
-    html body .pf-page .danger-card p { margin: 0 0 14px; color: var(--pf-muted); font-size: .88rem; line-height: 1.6; }
-    html body .pf-page .danger-card .profile-form-group { margin-bottom: 12px; }
-    html body .pf-page .btn-danger-outline, html body .pf-page .btn-danger-solid { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; cursor: pointer; font: 700 .88rem var(--font-heading); transition: background .2s, color .2s; }
-    html body .pf-page .btn-danger-outline { background: #fff; border: 1px solid #f59e0b; color: #b45309; }
-    html body .pf-page .btn-danger-outline:hover { background: #fffbeb; }
-    html body .pf-page .btn-danger-solid { background: #dc2626; border: 1px solid #dc2626; color: #fff; }
-    html body .pf-page .btn-danger-solid:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
-    html body .pf-page .btn-danger-solid:disabled { opacity: .5; cursor: not-allowed; }
-
-    @media (max-width: 760px) {
-        html body .pf-page .danger-grid { grid-template-columns: 1fr; }
-        html body .pf-page .pf-complete { width: 100%; max-width: none; }
-    }
-    @media (max-width: 600px) {
-        html body .pf-page .pf-header { padding: 18px 16px; }
-        html body .pf-page .profile-tabs { padding: 0 10px; }
-        html body .pf-page .profile-tab.danger-tab { margin-left: 0; }
-        html body .pf-page .pf-body { padding: 16px 14px 20px; }
-        html body .pf-page .pf-card { padding: 16px 14px; }
-        html body .pf-page .pf-card > p.pf-sub { margin-left: 0; }
-        html body .pf-page .profile-form-grid { grid-template-columns: 1fr; }
-        html body .pf-page .pf-savebar { margin: 4px -14px -20px; padding: 12px 14px; }
-        html body .pf-page .btn-save { width: 100%; }
-    }
-</style>
+<link rel="stylesheet" href="../asset/css/user/profile.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/profile.css') ?>">
 
 
 <section class="content-card pf-page" aria-labelledby="profile-title">
@@ -805,25 +665,12 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
     </form>
     <?php if (!$isNonTeaching): ?>
     <script>
-        (function () {
-            const PROGRAMS_BY_CAMPUS = <?= json_encode((object)$programsByCampus, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-            let selected = <?= json_encode($userProgram, JSON_HEX_TAG) ?>;
-
-            // Only programs offered on the selected campus are listed.
-            window.filterProfilePrograms = function () {
-                const campusId = document.getElementById('profile_campus').value;
-                const select = document.getElementById('profile_program');
-                if (select.value) selected = select.value;
-                const programs = campusId ? (PROGRAMS_BY_CAMPUS[campusId] || []) : [];
-                select.innerHTML = '';
-                select.add(new Option(!campusId ? 'Select a campus first'
-                    : (programs.length ? 'Select' : 'No programs listed for this campus'), ''));
-                programs.forEach(name => select.add(new Option(name, name, false, name === selected)));
-                select.disabled = !campusId || programs.length === 0;
-            };
-            window.filterProfilePrograms();
-        })();
+    window.PROFILE_PROGRAMS_DATA = {
+        PROGRAMS_BY_CAMPUS: <?= json_encode((object)$programsByCampus, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+        selected: <?= json_encode($userProgram, JSON_HEX_TAG) ?>,
+    };
     </script>
+    <script src="../asset/js/user/profile_programs.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/profile_programs.js') ?>"></script>
     <?php endif; ?>
     <?php endif; ?>
 
@@ -909,57 +756,4 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
     </div>
 </section>
 
-<script>
-(function () {
-    /* Show / hide password fields */
-    document.querySelectorAll('.pf-page .pf-show').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var input = document.getElementById(btn.dataset.for);
-            if (!input) return;
-            var show = input.type === 'password';
-            var label = show ? 'Hide password' : 'Show password';
-            input.type = show ? 'text' : 'password';
-            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
-            btn.setAttribute('aria-label', label);
-            btn.title = label;
-            var icon = btn.querySelector('i');
-            if (icon) icon.className = 'fa-regular ' + (show ? 'fa-eye-slash' : 'fa-eye');
-        });
-    });
-
-    /* Confirm before danger-zone actions */
-    document.querySelectorAll('.pf-page form[data-confirm]').forEach(function (form) {
-        form.addEventListener('submit', function (e) { if (!window.confirm(form.dataset.confirm)) e.preventDefault(); });
-    });
-
-    /* Delete button unlocks only when DELETE is typed */
-    var dz = document.getElementById('dz_confirm'), dzBtn = document.getElementById('dz_delete_btn');
-    if (dz && dzBtn) dz.addEventListener('input', function () { dzBtn.disabled = dz.value.trim() !== 'DELETE'; });
-
-    /* Password strength and match */
-    var pw = document.getElementById('pw_new'), pc = document.getElementById('pw_confirm');
-    var meter = document.getElementById('pw_strength'), meterText = document.getElementById('pw_strength_text'), match = document.getElementById('pw_match');
-    function strength(v) {
-        if (!v) return 0;
-        var s = 0;
-        if (v.length >= 8) s++;
-        if (v.length >= 12) s++;
-        if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
-        if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
-        return Math.max(1, Math.min(4, s));
-    }
-    function update() {
-        if (!pw) return;
-        var lvl = strength(pw.value);
-        if (meter) meter.dataset.level = lvl;
-        if (meterText) meterText.textContent = 'Strength: ' + ['not set', 'weak', 'fair', 'good', 'strong'][lvl] + (pw.value && pw.value.length < 8 ? ' (at least 8 characters)' : '');
-        if (match && pc) {
-            if (!pc.value) { match.textContent = ''; match.className = 'pf-match'; }
-            else if (pc.value === pw.value) { match.textContent = 'Passwords match'; match.className = 'pf-match ok'; }
-            else { match.textContent = 'Passwords do not match yet'; match.className = 'pf-match bad'; }
-        }
-    }
-    if (pw) pw.addEventListener('input', update);
-    if (pc) pc.addEventListener('input', update);
-})();
-</script>
+<script src="../asset/js/user/profile.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/profile.js') ?>"></script>
