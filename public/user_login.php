@@ -9,6 +9,11 @@ $pdo = db();
 /* ------------------------------------------------------------------
  * ROUTING
  * ------------------------------------------------------------------ */
+// Programs are listed on the public website; old ?page=browse links go there.
+if (($_GET['page'] ?? '') === 'browse') {
+    header('Location: website.php#programs');
+    exit;
+}
 $allowedPages = ['login', 'browse'];
 $page = $_GET['page'] ?? 'login';
 if (!in_array($page, $allowedPages, true)) {

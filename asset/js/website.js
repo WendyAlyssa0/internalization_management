@@ -54,6 +54,17 @@
     chips.after(summary);
   }
 
+  /* ---------- Quick search by country ("Try:" buttons) ---------- */
+  $$('.quick-chip').forEach(btn => btn.addEventListener('click', () => {
+    const on = !btn.classList.contains('is-on');
+    $$('.quick-chip').forEach(b => b.classList.remove('is-on'));
+    btn.classList.toggle('is-on', on);
+    searchInput.value = on ? btn.dataset.q : '';
+    window.applySearch();
+    if (on) $('#programs')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+  }));
+  if (searchInput) searchInput.addEventListener('input', () => $$('.quick-chip').forEach(b => b.classList.remove('is-on')));
+
   /* ---------- Search: summary, scroll to results, keep sort ---------- */
   function searchIsActive() {
     return !!((searchInput && searchInput.value.trim()) || (typeFilter && typeFilter.value));
@@ -218,6 +229,24 @@
         toggle.setAttribute('aria-expanded', 'false');
       }
     });
+  }
+
+  /* ---------- Long history text: show the start, open the rest on request ---------- */
+  const history = $('#historyText');
+  if (history && history.scrollHeight > 340) {
+    history.classList.add('is-short');
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'announce-more';
+    more.textContent = 'Read the full history';
+    more.setAttribute('aria-expanded', 'false');
+    more.setAttribute('aria-controls', 'historyText');
+    more.onclick = () => {
+      const short = history.classList.toggle('is-short');
+      more.textContent = short ? 'Read the full history' : 'Show less';
+      more.setAttribute('aria-expanded', String(!short));
+    };
+    history.after(more);
   }
 
   /* ---------- Back to top ---------- */

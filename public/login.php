@@ -187,8 +187,9 @@ if ($user && password_verify($password, $user['password_hash'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PSU Internationalization</title>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../asset/css/login.css">
+    <link rel="stylesheet" href="../asset/css/login.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/login.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/public/login_choice.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/login_choice.css') ?>">
 </head>
 <body>
 
@@ -231,6 +232,17 @@ if ($user && password_verify($password, $user['password_hash'])) {
 
     <!-- RIGHT PANEL -->
     <div class="login-right">
+        <!-- Who is logging in? Two separate pages: applicants on user_login.php, office staff here -->
+        <nav class="login-choice" aria-label="Choose how to log in">
+            <a href="user_login.php">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                <span><strong>User</strong><small>Applicants</small></span>
+            </a>
+            <a href="login.php" aria-current="page">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span><strong>Admin</strong><small>Office staff</small></span>
+            </a>
+        </nav>
         <div class="form-header">
             <div class="form-title">Welcome back</div>
             <div class="form-subtitle">Sign in to your administrator account</div>

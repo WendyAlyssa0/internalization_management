@@ -262,6 +262,22 @@ $aboutText = static fn(string $key): string => $about[$key] !== ''
     ? nl2br(htmlspecialchars($about[$key], ENT_QUOTES, 'UTF-8'))
     : '<span class="about-pending">To be posted soon by the Office of International Affairs.</span>';
 
+/** Same text, but lines typed with a bullet become a real list. */
+$aboutRich = static function (string $key) use ($about, $aboutText): string {
+    if ($about[$key] === '') return '<p>' . $aboutText($key) . '</p>';
+    $html = '';
+    $inList = false;
+    foreach (preg_split('/\R/', $about[$key]) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        $isPoint = (bool)preg_match('/^(?:•|-|\*)\s*(.+)$/u', $line, $m);
+        if ($isPoint !== $inList) { $html .= $isPoint ? '<ul class="about-points">' : '</ul>'; $inList = $isPoint; }
+        $text = htmlspecialchars($isPoint ? $m[1] : $line, ENT_QUOTES, 'UTF-8');
+        $html .= $isPoint ? "<li>$text</li>" : "<p>$text</p>";
+    }
+    return $html . ($inList ? '</ul>' : '');
+};
+
 /* Office page, laid out like the OVPLIA page: contact information + functional organization
    (managed on Admin > Public Website > Role of the Office). */
 $officeContact = [];
@@ -319,20 +335,7 @@ $personInitials = static function (string $name): string {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/psu_lion.css">
 <link rel="stylesheet" href="../asset/css/responsive.css">
-<<<<<<< HEAD
-<link rel="stylesheet" href="../asset/css/public/website.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website.css') ?>">
-=======
-<?php
-  // Layout refresh. The ?v= number changes whenever the file changes, so browsers never keep an old copy.
-  $refreshCss = __DIR__ . '/../asset/css/website-mockup.css';
-  if (is_file($refreshCss)):
-?>
-<link rel="stylesheet" href="../asset/css/website-mockup.css?v=<?= (int)filemtime($refreshCss) ?>">
-<?php else: ?>
-<!-- asset/css/website-mockup.css was not found: upload it to asset/css/. Basic tab styles below keep the page usable. -->
-<link rel="stylesheet" href="../asset/css/public/website_tabs_fallback.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_tabs_fallback.css') ?>">
-<?php endif; ?>
->>>>>>> 76f8c7ad2f58c246aa07c0e4c76357bfec2017e1
+<link rel="stylesheet" href="../asset/css/public/website.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_clean.css') ?>">
 </head>
 <body>
 <a class="skip-link" href="#programs">Skip to programs</a>
@@ -353,15 +356,6 @@ $personInitials = static function (string $name): string {
     <ul class="nav-links" id="navLinks">
       <li><a href="#overview" class="nav-link" data-spy="overview">Overview</a></li>
       <li class="nav-dropdown">
-        <a href="#about" class="nav-link" data-spy="about">About Us ▾</a>
-        <ul class="dropdown-menu">
-          <li><a href="#about" data-spy="about">About the Office</a></li>
-          <li><a href="#history" data-spy="history">History</a></li>
-          <li><a href="#photos" data-spy="photos">Photos</a></li>
-        </ul>
-      </li>
-      <li><a href="#announcements" class="nav-link" data-spy="announcements">Announcements</a></li>
-      <li class="nav-dropdown">
         <a href="#programs" class="nav-link" data-spy="programs">Programs ▾</a>
         <ul class="dropdown-menu">
           <li><a href="#studentPrograms" data-spy="studentPrograms">Student Programs</a></li>
@@ -369,7 +363,16 @@ $personInitials = static function (string $name): string {
           <li><a href="#nonTeachingPrograms" data-spy="nonTeachingPrograms">Non-teaching Programs</a></li>
         </ul>
       </li>
+      <li><a href="#announcements" class="nav-link" data-spy="announcements">Announcements</a></li>
       <li><a href="#institutionsGrid" class="nav-link" data-spy="institutionsGrid">Partner Institutions</a></li>
+      <li class="nav-dropdown">
+        <a href="#about" class="nav-link" data-spy="about">About Us ▾</a>
+        <ul class="dropdown-menu">
+          <li><a href="#about" data-spy="about">About the Office</a></li>
+          <li><a href="#history" data-spy="history">History</a></li>
+          <li><a href="#photos" data-spy="photos">Photos</a></li>
+        </ul>
+      </li>
     </ul>
 
     <div class="nav-actions">
@@ -458,8 +461,6 @@ if (!function_exists('ui_icon')) {
   <div class="hero-content">
     <div class="hero-eyebrow"><span><?= $h(site_text('web_hero_eyebrow')) ?></span></div>
     <h1><?= $h(site_text('web_hero_title')) ?> <em><?= $h(site_text('web_hero_highlight')) ?></em></h1>
-    <p class="hero-desc"><?= $h(site_text('web_hero_desc')) ?></p>
-
     <div class="search-container">
       <div class="search-bar">
         <div class="search-input-wrapper">
@@ -482,13 +483,249 @@ if (!function_exists('ui_icon')) {
       </div>
     </div>
 
-    <!-- Live counts -->
-    <div class="stats-strip">
-      <div class="stat-item"><div class="stat-value"><?= (int)$totalAll ?></div><div class="stat-label">Open Programs</div></div>
-      <div class="stat-item"><div class="stat-value"><?= (int)$totalCountries ?></div><div class="stat-label">Partner Countries</div></div>
-      <div class="stat-item"><div class="stat-value"><?= (int)$totalInstitutions ?></div><div class="stat-label">Partner Institutions</div></div>
-    </div>
   </div>
+</section>
+
+<?php if ($loadError): ?>
+  <div class="audience-section" id="studentPrograms"><div class="programs-empty"><p><?= $h($loadError) ?></p></div></div>
+<?php else: ?>
+<?php
+$audienceSections = [
+    ['key' => 'student', 'id' => 'studentPrograms', 'suffix' => 'Student', 'banner' => 'students', 'icon' => 'cap',
+     'title' => website_text('webx_banner_student_title'), 'list' => 'Available Student Programs', 'stats' => $studentStats,
+     'text' => website_text('webx_banner_student_text')],
+    ['key' => 'faculty', 'id' => 'facultyPrograms', 'suffix' => 'Faculty', 'banner' => 'faculty', 'icon' => 'teacher',
+     'title' => website_text('webx_banner_faculty_title'), 'list' => 'Available Faculty Programs', 'stats' => $facultyStats,
+     'text' => website_text('webx_banner_faculty_text')],
+    ['key' => 'non-teaching', 'id' => 'nonTeachingPrograms', 'suffix' => 'NonTeaching', 'banner' => 'nonteaching', 'icon' => 'staff',
+     'title' => website_text('webx_banner_nonteaching_title'), 'list' => 'Available Non-teaching Programs', 'stats' => $nonTeachingStats,
+     'text' => website_text('webx_banner_nonteaching_text')],
+];
+?>
+<!-- PROGRAMS: one section with a tab per audience (tabs are switched by the script at the end of the page) -->
+<div class="audience-switch" id="programs">
+  <div class="section-header">
+    <?= $sectionHeader('webx_programs') ?>
+  </div>
+  <div class="audience-tabs" role="tablist" aria-label="Programs by participant group" hidden>
+    <?php foreach ($audienceSections as $i => $a): ?>
+      <button type="button" class="audience-tab" role="tab" id="tab-<?= $h($a['id']) ?>"
+              aria-controls="<?= $h($a['id']) ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"
+              tabindex="<?= $i === 0 ? '0' : '-1' ?>" data-audience="<?= $h($a['key']) ?>">
+        <?= ui_icon($a['icon']) ?>
+        <?= $h(['student' => 'Students', 'faculty' => 'Faculty', 'non-teaching' => 'Non-teaching'][$a['key']]) ?>
+        <span class="audience-tab-count" data-count-for="<?= $h($a['key']) ?>"><?= (int)$a['stats']['totalPrograms'] ?></span>
+      </button>
+    <?php endforeach; ?>
+  </div>
+</div>
+<?php
+foreach ($audienceSections as $i => $a):
+    $k = $a['key']; $s = $a['stats'];
+    $camel = lcfirst($a['suffix']);
+?>
+<!-- <?= $h(strtoupper($k)) ?> PROGRAMS -->
+<section class="audience-section<?= $k === 'faculty' ? ' faculty-section' : '' ?>" id="<?= $a['id'] ?>" role="tabpanel" aria-labelledby="tab-<?= $h($a['id']) ?>">
+  <div class="audience-banner <?= $a['banner'] ?>">
+    <div class="audience-banner-icon"><?= ui_icon($a['icon']) ?></div>
+    <div class="audience-banner-text">
+      <h2><?= $h($a['title']) ?></h2>
+      <p><?= $h($a['text']) ?></p>
+    </div>
+    <div class="audience-banner-count"><?= (int)$s['totalPrograms'] ?><small>Programs</small></div>
+  </div>
+
+  <div class="page-body">
+    <aside class="sidebar">
+      <div class="filter-card">
+        <h3>Program Type</h3>
+        <div class="filter-group">
+          <?php if (!$s['typeCounts']): ?><p style="font-size:.85rem;color:var(--text-light)">No program types yet.</p><?php endif; ?>
+          <?php foreach ($s['typeCounts'] as $type => $count): ?>
+            <label><input type="checkbox" data-filter="type" data-audience="<?= $k ?>" value="<?= $h($type) ?>" onchange="filterCards('<?= $k ?>')"> <?= $h($type) ?> <span class="badge-count"><?= (int)$count ?></span></label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <div class="filter-card">
+        <h3>Country / Region</h3>
+        <select id="countryFilter<?= $a['suffix'] ?>" onchange="filterCards('<?= $k ?>')">
+          <option value="">All Countries</option>
+          <?php foreach ($s['countries'] as $countryName): ?>
+            <option><?= $h($countryName) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="filter-card">
+        <h3>Duration</h3>
+        <div class="filter-group">
+          <?php foreach (['Under 1 month', '1 – 3 months', '4 – 6 months', '1 semester', '1 academic year'] as $d): ?>
+            <label><input type="checkbox" data-filter="duration" data-audience="<?= $k ?>" value="<?= $d ?>" onchange="filterCards('<?= $k ?>')"> <?= $d ?></label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <button class="clear-btn" onclick="clearFilters('<?= $k ?>')">Clear all filters</button>
+    </aside>
+
+    <main>
+      <div class="listings-header">
+        <div>
+          <h2><?= $h($a['list']) ?></h2>
+          <span id="resultCount<?= $a['suffix'] ?>">Showing <?= (int)$s['totalPrograms'] ?> of <?= (int)$s['totalPrograms'] ?> programs</span>
+          <p class="listings-hint">Open a program to see who can apply, its requirements, and how to apply.</p>
+        </div>
+        <select class="sort-select" id="sortSelect<?= $a['suffix'] ?>">
+          <option value="deadline">Sort: Deadline (Soonest)</option>
+          <option value="az">Sort: A → Z</option>
+        </select>
+      </div>
+      <!-- The list comes from the database here; website_programs.js then takes over (details window, filters, pages) -->
+      <div id="<?= $camel ?>ProgramListContainer">
+        <?php if (!$programsByGroup[$k]): ?>
+          <div class="programs-empty"><h3>No open programs right now</h3><p>New calls are posted under Announcements.</p></div>
+        <?php endif; ?>
+        <?php foreach ($programsByGroup[$k] as $p):
+            $place = implode(' · ', array_filter([$p['institution'], $p['country']]));
+            $deadlineTs = strtotime((string)($p['apply_end'] ?: $p['end_date'])); ?>
+        <div class="program-card">
+          <?php if ($deadlineTs): ?>
+          <div class="card-logo card-date"><span>Apply by</span><strong><?= date('j', $deadlineTs) ?></strong><span><?= date('M Y', $deadlineTs) ?></span></div>
+          <?php else: ?>
+          <div class="card-logo"><?= ui_icon($a['icon']) ?></div>
+          <?php endif; ?>
+          <div class="card-body">
+            <div class="card-title"><?= $h($p['title']) ?></div>
+            <?php if ($place !== ''): ?><span class="card-institution"><?= $h($place) ?></span><?php endif; ?>
+            <?php if ($p['description'] !== ''): ?><div class="card-desc"><?= $h(mb_strimwidth($p['description'], 0, 130, '...')) ?></div><?php endif; ?>
+            <div class="card-tags">
+              <?php foreach ($p['types'] as $t): ?><span class="tag"><?= $h($t) ?></span><?php endforeach; ?>
+              <?php if ((string)$p['duration'] !== ''): ?><span class="tag"><?= $h($p['duration']) ?></span><?php endif; ?>
+            </div>
+            <div class="card-foot">
+              <span></span>
+              <a class="card-cta" style="text-decoration:none" href="<?= $registrationOpen ? 'register.php?program_id=' . (int)$p['id'] . '&amp;account_type=' . $h($k) : 'user_login.php' ?>"><?= $registrationOpen ? 'Pre-register' : 'Log in' ?></a>
+            </div>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+      <div class="pagination" id="<?= $camel ?>PaginationBar"></div>
+    </main>
+  </div>
+</section>
+
+<?php endforeach; ?>
+<?php endif; ?>
+
+<!-- HOW IT WORKS (step texts: Admin > Texts & Options, the same steps shown in each program window) -->
+<section class="how-section" id="how">
+  <div class="section-header">
+    <div class="section-eyebrow">How it works</div>
+    <h2>Your path <em>abroad</em></h2>
+    <p>Four steps from finding a program to flying out.</p>
+  </div>
+  <ol class="how-steps">
+    <?php foreach ([1 => 'users', 2 => 'clipboard', 3 => 'file', 4 => 'globe'] as $step => $icon): ?>
+    <li class="how-step">
+      <span class="how-num"><?= $step ?></span>
+      <div class="how-icon"><?= ui_icon($icon) ?></div>
+      <h3><?= $h(website_text("webx_apply_{$step}_title")) ?></h3>
+      <p><?= $h(website_text("webx_apply_{$step}_text")) ?></p>
+    </li>
+    <?php endforeach; ?>
+  </ol>
+</section>
+
+<!-- ANNOUNCEMENTS -->
+<section id="announcements" class="announce-section">
+  <div class="section-header">
+    <?= $sectionHeader('webx_announce') ?>
+  </div>
+  <?php if ($announcementLoadError): ?>
+    <div class="announce-empty" role="status"><?= ui_icon('alert') ?><p><?= $h($announcementLoadError) ?></p></div>
+  <?php elseif (!$announcements): ?>
+    <div class="announce-empty"><?= ui_icon('inbox') ?><p><?= $h(website_text('webx_announce_empty')) ?></p></div>
+  <?php else: ?>
+    <div class="announce-grid<?= count($announcements) === 1 ? ' is-single' : '' ?>">
+      <?php foreach ($announcements as $ai => $announcement):
+          $pubTs   = strtotime((string)$announcement['publish_date']);
+          $isNew   = $pubTs && (time() - $pubTs) < 7 * 86400;
+          $status  = strtolower((string)$announcement['status']) === 'published' ? 'Published' : 'Ongoing';
+          $body    = (string)$announcement['announcement'];
+          $isLong  = mb_strlen($body) > 260;
+          $attachmentPath = ltrim((string)($announcement['attachment_path'] ?? ''), '/\\');
+          $hasAttachment  = strpos($attachmentPath, 'uploads/announcements/') === 0 && strpos($attachmentPath, '..') === false;
+      ?>
+        <article class="announce-card<?= $ai === 0 ? ' is-featured' : '' ?>"<?= $ai === 0 && count($announcements) > 2 ? ' style="grid-row:span ' . (count($announcements) - 1) . '"' : '' ?>>
+          <div class="announce-date" aria-hidden="true">
+            <strong><?= $pubTs ? date('d', $pubTs) : '' ?></strong>
+            <span><?= $pubTs ? date('M', $pubTs) : '' ?></span>
+            <small><?= $pubTs ? date('Y', $pubTs) : '' ?></small>
+          </div>
+          <div class="announce-body">
+            <div class="announce-pills">
+              <span class="announce-pill is-status"><?= $h($status) ?></span>
+              <?php if ($isNew): ?><span class="announce-pill is-new">New</span><?php endif; ?>
+            </div>
+            <h3><?= $h($announcement['title']) ?></h3>
+            <p class="announce-meta">
+              Posted <time datetime="<?= $h($announcement['publish_date']) ?>"><?= $h(date('M d, Y', $pubTs ?: time())) ?></time>
+              <?php if (!empty($announcement['expiry_date'])): ?>
+                · Until <time datetime="<?= $h($announcement['expiry_date']) ?>"><?= $h(date('M d, Y', strtotime((string)$announcement['expiry_date']))) ?></time>
+              <?php endif; ?>
+            </p>
+            <p class="announce-text<?= $isLong ? ' is-clamped' : '' ?>" id="announce-text-<?= (int)$ai ?>"><?= $h($body) ?></p>
+            <div class="announce-actions">
+              <?php if ($isLong): ?>
+                <button type="button" class="announce-more" aria-expanded="false" aria-controls="announce-text-<?= (int)$ai ?>">Read more</button>
+              <?php endif; ?>
+              <?php if ($hasAttachment): ?>
+                <a class="announce-attach" href="../<?= $h($attachmentPath) ?>" target="_blank" rel="noopener noreferrer"><?= ui_icon('clip') ?> View attachment</a>
+              <?php endif; ?>
+            </div>
+          </div>
+        </article>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+</section>
+
+<!-- PARTNER INSTITUTIONS (auto-updates from the partners table; logos link to each partner's site) -->
+<section class="institutions-section" id="institutionsGrid">
+  <div class="section-header">
+    <?= $sectionHeader('webx_partners') ?>
+  </div>
+  <div class="institutions-grid" id="institutionsGridContainer">
+    <?php foreach ($partnersForJs as $pt): ?>
+    <div class="institution-card is-logo-only">
+      <a class="institution-logo-link"<?= $pt['website'] !== '' ? ' href="' . $h($pt['website']) . '" target="_blank" rel="noopener noreferrer"' : '' ?>>
+        <span class="institution-logo-lg"><?php if ($pt['logo'] !== ''): ?><img src="../<?= $h($pt['logo']) ?>" alt=""><?php else: ?><?= $h($personInitials($pt['name'])) ?><?php endif; ?></span>
+        <span class="institution-caption"><?= $h($pt['name']) ?></span>
+      </a>
+    </div>
+    <?php endforeach; ?>
+  </div>
+</section>
+
+<!-- PHOTOS (Website Content > Activity Photos) -->
+<section class="photos-section" id="photos">
+  <div class="section-header">
+    <?= $sectionHeader('webx_photos') ?>
+  </div>
+  <?php if (!$galleryPhotos): ?>
+    <p class="about-pending" style="text-align:center"><?= $h(website_text('webx_photos_empty')) ?></p>
+  <?php else: ?>
+  <div class="photos-grid">
+    <?php foreach ($galleryPhotos as $gp): ?>
+      <figure class="photo-card">
+        <a href="../<?= $h($gp['src']) ?>" target="_blank" rel="noopener"><img src="../<?= $h($gp['src']) ?>" alt="<?= $h($gp['caption'] ?: 'PSU internationalization activity') ?>" loading="lazy"></a>
+        <figcaption>
+          <?php if ($gp['date']): ?><time datetime="<?= $h($gp['iso']) ?>"><?= $h($gp['date']) ?></time><?php endif; ?>
+          <?php if ($gp['caption']): ?><span><?= $h($gp['caption']) ?></span><?php endif; ?>
+        </figcaption>
+      </figure>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
 </section>
 
 <!-- ABOUT -->
@@ -502,7 +739,7 @@ if (!function_exists('ui_icon')) {
   <div class="about-grid">
     <article class="about-card wide">
       <h3>Role of the Internationalization Office</h3>
-      <p><?= $aboutText('about_office_role') ?></p>
+      <?= $aboutRich('about_office_role') ?>
     </article>
     <article class="about-card">
       <h3>Vision</h3>
@@ -599,7 +836,7 @@ if (!function_exists('ui_icon')) {
   <div class="history-wrap">
     <article class="about-card history-text">
       <h3>Background and History</h3>
-      <p><?= $aboutText('about_history') ?></p>
+      <p id="historyText"><?= $aboutText('about_history') ?></p>
     </article>
     <?php if ($milestones): ?>
     <ol class="history-timeline">
@@ -615,210 +852,6 @@ if (!function_exists('ui_icon')) {
     </ol>
     <?php endif; ?>
   </div>
-</section>
-
-<!-- PHOTOS (Website Content > Activity Photos) -->
-<section class="photos-section" id="photos">
-  <div class="section-header">
-    <?= $sectionHeader('webx_photos') ?>
-  </div>
-  <?php if (!$galleryPhotos): ?>
-    <p class="about-pending" style="text-align:center"><?= $h(website_text('webx_photos_empty')) ?></p>
-  <?php else: ?>
-  <div class="photos-grid">
-    <?php foreach ($galleryPhotos as $gp): ?>
-      <figure class="photo-card">
-        <a href="../<?= $h($gp['src']) ?>" target="_blank" rel="noopener"><img src="../<?= $h($gp['src']) ?>" alt="<?= $h($gp['caption'] ?: 'PSU internationalization activity') ?>" loading="lazy"></a>
-        <figcaption>
-          <?php if ($gp['date']): ?><time datetime="<?= $h($gp['iso']) ?>"><?= $h($gp['date']) ?></time><?php endif; ?>
-          <?php if ($gp['caption']): ?><span><?= $h($gp['caption']) ?></span><?php endif; ?>
-        </figcaption>
-      </figure>
-    <?php endforeach; ?>
-  </div>
-  <?php endif; ?>
-</section>
-
-<!-- ANNOUNCEMENTS -->
-<section id="announcements" class="announce-section">
-  <div class="section-header">
-    <?= $sectionHeader('webx_announce') ?>
-  </div>
-  <?php if ($announcementLoadError): ?>
-    <div class="announce-empty" role="status"><?= ui_icon('alert') ?><p><?= $h($announcementLoadError) ?></p></div>
-  <?php elseif (!$announcements): ?>
-    <div class="announce-empty"><?= ui_icon('inbox') ?><p><?= $h(website_text('webx_announce_empty')) ?></p></div>
-  <?php else: ?>
-    <div class="announce-grid<?= count($announcements) === 1 ? ' is-single' : '' ?>">
-      <?php foreach ($announcements as $ai => $announcement):
-          $pubTs   = strtotime((string)$announcement['publish_date']);
-          $isNew   = $pubTs && (time() - $pubTs) < 7 * 86400;
-          $status  = strtolower((string)$announcement['status']) === 'published' ? 'Published' : 'Ongoing';
-          $body    = (string)$announcement['announcement'];
-          $isLong  = mb_strlen($body) > 260;
-          $attachmentPath = ltrim((string)($announcement['attachment_path'] ?? ''), '/\\');
-          $hasAttachment  = strpos($attachmentPath, 'uploads/announcements/') === 0 && strpos($attachmentPath, '..') === false;
-      ?>
-        <article class="announce-card<?= $ai === 0 ? ' is-featured' : '' ?>"<?= $ai === 0 && count($announcements) > 2 ? ' style="grid-row:span ' . (count($announcements) - 1) . '"' : '' ?>>
-          <div class="announce-date" aria-hidden="true">
-            <strong><?= $pubTs ? date('d', $pubTs) : '' ?></strong>
-            <span><?= $pubTs ? date('M', $pubTs) : '' ?></span>
-            <small><?= $pubTs ? date('Y', $pubTs) : '' ?></small>
-          </div>
-          <div class="announce-body">
-            <div class="announce-pills">
-              <span class="announce-pill is-status"><?= $h($status) ?></span>
-              <?php if ($isNew): ?><span class="announce-pill is-new">New</span><?php endif; ?>
-            </div>
-            <h3><?= $h($announcement['title']) ?></h3>
-            <p class="announce-meta">
-              Posted <time datetime="<?= $h($announcement['publish_date']) ?>"><?= $h(date('M d, Y', $pubTs ?: time())) ?></time>
-              <?php if (!empty($announcement['expiry_date'])): ?>
-                · Until <time datetime="<?= $h($announcement['expiry_date']) ?>"><?= $h(date('M d, Y', strtotime((string)$announcement['expiry_date']))) ?></time>
-              <?php endif; ?>
-            </p>
-            <p class="announce-text<?= $isLong ? ' is-clamped' : '' ?>" id="announce-text-<?= (int)$ai ?>"><?= $h($body) ?></p>
-            <div class="announce-actions">
-              <?php if ($isLong): ?>
-                <button type="button" class="announce-more" aria-expanded="false" aria-controls="announce-text-<?= (int)$ai ?>">Read more</button>
-              <?php endif; ?>
-              <?php if ($hasAttachment): ?>
-                <a class="announce-attach" href="../<?= $h($attachmentPath) ?>" target="_blank" rel="noopener noreferrer"><?= ui_icon('clip') ?> View attachment</a>
-              <?php endif; ?>
-            </div>
-          </div>
-        </article>
-      <?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-</section>
-
-<?php if ($loadError): ?>
-  <div class="audience-section" id="studentPrograms"><div class="programs-empty"><p><?= $h($loadError) ?></p></div></div>
-<?php else: ?>
-<?php
-$audienceSections = [
-    ['key' => 'student', 'id' => 'studentPrograms', 'suffix' => 'Student', 'banner' => 'students', 'icon' => 'cap',
-     'title' => website_text('webx_banner_student_title'), 'list' => 'Available Student Programs', 'stats' => $studentStats,
-     'text' => website_text('webx_banner_student_text')],
-    ['key' => 'faculty', 'id' => 'facultyPrograms', 'suffix' => 'Faculty', 'banner' => 'faculty', 'icon' => 'teacher',
-     'title' => website_text('webx_banner_faculty_title'), 'list' => 'Available Faculty Programs', 'stats' => $facultyStats,
-     'text' => website_text('webx_banner_faculty_text')],
-    ['key' => 'non-teaching', 'id' => 'nonTeachingPrograms', 'suffix' => 'NonTeaching', 'banner' => 'nonteaching', 'icon' => 'staff',
-     'title' => website_text('webx_banner_nonteaching_title'), 'list' => 'Available Non-teaching Programs', 'stats' => $nonTeachingStats,
-     'text' => website_text('webx_banner_nonteaching_text')],
-];
-?>
-<!-- PROGRAMS: one section with a tab per audience (tabs are switched by the script at the end of the page) -->
-<div class="audience-switch" id="programs">
-  <div class="section-header">
-    <?= $sectionHeader('webx_programs') ?>
-  </div>
-  <div class="audience-tabs" role="tablist" aria-label="Programs by participant group" hidden>
-    <?php foreach ($audienceSections as $i => $a): ?>
-      <button type="button" class="audience-tab" role="tab" id="tab-<?= $h($a['id']) ?>"
-              aria-controls="<?= $h($a['id']) ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"
-              tabindex="<?= $i === 0 ? '0' : '-1' ?>" data-audience="<?= $h($a['key']) ?>">
-        <?= ui_icon($a['icon']) ?>
-        <?= $h(['student' => 'Students', 'faculty' => 'Faculty', 'non-teaching' => 'Non-teaching'][$a['key']]) ?>
-        <span class="audience-tab-count" data-count-for="<?= $h($a['key']) ?>"><?= (int)$a['stats']['totalPrograms'] ?></span>
-      </button>
-    <?php endforeach; ?>
-  </div>
-</div>
-<?php
-foreach ($audienceSections as $i => $a):
-    $k = $a['key']; $s = $a['stats'];
-    $camel = lcfirst($a['suffix']);
-?>
-<!-- <?= $h(strtoupper($k)) ?> PROGRAMS -->
-<section class="audience-section<?= $k === 'faculty' ? ' faculty-section' : '' ?>" id="<?= $a['id'] ?>" role="tabpanel" aria-labelledby="tab-<?= $h($a['id']) ?>">
-  <div class="audience-banner <?= $a['banner'] ?>">
-    <div class="audience-banner-icon"><?= ui_icon($a['icon']) ?></div>
-    <div class="audience-banner-text">
-      <h2><?= $h($a['title']) ?></h2>
-      <p><?= $h($a['text']) ?></p>
-    </div>
-    <div class="audience-banner-count"><?= (int)$s['totalPrograms'] ?><small>Programs</small></div>
-  </div>
-
-  <div class="page-body">
-    <aside class="sidebar">
-      <div class="filter-card">
-        <h3>Program Type</h3>
-        <div class="filter-group">
-          <?php if (!$s['typeCounts']): ?><p style="font-size:.85rem;color:var(--text-light)">No program types yet.</p><?php endif; ?>
-          <?php foreach ($s['typeCounts'] as $type => $count): ?>
-            <label><input type="checkbox" data-filter="type" data-audience="<?= $k ?>" value="<?= $h($type) ?>" onchange="filterCards('<?= $k ?>')"> <?= $h($type) ?> <span class="badge-count"><?= (int)$count ?></span></label>
-          <?php endforeach; ?>
-        </div>
-      </div>
-      <div class="filter-card">
-        <h3>Country / Region</h3>
-        <select id="countryFilter<?= $a['suffix'] ?>" onchange="filterCards('<?= $k ?>')">
-          <option value="">All Countries</option>
-          <?php foreach ($s['countries'] as $countryName): ?>
-            <option><?= $h($countryName) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="filter-card">
-        <h3>Duration</h3>
-        <div class="filter-group">
-          <?php foreach (['Under 1 month', '1 – 3 months', '4 – 6 months', '1 semester', '1 academic year'] as $d): ?>
-            <label><input type="checkbox" data-filter="duration" data-audience="<?= $k ?>" value="<?= $d ?>" onchange="filterCards('<?= $k ?>')"> <?= $d ?></label>
-          <?php endforeach; ?>
-        </div>
-      </div>
-      <button class="clear-btn" onclick="clearFilters('<?= $k ?>')">Clear all filters</button>
-    </aside>
-
-    <main>
-      <div class="listings-header">
-        <div>
-          <h2><?= $h($a['list']) ?></h2>
-          <span id="resultCount<?= $a['suffix'] ?>">Showing <?= (int)$s['totalPrograms'] ?> of <?= (int)$s['totalPrograms'] ?> programs</span>
-          <p class="listings-hint">Open a program to see who can apply, its requirements, and how to apply.</p>
-        </div>
-        <select class="sort-select" id="sortSelect<?= $a['suffix'] ?>">
-          <option value="deadline">Sort: Deadline (Soonest)</option>
-          <option value="az">Sort: A → Z</option>
-        </select>
-      </div>
-      <div id="<?= $camel ?>ProgramListContainer"></div>
-      <div class="pagination" id="<?= $camel ?>PaginationBar"></div>
-    </main>
-  </div>
-</section>
-
-<?php endforeach; ?>
-<?php endif; ?>
-
-<!-- HOW IT WORKS (step texts: Admin > Texts & Options, the same steps shown in each program window) -->
-<section class="how-section" id="how">
-  <div class="section-header">
-    <div class="section-eyebrow">How it works</div>
-    <h2>Your path <em>abroad</em></h2>
-    <p>Four steps from finding a program to flying out.</p>
-  </div>
-  <ol class="how-steps">
-    <?php foreach ([1 => 'users', 2 => 'clipboard', 3 => 'file', 4 => 'globe'] as $step => $icon): ?>
-    <li class="how-step">
-      <span class="how-num"><?= $step ?></span>
-      <div class="how-icon"><?= ui_icon($icon) ?></div>
-      <h3><?= $h(website_text("webx_apply_{$step}_title")) ?></h3>
-      <p><?= $h(website_text("webx_apply_{$step}_text")) ?></p>
-    </li>
-    <?php endforeach; ?>
-  </ol>
-</section>
-
-<!-- PARTNER INSTITUTIONS (auto-updates from the partners table; logos link to each partner's site) -->
-<section class="institutions-section" id="institutionsGrid">
-  <div class="section-header">
-    <?= $sectionHeader('webx_partners') ?>
-  </div>
-  <div class="institutions-grid" id="institutionsGridContainer"></div>
 </section>
 
 <!-- PROGRAM DETAIL MODAL -->
@@ -996,12 +1029,7 @@ window.WEBSITE_PROGRAMS_DATA = {
 };
 </script>
 <script src="../asset/js/public/website_programs.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_programs.js') ?>"></script>
-<<<<<<< HEAD
 <script src="../asset/js/website.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/website.js') ?>"></script>
-=======
-<script src="../asset/js/website.js"></script>
-<script src="../asset/js/public/website_effects.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_effects.js') ?>"></script>
-<script src="../asset/js/public/website_audience_icons.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_audience_icons.js') ?>"></script>
->>>>>>> 76f8c7ad2f58c246aa07c0e4c76357bfec2017e1
+<script src="../asset/js/public/website_interactive.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_interactive.js') ?>"></script>
 </body>
 </html>

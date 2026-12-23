@@ -14,11 +14,49 @@ document.addEventListener("DOMContentLoaded", () => {
 
     toggle.addEventListener("click", () => {
       dropdowns.forEach((item) => {
-        if (item !== dropdown) item.classList.remove("open");
+        if (item !== dropdown) setOpen(item, false);
       });
-      dropdown.classList.toggle("open");
+      setOpen(dropdown, !dropdown.classList.contains("open"));
     });
   });
+
+  function setOpen(item, open) {
+    item.classList.toggle("open", open);
+    const button = item.querySelector(".dropdown-toggle[aria-expanded]");
+    if (button) button.setAttribute("aria-expanded", String(open));
+  }
+
+  /* ---- "Find a page" box (admin menu only) ---- */
+  const find = document.getElementById("menuFind");
+  const menu = document.querySelector("#mainSidebar .sidebar-menu");
+  if (find && menu) {
+    const links = Array.from(menu.querySelectorAll("a"));
+    const none = document.getElementById("menuNone");
+    const search = () => {
+      const q = find.value.trim().toLowerCase();
+      menu.classList.toggle("is-finding", q !== "");
+      let shown = 0;
+      links.forEach((a) => {
+        const words = (a.textContent + " " + (a.dataset.group || "") + " " + a.title.split(" (shows in")[0]).toLowerCase();
+        a.hidden = q !== "" && !words.includes(q);
+        if (!a.hidden) shown++;
+      });
+      Array.from(menu.children).forEach((li) => { li.hidden = q !== "" && !li.querySelector("a:not([hidden])"); });
+      if (none) none.hidden = shown > 0;
+    };
+    find.addEventListener("input", search);
+    find.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const first = find.value.trim() && links.find((a) => !a.hidden);
+        if (first) first.click();
+      } else if (e.key === "Escape" && find.value) {
+        find.value = "";
+        search();
+      }
+    });
+    const active = menu.querySelector("a.active");
+    if (active) active.scrollIntoView({ block: "nearest" });
+  }
 
   /* ---- mobile off-canvas drawer ---- */
   const sidebar  = document.getElementById('mainSidebar');

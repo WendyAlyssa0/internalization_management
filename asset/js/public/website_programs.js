@@ -52,6 +52,22 @@
     const days = (d - new Date()) / 86400000;
     return days >= -1 && days <= 14;
   }
+  // "Closes in 7 days", shown on the card during the last 30 days
+  function daysLeft(dateStr) {
+    const d = parseDate(dateStr);
+    if (!d) return '';
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const n = Math.round((d - today) / 86400000);
+    if (n < 0 || n > 30) return '';
+    return n === 0 ? 'Closes today' : n === 1 ? 'Closes tomorrow' : `Closes in ${n} days`;
+  }
+  // Left side of a program card: the last day to apply, or an icon when there is no date
+  function deadlineBox(p) {
+    const d = parseDate(p.deadlineRaw);
+    if (!d) return `<div class="card-logo">${p.emoji}</div>`;
+    const month = d.toLocaleDateString('en-US', { month: 'short' });
+    return `<div class="card-logo card-date"><span>Apply by</span><strong>${d.getDate()}</strong><span>${month} ${d.getFullYear()}</span></div>`;
+  }
   function initials(name) {
     return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   }
@@ -142,11 +158,7 @@
       return;
     }
     // Moving logo strip when there are enough partners (and the visitor allows motion)
-<<<<<<< HEAD
     const marquee = institutionList.length > 12 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-=======
-    const marquee = institutionList.length >= 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
->>>>>>> 76f8c7ad2f58c246aa07c0e4c76357bfec2017e1
     let target = grid;
     if (marquee) {
       grid.classList.add('is-marquee');
@@ -284,22 +296,26 @@
 
     s.filtered.slice(start, start + PER_PAGE).forEach(p => {
       const desc = p.desc.length > 130 ? p.desc.substring(0, 130) + '...' : p.desc;
-      const isFaculty = p.audience === 'faculty';
+      const logo = (institutions[p.institution] || {}).logo;
+      const dates = dateRange(p.startDate, p.endDate);
       const card = document.createElement('div');
       card.className = 'program-card';
+      card.dataset.id = p.id;
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', `${p.title}, ${p.institution}. Open details`);
       card.onclick = () => openModal(p);
       card.onkeydown = e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openModal(p); } };
       card.innerHTML = `
-        <div class="card-logo${isFaculty ? ' faculty' : ''}">${p.emoji}</div>
+        ${deadlineBox(p)}
         <div class="card-body">
           <div class="card-top">
-            <div>
+            ${logo ? `<img class="card-partner" src="../${esc(logo.replace(/^\/+/, ''))}" alt="" onerror="this.remove()">` : ''}
+            <div class="card-names">
               <div class="card-title">${esc(p.title)}</div>
               <a class="card-institution" data-inst="${esc(p.institution)}">${ic('building')} ${esc(p.institution)}${p.country ? ' · ' + esc(p.country) : ''}</a>
             </div>
+            ${daysLeft(p.deadlineRaw) ? `<span class="card-days">${daysLeft(p.deadlineRaw)}</span>` : ''}
           </div>
           ${desc ? `<div class="card-desc">${esc(desc)}</div>` : ''}
           <div class="card-tags">
@@ -310,8 +326,7 @@
           </div>
           <div class="card-foot">
             <div class="card-foot-info">
-              ${p.deadline ? `<span class="card-deadline${p.urgent ? ' urgent' : ''}">${ic('calendar')} Apply by ${esc(p.deadline)}</span>` : ''}
-              <span class="card-reqs">${ic('clipboard')} ${p.requirements.length ? p.requirements.length + ' requirement' + (p.requirements.length !== 1 ? 's' : '') : 'Requirements to follow'}</span>
+              ${dates ? `<span>${ic('calendar')} Program dates: ${esc(dates)}</span>` : ''}
             </div>
             <span class="card-cta">View details</span>
           </div>
