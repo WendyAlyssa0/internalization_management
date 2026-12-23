@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-var API_URL = '/internalization_management/admin/activity_reports_api.php';
+var API_URL = 'activity_reports_api.php';
 
     var formModal      = document.getElementById('form-modal');
     var deleteModal    = document.getElementById('delete-modal');

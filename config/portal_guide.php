@@ -136,46 +136,7 @@ if (!function_exists('portalGuideSteps')) {
                ['fa-folder-open', 'Upload your documents', 'After approval, a checklist tells you what to submit.'],
                ['fa-plane-departure', 'Travel and report', 'Add your flight, check in when you arrive, then send your reports.']];
         ?>
-<style>
-/* ---- New-user help (config/portal_guide.php) ---- */
-.pg-guide { display: flex; gap: 14px; align-items: flex-start; margin: 0 0 20px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-left: 4px solid #f0b429; border-radius: 12px; box-shadow: 0 1px 2px rgba(12,31,74,.05); }
-.pg-guide[hidden] { display: none; }
-.pg-guide-icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: #fdf6e3; color: #b98512; }
-.pg-guide-body { flex: 1; min-width: 0; }
-.pg-guide-body h3 { margin: 2px 0 8px; font-size: .92rem; font-weight: 700; color: #0c1f4a; }
-.pg-guide-body ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; counter-reset: pg; }
-.pg-guide-body li { counter-increment: pg; display: flex; gap: 8px; font-size: .82rem; line-height: 1.45; color: #475569; }
-.pg-guide-body li::before { content: counter(pg); flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #eef3fc; color: #1d3f93; font-size: .7rem; font-weight: 700; margin-top: 1px; }
-.pg-guide-close { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e3e9f3; background: #fff; color: #64748b; font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; }
-.pg-guide-close:hover { color: #1d3f93; border-color: #c7d6f3; }
-.pg-guide-show { display: inline-flex; align-items: center; gap: 6px; margin: -8px 0 16px; padding: 0; border: 0; background: none; color: #1d3f93; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
-.pg-guide-show[hidden] { display: none; }
-.pg-guide-show:hover { text-decoration: underline; }
-.pg-help-link { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #e3e9f3; background: #fff; color: #1d3f93; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.pg-help-link:hover { border-color: #c7d6f3; background: #f6f9ff; }
-.pg-welcome { position: fixed; inset: 0; z-index: 3000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(12, 31, 74, .5); }
-.pg-welcome.open { display: flex; }
-.pg-welcome-box { width: 100%; max-width: 620px; max-height: calc(100vh - 40px); overflow-y: auto; background: #fff; border-radius: 18px; box-shadow: 0 24px 48px -12px rgba(12,31,74,.4); }
-.pg-welcome-head { padding: 24px 26px 6px; }
-.pg-welcome-head small { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b98512; }
-.pg-welcome-head h2 { margin: 6px 0 6px; font-size: 1.4rem; color: #0c1f4a; }
-.pg-welcome-head p { margin: 0; font-size: .9rem; color: #64748b; line-height: 1.5; }
-.pg-welcome-steps { list-style: none; margin: 0; padding: 18px 26px 6px; display: grid; gap: 10px; }
-.pg-welcome-steps li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border: 1px solid #e3e9f3; border-radius: 12px; background: #fbfcfe; }
-.pg-welcome-steps .n { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: #eef3fb; color: #1d3f93; position: relative; }
-.pg-welcome-steps .n b { position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #f0b429; color: #0c1f4a; font-size: .7rem; }
-.pg-welcome-steps strong { display: block; color: #0c1f4a; font-size: .92rem; }
-.pg-welcome-steps span { font-size: .82rem; color: #64748b; }
-.pg-welcome-contact { margin: 10px 26px 0; padding: 10px 14px; border-radius: 10px; background: #eef3fc; color: #1d3f93; font-size: .8rem; line-height: 1.5; }
-.pg-welcome-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 18px 26px 22px; }
-.pg-welcome-foot a, .pg-welcome-foot button { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 10px; font: inherit; font-size: .86rem; font-weight: 600; text-decoration: none; cursor: pointer; }
-.pg-welcome-foot .pg-light { background: #fff; border: 1px solid #e3e9f3; color: #1d3f93; }
-.pg-welcome-foot .pg-primary { background: #1d3f93; border: 1px solid #1d3f93; color: #fff; }
-.pg-welcome-foot .pg-primary:hover { background: #2f62c9; }
-.pg-welcome-foot .pg-primary i { color: #f6cf6b; }
-@media (max-width: 760px) { .pg-guide-body ol { grid-template-columns: 1fr; } .pg-guide { position: relative; } .pg-guide-icon { display: none; } .pg-guide-close { position: absolute; top: 10px; right: 10px; } .pg-guide-body h3 { padding-right: 76px; } .pg-help-link span { display: none; } }
-@media (max-width: 520px) { .pg-welcome-foot > * { flex: 1 1 100%; justify-content: center; } }
-</style>
+<link rel="stylesheet" href="../asset/css/shared/portal_guide.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/portal_guide.css') ?>">
 
 <?php if ($guide): [$gTitle, $gSteps] = $guide; ?>
 <section class="pg-guide" id="pgGuide" aria-labelledby="pgGuideTitle" data-guide-key="<?= $e($page) ?>">
@@ -225,52 +186,11 @@ if (!function_exists('portalGuideSteps')) {
 </div>
 
 <script>
-(function () {
-    var uid = <?= (int)$userId ?>;
-    var store = {
-        get: function (k) { try { return localStorage.getItem('pg.' + uid + '.' + k); } catch (e) { return null; } },
-        set: function (k, v) { try { localStorage.setItem('pg.' + uid + '.' + k, v); } catch (e) {} }
-    };
-
-    /* Page guide: move it under the page title, then remember hide / show */
-    var guide = document.getElementById('pgGuide'), show = document.getElementById('pgGuideShow');
-    if (guide) {
-        var header = document.querySelector('.page-body :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header, .pp-header, .np-header, .ad-header, .hd-hello, .ib-head, .pf-header)');
-        if (header && header.parentNode) {
-            header.parentNode.insertBefore(show, header.nextSibling);
-            header.parentNode.insertBefore(guide, header.nextSibling);
-        } else {
-            var body = document.querySelector('.page-body');
-            if (body) { body.insertBefore(show, body.firstChild); body.insertBefore(guide, body.firstChild); }
-        }
-        var key = 'guide.' + guide.dataset.guideKey;
-        function set(hidden) { guide.hidden = hidden; show.hidden = !hidden; }
-        set(store.get(key) === 'hidden');
-        document.getElementById('pgGuideClose').addEventListener('click', function () { set(true); store.set(key, 'hidden'); show.focus(); });
-        show.addEventListener('click', function () { set(false); store.set(key, 'shown'); });
-    }
-
-    /* Welcome window: once per account in this browser; "How it works" reopens it */
-    var welcome = document.getElementById('pgWelcome'), lastFocus = null;
-    function openWelcome() {
-        lastFocus = document.activeElement;
-        welcome.classList.add('open'); document.body.style.overflow = 'hidden';
-        var first = welcome.querySelector('.pg-primary'); if (first) first.focus();
-    }
-    function closeWelcome() {
-        welcome.classList.remove('open'); document.body.style.overflow = '';
-        store.set('welcomed', '1');
-        if (lastFocus && lastFocus.focus) lastFocus.focus();
-    }
-    welcome.addEventListener('click', function (e) {
-        if (e.target === welcome) { closeWelcome(); return; }
-        if (e.target.closest('[data-welcome-close]')) store.set('welcomed', '1'), (e.target.closest('a') ? null : closeWelcome());
-    });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && welcome.classList.contains('open')) closeWelcome(); });
-    document.querySelectorAll('[data-open-welcome]').forEach(function (b) { b.addEventListener('click', openWelcome); });
-    if (!store.get('welcomed')) openWelcome();
-})();
+window.PORTAL_GUIDE_DATA = {
+    uid: <?= (int)$userId ?>,
+};
 </script>
+<script src="../asset/js/shared/portal_guide.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/shared/portal_guide.js') ?>"></script>
 <?php
     }
 }

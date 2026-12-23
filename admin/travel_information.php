@@ -45,7 +45,7 @@ $tiStatuses = [
 
 /* Columns that really exist in travel_information.
    New fields (destination, airline, return flight…) are only used
-   after config/migration_travel_information_columns.sql has been run. */
+   after database/migrations/migration_travel_information_columns.sql has been run. */
 $tvCols = [];
 try {
     $meta = $pdo->query("SELECT * FROM travel_information LIMIT 0");
@@ -131,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
         $tvJson(['success' => false, 'message' => 'Your session expired. Please refresh the page.']);
     }
     if (!$has('travel_status')) {
-        $tvJson(['success' => false, 'message' => 'Run config/migration_travel_information_columns.sql first to turn on travel statuses.']);
+        $tvJson(['success' => false, 'message' => 'Run database/migrations/migration_travel_information_columns.sql first to turn on travel statuses.']);
     }
     $id = (int)($_POST['id'] ?? 0);
     $status = (string)($_POST['status'] ?? '');
@@ -187,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), 
         }
         $tripStatus = strtolower(trim((string)($trip['travel_status'] ?? 'pending'))) ?: 'pending';
         if (!$has('arrival_confirmed_at')) {
-            // first use on an older database (same column as config/migration_inbound_portal.sql)
+            // first use on an older database (same column as database/migrations/migration_inbound_portal.sql)
             $pdo->exec("ALTER TABLE travel_information ADD COLUMN arrival_confirmed_at DATETIME NULL DEFAULT NULL");
             $tvCols['arrival_confirmed_at'] = true;
         }
@@ -634,198 +634,7 @@ $tiUrl = static function (array $changes): string {
 ?>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<style>
-/* ---- Page wrapper (same reset as the other admin pages) ---- */
-.content.tv-page{margin:0!important;padding:0!important;position:static!important;top:auto!important;transform:none!important;min-height:0!important;height:auto!important;display:block!important}
-.content.tv-page::before,.content.tv-page::after{content:none!important;display:none!important}
-.tv-page .pp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 20px}
-.tv-page .pp-head-title{font-family:var(--font,'Oswald',sans-serif);font-size:26px;font-weight:600;line-height:1.15;color:var(--ink,#0c1f4a);margin:0}
-.tv-page .pp-head-title::after{content:'';display:block;width:44px;height:4px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,var(--gold,#f0b429),var(--gold-deep,#b98512))}
-.tv-page .pp-head-sub{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:var(--text-soft,#64748b)}
-
-/* stats (click to filter) */
-.tv-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:18px}
-.tv-stat{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s,box-shadow .15s,transform .15s}
-.tv-stat:hover{border-color:#c7d6f3;transform:translateY(-1px)}
-.tv-stat.active{border-color:#1d3f93;box-shadow:0 0 0 3px rgba(29,63,147,.12)}
-.tv-stat > i{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
-.tv-stat b{display:block;font-size:22px;line-height:1.1;color:#0c1f4a;font-variant-numeric:tabular-nums}
-.tv-stat span{font-size:12.5px;color:#64748b}
-.c-all{background:#eef3fc;color:#1d3f93}.c-pending{background:#fdf6e3;color:#b98512}.c-traveling{background:#e0f2fe;color:#0369a1}.c-completed{background:#dcfce7;color:#15803d}.c-rejected{background:#fef2f2;color:#b91c1c}.c-arrived{background:#ecfdf5;color:#047857}
-
-/* upcoming departures */
-.tv-up{margin-bottom:18px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#1d3f93,#2f62c9);color:#fff;box-shadow:0 12px 28px -18px rgba(12,31,74,.6)}
-.tv-up-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#f0b429}
-.tv-up-head span{margin-left:auto;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#c7d6f3}
-.tv-up-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.tv-up-card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;text-align:left;cursor:pointer;font:inherit;transition:background .15s}
-.tv-up-card:hover{background:rgba(255,255,255,.14)}
-.tv-up-date{flex-shrink:0;width:48px;padding:6px 0;border-radius:10px;background:#fff;color:#0c1f4a;text-align:center;line-height:1}
-.tv-up-date small{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#b98512}
-.tv-up-date b{display:block;margin-top:3px;font-size:20px}
-.tv-up-card strong{display:block;font-size:13.5px;overflow-wrap:anywhere}
-.tv-up-card em{display:block;margin-top:2px;font-style:normal;font-size:12px;color:#c7d6f3;overflow-wrap:anywhere}
-.tv-up-card i.tag{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:999px;background:#f0b429;color:#0c1f4a;font-style:normal;font-size:11px;font-weight:700}
-
-/* card, toolbar */
-.apps-page .tv-table thead tr{border-bottom:2px solid #f0b429}.apps-page .tv-table thead th{color:#17306b}
-.tv-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 28px -20px rgba(12,31,74,.3);overflow:hidden}
-.tv-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid #eef2f7}
-.tv-search{position:relative;flex:1 1 260px;max-width:420px}
-.tv-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:17px;pointer-events:none}
-.tv-search input,.tv-select{width:100%;box-sizing:border-box;padding:9px 12px 9px 36px;border:1px solid #dbe3ef;border-radius:10px;background:#f8fafd;font-size:13.5px;color:#0f172a;font-family:inherit}
-.tv-select{width:auto;padding:9px 12px;cursor:pointer}
-.tv-search input:focus,.tv-select:focus{outline:none;border-color:#1d3f93;background:#fff;box-shadow:0 0 0 3px rgba(29,63,147,.14)}
-.tv-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#334155;text-decoration:none;white-space:nowrap;font-family:inherit}
-.tv-btn:hover{background:#eef3fc;color:#1d3f93;border-color:#c7d6f3}
-.tv-btn.is-primary{background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#fff;border-color:transparent}
-.tv-btn.is-primary:hover{filter:brightness(1.1)}
-.tv-btn.is-gold{background:linear-gradient(135deg,#f0b429,#d99b14);color:#0c1f4a;border-color:transparent}
-.tv-btn.is-gold:hover{filter:brightness(1.05)}
-.tv-btn.is-danger{background:#dc2626;color:#fff;border-color:transparent}
-.tv-btn:disabled{opacity:.6;cursor:wait}
-.tv-toolbar .tv-btn.is-gold{margin-left:auto}
-.tv-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#eef3fc;color:#1d3f93;font-size:12px;font-weight:600;text-decoration:none}
-.tv-chip:hover{background:#dbe6fa}
-
-/* table */
-.tv-table-wrap{overflow-x:auto}
-.tv-table{width:100%;border-collapse:collapse;font-size:13.5px}
-.tv-table th{padding:12px 16px;text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#17306b;background:#f8fafd;border-bottom:2px solid #f0b429;white-space:nowrap}
-.tv-table td{padding:14px 16px;border-bottom:1px solid #f1f5f9;vertical-align:middle;color:#475569}
-.tv-table tr:last-child td{border-bottom:none}
-.tv-table tbody tr:hover{background:#fbfcfe}
-.tv-person{display:flex;align-items:center;gap:10px;min-width:170px}
-.tv-avatar{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1d3f93,#0c1f4a);color:#fff;font-size:13px;font-weight:700}
-.tv-person b{display:block;color:#0c1f4a;font-size:13.5px}
-.tv-person small{color:#94a3b8;font-size:12px;overflow-wrap:anywhere}
-.tv-prog-tag{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:2px 8px;border-radius:999px;background:#fdf6e3;color:#92400e;font-size:11.5px;font-weight:600;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tv-prog-tag i{font-size:13px;color:#b98512}
-.tv-prog-dates{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:11.5px;color:#64748b;white-space:nowrap}
-.tv-prog-dates i{font-size:13px;color:#1d3f93}
-.tv-up-card em.dates{color:#e2e8f0;font-size:11.5px}
-.tv-up-card em.prog{color:#f0b429;font-weight:600}
-.tv-prog{max-width:240px}
-.tv-picked{display:flex;align-items:center;gap:6px;margin-top:8px;padding:8px 11px;border-radius:10px;background:#fdf6e3;color:#92400e;font-size:12.5px;font-weight:600}
-.tv-picked[hidden]{display:none}
-.tv-picked i{color:#b98512;font-size:16px}
-.tv-dest{min-width:160px}
-.tv-dest b{display:flex;align-items:center;gap:5px;color:#0c1f4a;font-size:13.5px}
-.tv-dest b i{color:#b98512;font-size:15px}
-.tv-dest small{display:block;margin-top:2px;font-size:12px;color:#64748b;overflow-wrap:anywhere}
-.tv-flight{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:#f8fafd;border:1px solid #e6ebf3;color:#0c1f4a;font-weight:700;font-size:13px;letter-spacing:.03em;white-space:nowrap}
-.tv-flight i{color:#1d3f93;font-size:15px}
-.tv-airline{display:block;margin-top:4px;font-size:12px;color:#64748b;white-space:nowrap}
-.tv-none{color:#cbd5e1;font-style:italic}
-.tv-route{display:grid;grid-template-columns:minmax(110px,1fr) auto minmax(110px,1fr);align-items:center;gap:10px;min-width:310px}
-.tv-leg b{display:block;color:#0c1f4a;font-size:13.5px;overflow-wrap:anywhere}
-.tv-leg small{display:block;margin-top:2px;font-size:12px;color:#64748b;white-space:nowrap}
-.tv-path{display:flex;align-items:center;gap:4px;color:#b98512}
-.tv-path::before,.tv-path::after{content:'';width:14px;border-top:2px dashed #e5c46d}
-.tv-path i{font-size:17px}
-.tv-return{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;color:#64748b}
-.tv-return i{color:#1d3f93;font-size:14px}
-.tv-tag{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;white-space:nowrap}
-.tv-tag.soon{background:#fdf6e3;color:#b45309}
-.tv-tag.away{background:#e0f2fe;color:#0369a1}
-.tv-tag.late{background:#fef2f2;color:#b91c1c}
-.tv-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.tv-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
-.tv-review{display:block;width:max-content;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
-.tv-review.is-pending{background:#eff6ff;color:#1d4ed8}.tv-review.is-approved{background:#ecfdf5;color:#047857}.tv-review.is-incomplete{background:#fef2f2;color:#b91c1c}
-.tv-doc{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;font-weight:600;color:#00094f}
-.tv-badge.is-pending{background:#fdf6e3;color:#b45309}
-.tv-badge.is-traveling{background:#e0f2fe;color:#0369a1}
-.tv-badge.is-completed{background:#dcfce7;color:#15803d}
-.tv-badge.is-rejected{background:#fef2f2;color:#b91c1c}
-.tv-actions{display:flex;gap:6px}
-.tv-icon{width:34px;height:34px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#64748b;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:background .15s,color .15s,border-color .15s}
-.tv-icon.view:hover,.tv-icon.edit:hover{background:#eef3fc;color:#1d3f93;border-color:#c7d6f3}
-.tv-icon.go:hover{background:#e0f2fe;color:#0369a1;border-color:#bae6fd}
-.tv-icon.done:hover{background:#dcfce7;color:#15803d;border-color:#bbf7d0}
-.tv-icon.cancel:hover{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
-.tv-icon.back:hover{background:#fdf6e3;color:#b98512;border-color:#f6dd9f}
-.tv-icon:focus-visible,.tv-btn:focus-visible,.tv-stat:focus-visible,.tv-up-card:focus-visible{outline:3px solid rgba(29,63,147,.3);outline-offset:2px}
-
-.tv-empty{padding:56px 20px;text-align:center;color:#64748b}
-.tv-empty > i{display:inline-flex;width:72px;height:72px;border-radius:50%;align-items:center;justify-content:center;background:#eef3fc;color:#1d3f93;font-size:34px;margin-bottom:12px;box-shadow:0 0 0 6px #fdf3d6}
-.tv-empty h3{margin:0 0 6px;font-size:16px;color:#0c1f4a}
-.tv-empty p{margin:0;font-size:13.5px}
-.tv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;font-size:12.5px;color:#64748b;background:#fbfcfe;border-top:1px solid #eef2f7}
-.tv-pages{display:flex;gap:4px;flex-wrap:wrap}
-.tv-pages a,.tv-pages span{min-width:32px;height:32px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:13px;font-weight:600;text-decoration:none}
-.tv-pages a:hover{border-color:#c7d6f3;color:#1d3f93;background:#eef3fc}
-.tv-pages .active{background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#fff;border-color:transparent}
-.tv-pages .disabled{opacity:.4}
-.tv-pages .gap{border:none;background:none}
-.tv-error{display:flex;gap:10px;align-items:center;padding:12px 16px;margin-bottom:16px;border-radius:12px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-size:14px}
-.tv-error.is-warn{background:#fdf6e3;color:#92400e;border-color:#f6dd9f}
-
-/* windows */
-.tv-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(12,31,74,.55);backdrop-filter:blur(3px)}
-.tv-overlay.open{display:flex}
-.tv-modal{width:100%;max-width:620px;max-height:calc(100vh - 40px);display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 25px 50px -12px rgba(29,63,147,.4);border-top:4px solid #f0b429;overflow:hidden;margin:0}
-.tv-modal.is-small{max-width:420px}
-.tv-modal.is-wide{max-width:760px}
-.tv-mhead{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid #eef2f7;flex-shrink:0}
-.tv-mhead h3{margin:0;font-size:17px;color:#0c1f4a}
-.tv-mhead p{margin:2px 0 0;font-size:12.5px;color:#64748b}
-.tv-x{margin-left:auto;width:34px;height:34px;border-radius:9px;border:none;background:#f1f5f9;color:#475569;font-size:18px;cursor:pointer}
-.tv-x:hover{background:#fef2f2;color:#b91c1c}
-.tv-mbody{padding:20px 22px;overflow:auto}
-.tv-ticket{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;padding:18px;border-radius:14px;background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#fff}
-.tv-ticket small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f0b429}
-.tv-ticket b{display:block;margin-top:4px;font-size:17px;overflow-wrap:anywhere}
-.tv-ticket span{display:block;margin-top:3px;font-size:12.5px;color:#c7d6f3}
-.tv-ticket .to{text-align:right}
-.tv-ticket > i{font-size:26px;color:#f0b429}
-.tv-ticket-dest{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding-top:12px;border-top:1px dashed rgba(255,255,255,.25);font-size:13.5px}
-.tv-ticket-dest[hidden]{display:none}
-.tv-ticket-dest i{color:#f0b429;font-size:17px}
-.tv-ticket-dest span{margin:0;color:#fff;font-size:13.5px}
-.tv-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
-.tv-fact{padding:12px 14px;border-radius:12px;background:#f8fafd;border:1px solid #eef2f7}
-.tv-fact.is-wide{grid-column:1/-1}
-.tv-fact small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#b98512}
-.tv-fact b{display:block;margin-top:4px;font-size:14px;color:#0c1f4a;overflow-wrap:anywhere;white-space:pre-line}
-.tv-confirm{display:flex;gap:14px;align-items:flex-start}
-.tv-confirm > i{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
-.tv-confirm p{margin:0;font-size:14px;line-height:1.6;color:#334155}
-.tv-mfoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid #eef2f7;background:#f8fafd;flex-shrink:0}
-
-/* add / edit form */
-.tv-fs{margin:0 0 18px;padding:0;border:none;min-width:0}
-.tv-fs:last-child{margin-bottom:0}
-.tv-fs legend{display:flex;align-items:center;gap:8px;width:100%;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid #eef2f7;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#17306b}
-.tv-fs legend i{display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;background:#fdf6e3;color:#b98512;font-size:15px}
-.tv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
-.tv-grid .span-3{grid-column:1/-1}
-.tv-f label{display:block;margin-bottom:5px;font-size:12.5px;font-weight:600;color:#334155}
-.tv-f label em{color:#dc2626;font-style:normal}
-.tv-f input,.tv-f select,.tv-f textarea{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #dbe3ef;border-radius:10px;background:#f8fafd;font-size:13.5px;color:#0f172a;font-family:inherit}
-.tv-f textarea{min-height:74px;resize:vertical}
-.tv-f input::placeholder{text-transform:none;color:#94a3b8}
-.tv-f input:focus,.tv-f select:focus,.tv-f textarea:focus{outline:none;border-color:#1d3f93;background:#fff;box-shadow:0 0 0 3px rgba(29,63,147,.14)}
-.tv-f.has-error input,.tv-f.has-error select,.tv-f.has-error textarea{border-color:#dc2626;background:#fff7f7}
-.tv-f .err{display:none;margin-top:4px;font-size:12px;color:#b91c1c}
-.tv-f.has-error .err{display:block}
-.tv-hint{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#eef3fc;color:#1d3f93;font-size:12.5px;line-height:1.5}
-
-.tv-toast{position:fixed;right:24px;bottom:24px;z-index:1100;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;background:#0c1f4a;color:#fff;font-size:13.5px;box-shadow:0 14px 30px -10px rgba(12,31,74,.5);transform:translateY(20px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
-.tv-toast.show{opacity:1;transform:none}
-.tv-toast.is-error{background:#b91c1c}
-.tv-toast i{font-size:18px;color:#f0b429}
-.tv-toast.is-error i{color:#fff}
-
-/* arrival */
-.tv-arr{display:block;width:max-content;margin-top:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid transparent}
-.tv-arr.is-arrived{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
-.tv-arr.is-unconfirmed{background:#fff7ed;color:#c2410c;border-color:#fed7aa}
-.tv-undo{display:block;margin-top:3px;padding:0;border:0;background:none;color:#64748b;font-size:11.5px;text-decoration:underline;cursor:pointer;font-family:inherit}
-.tv-icon.arrive:hover{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
-@media (max-width:1100px){.tv-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:640px){.tv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tv-facts,.tv-grid{grid-template-columns:1fr}}
-</style>
+<link rel="stylesheet" href="../asset/css/admin/travel_information.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/travel_information.css') ?>">
 
 <div class="content tv-page apps-page">
     <header class="pp-head">
@@ -836,7 +645,7 @@ $tiUrl = static function (array $changes): string {
     <?php if ($loadError): ?>
         <div class="tv-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
     <?php elseif ($needsSql): ?>
-        <div class="tv-error is-warn" role="status"><i class="ti ti-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>config/migration_travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
+        <div class="tv-error is-warn" role="status"><i class="ti ti-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>database/migrations/migration_travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
     <?php endif; ?>
 
 
@@ -1076,7 +885,7 @@ $tiUrl = static function (array $changes): string {
         </div>
         <div class="tv-mbody">
             <input type="hidden" name="id" value="0">
-            <?php if ($needsSql): ?><p class="tv-hint">Only the flight fields can be saved until <b>config/migration_travel_information_columns.sql</b> is run.</p><?php endif; ?>
+            <?php if ($needsSql): ?><p class="tv-hint">Only the flight fields can be saved until <b>database/migrations/migration_travel_information_columns.sql</b> is run.</p><?php endif; ?>
 
             <fieldset class="tv-fs">
                 <legend><i class="ti ti-map-pin"></i> Participant &amp; destination</legend>
@@ -1182,248 +991,8 @@ $tiUrl = static function (array $changes): string {
 <div class="tv-toast" id="tvToast" role="status" aria-live="polite"><i class="ti ti-circle-check"></i><span></span></div>
 
 <script>
-(function () {
-    const $ = id => document.getElementById(id);
-    const CSRF = <?= json_encode($csrfToken) ?>;
-    const STATUS = {
-        traveling: { title: 'Mark as traveling?', btn: 'Mark traveling', icon: 'ti-plane-departure c-traveling', text: n => n + ' will be shown as currently traveling.' },
-        completed: { title: 'Mark trip as completed?', btn: 'Mark completed', icon: 'ti-circle-check c-completed', text: n => 'The trip of ' + n + ' will be marked as completed.' },
-        rejected:  { title: 'Cancel this trip?', btn: 'Cancel trip', icon: 'ti-circle-x c-rejected', text: n => 'The trip of ' + n + ' will be marked as cancelled. You can move it back to pending later.', danger: true },
-        pending:   { title: 'Move back to pending?', btn: 'Move to pending', icon: 'ti-arrow-back-up c-pending', text: n => 'The trip of ' + n + ' will be set to pending again.' }
-    };
-    const stack = [];
-    let pending = null, current = null;
-
-    const open = (win, focusEl) => {
-        stack.push({ win, back: document.activeElement });
-        win.classList.add('open');
-        document.body.style.overflow = 'hidden';
-        (focusEl || win.querySelector('.is-primary') || win.querySelector('[data-close]')).focus();
-    };
-    const close = win => {
-        win.classList.remove('open');
-        const i = stack.findIndex(s => s.win === win);
-        const item = i >= 0 ? stack.splice(i, 1)[0] : null;
-        if (!stack.length) document.body.style.overflow = '';
-        if (item && item.back && document.contains(item.back)) item.back.focus();
-    };
-    document.querySelectorAll('.tv-overlay').forEach(win => {
-        win.addEventListener('click', e => { if (e.target === win || e.target.closest('[data-close]')) close(win); });
-        document.body.appendChild(win);
-    });
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && stack.length) close(stack[stack.length - 1].win);
-    });
-
-    let toastTimer;
-    const toast = (msg, isError) => {
-        const t = $('tvToast');
-        t.querySelector('span').textContent = msg;
-        t.querySelector('i').className = 'ti ' + (isError ? 'ti-alert-circle' : 'ti-circle-check');
-        t.classList.toggle('is-error', !!isError);
-        t.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
-    };
-    const post = async fd => {
-        fd.append('csrf_token', CSRF);
-        try {
-            const res = await fetch(location.href, { method: 'POST', body: fd, credentials: 'same-origin' });
-            return await res.json();
-        } catch (e) {
-            return { success: false, message: 'Server error. Please try again.' };
-        }
-    };
-
-    /* ---------- details ---------- */
-    window.tvView = d => {
-        current = d;
-        $('tvvAvatar').textContent = d.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-        $('tvvName').textContent = d.name;
-        $('tvvEmail').textContent = d.email;
-        $('tvvFrom').textContent = d.from || '—';
-        $('tvvDep').textContent = d.dep || 'Date not set';
-        $('tvvTo').textContent = d.to || '—';
-        $('tvvArr').textContent = d.arr || 'Date not set';
-        const dest = [d.place, d.host].filter(Boolean).join(' · ');
-        $('tvvDest').hidden = !dest;
-        $('tvvDest').querySelector('span').textContent = dest;
-        const facts = [];
-        if (d.program) facts.push(['Program', d.program, true]);
-        if (d.progDates) facts.push(['Program dates', d.progDates, true]);
-        if (d.mobility) facts.push(['Mobility type', d.mobility]);
-        if (d.term) facts.push(['Term', d.term]);
-        facts.push(['Travel details', d.source]);
-        if (d.review) facts.push(['Requirements review', d.review + (d.reviewNote ? ' – ' + d.reviewNote : '')]);
-        facts.push(['Status', d.label]);
-        facts.push(['Arrival', d.arrivedAt ? 'Arrived ' + d.arrivedAt + (d.arrivalNote ? '\n' + d.arrivalNote : '') : 'Not confirmed yet']);
-        facts.push(['Flight number', d.flight || 'Not set']);
-        if (d.airline) facts.push(['Airline', d.airline]);
-        if (d.booking) facts.push(['Booking reference', d.booking]);
-        if (d.ret) facts.push(['Return flight', d.ret + (d.retFlight ? ' · ' + d.retFlight : '')]);
-        if (d.added) facts.push(['Record added', d.added]);
-        if (d.notes) facts.push(['Notes', d.notes, true]);
-        const box = $('tvvFacts');
-        box.textContent = '';
-        facts.forEach(([k, v, wide]) => {
-            const div = document.createElement('div'); div.className = 'tv-fact' + (wide ? ' is-wide' : '');
-            const s = document.createElement('small'); s.textContent = k;
-            const b = document.createElement('b'); b.textContent = v;
-            div.append(s, b); box.append(div);
-        });
-        if (d.doc) {
-            const div = document.createElement('div'); div.className = 'tv-fact is-wide';
-            const s = document.createElement('small'); s.textContent = 'Travel document';
-            const a = document.createElement('a'); a.className = 'tv-doc'; a.href = d.doc; a.target = '_blank'; a.rel = 'noopener';
-            a.textContent = 'Open the uploaded e-ticket / itinerary';
-            div.append(s, a); box.append(div);
-        }
-        open($('tvViewWin'));
-    };
-    $('tvvEdit').addEventListener('click', () => { const d = current; close($('tvViewWin')); tvForm(d); });
-
-    /* ---------- add / edit ---------- */
-    const form = $('tvFormEl');
-    const depDate = form.elements.departure_date;
-    const clearErrors = () => form.querySelectorAll('.tv-f.has-error').forEach(f => { f.classList.remove('has-error'); f.querySelector('.err').textContent = ''; });
-    const showErrors = errors => {
-        let first = null;
-        Object.entries(errors).forEach(([name, msg]) => {
-            const f = form.querySelector('.tv-f[data-f="' + name + '"]');
-            if (!f) return;
-            f.classList.add('has-error');
-            f.querySelector('.err').textContent = msg;
-            first = first || f.querySelector('input,select,textarea');
-        });
-        if (first) first.focus();
-    };
-    const syncMins = () => ['arrival_date', 'return_date'].forEach(n => { if (form.elements[n]) form.elements[n].min = depDate.value; });
-    window.tvForm = d => {
-        form.reset();
-        clearErrors();
-        const sel = $('tvf_user');
-        form.elements.id.value = d ? d.id : 0;
-        $('tvfTitle').textContent = d ? 'Edit travel info · ' + d.name : 'Add travel info';
-        if (d) {
-            Object.entries(d.raw).forEach(([k, v]) => { if (form.elements[k] && form.elements[k] !== sel) form.elements[k].value = v; });
-            const key = sel.name === 'application_id' ? d.raw.application_id : d.raw.user_id;
-            sel.value = key || '';
-            if (sel.value !== String(key || '')) sel.value = '';   // no longer approved → choose again
-        }
-        syncMins();
-        showPicked();
-        open($('tvFormWin'), sel);
-    };
-    // show the program of the chosen applicant and fill in its country / host if empty
-    const showPicked = () => {
-        const opt = $('tvf_user').selectedOptions[0];
-        const prog = opt && opt.value ? opt.dataset.program : '';
-        const dates = opt && opt.value ? (opt.dataset.dates || '') : '';
-        $('tvfPicked').hidden = !prog;
-        $('tvfPicked').querySelector('span').textContent = prog ? 'Program: ' + prog + (dates ? ' · ' + dates : '') : '';
-    };
-    $('tvf_user').addEventListener('change', () => {
-        const opt = $('tvf_user').selectedOptions[0];
-        showPicked();
-        if (!opt || !opt.value) return;
-        if (form.elements.destination_country && !form.elements.destination_country.value && opt.dataset.country) form.elements.destination_country.value = opt.dataset.country;
-        if (form.elements.host_institution && !form.elements.host_institution.value && opt.dataset.host) form.elements.host_institution.value = opt.dataset.host;
-    });
-    depDate.addEventListener('change', () => {
-        syncMins();
-        if (form.elements.arrival_date && !form.elements.arrival_date.value) form.elements.arrival_date.value = depDate.value;
-    });
-    form.addEventListener('input', e => { const f = e.target.closest('.tv-f'); if (f) f.classList.remove('has-error'); });
-    form.addEventListener('submit', async e => {
-        e.preventDefault();
-        clearErrors();
-        const local = {};
-        if (!$('tvf_user').value) local.application_id = 'Choose an approved applicant.';
-        if (form.elements.destination_country && !form.elements.destination_country.value.trim()) local.destination_country = 'Enter the destination country.';
-        if (!depDate.value) local.departure_date = 'Enter the departure date.';
-        if (Object.keys(local).length) { showErrors(local); return; }
-        const btn = $('tvfSave');
-        btn.disabled = true;
-        const fd = new FormData(form);
-        fd.append('action', 'save_travel');
-        const data = await post(fd);
-        btn.disabled = false;
-        if (!data.success) {
-            if (data.errors) showErrors(data.errors);
-            toast(data.message || 'Could not save.', true);
-            return;
-        }
-        close($('tvFormWin'));
-        toast('Travel info saved.');
-        setTimeout(() => location.reload(), 700);
-    });
-
-    /* ---------- status ---------- */
-    window.tvAsk = (d, status) => {
-        const s = STATUS[status];
-        pending = { id: d.id, status };
-        $('tvaTitle').textContent = s.title;
-        $('tvaText').textContent = s.text(d.name) + (d.flight ? ' (Flight ' + d.flight + ')' : '');
-        $('tvaIcon').className = 'ti ' + s.icon;
-        const go = $('tvaGo');
-        go.textContent = s.btn;
-        go.className = 'tv-btn ' + (s.danger ? 'is-danger' : 'is-primary');
-        go.disabled = false;
-        open($('tvAskWin'), go);
-    };
-    $('tvaGo').addEventListener('click', async () => {
-        if (!pending) return;
-        const go = $('tvaGo');
-        go.disabled = true;
-        const fd = new FormData();
-        fd.append('id', pending.id);
-        if ('arrival' in pending) {
-            fd.append('action', pending.arrival ? 'arrived' : 'not_arrived');
-        } else {
-            fd.append('action', 'update_status');
-            fd.append('status', pending.status);
-        }
-        const data = await post(fd);
-        if (!data.success) { go.disabled = false; toast(data.message || 'Failed to update.', true); return; }
-        close($('tvAskWin'));
-        toast(data.message || ('Status changed to ' + data.label + '.'));
-        setTimeout(() => location.reload(), 700);
-    });
-
-    /* ---------- arrival ---------- */
-    window.tvArrive = (d, arrived) => {
-        pending = { id: d.id, arrival: arrived };
-        $('tvaTitle').textContent = arrived ? 'Mark as arrived?' : 'Remove the arrival?';
-        $('tvaText').textContent = arrived
-            ? 'Record that ' + d.name + ' has arrived' + (d.place ? ' in ' + d.place : '') + '. A pending trip becomes Traveling, and the participant is notified.'
-            : 'The recorded arrival of ' + d.name + ' will be removed.';
-        $('tvaIcon').className = 'ti ' + (arrived ? 'ti-map-pin-check c-arrived' : 'ti-arrow-back-up c-pending');
-        const go = $('tvaGo');
-        go.textContent = arrived ? 'Mark arrived' : 'Remove arrival';
-        go.className = 'tv-btn is-primary';
-        go.disabled = false;
-        open($('tvAskWin'), go);
-    };
-
-    /* ---------- review of the participant's travel requirements ---------- */
-    window.tvReview = async (id, decision) => {
-        let remark = '';
-        if (decision === 'incomplete') {
-            const r = prompt('Feedback for the participant (what to fix or upload):', 'Incomplete – please comply.');
-            if (r === null) return;
-            remark = r.trim();
-        } else if (!confirm('Approve these travel requirements?')) {
-            return;
-        }
-        const fd = new FormData();
-        fd.append('action', 'review');
-        fd.append('id', id);
-        fd.append('decision', decision);
-        fd.append('remark', remark);
-        const data = await post(fd);
-        if (!data.success) { toast(data.message || 'Could not save the review.', true); return; }
-        toast(decision === 'approved' ? 'Travel requirements approved.' : 'Marked incomplete. The participant was notified.');
-        setTimeout(() => location.reload(), 700);
-    };
-})();
+window.TRAVEL_INFORMATION_DATA = {
+    CSRF: <?= json_encode($csrfToken) ?>,
+};
 </script>
+<script src="../asset/js/admin/travel_information.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/travel_information.js') ?>"></script>

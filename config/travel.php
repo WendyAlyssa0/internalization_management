@@ -8,7 +8,7 @@
  *     -> 'approved', or 'incomplete' with a remark telling the applicant what to fix
  *   an incomplete record can be corrected and resubmitted (back to 'pending').
  *
- * The flight number is optional. Columns: config/migration_client_feedback_dec2026.sql.
+ * The flight number is optional. Columns: database/migrations/migration_client_feedback_dec2026.sql.
  */
 
 if (!function_exists('travelReviewReady')) {

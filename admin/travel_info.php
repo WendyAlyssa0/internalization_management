@@ -241,19 +241,4 @@ foreach ($travel as $t) {
 
 </div>
 
-<script>
-function updateTravel(id, status)
-{
-    fetch('update_travel.php', {
-        method: 'POST',
-        headers: {'Content-Type':'application/x-www-form-urlencoded'},
-        body: `id=${id}&status=${status}`
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) location.reload();
-        else alert(data.message || 'Failed');
-    })
-    .catch(() => alert('Network error'));
-}
-</script>
+<script src="../asset/js/admin/travel_info.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/travel_info.js') ?>"></script>

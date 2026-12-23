@@ -83,8 +83,8 @@ function inboundHasColumn(PDO $pdo, string $table, string $column): bool
 function inboundDbReason(Throwable $e): string
 {
     $msg = $e->getMessage();
-    if (preg_match("/Unknown column '([^']+)'/", $msg, $m))          return 'the database is missing the column "' . $m[1] . '". Run the latest migrations in config/.';
-    if (preg_match("/Table '(?:[^'.]*\\.)?([^']+)' doesn't exist/", $msg, $m)) return 'the table "' . $m[1] . '" does not exist yet. Run config/migration_inbound_portal.sql (and the inbound migration).';
+    if (preg_match("/Unknown column '([^']+)'/", $msg, $m))          return 'the database is missing the column "' . $m[1] . '". Run the latest migrations in database/migrations/.';
+    if (preg_match("/Table '(?:[^'.]*\\.)?([^']+)' doesn't exist/", $msg, $m)) return 'the table "' . $m[1] . '" does not exist yet. Run database/migrations/migration_inbound_portal.sql (and the inbound migration).';
     if (preg_match("/Field '([^']+)' doesn't have a default value/", $msg, $m)) return 'the field "' . $m[1] . '" must be filled but this form does not set it.';
     if (stripos($msg, 'foreign key') !== false)                       return 'other records still point to this participant (for example post-program submissions).';
     if (stripos($msg, 'Duplicate entry') !== false)                   return 'that value is already used by another record.';
@@ -160,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             /* Sir Kim: how to know the participant has arrived. The office confirms it here. */
             if (($action === 'arrived' || $action === 'not_arrived') && $id > 0) {
                 if (!inboundHasColumn($pdo, 'inbound_participants', 'arrived_at')) {
-                    // first use on an older database: add the column (same as config/migration_inbound_portal.sql)
+                    // first use on an older database: add the column (same as database/migrations/migration_inbound_portal.sql)
                     $pdo->exec("ALTER TABLE inbound_participants ADD COLUMN arrived_at DATETIME NULL DEFAULT NULL");
                 }
                 $who = $pdo->prepare('SELECT first_name, last_name, user_id FROM inbound_participants WHERE id = ?');
@@ -252,7 +252,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('Enter a valid email for the portal account, or leave it blank.');
                 }
                 if ($portalEmail !== '' && !inboundPortalReady($pdo)) {
-                    throw new RuntimeException('Portal accounts need config/migration_inbound_portal.sql to be run first.');
+                    throw new RuntimeException('Portal accounts need database/migrations/migration_inbound_portal.sql to be run first.');
                 }
                 $pdo->beginTransaction();
 
@@ -458,49 +458,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-<style>
-    /* Inbound participants: additions to users.css (same look as User Management) */
-    .ib-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
-    .ib-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid #e3e9f3; border-radius: 14px; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
-    .ib-stat i { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 12px; background: #eef3fb; color: #1d3f93; }
-    .ib-stat strong { display: block; font-size: 1.35rem; line-height: 1.1; color: #0c1f4a; font-variant-numeric: tabular-nums; }
-    .ib-stat span { font-size: .78rem; color: #64748b; font-weight: 600; }
-    .ib-stay { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
-    .ib-stay.upcoming    { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-    .ib-stay.ongoing     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    .ib-stay.completed   { background: #eef3fb; color: #1d3f93; border-color: #c4d2ec; }
-    .ib-stay.unscheduled { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
-    .ib-stay.arrived     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-    .ib-stay.due         { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
-    .ib-arrive { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 10px; border-radius: 8px; border: 1px solid #a7f3d0; background: #fff; color: #047857; font-size: .74rem; font-weight: 700; cursor: pointer; }
-    .ib-arrive:hover { background: #ecfdf5; }
-    .ib-undo { margin-top: 4px; padding: 0; border: 0; background: none; color: #64748b; font-size: .72rem; text-decoration: underline; cursor: pointer; }
-    .ib-arrive-form { display: block; margin: 0; }
-    /* Sign-in details card (neutral, not a success banner) */
-    .ib-account { position: relative; display: flex; gap: 14px; align-items: flex-start; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; background: #fff; border: 1px solid #c4d2ec; color: #0c1f4a; box-shadow: 0 1px 2px rgba(12,31,74,.04); }
-    .ib-account > i { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 10px; background: #eef3fb; color: #1d3f93; font-size: 1rem; }
-    .ib-account h4 { margin: 0 0 4px; font-size: .96rem; color: #0c1f4a; }
-    .ib-account p { margin: 0 0 10px; font-size: .85rem; line-height: 1.5; color: #475569; }
-    .ib-account .ib-dismiss { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; }
-    .ib-account .ib-dismiss:hover { background: #f1f5f9; color: #0c1f4a; }
-    .ib-cred { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .ib-cred code { padding: 6px 10px; border-radius: 8px; background: #f8fafd; border: 1px solid #e3e9f3; color: #0c1f4a; font-size: .9rem; font-weight: 700; letter-spacing: .02em; }
-    /* Quiet saved line, fades out */
-    .ib-saved { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 12px; font-size: .84rem; font-weight: 600; color: #047857; transition: opacity .6s; }
-    .ib-saved i { color: #16a34a; }
-    .ib-saved.is-gone { opacity: 0; }
-    #tableBody tr.ib-just-saved td { background: #f0fdf4; transition: background 1.2s; }
-    #tableBody tr.ib-just-saved.is-faded td { background: transparent; }
-    .ib-copy { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 0; background: #1d3f93; color: #fff; font-weight: 700; font-size: .8rem; cursor: pointer; }
-    .ib-copy:hover { background: #2f62c9; }
-    .ib-copy i { color: #f6cf6b; }
-    .ib-hint { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: .78rem; }
-    .ib-hint a { color: inherit; font-weight: 700; }
-    .ib-linked { margin: 6px 0 0; font-size: .78rem; color: #047857; font-weight: 600; }
-    .ib-linked[hidden] { display: none; }
-    @media (max-width: 1100px) { .ib-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 700px) { .ib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>
+<link rel="stylesheet" href="../asset/css/admin/inbound_students.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/inbound_students.css') ?>">
 
 <div class="content apps-page">
 
@@ -856,201 +814,8 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
 </div>
 
 <script>
-(function () {
-    var searchInput   = document.getElementById('searchInput');
-    var typeFilter    = document.getElementById('typeFilter');
-    var programFilter = document.getElementById('programFilter');
-    var stayFilter    = document.getElementById('stayFilter');
-
-    /* ---------- Filters + paging ($limit per page, same bar as User Management) ---------- */
-    var PAGE_SIZE   = <?= max(1, (int)$limit) ?>;
-    var currentPage = 1;
-    var rows        = Array.prototype.slice.call(document.querySelectorAll('#tableBody tr[data-name]'));
-    var noMatchRow  = document.getElementById('noMatchRow');
-    var pageInfo    = document.getElementById('pageInfo');
-    var pageButtons = document.getElementById('pageButtons');
-
-    /* Stay on the same page after the reload that follows a save or removal */
-    try {
-        var saved = parseInt(sessionStorage.getItem('inboundPage') || '1', 10);
-        if (saved > 0) currentPage = saved;
-    } catch (e) {}
-
-    function render() {
-        var search  = searchInput.value.toLowerCase().trim();
-        var type    = typeFilter.value.toLowerCase();
-        var program = programFilter.value.toLowerCase();
-        var stay    = stayFilter ? stayFilter.value : '';
-
-        var matches = rows.filter(function (row) {
-            return (!search  || (row.dataset.name || '').includes(search)) &&
-                   (!type    || row.dataset.type === type) &&
-                   (!program || row.dataset.program === program) &&
-                   (!stay    || row.dataset.stay === stay);
-        });
-
-        var totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-        if (currentPage > totalPages) currentPage = totalPages;
-        var first   = (currentPage - 1) * PAGE_SIZE;
-        var visible = matches.slice(first, first + PAGE_SIZE);
-
-        rows.forEach(function (row) { row.style.display = visible.indexOf(row) !== -1 ? '' : 'none'; });
-        if (noMatchRow) noMatchRow.style.display = (rows.length > 0 && matches.length === 0) ? '' : 'none';
-
-        pageInfo.textContent = 'Showing ' + visible.length + ' of ' + matches.length +
-            ' participant' + (matches.length === 1 ? '' : 's');
-
-        pageButtons.innerHTML = '';
-        function addButton(html, page, opts) {
-            var el;
-            if (opts.disabled) {
-                el = document.createElement('button');
-                el.disabled = true;
-            } else {
-                el = document.createElement('a');
-                el.href = '#';
-                el.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    currentPage = page;
-                    try { sessionStorage.setItem('inboundPage', String(page)); } catch (err) {}
-                    render();
-                });
-            }
-            el.innerHTML = html;
-            if (opts.arrow) el.classList.add('page-arrow');
-            if (opts.active) el.classList.add('active');
-            if (opts.label) el.setAttribute('aria-label', opts.label);
-            pageButtons.appendChild(el);
-        }
-        addButton('<i class="fa fa-angle-left"></i>', currentPage - 1, { arrow: true, label: 'Previous page', disabled: currentPage <= 1 });
-        for (var i = 1; i <= totalPages; i++) addButton(String(i), i, { active: i === currentPage, label: 'Page ' + i });
-        addButton('<i class="fa fa-angle-right"></i>', currentPage + 1, { arrow: true, label: 'Next page', disabled: currentPage >= totalPages });
-    }
-
-    function refilter() {
-        currentPage = 1;
-        try { sessionStorage.setItem('inboundPage', '1'); } catch (e) {}
-        render();
-    }
-
-    if (searchInput)   searchInput.addEventListener('input',  refilter);
-    if (typeFilter)    typeFilter.addEventListener('change',  refilter);
-    if (programFilter) programFilter.addEventListener('change', refilter);
-    if (stayFilter)    stayFilter.addEventListener('change', refilter);
-
-    /* Copy the new account's sign-in details */
-    var copyBtn = document.getElementById('ibCopyBtn');
-    if (copyBtn) copyBtn.addEventListener('click', function () {
-        var text = 'PSU Internationalization portal\nEmail: ' + document.getElementById('ibCredEmail').textContent
-                 + '\nTemporary password: ' + document.getElementById('ibCredPass').textContent
-                 + '\nPlease change it after signing in, on the Settings page.';
-        var done = function () { copyBtn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Copied'; };
-        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy these details:', text); });
-        else window.prompt('Copy these details:', text);
-    });
-    /* After saving: open the page that holds the saved row */
-    var savedRow = document.getElementById('ibSavedRow');
-    if (savedRow) {
-        var idx = rows.indexOf(savedRow);
-        if (idx >= 0) currentPage = Math.floor(idx / PAGE_SIZE) + 1;
-    }
-    render();
-
-    /* Quiet "saved" line and row highlight fade away */
-    var savedNote = document.getElementById('ibSaved');
-    if (savedNote) setTimeout(function () { savedNote.classList.add('is-gone'); setTimeout(function () { savedNote.remove(); }, 700); }, 3500);
-    if (savedRow) setTimeout(function () { savedRow.classList.add('is-faded'); }, 2500);
-
-    /* Hide the sign-in details card once they are copied */
-    var dismiss = document.getElementById('ibDismiss');
-    if (dismiss) dismiss.addEventListener('click', function () {
-        if (confirm('Hide the sign-in details? The temporary password cannot be shown again.')) document.getElementById('ibAccountBox').remove();
-    });
-
-    var modal         = document.getElementById('participantModal');
-    var openBtn       = document.getElementById('openModalBtn');
-    var closeBtn      = document.getElementById('closeModalBtn');
-    var cancelBtn     = document.getElementById('cancelModalBtn');
-    var form          = document.getElementById('inboundParticipantForm');
-    var submitBtn     = document.getElementById('inboundSubmitButton');
-    var modalTitle    = document.getElementById('participantModalTitle');
-
-    function openModal()  { modal.classList.add('open');    document.body.style.overflow = 'hidden'; }
-    function closeModal() { modal.classList.remove('open'); document.body.style.overflow = ''; }
-
-    var linkedEmail = '';
-    var linkedNote  = document.getElementById('ibLinkedNote');
-
-    function resetForm() {
-        form.reset();
-        form.elements.id.value = '';
-        linkedEmail = '';
-        if (linkedNote) linkedNote.hidden = true;
-        submitBtn.disabled = false;
-        if (form.elements.departure_date) form.elements.departure_date.min = '';
-        submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Save Participant';
-        modalTitle.textContent = 'Add Inbound Participant';
-    }
-
-    if (openBtn)   openBtn.addEventListener('click', function () { resetForm(); openModal(); });
-    if (closeBtn)  closeBtn.addEventListener('click', closeModal);
-    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
-    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
-    });
-
-    function setField(name, value) {
-        var el = form.elements[name];
-        if (!el || el.type === 'file') return;
-        value = value == null ? '' : String(value);
-        if (el.type === 'date') value = value.slice(0, 10);           // "2026-05-01 00:00:00" -> "2026-05-01"
-        if (el.tagName === 'SELECT' && value !== '') {
-            var match = Array.prototype.find.call(el.options, function (o) { return o.value.toLowerCase() === value.toLowerCase(); });
-            if (match) value = match.value;
-            else el.add(new Option(value + (name === 'program_id' ? ' (inactive program)' : ''), value)); // keep what was saved
-        }
-        el.value = value;
-    }
-
-    /* Departure cannot be before arrival */
-    if (form.elements.arrival_date && form.elements.departure_date) {
-        form.elements.arrival_date.addEventListener('change', function () {
-            form.elements.departure_date.min = form.elements.arrival_date.value;
-        });
-    }
-    /* Warn before unlinking a portal account; one click only */
-    form.addEventListener('submit', function (e) {
-        var email = form.elements.email ? form.elements.email.value.trim().toLowerCase() : '';
-        if (linkedEmail && email === '' &&
-            !confirm('You cleared the email. The participant will be unlinked from their portal account and cannot submit post-program reports. Continue?')) {
-            e.preventDefault();
-            return;
-        }
-        setTimeout(function () { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…'; }, 0);
-    });
-
-    document.getElementById('tableBody').addEventListener('click', function (e) {
-        var btn = e.target.closest('.edit-btn[data-participant]');
-        if (!btn) return;
-        var data;
-        try { data = JSON.parse(btn.getAttribute('data-participant') || '{}'); }
-        catch (err) { alert('This participant record could not be opened.'); return; }
-        window.editInboundParticipant(data);
-    });
-
-    window.editInboundParticipant = function (participant) {
-        resetForm();
-        Object.keys(participant || {}).forEach(function (key) {
-            if (key !== 'id') setField(key, participant[key]);
-        });
-        form.elements.id.value = participant.id;
-        linkedEmail = participant.user_id && participant.email ? String(participant.email).toLowerCase() : '';
-        if (linkedNote) linkedNote.hidden = linkedEmail === '';
-        if (form.elements.arrival_date && form.elements.departure_date) form.elements.departure_date.min = form.elements.arrival_date.value;
-        submitBtn.innerHTML = '<i class="fa-solid fa-user-check"></i> Update Participant';
-        modalTitle.textContent = 'Edit Inbound Participant';
-        openModal();
-    };
-})();
+window.INBOUND_STUDENTS_DATA = {
+    PAGE_SIZE: <?= max(1, (int)$limit) ?>,
+};
 </script>
+<script src="../asset/js/admin/inbound_students.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/inbound_students.js') ?>"></script>

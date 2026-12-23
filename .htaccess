@@ -12,4 +12,4 @@ Options -Indexes
 </FilesMatch>
 
 # Server-side code and data that is only ever included by PHP, never requested by a browser.
-RedirectMatch 404 (?i)/internalization_management/(config|tests|vendor|includes)(/|$)
+RedirectMatch 404 (?i)/inter(nal|national)ization_management/(\.git|config|database|tests|tools|vendor|includes)(/|$)

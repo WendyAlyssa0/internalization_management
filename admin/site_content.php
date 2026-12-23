@@ -315,25 +315,8 @@ $audiences = adminAudiences();
 </div>
 
 <script>
-(function () {
-    document.querySelectorAll('.sc-reset').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var el = document.getElementById(btn.dataset.target);
-            if (el) { el.value = el.dataset.default || ''; el.focus(); }
-        });
-    });
-    // Come back to the section that was being edited after saving
-    var form = document.getElementById('scForm'), anchor = document.getElementById('scAnchor');
-    var dirty = <?= is_array($draft) ? 'true' : 'false' ?>, submitting = false;
-    form.addEventListener('input', function () { dirty = true; });
-    document.querySelectorAll('.sc-reset').forEach(function (btn) { btn.addEventListener('click', function () { dirty = true; }); });
-    form.addEventListener('submit', function () { submitting = true; });
-    window.addEventListener('beforeunload', function (e) {
-        if (dirty && !submitting) { e.preventDefault(); e.returnValue = ''; }
-    });
-    form.addEventListener('focusin', function (e) {
-        var card = e.target.closest('.sc-card');
-        if (card) anchor.value = card.id;
-    });
-})();
+window.SITE_CONTENT_DATA = {
+    dirty: <?= is_array($draft) ? 'true' : 'false' ?>,
+};
 </script>
+<script src="../asset/js/admin/site_content.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/site_content.js') ?>"></script>

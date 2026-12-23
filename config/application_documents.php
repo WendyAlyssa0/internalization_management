@@ -25,7 +25,7 @@ if (!function_exists('appDocTypeSql')) {
      * Columns of program_requirements, read once. Several were added by migrations
      * (applicant_type, submit_with_application, template_path, requirement_file, form_id);
      * on a database where one is missing the pages fall back instead of failing.
-     * Run config/migration_requirements_catchup.sql to add them all.
+     * Run database/migrations/migration_requirements_catchup.sql to add them all.
      */
     function appDocPrColumns(): array {
         static $cols = null;
@@ -145,7 +145,7 @@ if (!function_exists('appDocTypeSql')) {
         return $cols;
     }
 
-    /** True when program_requirements.form_id exists (config/migration_add_requirement_form_link.sql). */
+    /** True when program_requirements.form_id exists (database/migrations/migration_add_requirement_form_link.sql). */
     function appDocFormLinkReady(PDO $pdo): bool {
         static $ready = null;
         if ($ready === null) {
