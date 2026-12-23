@@ -1,0 +1,109 @@
+/* Styles for admin/partners.php */
+/* ---- Page wrapper: .container in dashboard.css already gives 28px top padding,
+        so this page adds none of its own, whatever other stylesheets set on .content. ---- */
+.content.partners-page {
+    margin: 0 !important; padding: 0 !important;
+    position: static !important; top: auto !important; transform: none !important;
+    min-height: 0 !important; height: auto !important;
+    display: block !important;
+}
+.content.partners-page::before, .content.partners-page::after { content: none !important; display: none !important; }
+
+/* ---- Page header: own class names so no shared .page-header rule can reach it ---- */
+.pp-head {
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 12px; margin: 0 0 22px;
+}
+.pp-head-title {
+    font-family: var(--font, 'Oswald', sans-serif);
+    font-size: 26px; font-weight: 600; line-height: 1.15;
+    color: var(--ink, #0c1f4a); margin: 0;
+}
+.pp-head-title::after {
+    content: ''; display: block; width: 44px; height: 4px; border-radius: 4px; margin-top: 10px;
+    background: linear-gradient(90deg, var(--gold, #f0b429), var(--gold-deep, #b98512));
+}
+.pp-head-sub {
+    margin: 0; max-width: 720px;
+    font-size: 13.5px; line-height: 1.5; color: var(--text-soft, #64748b);
+}
+
+/* ---- Actions column ---- */
+.partners-page .actions-cell { width: 1%; white-space: nowrap; }
+.partners-page .actions { display: flex; align-items: center; gap: 6px; }
+.partners-page .action-btn {
+    width: 34px; height: 34px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid #e2e8f0; background: #fff;
+    color: #64748b; font-size: .85rem; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.partners-page .action-btn:focus-visible { outline: 3px solid rgba(29, 63, 147, .25); outline-offset: 2px; }
+.partners-page .action-btn:disabled { opacity: .5; cursor: wait; }
+.partners-page .view-btn { width: auto; padding: 0 12px; gap: 6px; font-weight: 600; color: #1d3f93; }
+.partners-page .pp-inst-name {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; max-width: 340px; line-height: 1.3;
+}
+.partners-page .pp-sub { font-size: .75rem; color: #64748b; margin-top: 3px; }
+.partners-page .pp-sub .fa { font-size: .7rem; margin-right: 2px; }
+.partners-page .view-btn:hover       { background: #eef3fc; color: #1d3f93; border-color: #c7d6f3; }
+.partners-page .edit-btn:hover       { background: #fdf6e3; color: #b98512; border-color: #f6dd9f; }
+.partners-page .deactivate-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.partners-page .activate-btn:hover   { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+
+/* ---- Logo in the table ---- */
+.partner-logo {
+    position: relative; flex-shrink: 0;
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--navy, #1d3f93), var(--ink, #0c1f4a));
+    border: 2px solid var(--gold, #f0b429);
+    color: #fff; font-weight: 700; font-size: .85rem; letter-spacing: .5px;
+    overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.partner-logo.has-img { background: #fff; border: 1px solid #e2e8f0; }
+.partner-logo.has-img .partner-logo-initials { visibility: hidden; }
+.partner-logo img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; padding: 4px; background: #fff;
+}
+.program-name { display: flex; align-items: center; gap: 12px; }
+
+/* ---- Logo field in the Add / Edit forms ---- */
+.logo-field {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc;
+}
+.logo-drop {
+    width: 88px; height: 88px; flex-shrink: 0; border-radius: 14px;
+    border: 2px dashed #cbd5e1; background: #fff; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    color: #94a3b8; font-size: 1.6rem; cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+.logo-drop:hover, .logo-drop.dragover { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+.logo-drop.has-img { border-style: solid; border-color: #e2e8f0; }
+.logo-drop img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.logo-meta { flex: 1; min-width: 0; }
+.logo-title { font-weight: 600; color: #0f172a; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.logo-hint { font-size: .78rem; color: #64748b; margin-top: 2px; }
+.logo-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.logo-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 8px; border: 1px solid #2563eb;
+    background: #2563eb; color: #fff; font-size: .82rem; font-weight: 600;
+    cursor: pointer; line-height: 1.2;
+}
+.logo-btn:hover { background: #1d4ed8; }
+.logo-btn-ghost { background: #fff; color: #dc2626; border-color: #fecaca; }
+.logo-btn-ghost:hover { background: #fef2f2; }
+.logo-btn[hidden] { display: none; }
+
+/* ---- Nature of partnership: what was read from the MOA ---- */
+.moa-detect { font-size: .78rem; color: #64748b; margin: 2px 0 8px; }
+.moa-detect.ok   { color: #15803d; }
+.moa-detect.warn { color: #b45309; }
+
+/* ---- Logo in the details view ---- */
+#viewLogo { max-width: 140px; max-height: 140px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; background: #fff; }

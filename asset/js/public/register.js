@@ -1,0 +1,265 @@
+/* Script for public/register.php */
+const stepNodes = document.querySelectorAll('#stepper .st');
+const lineNodes = document.querySelectorAll('#stepper .line');
+
+function updateStepper(step) {
+    stepNodes.forEach(node => {
+        const s = Number(node.dataset.s);
+        node.classList.toggle('active', s === step);
+        node.classList.toggle('done', s < step);
+        node.setAttribute('role', s < step ? 'button' : 'presentation');
+        node.setAttribute('tabindex', s < step ? '0' : '-1');
+        node.setAttribute('aria-current', s === step ? 'step' : 'false');
+    });
+    lineNodes.forEach((line, i) => line.classList.toggle('fill', i + 1 < step));
+}
+
+function validateStep(n) {
+    // Visible fields only; this also catches custom rules such as "one email is required".
+    const inputs = document.getElementById('step-' + n).querySelectorAll('input, select');
+    for (const input of inputs) {
+        if (input.type !== 'radio' && input.offsetParent === null) continue;
+        if (!input.checkValidity()) { input.reportValidity(); return false; }
+    }
+    return true;
+}
+
+function nextStep(step, validateFrom = null) {
+    if (validateFrom !== null && !validateStep(validateFrom)) return;
+    document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
+    document.getElementById('step-' + step).classList.add('active');
+    updateStepper(step);
+    const card = document.querySelector('.register-card');
+    if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Completed steps in the stepper are clickable
+stepNodes.forEach(node => {
+    const go = () => { if (node.classList.contains('done')) nextStep(Number(node.dataset.s)); };
+    node.addEventListener('click', go);
+    node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+});
+
+// Enter moves to the next step instead of submitting early
+document.getElementById('registerForm').addEventListener('keydown', e => {
+    const t = e.target;
+    if (e.key !== 'Enter' || t.tagName !== 'INPUT' || t.type === 'checkbox' || t.type === 'radio') return;
+    const n = Number(t.closest('.form-step').id.split('-')[1]);
+    if (n < 4) { e.preventDefault(); nextStep(n + 1, n); }
+});
+
+// Prevent double submits
+document.getElementById('registerForm').addEventListener('submit', () => {
+    const b = document.getElementById('submitBtn');
+    b.disabled = true; b.textContent = 'Creating account…';
+});
+window.addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    const b = document.getElementById('submitBtn');
+    b.disabled = false; b.innerHTML = 'Register Account &rarr;';
+});
+
+function validateFinal() {
+    for (let n = 1; n <= 4; n++) {
+        if (!validateStep(n)) { nextStep(n); validateStep(n); return false; }
+    }
+    return true;
+}
+
+function togglePw() {
+    const pw = document.getElementById('pw');
+    const pw2 = document.getElementById('pw2');
+    const type = pw.type === 'password' ? 'text' : 'password';
+    pw.type = type; pw2.type = type;
+    document.querySelectorAll('.toggle-pw').forEach(b => b.setAttribute('aria-pressed', String(type === 'text')));
+}
+
+document.getElementById('pw').addEventListener('input', function () {
+    const v = this.value;
+    let score = 0;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+    if (/\d/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    const colors = ['#ef4444', '#f59e0b', '#84cc16', '#10b981'];
+    const labels = ['Weak', 'Fair', 'Good', 'Strong'];
+    document.querySelectorAll('#strength i').forEach((bar, i) => {
+        bar.style.background = (v && i < score) ? colors[score - 1] : '';
+    });
+    document.getElementById('strengthText').textContent = v ? labels[Math.max(score - 1, 0)] : '';
+});
+
+const TYPE_HINTS = {
+    'Student': 'Enrolled PSU students applying for exchange, internship, research or training programs.',
+    'Faculty': 'Teaching personnel (instructors and professors).',
+    'Non-teaching': 'Administrative and support staff. Type your office/unit and position.'
+};
+const ID_PLACEHOLDER = { 'Student': 'e.g. 21-UR-0001', 'Faculty': 'e.g. PSU-2015-0123', 'Non-teaching': 'e.g. PSU-2015-0123' };
+
+// campus_id => [program names], from the degree_programs table.
+const PROGRAMS_BY_CAMPUS = window.REGISTER_DATA.PROGRAMS_BY_CAMPUS;
+const EMAIL_DOMAIN = window.REGISTER_DATA.EMAIL_DOMAIN;
+let selectedProgram = window.REGISTER_DATA.selectedProgram;
+let currentType = 'Student';
+
+// The program list stays locked until a campus is chosen, then shows only that campus's programs.
+function filterPrograms() {
+    const campusId = document.getElementById('campus_id').value;
+    const select = document.getElementById('program');
+    if (select.value) selectedProgram = select.value;
+
+    select.innerHTML = '';
+    const programs = campusId ? (PROGRAMS_BY_CAMPUS[campusId] || []) : [];
+    const placeholder = new Option(
+        !campusId ? 'Select a campus first'
+            : (programs.length ? 'Select' : 'No programs listed for this campus'), '');
+    select.add(placeholder);
+    programs.forEach(name => select.add(new Option(name, name, false, name === selectedProgram)));
+    select.disabled = !campusId || programs.length === 0;
+    select.required = currentType !== 'Non-teaching';
+}
+
+function showField(id, visible, requiredInputId = null) {
+    document.getElementById(id).style.display = visible ? '' : 'none';
+    if (requiredInputId) document.getElementById(requiredInputId).required = visible;
+}
+
+function setLabel(id, text, required) {
+    document.getElementById(id).innerHTML = text + (required ? ' *' : ' <span class="opt">(Optional)</span>');
+}
+
+function toggleAccountType(type) {
+    currentType = type;
+    const isStudent = type === 'Student';
+    const isFaculty = type === 'Faculty';
+    const isNonTeaching = type === 'Non-teaching';
+
+    showField('program-field', !isNonTeaching, 'program');
+    showField('year-field', isStudent, 'student_year');
+    showField('rank-field', isFaculty, 'faculty_rank');
+
+    // Typed profile fields: which are required depends on the classification.
+    document.getElementById('department').required = !isNonTeaching;
+    document.getElementById('office').required = isNonTeaching;
+    document.getElementById('position').required = !isStudent;
+    setLabel('departmentLabel', isStudent ? 'Department / College' : 'Department', !isNonTeaching);
+    setLabel('officeLabel', 'Office / Unit', isNonTeaching);
+    setLabel('positionLabel', 'Position / Role', !isStudent);
+    setLabel('idLabel', isStudent ? 'Student Number' : 'Employee Number', true);
+    document.getElementById('id_number').placeholder = ID_PLACEHOLDER[type] || '';
+    document.getElementById('position').placeholder = isStudent ? 'e.g. Student, Class President'
+        : (isFaculty ? 'e.g. Instructor I, Program Chair' : 'e.g. Administrative Officer II');
+
+    document.getElementById('programLabel').textContent = (isFaculty ? 'Program you teach in' : 'Program') + ' *';
+    document.getElementById('typeHint').textContent = TYPE_HINTS[type] || '';
+    filterPrograms();
+}
+
+// Student / employee number: capital letters, no spaces, clear message when the format is wrong
+(function () {
+    const idInput = document.getElementById('id_number');
+    const check = () => {
+        idInput.value = idInput.value.toUpperCase().replace(/\s+/g, '');
+        const word = currentType === 'Student' ? 'student number' : 'employee number';
+        idInput.setCustomValidity(idInput.value && !/^[A-Z0-9][A-Z0-9-]{3,29}$/.test(idInput.value)
+            ? 'Your ' + word + ' should be 4 to 30 letters, numbers and dashes only.' : '');
+    };
+    idInput.addEventListener('input', check);
+    idInput.addEventListener('blur', check);
+})();
+
+// One account is required: the PSU email or a personal email. The PSU email must be on the PSU domain.
+function checkEmails() {
+    const inst = document.getElementById('institutional_email');
+    const pers = document.getElementById('personal_email');
+    const v = inst.value.trim().toLowerCase(), p = pers.value.trim();
+    inst.setCustomValidity(v && !v.endsWith(EMAIL_DOMAIN)
+        ? 'The institutional email must end in ' + EMAIL_DOMAIN + '. Put any other address under Personal Email.' : '');
+    pers.setCustomValidity(!v && !p ? 'Enter your PSU email or a personal email. One of them is enough.'
+        : (v && p && v === p.toLowerCase() ? 'Your personal email must be different from your institutional email.' : ''));
+    document.getElementById('loginHint').textContent = v ? 'You will log in with ' + inst.value.trim() + '.'
+        : (p ? 'You will log in with ' + p + '.' : '');
+}
+document.getElementById('institutional_email').addEventListener('input', checkEmails);
+document.getElementById('personal_email').addEventListener('input', checkEmails);
+
+// Live "passwords match" feedback
+function checkMatch() {
+    const a = document.getElementById('pw'), b = document.getElementById('pw2'), t = document.getElementById('matchText');
+    if (!b.value) { t.textContent = ''; t.className = 'match-text'; b.setCustomValidity(''); return; }
+    const ok = a.value === b.value;
+    t.textContent = ok ? '✓ Passwords match' : 'Passwords do not match';
+    t.className = 'match-text ' + (ok ? 'ok' : 'bad');
+    b.setCustomValidity(ok ? '' : 'Passwords do not match.');
+}
+document.getElementById('pw').addEventListener('input', checkMatch);
+document.getElementById('pw2').addEventListener('input', checkMatch);
+
+// Link labels to fields; mark fields "touched" after the user leaves them (inline error styling)
+document.querySelectorAll('.form-group').forEach(g => {
+    const l = g.querySelector('label.form-label');
+    const f = g.querySelector('input:not([type=radio]):not([type=checkbox]), select');
+    if (l && f) { if (!f.id) f.id = 'f_' + f.name; l.htmlFor = f.id; }
+});
+document.querySelectorAll('.form-input').forEach(el => {
+    el.addEventListener('blur', () => el.classList.add('touched'));
+    el.addEventListener('change', () => el.classList.add('touched'));
+});
+
+/* Duplicate accounts: check while typing, so the applicant learns at the step itself.
+   The server checks again when the form is sent. */
+async function dupCheck(data) {
+    const fd = new FormData();
+    fd.append('action', 'check_duplicate');
+    Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+    try {
+        const r = await fetch('register.php', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const j = await r.json();
+        return j.ok ? !!j.taken : false;   // on any problem, let the server decide on submit
+    } catch (e) { return false; }
+}
+const dupMsg = 'Already registered. Log in instead, or contact the Internationalization Office.';
+function markDup(input, noteId, taken, text) {
+    const note = document.getElementById(noteId);
+    if (text) note.innerHTML = text;
+    note.hidden = !taken;
+    input.setCustomValidity(taken ? dupMsg : '');
+}
+// Step 1: same name + date of birth
+async function checkPerson() {
+    const f = document.querySelector('[name=first_name]').value.trim();
+    const l = document.querySelector('[name=last_name]').value.trim();
+    const dob = document.getElementById('date_of_birth');
+    if (!f || !l || !dob.value) { markDup(dob, 'personDup', false); return; }
+    markDup(dob, 'personDup', await dupCheck({ field: 'person', first: f, last: l, dob: dob.value }));
+}
+['first_name', 'last_name'].forEach(n => document.querySelector('[name=' + n + ']').addEventListener('change', checkPerson));
+document.getElementById('date_of_birth').addEventListener('change', checkPerson);
+// Step 2: student / employee number
+document.getElementById('id_number').addEventListener('change', async function () {
+    if (!/^[A-Z0-9][A-Z0-9-]{3,29}$/.test(this.value)) { document.getElementById('idDup').hidden = true; return; }
+    markDup(this, 'idDup', await dupCheck({ field: 'id', value: this.value }));
+});
+// Step 3: either email
+['institutional_email', 'personal_email'].forEach(id => {
+    document.getElementById(id).addEventListener('change', async function () {
+        const v = this.value.trim();
+        if (v && this.validity.typeMismatch) return;
+        const taken = v ? await dupCheck({ field: 'email', value: v }) : false;
+        const note = document.getElementById('emailDup');
+        if (taken) {
+            note.dataset.owner = id;
+            markDup(this, 'emailDup', true, '<b></b> already has an account. <a href="user_login.php">Log in</a> instead, or use a different address.');
+            note.querySelector('b').textContent = v;
+        } else if (note.dataset.owner === id) {
+            markDup(this, 'emailDup', false);
+        }
+        if (!taken) checkEmails();
+    });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    updateStepper(window.REGISTER_DATA.step);
+    toggleAccountType(window.REGISTER_DATA.accountType);
+    checkEmails();
+});

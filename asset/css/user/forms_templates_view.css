@@ -1,0 +1,102 @@
+/* Styles for user/forms_templates_view.php */
+/* Forms & Templates: pieces only this view uses. The page shell, checklist rows and chips
+   come from documents.php and workflow_ui.css. Colours: navy #0c1f4a, PSU blue #1d3f93, gold #f0b429. */
+.docs-page .ft-steps { counter-reset: none; }
+.docs-page .ft-steps li { position: relative; align-items: center; padding: 14px 16px; }
+.docs-page .ft-steps li > span { width: 32px; height: 32px; flex: 0 0 32px; box-shadow: 0 8px 18px -8px rgba(12, 31, 74, .6); }
+.docs-page .ft-head { align-items: center; margin-bottom: 16px; }
+.docs-page .ft-head h3, .docs-page .ft-title {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 4px;
+    font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800; color: #0c1f4a;
+}
+.docs-page .ft-head h3 > i, .docs-page .ft-title > i {
+    width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 50%; font-size: .85rem;
+    background: linear-gradient(135deg, #0c1f4a, #1d3f93); color: #f0b429; box-shadow: 0 8px 18px -8px rgba(12, 31, 74, .6);
+}
+.docs-page .ft-head p, .docs-page .ft-sub { margin: 0 0 0 44px; color: var(--text-muted); font-size: .88rem; }
+.docs-page .ft-counts .wf-chip { padding: 5px 12px; font-size: .76rem; }
+.docs-page .ft-note {
+    display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+    background: #eef2fb; border-left: 4px solid #1d3f93; color: #0c1f4a; font-size: .86rem;
+}
+.docs-page .ft-note i { margin-top: 3px; color: #1d3f93; }
+.docs-page .doc-group > .ft-note { margin-left: 0; }
+.docs-page .ft-note a { color: #1d3f93; font-weight: 700; }
+
+/* Other forms: cards with an icon tile and a clear action button */
+.docs-page .managed-forms { margin-top: 8px; }
+.docs-page .ft-sub { margin-bottom: 16px; }
+.docs-page .form-download-list { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.docs-page .form-download-item {
+    align-items: center; gap: 14px; padding: 14px 16px; background: #fff; border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(12, 31, 74, .05), 0 12px 28px -22px rgba(12, 31, 74, .35);
+}
+.docs-page .form-download-item:hover { border-color: #d5def0; transform: translateY(-2px); }
+.docs-page .ft-form-icon {
+    width: 40px; height: 40px; flex: 0 0 40px; display: inline-grid; place-items: center; border-radius: 12px;
+    background: #f3f6fc; color: #1d3f93; font-size: 1rem; box-shadow: inset 0 0 0 1px #dfe6f3;
+}
+.docs-page .form-download-item.is-online .ft-form-icon { background: #fffbeb; color: #b98512; box-shadow: inset 0 0 0 1px #fde68a; }
+.docs-page .ft-form-text { flex: 1; min-width: 0; }
+.docs-page .ft-form-text strong { display: block; color: #0c1f4a; font-size: .92rem; overflow-wrap: anywhere; }
+.docs-page .ft-form-text small { display: block; margin-top: 2px; color: var(--text-muted); font-size: .76rem; }
+.docs-page .ft-form-text .wf-chip { margin-top: 6px; }
+.docs-page .form-download-item > a {
+    flex-shrink: 0; padding: 8px 14px; border-radius: 10px; text-decoration: none;
+    background: linear-gradient(135deg, #0c1f4a, #1d3f93); color: #fff; font-size: .8rem; font-weight: 700;
+    box-shadow: 0 8px 18px -10px rgba(12, 31, 74, .8); transition: transform .2s;
+}
+.docs-page .form-download-item > a i { color: #f0b429; }
+.docs-page .form-download-item > a:hover { text-decoration: none; transform: translateY(-1px); }
+.docs-page .form-download-item.is-online > a { background: #f0b429; color: #0c1f4a; box-shadow: 0 8px 18px -10px rgba(240, 180, 41, .8); }
+.docs-page .form-download-item.is-online > a i { color: #0c1f4a; }
+.docs-page .ft-empty { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 12px; background: #f3f6fc; color: var(--text-muted); }
+
+/* Online form card */
+.docs-page .ft-online {
+    margin-top: 24px; padding: 22px 24px; border-radius: 16px; background: #fff;
+    border: 1px solid var(--border-light); border-top: 4px solid #f0b429;
+    box-shadow: 0 1px 2px rgba(12, 31, 74, .05), 0 14px 32px -20px rgba(12, 31, 74, .28);
+    scroll-margin-top: calc(var(--topbar-h, 72px) + 16px);
+}
+.docs-page .ft-online .wf-form { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.docs-page .ft-online .wf-field.is-wide, .docs-page .ft-online .ft-online-actions { grid-column: 1 / -1; }
+.docs-page .ft-online .wf-field label .req { color: #dc2626; margin-left: 2px; }
+.docs-page .ft-online .wf-field input, .docs-page .ft-online .wf-field textarea, .docs-page .ft-online .wf-field select { border-width: 1.5px; border-radius: 10px; }
+.docs-page .ft-online-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border-light); }
+.docs-page .ft-cancel {
+    display: inline-flex; align-items: center; padding: 10px 18px; border-radius: 10px; border: 1.5px solid var(--border-light);
+    color: #0c1f4a; font-weight: 700; font-size: .86rem; text-decoration: none; background: #fff;
+}
+.docs-page .ft-cancel:hover { border-color: #0c1f4a; }
+
+@media (max-width: 640px) {
+    .docs-page .ft-head p, .docs-page .ft-sub { margin-left: 0; }
+    .docs-page .ft-online { padding: 18px 16px; }
+    .docs-page .ft-online .wf-form { grid-template-columns: 1fr; }
+    .docs-page .form-download-item { flex-wrap: wrap; }
+    .docs-page .form-download-item > a { width: 100%; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .docs-page .form-download-item, .docs-page .form-download-item > a { transition: none; }
+    .docs-page .form-download-item:hover, .docs-page .form-download-item > a:hover { transform: none; }
+}
+
+/* Clean look, same as the Documents page: soft icon tiles, solid buttons, no gradients */
+.docs-page .ft-steps li { background: #f5f8fd; border: 1px solid #e3e9f3; }
+.docs-page .ft-steps li > span { background: #eef3fb; color: #1d3f93; box-shadow: none; border-radius: 10px; }
+.docs-page .ft-head h3 > i, .docs-page .ft-title > i { background: #eef3fb; color: #1d3f93; box-shadow: none; border-radius: 10px; }
+.docs-page .ft-note { background: #f5f8fd; border-left-width: 3px; border-left-color: #2f62c9; }
+.docs-page .form-download-item { border-color: #e3e9f3; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+.docs-page .form-download-item:hover { transform: none; border-color: #c3d0ec; }
+.docs-page .ft-form-icon { background: #eef3fb; box-shadow: none; }
+.docs-page .form-download-item.is-online .ft-form-icon { background: #fdf6e3; box-shadow: none; }
+.docs-page .form-download-item > a { background: #1d3f93; box-shadow: none; }
+.docs-page .form-download-item > a:hover { background: #2f62c9; transform: none; }
+.docs-page .form-download-item > a i { color: #f6cf6b; }
+.docs-page .form-download-item.is-online > a { background: #fff; color: #1d3f93; border: 1px solid #c3d0ec; box-shadow: none; }
+.docs-page .form-download-item.is-online > a i { color: #b98512; }
+.docs-page .form-download-item.is-online > a:hover { background: #eef3fb; }
+.docs-page .ft-empty { background: #f5f8fd; }
+.docs-page .ft-online { border: 1px solid #e3e9f3; border-left: 4px solid #f0b429; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+.docs-page .ft-cancel { border-color: #c3d0ec; }

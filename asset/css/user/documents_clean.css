@@ -1,0 +1,50 @@
+/* Styles for user/documents.php */
+.content-card.docs-page { border: 1px solid #e3e9f3; border-radius: 18px; }
+.docs-page .docs-header { background: #fff !important; color: #0c1f4a; padding: 24px 28px 20px; border-bottom: 1px solid #e3e9f3; }
+.docs-page .docs-header::before, .docs-page .docs-header::after { content: none !important; }
+.docs-page .docs-eyebrow { background: #eef3fb; color: #1d3f93; box-shadow: none; margin-bottom: 10px; }
+.docs-page .docs-header h2 { color: #0c1f4a; font-size: 1.6rem; }
+.docs-page .docs-header p { color: #64748b; }
+.docs-page .docs-header-stat { background: #eef3fb; border: 0; backdrop-filter: none; }
+.docs-page .docs-header-stat strong { color: #1d3f93; }
+.docs-page .docs-header-stat strong small, .docs-page .docs-header-stat span { color: #475569; }
+
+.docs-page .wf-app-tab.is-active { background: #1d3f93; box-shadow: none; }
+.docs-page .wf-app-tab.is-active small { color: #f6cf6b; }
+.docs-page .wf-app-tab:hover { transform: none; border-color: #c3d0ec; }
+
+.docs-page .requirements-summary, .docs-page .passport-card {
+    border: 1px solid #e3e9f3; border-top: 1px solid #e3e9f3; border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25);
+}
+.docs-page .progress-text { background: #eef3fb; color: #1d3f93; }
+.docs-page .progress-bar-bg { height: 8px; background: #edf1f7; }
+.docs-page .progress-bar-fill { background: #f0b429; }
+.docs-page .doc-stat { background: #f5f8fd; }
+.docs-page .doc-stat::before { width: 3px; }
+.docs-page .missing-box { border-left-width: 3px; }
+
+.docs-page .doc-group h3 > i, .docs-page .passport-head h3 > i { background: #eef3fb; color: #1d3f93; box-shadow: none; border-radius: 10px; }
+.docs-page .checklist-item { border-color: #e3e9f3; box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -20px rgba(12, 31, 74, .25); }
+.docs-page .checklist-item:hover { border-color: #c3d0ec; box-shadow: 0 12px 26px -20px rgba(29, 63, 147, .45); }
+.docs-page .checklist-item::before { width: 3px; }
+.docs-page .checklist-item.state-missing::before { background: #2f62c9; }
+.docs-page .checklist-icon { background: #eef3fb; color: #1d3f93; }
+.docs-page .upload-btn { background: #1d3f93; box-shadow: none; border-radius: 10px; }
+.docs-page .upload-btn:hover { background: #2f62c9; transform: none; box-shadow: none; }
+.docs-page .upload-btn i { color: #f6cf6b; }
+.docs-page .checklist-item.completed .upload-btn { background: #fff; color: #1d3f93; border: 1px solid #c3d0ec; }
+.docs-page .checklist-item.completed .upload-btn i { color: #1d3f93; }
+.docs-page .view-file { background: #f5f8fd; color: #1d3f93; border-color: #e3e9f3; border-radius: 10px; }
+.docs-page .view-file:hover { background: #1d3f93; color: #fff; }
+.docs-page .view-file .fa-download { color: #b98512; }
+.docs-page .ft-link { background: #f5f8fd; border-left-color: #2f62c9; }
+.docs-page .ft-steps li > span { background: #eef3fb; color: #1d3f93; }
+.docs-page .empty-state { border: 1px dashed #c3d0ec; background: #f5f8fd; }
+.docs-page .empty-icon { background: #eef3fb; color: #1d3f93; box-shadow: none; }
+.docs-page .docs-btn-gold, .docs-page .wf-btn-gold { box-shadow: none; }
+.docs-page .docs-btn-gold:hover, .docs-page .wf-btn-gold:hover { transform: none; }
+.docs-page .passport-facts div { background: #f5f8fd; border-left: 0; }
+.docs-page .pp-choice label:has(input:checked) { background: #eef3fb; border-color: #2f62c9; box-shadow: inset 0 0 0 1px #2f62c9; }
+.docs-page .pp-field input:focus { border-color: #2f62c9; box-shadow: 0 0 0 4px rgba(47, 98, 201, .15); }
+.docs-page .docs-notice { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: .88rem; }
