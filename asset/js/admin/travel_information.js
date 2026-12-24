@@ -3,10 +3,10 @@
     const $ = id => document.getElementById(id);
     const CSRF = window.TRAVEL_INFORMATION_DATA.CSRF;
     const STATUS = {
-        traveling: { title: 'Mark as traveling?', btn: 'Mark traveling', icon: 'ti-plane-departure c-traveling', text: n => n + ' will be shown as currently traveling.' },
-        completed: { title: 'Mark trip as completed?', btn: 'Mark completed', icon: 'ti-circle-check c-completed', text: n => 'The trip of ' + n + ' will be marked as completed.' },
-        rejected:  { title: 'Cancel this trip?', btn: 'Cancel trip', icon: 'ti-circle-x c-rejected', text: n => 'The trip of ' + n + ' will be marked as cancelled. You can move it back to pending later.', danger: true },
-        pending:   { title: 'Move back to pending?', btn: 'Move to pending', icon: 'ti-arrow-back-up c-pending', text: n => 'The trip of ' + n + ' will be set to pending again.' }
+        traveling: { title: 'Mark as traveling?', btn: 'Mark traveling', icon: 'fa-plane-departure c-traveling', text: n => n + ' will be shown as currently traveling.' },
+        completed: { title: 'Mark trip as completed?', btn: 'Mark completed', icon: 'fa-circle-check c-completed', text: n => 'The trip of ' + n + ' will be marked as completed.' },
+        rejected:  { title: 'Cancel this trip?', btn: 'Cancel trip', icon: 'fa-circle-xmark c-rejected', text: n => 'The trip of ' + n + ' will be marked as cancelled. You can move it back to pending later.', danger: true },
+        pending:   { title: 'Move back to pending?', btn: 'Move to pending', icon: 'fa-rotate-left c-pending', text: n => 'The trip of ' + n + ' will be set to pending again.' }
     };
     const stack = [];
     let pending = null, current = null;
@@ -36,7 +36,7 @@
     const toast = (msg, isError) => {
         const t = $('tvToast');
         t.querySelector('span').textContent = msg;
-        t.querySelector('i').className = 'ti ' + (isError ? 'ti-alert-circle' : 'ti-circle-check');
+        t.querySelector('i').className = 'fa-solid ' + (isError ? 'fa-circle-exclamation' : 'fa-circle-check');
         t.classList.toggle('is-error', !!isError);
         t.classList.add('show');
         clearTimeout(toastTimer);
@@ -181,7 +181,7 @@
         pending = { id: d.id, status };
         $('tvaTitle').textContent = s.title;
         $('tvaText').textContent = s.text(d.name) + (d.flight ? ' (Flight ' + d.flight + ')' : '');
-        $('tvaIcon').className = 'ti ' + s.icon;
+        $('tvaIcon').className = 'fa-solid ' + s.icon;
         const go = $('tvaGo');
         go.textContent = s.btn;
         go.className = 'tv-btn ' + (s.danger ? 'is-danger' : 'is-primary');
@@ -214,7 +214,7 @@
         $('tvaText').textContent = arrived
             ? 'Record that ' + d.name + ' has arrived' + (d.place ? ' in ' + d.place : '') + '. A pending trip becomes Traveling, and the participant is notified.'
             : 'The recorded arrival of ' + d.name + ' will be removed.';
-        $('tvaIcon').className = 'ti ' + (arrived ? 'ti-map-pin-check c-arrived' : 'ti-arrow-back-up c-pending');
+        $('tvaIcon').className = 'fa-solid ' + (arrived ? 'fa-location-dot c-arrived' : 'fa-rotate-left c-pending');
         const go = $('tvaGo');
         go.textContent = arrived ? 'Mark arrived' : 'Remove arrival';
         go.className = 'tv-btn is-primary';

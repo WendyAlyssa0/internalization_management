@@ -67,7 +67,7 @@ function website_text_sections(): array
             'title'  => 'Partner Institutions section heading',
             'where'  => 'Public Website › Partner Institutions',
             'fields' => $heading('webx_partners', 'Our Partners', 'Partner', 'Institutions',
-                "Our partner universities and institutions around the world. Click a logo to visit the partner's website."),
+                "Our partner universities and institutions around the world. Click a logo to learn more about the partner."),
         ],
         'webx_apply' => [
             'title'  => 'How to apply (in every program window)',

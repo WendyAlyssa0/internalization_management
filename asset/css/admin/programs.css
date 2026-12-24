@@ -1,0 +1,25 @@
+/* Only for Programs (admin/programs.php). The shared parts are in user/trip.css and admin/admin_theme.css. */
+html body:is(.admin-portal,#a#a) .tp.progs .p-slots{display:block;width:92px}
+html body:is(.admin-portal,#a#a) .tp.progs .p-slots i{display:block;height:6px;margin-top:4px;border-radius:99px;background:linear-gradient(#e9c45c,#e9c45c) 0/var(--p) 100% no-repeat #e4eaf6}
+html body:is(.admin-portal,#a#a) .tp.progs .p-list{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+html body:is(.admin-portal,#a#a) .tp.progs .p-closed{margin-top:3px}
+html body:is(.admin-portal,#a#a) .tp.progs .p-list li{padding:4px 11px;border-radius:99px;background:#e4eaf6;color:#14254f;font-size:.85rem;font-weight:600}
+
+/* Edit and delete: white squares with a grey icon */
+html body:is(.admin-portal,#a#a) .tp.progs .u-acts .p-act{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border:1px solid #dce1ea;border-radius:11px;background:#fff;color:#5b6b86;font-size:1rem;cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+html body:is(.admin-portal,#a#a) .tp.progs .u-acts .p-act:hover{border-color:#2f529f;background:#edf1f8;color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp.progs .u-acts .delete-btn:hover{border-color:#b3261e;background:#fbe9e7;color:#b3261e}
+
+/* The name opens the rest of the program */
+html body:is(.admin-portal,#a#a) .tp.progs .p-name{display:block;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+html body:is(.admin-portal,#a#a) .tp.progs .p-name b{color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp.progs .p-name:hover b{text-decoration:underline}
+html body:is(.admin-portal,#a#a) .tp.progs .p-view{display:none}
+
+/* Phone */
+@media (max-width:640px){html body:is(.admin-portal,#a#a) .tp.progs .a-tools > .u-btn{order:4;flex:1 1 100%}}
+/* Tablet and phone: a tap opens the row, and the row has its own button */
+@media (max-width:1100px){
+  html body:is(.admin-portal,#a#a) .tp.progs .p-name{pointer-events:none}
+  html body:is(.admin-portal,#a#a) .tp.progs .p-view{display:inline-flex;flex:1;min-height:42px}
+}

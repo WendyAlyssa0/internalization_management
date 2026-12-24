@@ -28,7 +28,7 @@
         const t = document.createElement('div');
         t.className = 'nt-toast ' + type;
         t.setAttribute('role', 'status');
-        t.innerHTML = `<i class="ti ti-${type === 'success' ? 'circle-check' : 'alert-circle'}"></i><span></span>`;
+        t.innerHTML = `<i class="fa-solid fa-${type === 'success' ? 'circle-check' : 'circle-exclamation'}"></i><span></span>`;
         t.querySelector('span').textContent = message;
         document.body.appendChild(t);
         requestAnimationFrame(() => t.classList.add('show'));
@@ -101,7 +101,7 @@
     $('ntSort').addEventListener('click', () => {
         sortDir = sortDir === 'desc' ? 'asc' : 'desc';
         rows().sort((a, b) => (a.dataset.date - b.dataset.date) * (sortDir === 'asc' ? 1 : -1)).forEach(r => list.appendChild(r));
-        $('ntSort').querySelector('i').className = 'ti ti-sort-' + (sortDir === 'asc' ? 'ascending' : 'descending');
+        $('ntSort').querySelector('i').className = 'fa-solid fa-arrow-' + (sortDir === 'asc' ? 'up-wide-short' : 'down-wide-short');
         $('ntSort').querySelector('span').textContent = sortDir === 'asc' ? 'Oldest first' : 'Newest first';
     });
 

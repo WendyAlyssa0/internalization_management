@@ -195,10 +195,7 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
 ?>
 <div class="content">
 
-    <div class="page-header">
-        <h2>General Settings</h2>
-        <p>Configure system-wide settings for the Internationalization Management System.</p>
-    </div>
+    <?= adminBanner('Whole system', ['General', 'settings'], 'Change something, then press Save.') ?>
 
     <?php if ($flash && ($flash['type'] ?? '') !== 'success'): ?>
         <?php $ftype = in_array($flash['type'] ?? '', ['success', 'error'], true) ? $flash['type'] : 'info'; ?>

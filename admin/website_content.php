@@ -106,6 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $wcReady) {
                     $date = $str('activity_date', 10);
                     $d = DateTime::createFromFormat('!Y-m-d', $date);
                     $date = ($d && $d->format('Y-m-d') === $date) ? $date : null;
+                    if ($str('caption', 255) === '') { $flash = 'Write a caption first, so visitors know what the photo is about. No photo was added.'; $flashType = 'error'; break; }
                     // Several photos of the same activity can be added at once
                     $files = $_FILES['photos'] ?? null;
                     $added = 0; $errs = [];
@@ -211,7 +212,11 @@ $wcRoot = __DIR__ . '/../';
 $wcLionVideo = is_file($wcRoot . 'asset/video/psu-lion.mp4') || is_file($wcRoot . 'asset/video/psu-lion.webm');
 $wcLionPhoto = !$wcLionVideo && is_file($wcRoot . 'asset/img/psu-lion-hero.jpg');
 $wcPanelsOn  = !$wcLionVideo && !$wcLionPhoto;
-$onSite = $inHero = 0;
+$onSite = $inHero = $needFix = 0;
+const WC_GOOD_WIDTH = 1600; // recommended photo width in pixels
+const WC_MIN_WIDTH  = 1200; // below this the photo looks blurry on a computer
+/* Settings can be opened by a Super Admin only */
+$wcCanSettings = !function_exists('canManageSettings') || canManageSettings();
 foreach ($photos as &$p) {
     $path = ltrim(str_replace('\\', '/', (string)$p['file_path']), '/');
     $p['file_ok'] = (bool)preg_match('#^uploads/gallery/[A-Za-z0-9._-]+$#', $path) && is_file($wcRoot . $path);
@@ -219,6 +224,12 @@ foreach ($photos as &$p) {
     if ($p['on_site']) $onSite++;
     $p['in_hero'] = $p['on_site'] && (int)$p['show_in_hero'] && $inHero < $WC_HERO_LIMIT;
     if ($p['in_hero']) $inHero++;
+    // What to fix, shown on the photo's card
+    $p['fix'] = [];
+    if (trim((string)($p['caption'] ?? '')) === '') $p['fix'][] = 'No caption. Visitors see only the date.';
+    $size = $p['file_ok'] ? @getimagesize($wcRoot . $path) : false;
+    if ($size && $size[0] < WC_MIN_WIDTH) $p['fix'][] = 'Small photo (' . $size[0] . ' × ' . $size[1] . '). It looks blurry on a computer. Upload one at least ' . WC_GOOD_WIDTH . ' pixels wide.';
+    if ($p['on_site'] && $p['fix']) $needFix++;
 }
 unset($p);
 
@@ -228,14 +239,11 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
 <link rel="stylesheet" href="../asset/css/website_content.css?v=<?= is_file(__DIR__ . '/../asset/css/website_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/website_content.css') : 1 ?>">
 
 <div class="wc-wrap">
-    <div class="page-header">
-        <h2>Website Content</h2>
-        <p>Activity photos and history shown on the public website.<?php if (canManageSystem()): ?> Office holder profiles are edited on <a href="?page=office_role">Role of the Office</a>.<?php endif; ?> <a href="../public/website.php" target="_blank" rel="noopener">Open the website ↗</a></p>
-    </div>
+    <?= adminBanner('Public website', ['Photos and', 'history'], 'Activity photos and the history timeline.') ?>
 
-    <details style="margin:0 0 18px;padding:10px 14px;background:#f7f9fc;border:1px solid #e2e8f0;border-radius:12px;font-size:.84rem;color:#475569;">
-        <summary style="cursor:pointer;font-weight:600;color:#17306b;">Where each part of the public website is edited</summary>
-        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><a href="?page=office_role" style="font-weight:600;color:#1d3f93;">Role of the Office</a>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><a href="?page=settings" style="font-weight:600;color:#1d3f93;">General Settings</a>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Website Content (this page)</strong>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><a href="?page=site_content" style="font-weight:600;color:#1d3f93;">Texts &amp; Options</a>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
+    <details class="a-note">
+        <summary>Where each part of the public website is edited</summary>
+        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><a href="?page=office_role">Role of the Office</a>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><?php if ($wcCanSettings): ?><a href="?page=settings">General Settings</a><?php else: ?><strong>General Settings (Super Admin)</strong><?php endif; ?>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Photos &amp; History (this page)</strong>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><a href="?page=site_content">Texts &amp; Options</a>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
         <p style="margin:6px 0 0;">Programs, partner institutions and announcements come from their own admin modules. <a href="../public/website.php" target="_blank" rel="noopener" style="color:#1d3f93;">Open the website ↗</a></p>
     </details>
 
@@ -258,33 +266,36 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
     <?php if ($wcTab === 'photos'): ?>
         <section class="wc-card">
             <h3>Add activity photos</h3>
-            <p class="hint">Real photos of PSU internationalization activities (from the OVP). The website's Photos section shows the newest 60 published photos with their date.
-                Up to 12 photos marked <em>Hero</em> move in the diagonal panels behind the hero, when no lion video or lion photo fills it.
-                Upload at most <?= h(ini_get('post_max_size')) ?> at a time.</p>
-            <p class="hint" style="padding:10px 12px;border-radius:10px;background:<?= $wcPanelsOn ? '#ecfdf5' : '#fffbeb' ?>;color:<?= $wcPanelsOn ? '#047857' : '#92400e' ?>;">
-                <strong>On the website now:</strong>
-                <?= $onSite ?> photo<?= $onSite === 1 ? '' : 's' ?> in the Photos section.
-                <?php if ($wcPanelsOn): ?>
-                    <?= $inHero ?> photo<?= $inHero === 1 ? '' : 's' ?> moving in the hero background<?= $inHero ? '' : ' (tick Hero on a published photo to add one)' ?>.
-                <?php else: ?>
-                    The hero background currently shows the lion <?= $wcLionVideo ? 'video' : 'photo' ?>, so photos marked Hero are not shown there.
-                    Remove <code><?= $wcLionVideo ? 'asset/video/psu-lion.mp4 / .webm' : 'asset/img/psu-lion-hero.jpg' ?></code> to use them.
-                <?php endif; ?>
-            </p>
-            <form method="post" enctype="multipart/form-data" class="wc-grid">
+            <p class="hint">Show what the office has done: partner visits, exchange programs, agreement signings and events.
+                Photos appear in the website's Photos section, newest first (up to <?= (int)$WC_SITE_LIMIT ?>).</p>
+            <form method="post" enctype="multipart/form-data" class="wc-grid wc-add">
                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                 <input type="hidden" name="wc_action" value="photo_add">
-                <div class="wide"><label for="wc_photos">Photos * (JPG, PNG or WEBP, up to 5 MB each)</label><input type="file" id="wc_photos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required>
-                    <small class="hint" id="wc_photos_note" aria-live="polite"></small></div>
-                <div><label for="wc_caption">Caption / activity</label><input type="text" id="wc_caption" name="caption" maxlength="255" placeholder="e.g. MOA signing with Chiang Mai University"></div>
-                <div><label for="wc_date">Activity date</label><input type="date" id="wc_date" name="activity_date"></div>
-                <div style="align-self:end"><label class="wc-check"><input type="checkbox" name="show_in_hero" checked> Use in the moving hero background</label></div>
-                <div style="align-self:end"><button class="wc-btn" type="submit">Upload photos</button></div>
+                <div class="wide"><label for="wc_photos">Photos <b class="wc-req">*</b></label>
+                    <input type="file" id="wc_photos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required
+                           data-good="<?= WC_GOOD_WIDTH ?>" data-min="<?= WC_MIN_WIDTH ?>">
+                    <small class="wc-tip">JPG, PNG or WEBP, up to 5 MB each and <?= h(ini_get('post_max_size')) ?>B in total. Best size: <?= WC_GOOD_WIDTH ?> pixels wide or more.</small>
+                    <small class="wc-tip" id="wc_photos_note" aria-live="polite"></small>
+                    <div class="wc-previews" id="wc_previews" hidden></div></div>
+                <div class="wc-cap"><label for="wc_caption">What happened in the photo? <b class="wc-req">*</b></label>
+                    <input type="text" id="wc_caption" name="caption" maxlength="255" required placeholder="e.g. MOA signing with Chiang Mai University"></div>
+                <div><label for="wc_date">Activity date</label><input type="date" id="wc_date" name="activity_date" max="<?= date('Y-m-d') ?>"></div>
+                <?php if ($wcPanelsOn): ?>
+                <div style="align-self:end"><label class="wc-check"><input type="checkbox" name="show_in_hero" checked> Also show in the top banner</label></div>
+                <?php else: /* the banner shows the lion, so this choice has no effect now */ ?>
+                <input type="hidden" name="show_in_hero" value="1">
+                <?php endif; ?>
+                <div class="wide"><button class="wc-btn" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> Upload photos</button></div>
             </form>
         </section>
 
         <section class="wc-card">
-            <h3>Photos on the website</h3>
+            <h3>Your photos</h3>
+            <?php if ($photos): ?>
+            <p class="hint"><?= $onSite ?> photo<?= $onSite === 1 ? '' : 's' ?> on the website now.<?php if ($wcPanelsOn): ?> <?= $inHero ?> in the top banner.<?php endif; ?></p>
+            <?php if ($needFix): ?>
+            <div class="wc-fix-sum"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <?= $needFix ?> photo<?= $needFix === 1 ? ' needs' : 's need' ?> fixing. See the yellow note<?= $needFix === 1 ? '' : 's' ?> below.</div>
+            <?php endif; endif; ?>
             <?php if (!$photos): ?><div class="wc-empty"><strong>No photos yet</strong>Upload photos above. Until then the website shows a short "photos coming soon" note.</div><?php endif; ?>
             <div class="wc-photos">
                 <?php foreach ($photos as $p): ?>
@@ -299,20 +310,29 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
                                 <span class="wc-badge is-hidden" title="The website shows only the newest <?= (int)$WC_SITE_LIMIT ?> photos.">Not shown (older than newest <?= (int)$WC_SITE_LIMIT ?>)</span>
                             <?php endif; ?>
                             <?php if ($p['in_hero'] && $wcPanelsOn): ?>
-                                <span class="wc-badge is-hero">In hero</span>
-                            <?php elseif ((int)$p['show_in_hero'] && $p['on_site']): ?>
-                                <span class="wc-badge" title="<?= $wcPanelsOn ? 'Only the newest ' . (int)$WC_HERO_LIMIT . ' Hero photos are used.' : 'The hero currently shows the lion ' . ($wcLionVideo ? 'video' : 'photo') . '.' ?>">Hero (not used)</span>
+                                <span class="wc-badge is-hero">In top banner</span>
+                            <?php elseif ($wcPanelsOn && (int)$p['show_in_hero'] && $p['on_site']): ?>
+                                <span class="wc-badge" title="Only the newest <?= (int)$WC_HERO_LIMIT ?> are used in the top banner.">Not in banner (over <?= (int)$WC_HERO_LIMIT ?>)</span>
                             <?php endif; ?>
                         </div>
                         <form method="post">
                             <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                             <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
-                            <input type="text" name="caption" maxlength="255" value="<?= h($p['caption'] ?? '') ?>" placeholder="Caption" aria-label="Caption">
-                            <input type="date" name="activity_date" value="<?= h($p['activity_date'] ?? '') ?>" aria-label="Activity date">
+                            <?php if ($p['fix']): ?>
+                            <ul class="wc-fix"><?php foreach ($p['fix'] as $fix): ?><li><?= h($fix) ?></li><?php endforeach; ?></ul>
+                            <?php endif; ?>
+                            <label class="wc-lab">Caption
+                                <input type="text" name="caption" maxlength="255" value="<?= h($p['caption'] ?? '') ?>" placeholder="What happened in the photo?"></label>
+                            <label class="wc-lab">Activity date
+                                <input type="date" name="activity_date" value="<?= h($p['activity_date'] ?? '') ?>"></label>
                             <div class="wc-row">
-                                <label><input type="checkbox" name="show_in_hero" <?= (int)$p['show_in_hero'] ? 'checked' : '' ?>> Hero</label>
+                                <?php if ($wcPanelsOn): ?>
+                                <label><input type="checkbox" name="show_in_hero" <?= (int)$p['show_in_hero'] ? 'checked' : '' ?>> Top banner</label>
+                                <?php elseif ((int)$p['show_in_hero']): ?>
+                                <input type="hidden" name="show_in_hero" value="1">
+                                <?php endif; ?>
                                 <select name="status" aria-label="Visibility">
-                                    <option value="published" <?= $p['status'] === 'published' ? 'selected' : '' ?>>Published</option>
+                                    <option value="published" <?= $p['status'] === 'published' ? 'selected' : '' ?>>Shown on website</option>
                                     <option value="hidden" <?= $p['status'] === 'hidden' ? 'selected' : '' ?>>Hidden</option>
                                 </select>
                             </div>
@@ -330,7 +350,7 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
         <section class="wc-card" id="milestone-form">
             <h3><?= $editMilestone ? 'Edit milestone' : 'Add a history milestone' ?></h3>
             <p class="hint">Milestones appear as a timeline beside the "Background and History" text in the website's History section,
-                ordered by Display order, then Year. The text itself is edited in <a href="?page=settings">General Settings › Background and History</a>.
+                ordered by Display order, then Year. The text itself is edited in <?php if ($wcCanSettings): ?><a href="?page=settings">General Settings › Background and History</a><?php else: ?>General Settings by a Super Admin<?php endif; ?>.
                 Without milestones, the History section shows the text only.</p>
             <form method="post" class="wc-grid">
                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">

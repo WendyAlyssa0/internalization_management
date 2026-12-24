@@ -17,7 +17,7 @@
 #mainSidebar .menu-find input:focus { outline: 2px solid var(--gold); outline-offset: 0; background: rgba(255, 255, 255, .14); }
 
 /* the menu */
-#mainSidebar .sidebar-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+#mainSidebar .sidebar-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: auto; scrollbar-color: #e9c45c rgba(255, 255, 255, .16); }
 #mainSidebar .sidebar-menu { margin: 0; padding: 8px 14px 12px; list-style: none; }
 #mainSidebar .sidebar-menu > li { margin-bottom: 1px; }
 #mainSidebar [hidden] { display: none !important; }

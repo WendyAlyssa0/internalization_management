@@ -434,315 +434,270 @@ $passportStatusLabel = passportState($ppRecord)[1];
 $passportMasked = $passportNo !== '' ? str_repeat('•', max(0, mb_strlen($passportNo) - 4)) . mb_substr($passportNo, -4) : '';
 $expSoon = $passportExp && strtotime((string)$passportExp) < strtotime('+' . site_number('portal_passport_months') . ' months', strtotime((string)($app['end_date'] ?? 'now')));
 
-$docTone = static fn(string $s): string => match (strtolower($s)) { 'approved' => 'approved', 'rejected' => 'rejected', default => 'pending' };
+/* ---------- what the page says ---------- */
+require_once __DIR__ . '/../config/trip_ui.php';
+$place   = trim((string)($app['country_name'] ?? ''));
+$program = (string)($app['program_name'] ?? 'your program');
+$canFile = $app && $isApproved && $travelReviewOn && $trKey !== 'approved';         // the applicant may send travel details
+$showForm = $canFile && (!$travel || $trKey === 'incomplete' || $travelErrors);     // else the form is under "Change..."
+if (!$app) {
+    $banner = ['title' => ['Your', 'travel', ''], 'text' => site_text('portal_intro_travel'), 'button' => ['?page=available_programs', 'Browse programs']];
+} else {
+    $next = match (true) {
+        $isRejected               => 'This application was not approved, so there is no travel to show.',
+        !$isApproved              => 'Travel opens after the office approves your application.',
+        $isCompleted              => 'Your mobility is completed. Welcome back!',
+        (bool)$arrivedAt          => 'You arrived. Enjoy your program!',
+        !$travelReviewOn          => $travel ? 'Your flight details are below.' : 'The office will add your flight details.',
+        !$travel                  => 'Next: add your flight and travel document.',
+        $trKey === 'incomplete'   => 'Next: correct your travel details and send them again.',
+        $trKey === 'pending'      => 'The office is checking your travel details.',
+        $canArrive                => 'Next: tell the office when you arrive.',
+        default                   => 'Your travel details are approved.',
+    };
+    $steps = [];
+    foreach ($stages as $i => [$label, $icon, $done]) {
+        $state = $done ? 'done' : (($i === $firstOpen && !$isRejected) ? 'now' : '');
+        if ($isRejected && $i === 2) { $state = 'fail'; $icon = 'fa-xmark'; $label = 'Not approved'; }
+        $steps[] = [$label, $icon, $state];
+    }
+    $banner = [
+        'tag'   => $isRejected ? 'Not approved' : $doneCount . ' of ' . count($stages) . ' steps',
+        'title' => $isRejected ? ['Not approved for', $program, ''] : ($place !== '' ? ['Your trip to', $place, ''] : ['Your trip for', $program, '']),
+        'text'  => $next, 'to' => $place, 'steps' => $steps,
+    ];
+}
+$shortWhen = static fn($d, $t): string => trim(($fmtDate($d, 'M j') ?? '') . ($d && $t ? ', ' : '') . ($fmtTime($t) ?? '')) ?: '—';
 ?>
+<?= tripAssets() ?>
 
 <link rel="stylesheet" href="../asset/css/user/travel_information.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/travel_information.css') ?>">
 
-
-<?php
-$statusIcon = $statusTone === 'approved' ? 'fa-circle-check' : ($statusTone === 'rejected' ? 'fa-circle-xmark' : 'fa-clock');
-$flashIcon  = static fn(string $t): string => match ($t) { 'success' => 'fa-circle-check', 'error' => 'fa-triangle-exclamation', default => 'fa-circle-info' };
-?>
-<section class="content-card mt-page">
-    <div class="mt-header">
-        <div class="mt-head-copy">
-            <div class="mt-tile" aria-hidden="true"><i class="fa-solid fa-plane-departure"></i></div>
-            <div>
-                <h2>Mobility &amp; Travel</h2>
-                <p><?= h(site_text('portal_intro_travel')) ?></p>
-            </div>
-        </div>
-        <?php if ($app): ?>
-            <span class="mt-badge <?= h($statusTone) ?>">
-                <i class="fa-solid <?= $statusIcon ?>" aria-hidden="true"></i>
-                <?= h($statusLabel) ?>
-            </span>
-        <?php endif; ?>
-    </div>
-
-    <div class="mt-body">
-    <?php if ($flash && $flash[0] === 'success'): ?>
-        <div class="mt-saved" id="mtSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= h($flash[1]) ?></div>
-    <?php elseif ($flash): ?>
-        <div class="mt-alert <?= h($flash[0]) ?>" role="status"><i class="fa-solid <?= $flashIcon($flash[0]) ?>" aria-hidden="true"></i><span><?= h($flash[1]) ?></span></div>
+<section class="tp mt-page">
+    <?php if ($flash): ?>
+        <div class="u-note <?= ['success' => 'is-ok', 'error' => 'is-bad'][$flash[0]] ?? '' ?>" role="status"><i class="fa-solid <?= ['success' => 'fa-circle-check', 'error' => 'fa-triangle-exclamation'][$flash[0]] ?? 'fa-circle-info' ?>" aria-hidden="true"></i><span><?= h($flash[1]) ?></span></div>
     <?php endif; ?>
+    <?= tripApps(array_map(static fn($a) => ['?page=travel_information&id=' . (int)$a['id'], $a['program_name'] ?? 'Program',
+        ucfirst(str_replace('_', ' ', (string)$a['status'] ?: 'unknown')), (int)$a['id'] === (int)$app['id']], $apps)) ?>
+    <?= tripBanner($banner) ?>
 
     <?php if (!$app): ?>
-        <div class="mt-empty">
-            <div class="mt-empty-icon" aria-hidden="true"><i class="fa-solid fa-plane-departure"></i></div>
-            <h4>No mobility record yet</h4>
-            <p class="mt-muted">Once you apply to a program and it is approved, your mobility and travel information will appear here.</p>
-            <a class="mt-btn is-gold" href="dashboard.php?page=available_programs"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a>
-        </div>
+        <div class="u-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>There is nothing here yet. After you apply and the office approves you, add your flight here.</span></div>
+    <?php elseif (!$isApproved): ?>
+            <div class="u-note<?= $isRejected ? ' is-bad' : '' ?>"><i class="fa-solid <?= $isRejected ? 'fa-circle-xmark' : 'fa-lock' ?>" aria-hidden="true"></i>
+                <span><?= $isRejected ? 'You can still apply for another program.' : 'Your flight, passport and travel documents will show here after approval.' ?>
+                <a href="?page=my_application_detail&id=<?= (int)$app['id'] ?>">See your application</a></span></div>
     <?php else: ?>
 
-        <?php if (count($apps) > 1): ?>
-            <form class="mt-picker" method="get" action="dashboard.php">
-                <input type="hidden" name="page" value="travel_information">
-                <label for="mtApp">Application</label>
-                <select id="mtApp" name="id" onchange="this.form.submit()">
-                    <?php foreach ($apps as $a): ?>
-                        <option value="<?= (int)$a['id'] ?>" <?= (int)$a['id'] === (int)$app['id'] ? 'selected' : '' ?>>
-                            <?= h($a['program_name'] ?? 'Program') ?> — <?= h(ucfirst(str_replace('_', ' ', (string)$a['status'] ?: 'unknown'))) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <noscript><button class="mt-btn" type="submit">View</button></noscript>
-            </form>
-        <?php endif; ?>
-
-        <?php if ($isRejected): ?>
-            <div class="mt-alert rejected"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
-                <span>This application was not approved, so there is no mobility or travel information to show.
-                <a href="?page=my_application_detail&id=<?= (int)$app['id'] ?>">See application details</a>.</span></div>
-        <?php endif; ?>
-
-        <!-- Progress -->
-        <div class="mt-card" id="mobility-progress">
-            <div class="mt-progress-top">
-                <h3><i class="fa-solid fa-route" aria-hidden="true"></i> Mobility progress</h3>
-                <span class="mt-pct"><b><?= (int)$doneCount ?></b> of <?= count($stages) ?> steps · <?= (int)$pct ?>%</span>
-            </div>
-            <div class="mt-bar" role="progressbar" aria-label="Mobility progress" aria-valuenow="<?= (int)$pct ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?= (int)$pct ?>%"></span></div>
-            <ol class="mt-steps">
-                <?php foreach ($stages as $i => [$label, $icon, $done]):
-                    $cls = $done ? 'done' : (($i === $firstOpen && !$isRejected) ? 'current' : '');
-                    if ($isRejected && $i === 2) { $cls = 'failed'; $icon = 'fa-circle-xmark'; $label = 'Not approved'; }
-                ?>
-                    <li class="mt-step <?= $cls ?>"<?= $cls === 'current' ? ' aria-current="step"' : '' ?>>
-                        <div class="dot" aria-hidden="true"><i class="fa-solid <?= h($icon) ?>"></i></div>
-                        <span><?= h($label) ?></span>
-                    </li>
-                <?php endforeach; ?>
-            </ol>
-        </div>
-
-        <?php if ($isApproved): ?>
-        <div class="mt-grid">
-            <!-- Approved mobility information -->
-            <div class="mt-card" id="mobility-info">
-                <h3><i class="fa-solid fa-earth-asia" aria-hidden="true"></i> Approved mobility information</h3>
-                <dl class="mt-dl">
-                    <div class="is-wide"><dt>Program</dt><dd><?= h($app['program_name'] ?? '—') ?></dd></div>
-                    <div><dt>Type</dt><dd><?= h($app['mobility_type'] ?? '—') ?></dd></div>
-                    <div><dt>Country</dt><dd><?= h($app['country_name'] ?? '—') ?></dd></div>
-                    <div class="is-wide"><dt>Host institution</dt><dd><?= h($app['partner_institution'] ?? '—') ?></dd></div>
-                    <div><dt>Program dates</dt>
-                        <dd><?php
-                            $s = $fmtDate($app['start_date']); $e = $fmtDate($app['end_date']);
-                            echo $s ? h($s . ($e ? ' – ' . $e : '')) : 'Dates pending';
-                        ?></dd></div>
-                    <?php if (!empty($app['semester']) || !empty($app['school_year'])): ?>
-                        <div><dt>Term</dt><dd><?= h(trim(($app['semester'] ?? '') . ' ' . ($app['school_year'] ?? ''))) ?></dd></div>
-                    <?php endif; ?>
-                    <div><dt>Approved on</dt><dd><?= h($fmtDate($app['approval_date']) ?? $fmtDate($app['reviewed_at']) ?? '—') ?></dd></div>
-                    <div><dt>Mobility status</dt><dd><span class="mt-badge <?= h($statusTone) ?>"><i class="fa-solid <?= $statusIcon ?>" aria-hidden="true"></i> <?= h($statusLabel) ?></span></dd></div>
-                </dl>
-            </div>
-
-            <!-- Travel information -->
-            <div class="mt-card" id="travel-info">
-                <h3><i class="fa-solid fa-plane-departure" aria-hidden="true"></i> Travel requirements
-                    <?php if ($travelReviewOn): ?>
-                        <span class="mt-badge <?= $trKey === 'approved' ? 'approved' : ($trKey === 'incomplete' ? 'rejected' : 'pending') ?>"><i class="fa-solid <?= h($trIcon) ?>" aria-hidden="true"></i> <?= h($trLabel) ?></span>
-                    <?php endif; ?>
-                </h3>
-                <?php if ($travelReviewOn && $trKey === 'incomplete'): ?>
-                    <div class="mt-alert rejected" role="alert"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
-                        <span><strong>Feedback from the office:</strong>
-                        <?= h(($travel['review_remark'] ?? '') !== '' ? $travel['review_remark'] : 'Incomplete – please comply.') ?>
-                        Correct the details below and submit again.</span>
+    <div class="u-two mt-grid">
+        <div class="u-col">
+            <!-- Travel details -->
+            <section class="u-card mt-first" id="travel-info" aria-labelledby="ti-h">
+                <div class="u-head">
+                    <div>
+                        <h3 id="ti-h">Your <em>travel details</em></h3>
+                        <p class="u-s"><?= $showForm ? 'Fill this in after you book your flight.' : ($travel ? 'What the office has on file.' : 'Staff will add them once travel is arranged.') ?></p>
                     </div>
-                <?php elseif ($travelReviewOn && $trKey === 'pending'): ?>
-                    <div class="mt-alert info"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Submitted. The Internationalization Office is reviewing your travel details.</span></div>
+                    <?php if ($travelReviewOn): ?>
+                        <span class="u-tag <?= ['approved' => 'is-ok', 'incomplete' => 'is-bad', 'pending' => 'is-wait'][$travel ? $trKey : ''] ?? '' ?>"><?= h($travel ? $trLabel : 'Not sent yet') ?></span>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($travelReviewOn && $travel && $trKey === 'incomplete'): ?>
+                    <div class="u-note is-bad" role="alert"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+                        <span><strong>From the office:</strong> <?= h(($travel['review_remark'] ?? '') !== '' ? $travel['review_remark'] : 'Incomplete. Please comply.') ?></span></div>
                 <?php endif; ?>
                 <?php foreach ($travelErrors as $te): ?>
-                    <div class="mt-alert error" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span><?= h($te) ?></span></div>
+                    <div class="u-note is-bad" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span><?= h($te) ?></span></div>
                 <?php endforeach; ?>
-                <?php if ($travel): ?>
-                    <?php
+
+                <?php if ($travel && !$showForm):
                     /* Details the Internationalization Office adds on its Travel Information page */
                     $tDest = implode(', ', array_filter([trim((string)($travel['destination_city'] ?? '')), trim((string)($travel['destination_country'] ?? ''))]));
                     $tRet  = trim(($fmtDate($travel['return_date'] ?? null) ?? '') . ' ' . ($fmtTime($travel['return_time'] ?? null) ?? ''));
-                    $tDep  = trim(($fmtDate($travel['departure_date']) ?? '—') . ' · ' . ($fmtTime($travel['departure_time']) ?? ''), ' ·');
-                    $tArr  = trim(($fmtDate($travel['arrival_date']) ?? '—') . ' · ' . ($fmtTime($travel['arrival_time']) ?? ''), ' ·');
-                    $tStat = strtolower((string)($travel['travel_status'] ?? ''));
-                    ?>
-                    <div class="mt-route" aria-label="Flight route">
-                        <div><small>From</small><b><?= h($travel['departure_airport'] ?: 'Airport not specified') ?></b><span><?= h($tDep) ?></span></div>
-                        <div class="mt-plane" aria-hidden="true"><i class="fa-solid fa-plane"></i></div>
-                        <div class="to"><small>To</small><b><?= h($travel['arrival_airport'] ?: 'Airport not specified') ?></b><span><?= h($tArr) ?></span></div>
-                    </div>
-                    <dl class="mt-dl">
-                        <?php if ($tDest !== ''): ?><div><dt>Destination</dt><dd><?= h($tDest) ?></dd></div><?php endif; ?>
-                        <?php if (!empty($travel['host_institution'])): ?><div><dt>Host institution</dt><dd><?= h($travel['host_institution']) ?></dd></div><?php endif; ?>
-                        <?php if (!empty($travel['airline'])): ?><div><dt>Airline</dt><dd><?= h($travel['airline']) ?></dd></div><?php endif; ?>
-                        <div><dt>Flight number</dt><dd><?= h(($travel['flight_number'] ?? '') ?: 'Not provided (optional)') ?></dd></div>
-                        <?php if (!empty($travel['booking_reference'])): ?><div><dt>Booking reference</dt><dd><?= h($travel['booking_reference']) ?></dd></div><?php endif; ?>
-                        <?php if ($tRet !== '' || !empty($travel['return_flight_number'])): ?>
-                            <div><dt>Return</dt>
-                                <dd><?= h($tRet !== '' ? $tRet : 'Date to be confirmed') ?><?php if (!empty($travel['return_flight_number'])): ?><br>
-                                    <span class="mt-muted">Flight <?= h($travel['return_flight_number']) ?></span><?php endif; ?></dd></div>
-                        <?php endif; ?>
-                        <?php if (isset($travel['travel_status'])): ?>
-                            <div><dt>Travel status</dt>
-                                <dd><span class="mt-badge <?= $tStat === 'rejected' ? 'rejected' : ($tStat === 'pending' ? 'pending' : 'approved') ?>"><?= h(ucfirst($tStat)) ?></span></dd></div>
-                        <?php endif; ?>
-                        <?php if (!empty($travel['itinerary_path'])): ?>
-                            <div><dt>Travel document</dt>
-                                <dd><a class="mt-link" href="dashboard.php?page=travel_information&amp;download_type=travel_doc&amp;id=<?= (int)$travel['id'] ?>" target="_blank" rel="noopener"><i class="fa-solid fa-eye" aria-hidden="true"></i> View</a></dd></div>
-                        <?php endif; ?>
-                        <?php if (!empty($travel['remarks'])): ?>
-                            <div class="is-wide"><dt>Notes from the office</dt><dd style="white-space:pre-line; font-weight:500"><?= h($travel['remarks']) ?></dd></div>
-                        <?php endif; ?>
-                    </dl>
-                <?php elseif (!$travelReviewOn): ?>
-                    <p class="mt-muted">Your flight details have not been filed yet. Staff will add them once travel is arranged. You can ask for them below.</p>
-                <?php endif; ?>
-
-                <?php if ($travelReviewOn && $trKey !== 'approved'): ?>
-                    <details class="mt-travel-form" <?= (!$travel || $trKey === 'incomplete' || $travelErrors) ? 'open' : '' ?>>
-                        <summary><?= $travel ? 'Update and resubmit travel details' : 'Submit your travel details' ?></summary>
-                        <form class="mt-form" method="post" enctype="multipart/form-data" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#travel-info">
-                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
-                            <div class="mt-form-grid">
-                                <div><label for="tf_dep_date">Departure date *</label><input type="date" id="tf_dep_date" name="departure_date" required value="<?= h($travelForm['departure_date']) ?>"></div>
-                                <div><label for="tf_dep_time">Departure time</label><input type="time" id="tf_dep_time" name="departure_time" value="<?= h($travelForm['departure_time']) ?>"></div>
-                                <div class="wide"><label for="tf_dep_air">Departure airport</label><input type="text" id="tf_dep_air" name="departure_airport" maxlength="150" value="<?= h($travelForm['departure_airport']) ?>" placeholder="e.g. Clark International Airport (CRK)"></div>
-                                <div><label for="tf_arr_date">Arrival date *</label><input type="date" id="tf_arr_date" name="arrival_date" required value="<?= h($travelForm['arrival_date']) ?>"></div>
-                                <div><label for="tf_arr_time">Arrival time</label><input type="time" id="tf_arr_time" name="arrival_time" value="<?= h($travelForm['arrival_time']) ?>"></div>
-                                <div class="wide"><label for="tf_arr_air">Arrival airport</label><input type="text" id="tf_arr_air" name="arrival_airport" maxlength="150" value="<?= h($travelForm['arrival_airport']) ?>" placeholder="e.g. Narita International Airport (NRT)"></div>
-                                <div class="wide"><label for="tf_flight">Flight number <span class="mt-opt">(optional)</span></label><input type="text" id="tf_flight" name="flight_number" maxlength="50" value="<?= h($travelForm['flight_number']) ?>" placeholder="e.g. PR 432 — leave blank if not yet known"></div>
-                                <div class="wide"><label for="tf_doc">Travel document <?= empty($travel['itinerary_path']) ? '*' : '<span class="mt-opt">(upload only to replace)</span>' ?></label>
-                                    <input type="file" id="tf_doc" name="travel_document" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png" <?= empty($travel['itinerary_path']) ? 'required' : '' ?>>
-                                    <small class="mt-muted">E-ticket, flight itinerary or travel authority. PDF, JPG or PNG, up to 5 MB.</small></div>
-                            </div>
-                            <button type="submit" name="travel_submit" value="1" class="mt-btn"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit for review</button>
-                        </form>
-                    </details>
-                <?php endif; ?>
-            </div>
-
-            <!-- Arrival check-in -->
-            <div class="mt-card" id="arrival-checkin">
-                <h3><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arrival check-in
-                    <span class="mt-badge <?= $arrivedAt ? 'approved' : 'pending' ?>"><i class="fa-solid <?= $arrivedAt ? 'fa-circle-check' : 'fa-clock' ?>" aria-hidden="true"></i> <?= $arrivedAt ? 'Arrived' : 'Not yet' ?></span>
-                </h3>
-                <?php if ($arrivedAt): ?>
-                    <div class="mt-arrived" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                        <?php if ($arrByOffice): ?>
-                            <span><strong>Your arrival was recorded on <?= h($fmtDate($arrivedAt, 'M j, Y g:i A') ?? '') ?>.</strong>
-                            The Internationalization Office confirmed that you are at your host institution.</span>
-                        <?php else: ?>
-                            <span><strong>You confirmed your arrival on <?= h($fmtDate($arrivedAt, 'M j, Y g:i A') ?? '') ?>.</strong>
-                            The Internationalization Office was notified.<?= $arrNote !== '' ? ' Your note: “' . h($arrNote) . '”' : '' ?></span>
-                        <?php endif; ?>
-                    </div>
-                <?php elseif ($canArrive): ?>
-                    <p class="mt-muted" style="margin:-4px 0 12px;">Arrived safely? Let the Internationalization Office know so they can confirm you are at your host institution.</p>
-                    <form class="mt-form" method="post" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#arrival-checkin"
-                          data-confirm="Confirm that you have arrived? The office will be notified.">
-                        <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
-                        <label for="mtArrNote">Note <span class="mt-opt">(optional)</span></label>
-                        <textarea id="mtArrNote" name="arrival_note" maxlength="300" rows="2" placeholder="e.g. Arrived safely and checked in at the university dormitory"></textarea>
-                        <button type="submit" name="mt_arrived" value="1" class="mt-btn is-green"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> I have arrived</button>
-                    </form>
-                <?php elseif ($arrFinished): ?>
-                    <p class="mt-muted">Your mobility is completed.</p>
-                <?php elseif (!$arrTravelOk): ?>
-                    <p class="mt-muted">You can check in here once your travel details are <?= $travel ? 'approved by the office' : 'submitted and approved' ?>.</p>
-                <?php elseif (!$arrDate): ?>
-                    <p class="mt-muted">Your arrival date is not set yet. It is needed before you can check in.</p>
-                <?php else: ?>
-                    <p class="mt-muted">You can check in here from your arrival date, <strong><?= h($fmtDate($arrDate)) ?></strong>. If you can't, tell the office and they will record it for you.</p>
-                <?php endif; ?>
-            </div>
-
-            <!-- Passport -->
-            <div class="mt-card" id="passport">
-                <h3><i class="fa-solid fa-passport" aria-hidden="true"></i> Passport details</h3>
-                <?php if ($passportNo !== '' || $passportExp): ?>
-                    <dl class="mt-dl">
-                        <div><dt>Passport no.</dt>
-                            <dd>
-                                <span id="mtPassNo" data-masked="<?= h($passportMasked) ?>" data-full="<?= h($passportNo) ?>"><?= h($passportMasked ?: '—') ?></span>
-                                <?php if ($passportNo !== ''): ?>
-                                    <button type="button" class="mt-reveal" id="mtReveal" aria-controls="mtPassNo" aria-pressed="false">Show</button>
-                                <?php endif; ?>
-                            </dd></div>
-                        <div><dt>Expiry date</dt><dd><?= h($fmtDate($passportExp) ?? '—') ?></dd></div>
-                        <?php if ($ppRecord): ?><div><dt>Status</dt><dd><?= h($passportStatusLabel) ?></dd></div><?php endif; ?>
-                    </dl>
-                    <?php if ($expSoon): ?>
-                        <div class="mt-alert warn" style="margin:14px 0 0"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Your passport expires within <?= (int)site_number('portal_passport_months') ?> months of your program end date. Many host countries require at least <?= (int)site_number('portal_passport_months') ?> months of validity, so consider renewing.</span></div>
+                    if (!empty($travel['return_flight_number'])) $tRet = ($tRet !== '' ? $tRet : 'Date to be confirmed') . ', flight ' . $travel['return_flight_number'];
+                ?>
+                    <?= tripRows([
+                        'Departure'         => implode(', ', array_filter([$fmtDate($travel['departure_date']), $fmtTime($travel['departure_time']), $travel['departure_airport'] ?? ''])),
+                        'Arrival'           => implode(', ', array_filter([$fmtDate($travel['arrival_date']), $fmtTime($travel['arrival_time']), $travel['arrival_airport'] ?? ''])),
+                        'Flight number'     => $travel['flight_number'] ?? '',
+                        'Airline'           => $travel['airline'] ?? '',
+                        'Booking reference' => $travel['booking_reference'] ?? '',
+                        'Return'            => $tRet,
+                        'Destination'       => $tDest,
+                        'Host institution'  => $travel['host_institution'] ?? '',
+                        'Travel status'     => strtolower((string)($travel['travel_status'] ?? '')) === 'pending' ? '' : ucfirst(strtolower((string)($travel['travel_status'] ?? ''))),
+                        'Notes from the office' => $travel['remarks'] ?? '',
+                    ]) ?>
+                    <?php if (!empty($travel['itinerary_path'])): ?>
+                        <a class="u-btn is-line is-small" href="dashboard.php?page=travel_information&amp;download_type=travel_doc&amp;id=<?= (int)$travel['id'] ?>" target="_blank" rel="noopener"><i class="fa-solid fa-eye" aria-hidden="true"></i> View travel document</a>
                     <?php endif; ?>
-                <?php elseif ($ppRecord && $ppRecord['availability'] === 'pending'): ?>
-                    <p class="mt-muted">Passport still pending<?= !empty($ppRecord['expected_release_date']) ? ' (expected ' . h($fmtDate($ppRecord['expected_release_date'])) . ')' : '' ?>.
-                        <a class="mt-link" href="?page=documents&application=<?= (int)$app['id'] ?>#passport">Update it</a> once you receive it.</p>
-                <?php else: ?>
-                    <p class="mt-muted">No passport details are on file yet. <a class="mt-link" href="?page=documents&application=<?= (int)$app['id'] ?>#passport">Add them on the Documents page</a>.</p>
+                <?php elseif (!$travel && !$travelReviewOn): ?>
+                    <p class="u-s">Your flight details have not been filed yet. You can ask for them below.</p>
                 <?php endif; ?>
-            </div>
 
-            <!-- Documents -->
-            <div class="mt-card" id="travel-documents">
-                <h3><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Travel &amp; passport documents</h3>
-                <?php if ($docs): ?>
-                    <div class="mt-table-wrap">
-                        <table class="mt-table">
-                            <thead><tr><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Uploaded</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-                            <tbody>
-                            <?php foreach ($docs as $d): ?>
-                                <tr>
-                                    <td><?= h($d['requirement_name']) ?></td>
-                                    <td><span class="mt-badge <?= $docTone((string)$d['status']) ?>"><?= h(ucfirst((string)$d['status'])) ?></span></td>
-                                    <td><?= h($fmtDate($d['uploaded_at']) ?? '—') ?></td>
-                                    <td><a class="mt-link" href="?page=documents&amp;download_type=user_doc&amp;id=<?= (int)$d['requirement_id'] ?>&amp;application=<?= (int)$app['id'] ?>" target="_blank" rel="noopener" aria-label="View <?= h($d['requirement_name']) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i> View</a></td>
-                                </tr>
+                <?php if ($canFile): ?>
+                    <?php if (!$showForm): ?><details class="mt-more"><summary>Change travel details</summary><?php endif; ?>
+                    <form class="u-form" id="travelForm" method="post" enctype="multipart/form-data" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#travel-info">
+                        <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
+                        <div class="u-legs">
+                            <?php foreach ([['departure', 'Departure', 'e.g. Manila (MNL)'], ['arrival', 'Arrival', 'Airport where you land']] as [$leg, $legName, $legHint]): ?>
+                            <fieldset>
+                                <legend><i class="fa-solid fa-plane-<?= $leg ?>" aria-hidden="true"></i> <?= $legName ?></legend>
+                                <div>
+                                    <label class="u-bx"><span>Date <i class="u-req">*</i></span><input type="date" name="<?= $leg ?>_date" required value="<?= h($travelForm[$leg . '_date']) ?>"></label>
+                                    <label class="u-bx"><span>Time</span><input type="time" name="<?= $leg ?>_time" value="<?= h($travelForm[$leg . '_time']) ?>"></label>
+                                    <label class="u-bx"><span>Airport</span><input type="text" name="<?= $leg ?>_airport" maxlength="150" value="<?= h($travelForm[$leg . '_airport']) ?>" placeholder="<?= $legHint ?>"></label>
+                                </div>
+                            </fieldset>
                             <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php else: ?>
-                    <p class="mt-muted">No travel or passport documents uploaded yet.
-                        <a class="mt-link" href="?page=documents&application=<?= (int)$app['id'] ?>#required-documents">Go to Documents</a>.</p>
+                        </div>
+                        <label class="u-bx"><span>Flight number <small>(optional)</small></span><input type="text" name="flight_number" maxlength="50" value="<?= h($travelForm['flight_number']) ?>" placeholder="e.g. PR 432"></label>
+                        <?php $hasDoc = !empty($travel['itinerary_path']); ?>
+                        <div class="u-up">
+                            <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>
+                            <span><strong>Travel document <?= $hasDoc ? '' : '<i class="u-req">*</i>' ?></strong>
+                                <span data-name><?= $hasDoc ? 'We have your file. Choose one only to replace it.' : 'E-ticket, itinerary or travel authority. PDF, JPG or PNG, up to 5 MB.' ?></span></span>
+                            <span class="u-btn is-line" aria-hidden="true">Choose file</span>
+                            <input type="file" name="travel_document" aria-label="Travel document: PDF, JPG or PNG, up to 5 MB" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"<?= $hasDoc ? ' data-has="1"' : ' required' ?>>
+                        </div>
+                        <div class="u-end">
+                            <span class="u-s"><i class="u-req">*</i> Required</span>
+                            <?php if (!$showForm): ?><button type="submit" name="travel_submit" value="1" class="u-btn">Send for review again</button><?php endif; ?>
+                        </div>
+                    </form>
+                    <?php if (!$showForm): ?></details><?php endif; ?>
                 <?php endif; ?>
-            </div>
+            </section>
 
-            <!-- Request -->
-            <div class="mt-card is-wide" id="request-info">
-                <h3><i class="fa-solid fa-headset" aria-hidden="true"></i> Request information</h3>
-                <p class="mt-muted" style="margin:-6px 0 14px;">Missing or out-of-date? Send a request and the Internationalization Office will be notified.</p>
-                <form class="mt-form" method="post" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#request-info">
+            <div class="u-col mt-after">
+                <?php if ($docs): ?>
+                <!-- Documents -->
+                <section class="u-card" id="travel-documents">
+                    <h3>Travel and passport <em>documents</em></h3>
+                    <ul class="e-list mt-files">
+                        <?php foreach ($docs as $d): $dState = strtolower((string)$d['status']); ?>
+                            <li><div><b><?= h($d['requirement_name']) ?></b><small>Sent <?= h($fmtDate($d['uploaded_at']) ?? '—') ?></small></div>
+                                <span class="u-tag <?= ['approved' => 'is-ok', 'rejected' => 'is-bad'][$dState] ?? 'is-wait' ?>"><?= h(ucfirst($dState)) ?></span>
+                                <a href="?page=documents&amp;download_type=user_doc&amp;id=<?= (int)$d['requirement_id'] ?>&amp;application=<?= (int)$app['id'] ?>" target="_blank" rel="noopener" aria-label="View <?= h($d['requirement_name']) ?>">View</a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+                <?php endif; ?>
+
+                <div class="u-three"<?= $docs ? '' : ' id="travel-documents"' ?>>
+                    <!-- Passport -->
+                    <section class="u-card u-mini" id="passport">
+                        <span class="u-ico" aria-hidden="true"><i class="fa-solid fa-passport"></i></span>
+                        <h3>Passport</h3>
+                        <p class="u-s">
+                        <?php if ($passportNo !== '' || $passportExp): ?>
+                            <?php if ($passportNo !== ''): ?><span class="mt-num" id="mtPassNo" data-masked="<?= h($passportMasked) ?>" data-full="<?= h($passportNo) ?>"><?= h($passportMasked) ?></span><button type="button" class="mt-reveal" id="mtReveal" aria-controls="mtPassNo" aria-pressed="false">Show</button><br><?php endif; ?>
+                            Expires <?= h($fmtDate($passportExp) ?? 'date not given') ?><?= $ppRecord ? '<br>' . h($passportStatusLabel) : '' ?>
+                        <?php elseif ($ppRecord && $ppRecord['availability'] === 'pending'): ?>
+                            Still waiting for your passport<?= !empty($ppRecord['expected_release_date']) ? ', expected ' . h($fmtDate($ppRecord['expected_release_date'])) : '' ?>.
+                        <?php else: ?>No passport details yet.<?php endif; ?>
+                        </p>
+                        <a class="u-btn is-line is-full" href="?page=documents&application=<?= (int)$app['id'] ?>#passport"><?= $ppRecord ? 'Open passport' : 'Add passport' ?></a>
+                    </section>
+
+                    <!-- Arrival check-in -->
+                    <section class="u-card u-mini<?= $canArrive ? ' is-on' : '' ?>" id="arrival-checkin">
+                        <span class="u-ico" aria-hidden="true"><i class="fa-solid fa-location-dot"></i></span>
+                        <h3>Arrival check-in</h3>
+                        <p class="u-s"><?php
+                            if ($arrivedAt)          echo ($arrByOffice ? 'The office recorded your arrival on ' : 'You arrived on ') . h($fmtDate($arrivedAt, 'M j, Y, g:i A') ?? '') . '.' . (!$arrByOffice && $arrNote !== '' ? ' Your note: ' . h($arrNote) : '');
+                            elseif ($canArrive)      echo 'Arrived safely? Tell the office.';
+                            elseif ($arrFinished)    echo 'Your mobility is completed.';
+                            elseif (!$arrTravelOk)   echo 'Opens after your travel details are approved.';
+                            elseif (!$arrDate)       echo 'Your arrival date is not set yet.';
+                            else                     echo 'Opens on your arrival date, ' . h($fmtDate($arrDate)) . '.';
+                        ?></p>
+                        <?php if ($arrivedAt): ?><span class="u-tag is-ok">Arrived</span>
+                        <?php elseif ($canArrive): ?><button type="button" class="u-btn is-full" data-opens="arrivalForm">I have arrived</button>
+                        <?php else: ?><span class="u-btn is-off is-full"><i class="fa-solid fa-lock" aria-hidden="true"></i> Not open yet</span><?php endif; ?>
+                    </section>
+
+                    <!-- Request -->
+                    <section class="u-card u-mini">
+                        <span class="u-ico" aria-hidden="true"><i class="fa-solid fa-circle-question"></i></span>
+                        <h3>Something missing?</h3>
+                        <p class="u-s">Ask the office to update your information.</p>
+                        <button type="button" class="u-btn is-line is-full" data-opens="request-info">Send a request</button>
+                    </section>
+                </div>
+
+                <?php if ($expSoon): ?>
+                    <div class="u-note is-wait" style="margin:0"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Your passport expires within <?= (int)site_number('portal_passport_months') ?> months of your program end date. Many countries need at least <?= (int)site_number('portal_passport_months') ?> months, so think about renewing it.</span></div>
+                <?php endif; ?>
+
+                <?php if ($canArrive): ?>
+                <form class="u-card u-form" id="arrivalForm" method="post" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>#arrival-checkin"
+                      data-panel data-confirm="Confirm that you have arrived? The office will be notified.">
                     <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
-                    <div class="mt-form-grid">
-                        <div>
-                            <label for="mtType">What do you need?</label>
-                            <select id="mtType" name="request_type" required>
-                                <?php foreach ($requestTypes as $k => $label): ?>
-                                    <option value="<?= h($k) ?>"><?= h($label) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="mtNote">Note <span class="mt-opt">(optional)</span></label>
-                            <textarea id="mtNote" name="request_note" maxlength="300" rows="2" placeholder="e.g. My flight changed to Dec 2"></textarea>
-                            <span class="mt-counter" id="mtNoteCount" aria-live="polite">0 / 300</span>
-                        </div>
+                    <h3>You <em>arrived</em></h3>
+                    <label class="u-bx"><span>Note <small>(optional)</small></span><textarea name="arrival_note" maxlength="300" rows="2" placeholder="e.g. Arrived safely and checked in at the dormitory"></textarea></label>
+                    <div class="u-end"><span class="u-s">The office will be notified.</span><button type="submit" name="mt_arrived" value="1" class="u-btn">Confirm my arrival</button></div>
+                </form>
+                <?php endif; ?>
+
+                <form class="u-card u-form" id="request-info" data-panel method="post" action="dashboard.php?page=travel_information&amp;id=<?= (int)$app['id'] ?>">
+                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token'] ?? '') ?>">
+                    <h3>Ask <em>the office</em></h3>
+                    <div class="mt-ask">
+                        <label class="u-bx"><span>What do you need? <i class="u-req">*</i></span>
+                            <select name="request_type" required>
+                                <?php foreach ($requestTypes as $k => $label): ?><option value="<?= h($k) ?>"><?= h($label) ?></option><?php endforeach; ?>
+                            </select></label>
+                        <div><label class="u-bx"><span>Note <small>(optional)</small></span><textarea id="mtNote" name="request_note" maxlength="300" rows="2" placeholder="e.g. My flight changed to Dec 2"></textarea></label>
+                            <span class="mt-count" id="mtNoteCount" aria-live="polite">0 / 300</span></div>
                     </div>
-                    <button type="submit" name="mt_request" value="1" class="mt-btn"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send request</button>
+                    <div class="u-end"><span class="u-s">The office will follow up.</span><button type="submit" name="mt_request" value="1" class="u-btn">Send request</button></div>
                 </form>
             </div>
         </div>
 
-        <script src="../asset/js/user/travel_information.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/travel_information.js') ?>"></script>
-        <?php else: ?>
-            <?php if (!$isRejected): ?>
-                <div class="mt-alert info" style="margin-top:18px"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Mobility, travel and passport details are shown here once your application is approved.</span></div>
-            <?php endif; ?>
-        <?php endif; ?>
-    <?php endif; ?>
+        <div class="u-col">
+            <!-- Ticket: fills in while you type (asset/js/user/travel_information.js) -->
+            <section class="u-pass" id="pass" aria-label="Your trip">
+                <?= tripTicketTop(trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')), $travelForm['flight_number'], $place !== '' ? $place : 'Host', 'psFlight') ?>
+                <dl class="u-facts">
+                    <div><dt>Leaves</dt><dd id="psLeaves"><?= h($shortWhen($travelForm['departure_date'], $travelForm['departure_time'])) ?></dd></div>
+                    <div><dt>Lands</dt><dd id="psLands"><?= h($shortWhen($travelForm['arrival_date'], $travelForm['arrival_time'])) ?></dd></div>
+                    <div><dt>From</dt><dd id="psFrom"><?= h($travelForm['departure_airport'] ?: '—') ?></dd></div>
+                    <div><dt>To</dt><dd id="psTo"><?= h($travelForm['arrival_airport'] ?: '—') ?></dd></div>
+                </dl>
+                <?php if ($showForm): ?>
+                <div class="u-cut"></div>
+                <div class="u-pass-end">
+                    <ul class="u-check" id="psCheck">
+                        <li data-need="departure_date"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Departure date</li>
+                        <li data-need="arrival_date"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Arrival date</li>
+                        <li data-need="travel_document"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Travel document</li>
+                    </ul>
+                    <button type="submit" form="travelForm" name="travel_submit" value="1" class="u-btn is-full" id="tfSubmit">Submit for review</button>
+                    <p class="u-s mt-say" id="psSay" aria-live="polite">The office will check it.</p>
+                </div>
+                <?php endif; ?>
+            </section>
+
+            <!-- Program -->
+            <section class="u-card mt-program" id="mobility-info">
+                <h3>Your <em>program</em></h3>
+                <?= tripRows([
+                    'Program'  => $app['program_name'] ?? '',
+                    'Type'     => $app['mobility_type'] ?? '',
+                    'Host'     => $app['partner_institution'] ?? '',
+                    'Starts'   => $fmtDate($app['start_date']) ?? 'Not set yet',
+                    'Ends'     => $fmtDate($app['end_date']) ?? 'Not set yet',
+                    'Term'     => trim(($app['semester'] ?? '') . ' ' . ($app['school_year'] ?? '')),
+                    'Approved' => $fmtDate($app['approval_date']) ?? $fmtDate($app['reviewed_at']) ?? '',
+                    'Status'   => $statusLabel,
+                ]) ?>
+            </section>
+        </div>
     </div>
+    <script src="../asset/js/user/travel_information.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/travel_information.js') ?>" defer></script>
+    <?php endif; ?>
 </section>
-<script src="../asset/js/user/travel_saved_message.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/travel_saved_message.js') ?>"></script>
+<?= tripScripts(true) ?>

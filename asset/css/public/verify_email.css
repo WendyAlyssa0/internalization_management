@@ -8,7 +8,7 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 .logo{width:64px;height:64px;object-fit:contain;margin-bottom:12px}
 .icon{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
 .icon.ok{background:#dcfce7;color:#15803d}.icon.warn{background:#fef3c7;color:#b45309}
-h1{font:800 1.5rem/1.25 'Plus Jakarta Sans',sans-serif;color:#14254f;margin:0 0 10px}
+h1{font:800 1.5rem/1.25 'Inter',sans-serif;color:#14254f;margin:0 0 10px}
 p{margin:0 0 22px;line-height:1.6;color:#475569;font-size:.95rem}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 18px;border-radius:999px;border:0;
      background:linear-gradient(135deg,#2f529f,#14254f);color:#fff;font:600 .95rem Inter,sans-serif;text-decoration:none;cursor:pointer}

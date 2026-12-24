@@ -173,7 +173,7 @@
     background: #fff; border: 1px solid #e6ebf3; border-radius: 14px; padding: 16px 18px;
     box-shadow: 0 10px 24px -18px rgba(12, 31, 74, .45);
 }
-.pv-card h3 { margin: 0 0 8px; font: 700 15.5px/1.3 'Plus Jakarta Sans', 'Inter', sans-serif; color: #0c1f4a; }
+.pv-card h3 { margin: 0 0 8px; font: 700 15.5px/1.3 'Inter', sans-serif; color: #0c1f4a; }
 .pv-text { margin: 0; font: 13.5px/1.65 'Inter', system-ui, sans-serif; color: #475569; white-space: pre-line; overflow-wrap: anywhere; }
 .pv-text.is-pending { font-style: italic; color: #94a3b8; }
 .pv-contact { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
@@ -181,7 +181,7 @@
 .pv-contact li > i { width: 26px; height: 26px; border-radius: 8px; background: #eef3fc; color: #1d3f93; display: flex; align-items: center; justify-content: center; font-size: 11.5px; }
 .pv-contact b { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; font-weight: 700; }
 .pv-contact span { white-space: pre-line; overflow-wrap: anywhere; }
-.pv-org-title { margin: 4px 0 0; font: 800 14px/1.2 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #0c1f4a; text-align: center; }
+.pv-org-title { margin: 4px 0 0; font: 800 14px/1.2 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #0c1f4a; text-align: center; }
 .pv-org { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .pv-person { background: #fff; border: 1px solid #e6ebf3; border-radius: 12px; padding: 12px 8px; text-align: center; }
 .pv-avatar {
@@ -207,26 +207,4 @@
     .or-meta-row { flex-direction: column; gap: 4px; }
     .or-savebar .or-btn { flex: 1; justify-content: center; }
     .or-updated { width: 100%; }
-}
-
-/* Functional Organization UI. Load AFTER office_role.css */
-.or-person { grid-template-columns: 112px minmax(0, 1fr) auto; gap: 16px; padding: 16px; background: #fff; }
-.or-person.is-drop { border: 2px dashed #1d3f93; background: #eef3fc; }
-.or-photo-col { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.or-photo-col .or-photo { width: 88px; height: 88px; font-size: 24px; margin-top: 4px; }
-.or-upload {
-    width: 100%; padding: 7px 8px; border-radius: 8px; cursor: pointer;
-    border: 1px solid #1d3f93; background: #fff; color: #1d3f93; font: 600 12.5px 'Inter', system-ui, sans-serif;
-}
-.or-upload:hover { background: #1d3f93; color: #fff; }
-.or-unphoto { border: 0; background: none; padding: 2px; cursor: pointer; color: #b91c1c; font-size: 12px; text-decoration: underline; }
-.or-upload:focus-visible, .or-unphoto:focus-visible { outline: 3px solid rgba(29, 63, 147, .3); outline-offset: 1px; }
-.or-photo-note { color: #b45309; font-size: 11.5px; line-height: 1.35; }
-.or-photo-note:empty { display: none; }
-.or-person-actions { grid-template-columns: 32px; }
-.or-person-actions [data-act="nophoto"] { display: none; }
-
-@media (max-width: 640px) {
-    .or-person { grid-template-columns: 1fr; }
-    .or-person-actions { grid-template-columns: repeat(3, 32px); }
 }

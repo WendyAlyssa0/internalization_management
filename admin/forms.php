@@ -351,10 +351,7 @@ try {
 
 <div class="content-card pp-page apps-page">
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">Application Forms</h2>
-        <p class="pp-head-sub">Manage the downloadable and online forms available to applicants.</p>
-    </header>
+    <?= adminBanner(adminCount($totalCount ?? 0, 'form'), ['Application', 'forms'], 'Forms that applicants download or fill in online.') ?>
 
     <div class="toolbar">
         <div class="search-wrap">
@@ -362,7 +359,7 @@ try {
             <input type="text" id="searchInput" placeholder="Search forms on this page..." aria-label="Search forms">
         </div>
         <button type="button" class="pp-create" onclick="openAddModal()">
-            <i class="fa fa-plus"></i> Add Form
+            <i class="fa fa-plus"></i> Add form
         </button>
     </div>
 

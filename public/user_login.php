@@ -184,6 +184,7 @@ $pageTitle = $pageTitles[$page];
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <?php if ($page === 'login'): ?>
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
+    <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>
     <?php endif; ?>
 </head>
 
@@ -191,22 +192,7 @@ $pageTitle = $pageTitles[$page];
 
 <?php if ($page === 'login'): ?>
 
-    <!-- Cinematic Airplane Loading Overlay -->
-    <div class="loading-overlay" id="loadingOverlay">
-        <div class="flight-container">
-            <div class="flight-path"></div>
-            <div class="light-trail"></div>
-            <svg class="airplane" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                <path d="M21.989 2.011C21.989 2.011 17.959 1.441 14.109 1.611C10.259 1.781 3.12 6.44 2.989 7.33C2.859 8.22 8.239 8.33 8.239 8.33C8.239 8.33 8.869 11.86 10.349 13.85C11.829 15.84 15.369 16.42 15.369 16.42C15.369 16.42 15.499 21.69 16.369 21.55C17.239 21.41 21.839 14.29 22.009 10.49C22.179 6.69 21.989 2.011 21.989 2.011Z" />
-            </svg>
-        </div>
-        <div class="loading-text">Welcome back!</div>
-        <div class="loading-subtext">Loading your dashboard...</div>
-
-        <div class="progress-bar-container">
-            <div class="progress-bar-fill" id="progressBarFill"></div>
-        </div>
-    </div>
+    <?= account_loading_html() ?>
 
     <canvas id="globeBg" aria-hidden="true"></canvas>
 
@@ -226,6 +212,11 @@ $pageTitle = $pageTitles[$page];
         <!-- FORM SIDE -->
         <main class="form-side">
             <div class="login-card">
+                <!-- Log in | Sign up -->
+                <nav class="switch" aria-label="Log in or sign up">
+                    <a href="user_login.php" class="on" aria-current="page">Log in</a>
+                    <a href="register.php">Sign up</a>
+                </nav>
                 <div class="login-header">
                     <h1>Welcome back</h1>
                     <p>Log in with the email you used to register.</p>
@@ -257,7 +248,7 @@ $pageTitle = $pageTitles[$page];
                             <input class="form-input" type="email" name="username" id="username"
                                 placeholder="Your PSU or personal email"
                                 value="<?= e($login_username) ?>"
-                                required autocomplete="username" autofocus autocapitalize="off" spellcheck="false" inputmode="email">
+                                required autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email">
                         </div>
                     </div>
 
@@ -286,27 +277,15 @@ $pageTitle = $pageTitles[$page];
                         <a href="user_forgot_pass.php">Forgot password?</a>
                     </div>
 
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <button type="submit" class="btn-submit" id="submitBtn">
                         <span>Log in</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
                 </form>
 
-                <div class="divider">New here?</div>
-
-                <?php if (!registration_open()): ?>
-                <p class="login-reg-closed" role="status"><?= htmlspecialchars(registration_closed_message(), ENT_QUOTES, 'UTF-8') ?></p>
-                <?php else: ?>
-                <a href="register.php" class="btn-register">
-                    Create an account
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-                </a>
-                <?php endif; ?>
-
                 <?= account_help_html() ?>
                 <div class="login-footer">
-                    By logging in, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.
+                    By logging in, you agree to our <a href="legal.php?page=terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="legal.php?page=privacy" target="_blank" rel="noopener">Privacy Policy</a>.
                     <div class="card-links"><a class="back-link" href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a></div>
                 </div>
             </div>

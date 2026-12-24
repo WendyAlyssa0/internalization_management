@@ -1,9 +1,10 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/role_helpers.php';
 require_once __DIR__ . '/../config/application_documents.php';
+require_once __DIR__ . '/../config/trip_ui.php';   // the blue banner
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -48,7 +49,7 @@ $degreeProgram = trim($_GET['degree_program'] ?? '');
 $applicantType = trim($_GET['applicant_type'] ?? '');
 $program       = trim($_GET['program'] ?? '');
 $view          = (string)($_GET['view'] ?? 'all');
-if (!in_array($view, ['all', 'new', 'review'], true)) {
+if (!in_array($view, ['all', 'new', 'review', 'approved'], true)) {
     $view = 'all';
 }
 $sort          = $_GET['sort'] ?? 'created_at';
@@ -113,10 +114,47 @@ if ($program !== '') {
     $params[] = $program;
 }
 
+/* How many are in each tab, with the same search and filters */
+$tabCounts = ['all' => 0, 'new' => 0, 'review' => 0, 'approved' => 0];
+$tabStmt = $pdo->prepare("
+    SELECT LOWER(TRIM(COALESCE(a.status, ''))) AS st, COUNT(*) AS n
+    FROM applications a
+    LEFT JOIN users u ON a.applicant_id = u.id
+    LEFT JOIN programs p ON a.program_id = p.id
+    $where
+    GROUP BY st
+");
+$tabStmt->execute($params);
+foreach ($tabStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $tabCounts['all'] += (int)$row['n'];
+    if (in_array($row['st'], ['submitted', 'pending', ''], true)) $tabCounts['new'] += (int)$row['n'];
+    elseif ($row['st'] === 'under_review') $tabCounts['review'] += (int)$row['n'];
+    elseif (in_array($row['st'], ['approved', 'traveling', 'completed'], true)) $tabCounts['approved'] += (int)$row['n'];
+}
+
 if ($view === 'new') {
-    $where .= " AND a.status = 'submitted'";
+    $where .= " AND LOWER(TRIM(COALESCE(a.status, ''))) IN ('submitted', 'pending', '')";
 } elseif ($view === 'review') {
-    $where .= " AND a.status = 'under_review'";
+    $where .= " AND LOWER(TRIM(a.status)) = 'under_review'";
+} elseif ($view === 'approved') {
+    $where .= " AND LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')";
+}
+
+/* ?open=12 (the Dashboard sends it): go to the page of the list that has this application;
+   applications.js then opens it. */
+$openId = (int)($_GET['open'] ?? 0);
+if ($openId > 0 && $sortColumn === 'a.created_at' && $order === 'DESC') {
+    $before = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM applications a
+        LEFT JOIN users u ON a.applicant_id = u.id
+        LEFT JOIN programs p ON a.program_id = p.id
+        INNER JOIN applications t ON t.id = ?
+        $where AND (a.created_at > t.created_at OR (a.created_at = t.created_at AND a.id > t.id))
+    ");
+    $before->execute(array_merge([$openId], $params));
+    $page   = intdiv((int)$before->fetchColumn(), $limit) + 1;
+    $offset = ($page - 1) * $limit;
 }
 
 /* =========================
@@ -263,319 +301,202 @@ if ($applications) {
     unset($appRow);
 }
 
-function sortHeader(string $label, string $col, string $sort, string $order): string {
-    $isActive = $sort === $col;
-    $nextOrder = ($isActive && $order === 'DESC') ? 'ASC' : 'DESC';
-    $icon = $isActive ? ($order === 'DESC' ? 'fa-sort-down' : 'fa-sort-up') : 'fa-sort';
-    $cls = $isActive ? 'sort-icon sort-icon--active' : 'sort-icon';
-    $url = http_build_query(array_merge($_GET, ['sort' => $col, 'order' => $nextOrder]));
-    return '<span class="th-inner"><a href="?' . h($url) . '" class="th-link">' . h($label) . '</a><i class="fa ' . $cls . '"></i></span>';
+/* The link on a column name: sorts the table */
+function appSortHead(string $label, string $col, string $sort, string $order): string {
+    $on   = $sort === $col;
+    $next = ($on && $order === 'ASC') ? 'DESC' : 'ASC';
+    $q    = $_GET;
+    unset($q['p'], $q['open']);
+    $url  = http_build_query(array_merge($q, ['sort' => $col, 'order' => $next]));
+    return '<th' . ($on ? ' aria-sort="' . ($order === 'ASC' ? 'ascending' : 'descending') . '"' : '') . '><a href="?' . h($url) . '">' . h($label)
+         . ' <i class="fa-solid ' . ($on ? ($order === 'ASC' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort') . '" aria-hidden="true"></i></a></th>';
 }
 
-function appStatusClass(string $status): string {
-    $s = strtolower(str_replace(' ', '_', $status));
-    if (in_array($s, ['approved', 'completed'], true)) return 'status-approved';
-    if (in_array($s, ['rejected', 'cancelled', 'declined'], true)) return 'status-rejected';
-    if (in_array($s, ['submitted', 'under_review', 'pending'], true)) return 'status-submitted';
-    return 'status-submitted';
+/* The label of the documents: [text, colour class] */
+function appDocsLabel(string $status, string $documents): array {
+    if (in_array($status, ['New', 'In review'], true)) return ['Opens after approval', ''];
+    if (in_array($status, ['Not approved', 'Cancelled'], true)) return ['Closed', ''];
+    $key = strtolower(str_replace(' ', '_', trim($documents)));
+    if (in_array($key, ['complete', 'completed', 'verified', 'approved'], true)) return ['Complete', 'is-ok'];
+    if (in_array($key, ['incomplete', 'missing', 'rejected'], true)) return ['Incomplete', 'is-bad'];
+    return [$key === '' ? 'Pending' : ucfirst(str_replace('_', ' ', $key)), 'is-wait'];
 }
 
-/* S22: show at a glance whether an applicant's requirements are complete */
-function docStatusClass(string $status): string {
-    $s = strtolower(str_replace(' ', '_', $status));
-    if (in_array($s, ['complete', 'completed', 'verified', 'approved'], true)) return 'status-approved';
-    if (in_array($s, ['incomplete', 'missing', 'rejected'], true)) return 'status-rejected';
-    return 'status-submitted';
-}
+$canDecide = isApprover() || isSuperAdmin();
+$toReview  = $tabCounts['new'] + $tabCounts['review'];
+$filterCount = count(array_filter([$campusId > 0 && !$scopedCampusId, $degreeProgram !== '', $applicantType !== '', $program !== '', $order === 'ASC' && $sort === 'created_at']));
+$byDate = $sortColumn === 'a.created_at';
+$linkQ  = $_GET;
+unset($linkQ['p'], $linkQ['open']);
 ?>
-
-<link rel="stylesheet" href="../asset/css/users.css">
-<!-- UI CHANGE: admin review-table styles (locked-docs label, review hint strip) -->
-<link rel="stylesheet" href="../asset/css/workflow_admin.css">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/applications.css') ?>">
 
-<div class="content apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Applications Management</h2>
-        <p class="pp-head-sub">Handles all submitted mobility applications.</p>
-    </header>
+<div class="tp apps">
+    <?= tripBanner([
+        'small' => true,
+        'tag'   => ($search !== '' || $filterCount > 0) ? $tabCounts['all'] . ' found' : ($toReview > 0 ? $toReview . ' to review' : 'All reviewed'),
+        'title' => ['Review', 'applications'],
+        'text'  => $canDecide ? 'Open one, check it, then approve or not approve.' : 'Open one to see the details and documents.',
+    ]) ?>
 
-    <!-- UI CHANGE: static reminder of the review flow. Visual only, no logic. -->
-    <div class="review-hint" role="note">
-        <span class="rh-step"><i class="fa-solid fa-inbox" aria-hidden="true"></i> Submitted</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
-        <span class="rh-step"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Review</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
-        <span class="rh-step"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Approve / Reject (applicant is notified)</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
-        <span class="rh-step"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Documents open after approval</span>
-    </div>
+    <form method="GET" id="filterForm">
+        <input type="hidden" name="page" value="applications">
+        <input type="hidden" name="view" value="<?= h($view) ?>">
+        <input type="hidden" name="sort" value="<?= h($sort) ?>">
 
-    <!-- S23: campus → degree → applicant type → program, then search with ghost text -->
-    <div class="toolbar">
-        <div class="search-wrap">
-            <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" name="search" form="filterForm"
-                   placeholder="Search by applicant name / email / program"
-                   value="<?= h($search) ?>">
+        <div class="a-tools">
+            <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" id="searchInput" name="search" placeholder="Search name, email or program" value="<?= h($search) ?>"></label>
+            <nav class="a-tabs" aria-label="Status">
+                <?php foreach (['all' => 'All', 'new' => 'New', 'review' => 'In review', 'approved' => 'Approved'] as $tabKey => $tabLabel): ?>
+                <a href="?<?= h(http_build_query(array_merge($linkQ, ['view' => $tabKey]))) ?>"<?= $view === $tabKey ? ' class="is-on" aria-current="page"' : '' ?>><?= $tabLabel ?> <span><?= $tabCounts[$tabKey] ?></span></a>
+                <?php endforeach; ?>
+            </nav>
+            <button type="button" class="u-btn is-line" data-filters="appFilters" aria-expanded="false"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters<?php if ($filterCount > 0): ?> <span class="a-dot"><?= $filterCount ?></span><?php endif; ?></button>
         </div>
-        <div class="tabs">
-            <?php $tabQ = $_GET; unset($tabQ['p'], $tabQ['view']); ?>
-            <?php foreach (['all' => 'All', 'new' => 'New', 'review' => 'Review'] as $tabKey => $tabLabel): ?>
-                <a href="?<?= h(http_build_query(array_merge($tabQ, ['view' => $tabKey]))) ?>" class="<?= $view === $tabKey ? 'active' : '' ?>"><?= $tabLabel ?></a>
-            <?php endforeach; ?>
-        </div>
-    </div>
 
-    <form method="GET" class="filter-bar" id="filterForm">
-        <?php if (isset($_GET['page']) && is_scalar($_GET['page'])): ?>
-            <input type="hidden" name="page" value="<?= h($_GET['page']) ?>">
-        <?php endif; ?>
-        <input type="hidden" name="view"  value="<?= h($view) ?>">
-        <input type="hidden" name="sort"  value="<?= h($sort) ?>">
-        <input type="hidden" name="order" value="<?= h($order) ?>">
-
-        <select name="campus" aria-label="Campus" id="campusFilter">
-            <option value="0">All Campuses</option>
-            <?php foreach ($campuses as $campus): ?>
+        <div class="u-card a-filters" id="appFilters"<?= $filterCount > 0 ? ' data-open' : '' ?>>
+            <label class="u-bx"><span>Campus</span><select name="campus" id="campusFilter">
+                <?php if (!$scopedCampusId): ?><option value="0">All campuses</option><?php endif; ?>
+                <?php foreach ($campuses as $campus): ?>
                 <option value="<?= (int)$campus['id'] ?>" <?= $campusId === (int)$campus['id'] ? 'selected' : '' ?>><?= h($campus['campus_name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="degree_program" aria-label="Degree program">
-            <option value="">All Degree Programs</option>
-            <?php foreach ($degreePrograms as $degree): ?>
+                <?php endforeach; ?>
+            </select></label>
+            <label class="u-bx"><span>Degree program</span><select name="degree_program">
+                <option value="">All degree programs</option>
+                <?php foreach ($degreePrograms as $degree): ?>
                 <option value="<?= h($degree) ?>" <?= $degreeProgram === $degree ? 'selected' : '' ?>><?= h($degree) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="applicant_type" aria-label="Applicant type">
-            <option value="">All Applicant Types</option>
-            <?php foreach ($applicantTypes as $type): ?>
+                <?php endforeach; ?>
+            </select></label>
+            <label class="u-bx"><span>Applicant type</span><select name="applicant_type">
+                <option value="">All types</option>
+                <?php foreach ($applicantTypes as $type): ?>
                 <option value="<?= h($type) ?>" <?= strtolower($applicantType) === strtolower((string)$type) ? 'selected' : '' ?>><?= h(ucwords((string)$type)) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="program" aria-label="Program or event">
-            <option value="">All Programs / Events</option>
-            <?php foreach ($programNames as $programName): ?>
+                <?php endforeach; ?>
+            </select></label>
+            <label class="u-bx"><span>Program</span><select name="program">
+                <option value="">All programs</option>
+                <?php foreach ($programNames as $programName): ?>
                 <option value="<?= h($programName) ?>" <?= $program === $programName ? 'selected' : '' ?>><?= h($programName) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <button type="submit"><i class="fa fa-filter"></i> Filter</button>
+                <?php endforeach; ?>
+            </select></label>
+            <label class="u-bx"><span>Order</span><select name="order">
+                <option value="DESC"><?= $byDate ? 'Newest first' : 'Z to A' ?></option>
+                <option value="ASC" <?= $order === 'ASC' ? 'selected' : '' ?>><?= $byDate ? 'Oldest first' : 'A to Z' ?></option>
+            </select></label>
+            <div class="u-acts">
+                <a class="u-btn is-line" href="?page=applications">Clear</a>
+                <button type="submit" class="u-btn">Show</button>
+            </div>
+        </div>
     </form>
 
-    <div class="table-card">
+    <div class="u-card u-table">
+        <?php if (!$applications): ?>
+        <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></span>
+            <h3>No applications found</h3>
+            <p class="u-s"><?= ($search !== '' || $filterCount > 0) ? 'Try another word or clear the filters.' : 'Nothing is in this list right now.' ?></p></div>
+        <?php else: ?>
         <table>
-            <thead>
-                <tr>
-                    <th><?= sortHeader('Applicant',       'applicant',      $sort, $order) ?></th>
-                    <th><?= sortHeader('Program',         'program',        $sort, $order) ?></th>
-                    <th><?= sortHeader('Degree Program',  'degree_program', $sort, $order) ?></th>
-                    <th><?= sortHeader('Status',          'status',         $sort, $order) ?></th>
-                    <th>Documents</th>
-                    <th><?= sortHeader('Country',         'country',        $sort, $order) ?></th>
-                    <th><?= sortHeader('Date',            'created_at',     $sort, $order) ?></th>
-                    <th class="actions-cell">Actions</th>
-                </tr>
-            </thead>
+            <thead><tr>
+                <?= appSortHead('Applicant', 'applicant', $sort, $order) ?>
+                <?= appSortHead('Status', 'status', $sort, $order) ?>
+                <?= appSortHead('Program', 'program', $sort, $order) ?>
+                <th>Documents</th>
+                <th><span class="u-sr">Open</span></th>
+            </tr></thead>
             <tbody id="tableBody">
-            <?php if ($applications): ?>
-                <?php foreach ($applications as $a): ?>
-                    <?php
-                        $initials = '';
-                        $parts = explode(' ', trim($a['applicant_name'] ?? ''));
-                        foreach ($parts as $p) {
-                            if ($p !== '') $initials .= strtoupper(substr($p, 0, 1));
-                            if (strlen($initials) >= 2) break;
-                        }
-                        $statusRaw   = (string)($a['status'] ?? 'unknown');
-                        $statusLabel = ucwords(str_replace('_', ' ', $statusRaw));
-                        $statusKey   = strtolower(str_replace(' ', '_', $statusRaw));
-                        $isPending   = in_array($statusKey, ['submitted', 'under_review', 'pending'], true);
-                        /* Document stage exists only for approved applications */
-                        $docsOpen    = in_array($statusKey, ['approved', 'traveling', 'completed'], true);
-                    ?>
+            <?php foreach ($applications as $a):
+                $who = trim((string)($a['applicant_name'] ?? '')) ?: 'Unknown';
+                [$stLabel, $stClass] = adminAppStatus($a['status']);
+                [$docLabel, $docClass] = appDocsLabel($stLabel, (string)($a['documents_status'] ?? ''));
+                $pending = in_array($stLabel, ['New', 'In review'], true);
+                /* what the window shows and which buttons it has (applications.js) */
+                $a['status_label'] = $stLabel;  $a['status_class'] = $stClass;
+                $a['docs_label']   = $docLabel; $a['docs_class']   = $docClass;
+                $a['can_decide']   = $pending && $canDecide;
+                $a['docs_open']    = in_array($stLabel, ['Approved', 'Traveling', 'Completed'], true);
+                $appJson = json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{}';
+                $review = $a['can_decide']; ?>
                 <tr>
-                    <td>
-                        <div class="user-name-cell">
-                            <div class="user-avatar"><?= h($initials ?: '?') ?></div>
-                            <div>
-                                <div class="cell-person"><?= h($a['applicant_name']) ?></div>
-                                <div class="cell-sub"><?= h($a['applicant_email']) ?></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td><?= h($a['program']) ?></td>
-                    <td><?= h($a['degree_program'] ?? '—') ?></td>
-                    <td>
-                        <span class="status-badge <?= h(appStatusClass($statusRaw)) ?>">
-                            <?= h($statusLabel) ?>
-                        </span>
-                    </td>
-                    <td>
-                        <?php $ds = (string)($a['documents_status'] ?? ''); ?>
-                        <?php if (!$docsOpen): ?>
-                            <span class="docs-locked" title="Document submission opens after approval">
-                                <?php if ($isPending): ?><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked until approved<?php else: ?>—<?php endif; ?>
-                            </span>
-                        <?php elseif ($ds !== ''): ?>
-                            <span class="status-badge <?= h(docStatusClass($ds)) ?>"><?= h(ucwords(str_replace('_', ' ', $ds))) ?></span>
-                        <?php else: ?>
-                            <span class="docs-none">—</span>
-                        <?php endif; ?>
-                    </td>
-                    <td><?= h($a['country']) ?></td>
-                    <td><?= !empty($a['created_at']) ? date('M d, Y', strtotime($a['created_at'])) : '—' ?></td>
-                    <td class="actions-cell">
-                        <?php $who = trim((string)($a['applicant_name'] ?? '')) ?: 'applicant'; ?>
-                        <div class="actions">
-                            <?php $appJson = json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{}'; ?>
-                            <button type="button" class="action-btn view-btn" title="View details" aria-label="View application of <?= h($who) ?>" data-app="<?= htmlspecialchars($appJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-                                <i class="fa fa-eye" aria-hidden="true"></i>
-                            </button>
-
-                            <!-- S17/S22: Document review entry point (requirements checklist) -->
-                            <?php if ($docsOpen): ?>
-                            <a class="review-link" href="?page=documents&application_id=<?= (int)$a['id'] ?>" title="Review documents" aria-label="Review documents of <?= h($who) ?>">
-                                <i class="fa-solid fa-clipboard-check"></i> Review
-                            </a>
-                            <?php endif; ?>
-
-                            <?php if ($isPending && (isApprover() || isSuperAdmin())): ?>
-                                <button type="button" class="action-btn approve-btn" title="Approve" aria-label="Approve application of <?= h($who) ?>" onclick="appsConfirmAction('approve', <?= (int)$a['id'] ?>)">
-                                    <i class="fa fa-check"></i>
-                                </button>
-                                <button type="button" class="action-btn reject-btn" title="Reject" aria-label="Reject application of <?= h($who) ?>" onclick="appsConfirmAction('reject', <?= (int)$a['id'] ?>)">
-                                    <i class="fa fa-xmark"></i>
-                                </button>
-                            <?php endif; ?>
-
-                            <?php if (canManageSystem()): ?>
-                            <?php endif; ?>
-                        </div>
-                    </td>
+                    <td><span class="u-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><b><?= h($who) ?></b><small><?= h($a['applicant_email']) ?></small></span></span></td>
+                    <td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td>
+                    <td data-l="Program"><span><b><?= h($a['program'] ?: 'No program') ?></b><small><?= h(($a['country'] ? $a['country'] . '. ' : '') . (!empty($a['created_at']) ? 'Applied ' . date('M j, Y', strtotime((string)$a['created_at'])) : '')) ?></small></span></td>
+                    <td data-l="Documents"><?php if ($a['docs_open']): ?><a class="u-tag <?= h($docClass) ?>" href="?page=documents&amp;application_id=<?= (int)$a['id'] ?>" title="Check the documents of <?= h($who) ?>"><?= h($docLabel) ?></a><?php else: ?><span class="u-tag <?= h($docClass) ?>"><?= h($docLabel) ?></span><?php endif; ?></td>
+                    <td><span class="u-acts"><button type="button" class="u-btn is-small view-btn<?= $review ? '' : ' is-line' ?>" data-id="<?= (int)$a['id'] ?>" data-app="<?= htmlspecialchars($appJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="<?= $review ? 'Review' : 'Open' ?> the application of <?= h($who) ?>"><?= $review ? 'Review' : 'Open' ?></button></span></td>
                 </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr>
-                    <td colspan="8">
-                        <div class="empty-state">
-                            <div class="empty-state-icon">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                    <path d="M14 2v6h6"/>
-                                    <path d="M9 15h6"/>
-                                    <path d="M9 11h6"/>
-                                </svg>
-                            </div>
-                            <h3>No applications found</h3>
-                            <p>Try adjusting your search or filters.</p>
-                        </div>
-                    </td>
-                </tr>
-            <?php endif; ?>
+            <?php endforeach; ?>
             </tbody>
         </table>
-
-        <div class="pagination">
-            <span>Showing <?= count($applications) ?> of <?= $totalApplications ?> applications</span>
-            <div class="pages">
-                <?php
-                    $baseQ = $_GET;
-                    unset($baseQ['p']);
-                ?>
-                <?php if ($page > 1): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>"><i class="fa fa-angle-left"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-left"></i></button>
-                <?php endif; ?>
-
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+        <div class="u-foot">
+            <span><?= $offset + 1 ?> to <?= $offset + count($applications) ?> of <?= $totalApplications ?></span>
+            <?php if ($totalPages > 1): ?>
+            <nav class="u-pages" aria-label="Pages">
+                <?php if ($page > 1): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
+                <?php for ($i = max(1, min($page - 1, $totalPages - 2)); $i <= min($totalPages, max($page + 1, 3)); $i++): ?>
+                <a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $i]))) ?>"<?= $i === $page ? ' class="is-on" aria-current="page"' : '' ?> aria-label="Page <?= $i ?>"><?= $i ?></a>
                 <?php endfor; ?>
+                <?php if ($page < $totalPages): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+            </nav>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+    </div>
 
-                <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>"><i class="fa fa-angle-right"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-right"></i></button>
-                <?php endif; ?>
+    <!-- One application -->
+    <div class="u-win" id="appModal" role="dialog" aria-modal="true" aria-labelledby="m-name">
+        <div class="u-win-box">
+            <div class="u-win-top"><div><h3 id="m-name"></h3><p id="m-email"></p></div><button type="button" class="u-x" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+            <div class="u-win-in">
+                <h4>Application</h4>
+                <dl class="u-rows">
+                    <div><dt>Status</dt><dd id="m-status"></dd></div>
+                    <div><dt>Program</dt><dd id="m-program"></dd></div>
+                    <div><dt>Country</dt><dd id="m-country"></dd></div>
+                    <div><dt>Institution</dt><dd id="m-institution"></dd></div>
+                    <div><dt>Mobility type</dt><dd id="m-mobility"></dd></div>
+                    <div><dt>Applied</dt><dd id="m-created"></dd></div>
+                    <div><dt>Reviewed</dt><dd id="m-reviewed"></dd></div>
+                </dl>
+                <h4>Applicant</h4>
+                <dl class="u-rows">
+                    <div><dt>Degree program</dt><dd id="m-department"></dd></div>
+                    <div><dt>Term</dt><dd id="m-semester"></dd></div>
+                    <div><dt>School year</dt><dd id="m-school-year"></dd></div>
+                    <div><dt>Passport</dt><dd id="m-passport"></dd></div>
+                </dl>
+                <h4>Statement of purpose</h4>
+                <p id="m-reason" class="a-reason"></p>
+                <h4>Documents</h4>
+                <dl class="u-rows">
+                    <div><dt>Requirements</dt><dd id="m-docs-status"></dd></div>
+                    <div><dt>Sent with the application</dt><dd id="m-materials"></dd></div>
+                </dl>
+            </div>
+            <div class="u-win-end">
+                <a class="u-btn" id="m-docs-link" href="#" hidden>Check documents</a>
+                <button type="button" class="u-btn is-red" id="m-reject" hidden>Not approve</button>
+                <button type="button" class="u-btn is-ok" id="m-approve" hidden>Approve</button>
+                <button type="button" class="u-btn is-line" id="m-close" data-close>Close</button>
             </div>
         </div>
     </div>
-</div>
 
-<!-- VIEW MODAL (unchanged behavior, restyled shell) -->
-<div id="appModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="appsCloseModalOutside(event)">
-    <div class="modal-box">
-        <div class="modal-header">
-            <div>
-                <h3>Application Details</h3>
-                <p>Review submitted application data.</p>
+    <!-- Are you sure? -->
+    <div class="u-win" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <div class="u-win-box is-small">
+            <div class="u-win-top"><h3 id="confirm-title"></h3><button type="button" class="u-x" data-cancel aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+            <div class="u-win-in"><p id="confirm-message"></p></div>
+            <div class="u-win-end">
+                <button type="button" class="u-btn is-line" data-cancel>Go back</button>
+                <button type="button" class="u-btn" id="confirm-btn"></button>
             </div>
-            <button type="button" class="modal-close" onclick="appsCloseModal()" aria-label="Close"><i class="fa fa-times"></i></button>
-        </div>
-        <div class="modal-body">
-            <div class="form-section-title">Applicant</div>
-            <div class="form-grid">
-                <div class="form-group col-6"><label>Name</label><span id="m-name" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>Email</label><span id="m-email" style="font-weight:500;"></span></div>
-            </div>
-
-            <div class="form-section-title">Application</div>
-            <div class="form-grid">
-                <div class="form-group col-6"><label>Program</label><span id="m-program" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>Degree Program</label><span id="m-department" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>Mobility Type</label><span id="m-mobility" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>Institution</label><span id="m-institution" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>Country</label><span id="m-country" style="font-weight:500;"></span></div>
-            </div>
-
-            <div class="form-section-title">Status</div>
-            <div class="form-grid">
-                <div class="form-group col-6"><label>Application Status</label><span id="m-status"></span></div>
-                <div class="form-group col-6"><label>Documents Status</label><span id="m-docs-status"></span></div>
-                <div class="form-group col-6"><label>Submitted</label><span id="m-created" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>Reviewed</label><span id="m-reviewed" style="font-weight:500;"></span></div>
-            </div>
-
-            <div class="form-section-title">Pre-registration</div>
-            <div class="form-grid">
-                <div class="form-group col-6"><label>Term</label><span id="m-semester" style="font-weight:500;"></span></div>
-                <div class="form-group col-6"><label>School Year</label><span id="m-school-year" style="font-weight:500;"></span></div>
-                <div class="form-group col-12"><label>Statement of Purpose</label><p id="m-reason" style="margin:0; white-space:pre-wrap; font-weight:500;"></p></div>
-                <div class="form-group col-12"><label>Initial Application Materials</label><div id="m-materials" style="font-weight:500;"></div></div>
-                <div class="form-group col-12"><label>Passport</label><span id="m-passport" style="font-weight:500;"></span></div>
-            </div>
-        </div>
-        <div class="form-actions">
-            <button type="button" class="btn-cancel" onclick="appsCloseModal()">Close</button>
-        </div>
-    </div>
-</div>
-
-<!-- CONFIRM MODAL -->
-<div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" onclick="appsCloseConfirmOutside(event)">
-    <div class="modal-box" style="max-width:440px;">
-        <div class="modal-header">
-            <div><h3 id="confirm-title">Confirm Action</h3></div>
-            <button type="button" class="modal-close" onclick="appsCloseConfirm()" aria-label="Close"><i class="fa fa-times"></i></button>
-        </div>
-        <div class="modal-body">
-            <div id="confirm-icon" style="text-align:center; margin-bottom:14px;"></div>
-            <p id="confirm-message" style="text-align:center; color:#475569; margin:0;"></p>
-        </div>
-        <div class="form-actions">
-            <button type="button" class="btn-cancel" onclick="appsCloseConfirm()">Cancel</button>
-            <button type="button" id="confirm-btn" class="btn-submit" onclick="appsExecuteAction()">Confirm</button>
         </div>
     </div>
 </div>
 
 <script>
-window.APPLICATIONS_DATA = {
-    csrfToken: <?= json_encode($csrfToken) ?>,
-};
+window.APPLICATIONS_DATA = { csrfToken: <?= json_encode($csrfToken) ?>, open: <?= $openId ?> };
 </script>
 <script src="../asset/js/admin/applications.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/applications.js') ?>"></script>

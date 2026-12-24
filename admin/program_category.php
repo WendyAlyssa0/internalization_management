@@ -136,10 +136,7 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <div class="content apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Program Category Management</h2>
-        <p class="pp-head-sub">Manage program categories used in mobility and internationalization programs.</p>
-    </header>
+    <?= adminBanner(adminCount($totalCategories ?? 0, 'category', 'categories'), ['Program', 'categories'], 'Groups of mobility programs.') ?>
 
     <div class="toolbar apps-toolbar">
         <div class="search-wrap">
@@ -147,7 +144,7 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <input type="text" id="searchInput" placeholder="Search category...">
         </div>
         <button type="button" class="create-btn" id="addCategoryBtn">
-            <i class="fa fa-plus"></i> Add Category
+            <i class="fa fa-plus"></i> Add category
         </button>
     </div>
 

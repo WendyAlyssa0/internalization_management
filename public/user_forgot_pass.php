@@ -229,6 +229,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
+    <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>
 </head>
 <body class="account has-globe">
 
@@ -281,10 +282,9 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                         <label class="form-label" for="email">Email <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
-                            <input class="form-input" type="email" name="email" id="email" placeholder="e.g. juan.delacruz@psu.edu.ph" required autofocus autocomplete="email" autocapitalize="off" spellcheck="false" value="<?= e($prefillEmail) ?>">
+                            <input class="form-input" type="email" name="email" id="email" placeholder="e.g. juan.delacruz@psu.edu.ph" required autocomplete="email" autocapitalize="off" spellcheck="false" value="<?= e($prefillEmail) ?>">
                         </div>
                     </div>
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <button type="submit" class="btn-primary" id="sendBtn">
                         <span>Send me the code</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -331,7 +331,6 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                         <div class="match-text" id="matchText" aria-live="polite"></div>
                     </div>
 
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <button type="submit" class="btn-primary" id="resetBtn">
                         <span>Save new password</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>

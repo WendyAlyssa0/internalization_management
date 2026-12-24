@@ -269,14 +269,11 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
 <link rel="stylesheet" href="../asset/css/office_role.css?v=<?= is_file(__DIR__ . '/../asset/css/office_role.css') ? (int)filemtime(__DIR__ . '/../asset/css/office_role.css') : 1 ?>">
 
 <div class="content or-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Role of the Internationalization Office</h2>
-        <p class="pp-head-sub">Set up the office page the way the OVPLIA page is laid out: what the office does, how to reach it, and who is in its functional organization. Everything here appears in the About Us section of the public website.</p>
-    </header>
+    <?= adminBanner('About Us', ['Office and', 'roles'], 'What the office does, how to reach it and who works there.') ?>
 
-    <details style="margin:0 0 18px;padding:10px 14px;background:#f7f9fc;border:1px solid #e2e8f0;border-radius:12px;font-size:.84rem;color:#475569;">
-        <summary style="cursor:pointer;font-weight:600;color:#17306b;">Where each part of the public website is edited</summary>
-        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Role of the Office (this page)</strong>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><a href="?page=settings" style="font-weight:600;color:#1d3f93;">General Settings</a>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><a href="?page=website_content" style="font-weight:600;color:#1d3f93;">Website Content</a>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><a href="?page=site_content" style="font-weight:600;color:#1d3f93;">Texts &amp; Options</a>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
+    <details class="a-note">
+        <summary>Where each part of the public website is edited</summary>
+        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Role of the Office (this page)</strong>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><a href="?page=settings">General Settings</a>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><a href="?page=website_content">Website Content</a>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><a href="?page=site_content">Texts &amp; Options</a>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
         <p style="margin:6px 0 0;">Programs, partner institutions and announcements come from their own admin modules. <a href="../public/website.php" target="_blank" rel="noopener" style="color:#1d3f93;">Open the website ↗</a></p>
     </details>
 

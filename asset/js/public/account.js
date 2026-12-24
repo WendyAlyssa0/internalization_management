@@ -70,3 +70,74 @@
         }, true);
     });
 })();
+
+/* Smooth changes on the same three pages:
+   1. the card grows and shrinks softly when a step, a field or a message appears
+   2. steps slide in from the right, and from the left when you go back
+   3. going to another of the three pages keeps the card and changes what is inside (with account_start.js)
+   Off for visitors who turned off animations. */
+(function () {
+    'use strict';
+    const card = document.querySelector('.has-globe .login-card, .has-globe .register-card');
+    if (!card || !card.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const stepNow = () => { const s = card.querySelector('.form-step.active'); return s ? Number(s.id.split('-')[1]) : 0; };
+    let height = 0, step = 0, run = null;
+    const changed = () => {
+        const s = stepNow();
+        if (s !== step) { card.style.setProperty('--dir', s < step ? -1 : 1); step = s; }
+        const from = run ? card.getBoundingClientRect().height : height;   // halfway through a change: go on from there
+        if (run) { run.cancel(); run = null; }
+        height = card.offsetHeight;
+        if (Math.abs(height - from) < 3) return;
+        card.classList.add('is-resizing');
+        run = card.animate([{ height: from + 'px' }, { height: height + 'px' }], { duration: 300, easing: 'cubic-bezier(.3,.8,.3,1)' });
+        run.onfinish = () => { run = null; card.classList.remove('is-resizing'); };
+    };
+    const begin = () => {
+        height = card.offsetHeight; step = stepNow();
+        new MutationObserver(list => {
+            if (list.some(m => m.target !== card)) changed();
+        }).observe(card, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        window.addEventListener('resize', () => { if (!run) height = card.offsetHeight; });
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!run) height = card.offsetHeight; });
+    };
+    // Wait until the card has finished changing size from the page before
+    const ready = () => Promise.all(card.getAnimations().map(a => a.finished.catch(() => {}))).then(begin);
+    if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
+
+    document.addEventListener('click', e => {
+        const a = e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target === '_blank') return;
+        if (a.origin !== location.origin || !/\/(user_login|login|register|user_forgot_pass|website)\.php$/.test(a.pathname)) return;
+        e.preventDefault();
+        const sw = a.closest('.switch');                       // the blue part slides to the side you chose
+        if (sw && !a.classList.contains('on')) {
+            sw.classList.toggle('is-second');
+            sw.querySelectorAll('a').forEach(x => x.classList.toggle('on', x === a));
+        }
+        if (/website\.php$/.test(a.pathname)) {
+            document.body.classList.add('is-leaving');
+            setTimeout(() => { location.href = a.href; }, 150);
+            return;
+        }
+        // Another account page: the card stays, its contents change; the next page continues from this size
+        const order = ['user_forgot_pass.php', 'user_login.php', 'login.php', 'register.php'], place = p => order.indexOf(p.split('/').pop());
+        const dir = place(a.pathname) >= place(location.pathname) ? 1 : -1, stays = !!sw;
+        card.classList.toggle('keep-switch', stays);
+        document.body.style.setProperty('--out', -dir);
+        document.body.classList.add('is-swapping');
+        try {
+            sessionStorage.setItem('cardFrom', JSON.stringify({ w: card.offsetWidth, h: card.offsetHeight, dir: dir, sw: stays, at: Date.now() }));
+        } catch (err) { /* storage is off: the next page just fades in */ }
+        setTimeout(() => { location.href = a.href; }, 200);
+    });
+    window.addEventListener('pageshow', e => {                 // the browser's Back button
+        document.body.classList.remove('is-leaving', 'is-swapping');
+        const sw = card.querySelector('.switch');
+        if (!e.persisted || !sw) return;
+        const own = Array.from(sw.querySelectorAll('a')).find(x => x.pathname === location.pathname);
+        sw.querySelectorAll('a').forEach(x => x.classList.toggle('on', x === own));
+        sw.classList.toggle('is-second', own === sw.lastElementChild);
+    });
+})();

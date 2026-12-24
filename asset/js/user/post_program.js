@@ -1,21 +1,31 @@
 /* Script for user/post_program.php */
-/* File checks before upload (type, size, how many at a time) */
-document.querySelectorAll('.pp-page .pp-upload input[type=file]').forEach(function (input) {
-    input.addEventListener('change', function () {
-        var max = parseInt(input.dataset.max || '1', 10);
-        var images = input.accept.indexOf('image/') !== -1;
-        if (input.files.length > max) {
-            alert('Please choose up to ' + max + ' files at a time.');
-            input.value = ''; return;
-        }
-        for (var i = 0; i < input.files.length; i++) {
-            var f = input.files[i];
-            var okType = images ? /\.(pdf|jpe?g|png)$/i.test(f.name) : /\.pdf$/i.test(f.name);
-            if (!okType) { alert(f.name + ': ' + (images ? 'only JPG, PNG or PDF files are accepted.' : 'only PDF files are accepted.')); input.value = ''; return; }
-            if (f.size > 5 * 1024 * 1024) { alert(f.name + ' is larger than 5 MB.'); input.value = ''; return; }
-        }
+/* Choose a card: its part opens below. The file checks are in upload_box.js. */
+(function () {
+    var parts = Array.from(document.querySelectorAll('.pp-page [data-part]'));
+    if (!parts.length) return;
+    function choose(id, move) {
+        var part = document.getElementById(id);
+        if (parts.indexOf(part) === -1) return false;
+        parts.forEach(function (p) { p.hidden = p !== part; p.classList.toggle('is-new', move && p === part); });
+        document.querySelectorAll('.pp-page [data-card]').forEach(function (c) {
+            var on = c.dataset.card === id;
+            c.classList.toggle('is-on', on);
+            c.querySelector('.pp-pick').setAttribute('aria-expanded', String(on));
+        });
+        if (move) part.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        return true;
+    }
+    document.querySelectorAll('.pp-page .pp-pick').forEach(function (a) {
+        a.setAttribute('aria-controls', a.hash.slice(1));
+        a.addEventListener('click', function (e) {
+            if (!choose(a.hash.slice(1), true)) return;
+            e.preventDefault();
+            history.replaceState(null, '', a.hash);
+        });
     });
-});
+    var open = parts.filter(function (p) { return !p.hidden; })[0] || parts[0];
+    if (!choose(location.hash.slice(1), false)) choose(open.id, false);
+})();
 
 /* Confirmations. The narrative report's prompt used to be written with \x27 inside an
    onclick attribute, which is invalid JavaScript there, so it never showed. */
@@ -26,7 +36,7 @@ document.querySelectorAll('.pp-page form[data-confirm]').forEach(function (form)
 });
 
 /* One click only: disable the Submit button while the upload is sending */
-document.querySelectorAll('.pp-page form.pp-upload').forEach(function (form) {
+document.querySelectorAll('.pp-page form:is(.pp-upload, .pp-weekly)').forEach(function (form) {
     form.addEventListener('submit', function (e) {
         if (e.defaultPrevented) return;
         var btn = form.querySelector('.pp-btn');

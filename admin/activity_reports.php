@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * admin/activity_reports.php: Post-program (sidebar: Student Mobility > Post-program)
  *
@@ -214,10 +214,7 @@ $weekClass   = ['waiting' => 'status-pending', 'ok' => 'status-approved', 'done'
 <link rel="stylesheet" href="../asset/css/admin/activity_reports.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/activity_reports.css') ?>">
 
 <div class="content apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Post-program Management</h2>
-        <p class="pp-head-sub">Weekly activity reports during the program and the final reports after it, for every outbound and inbound participant.</p>
-    </header>
+    <?= adminBanner(adminCount($total ?? 0, 'participant'), ['Post-program', 'reports'], 'Weekly reports, and the final reports after the program.') ?>
 
     <div class="review-hint" role="note">
         <span class="rh-step"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i> Program starts</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>

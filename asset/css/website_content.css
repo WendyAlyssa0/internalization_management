@@ -412,3 +412,33 @@
     .wc-wrap *, .wc-wrap *::before, .wc-wrap *::after { transition: none !important; }
 }
 .wc-wrap .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Phones: the timeline table scrolls inside its card instead of widening the page */
+.wc-table-wrap { position: relative; }
+
+/* ---------- Clearer upload form and photo cards ---------- */
+.wc-req { color: var(--error); }
+.wc-tip { display: block; margin-top: 7px; font-size: .8rem; line-height: 1.5; color: var(--muted); }
+.wc-tip:empty { display: none; }
+.wc-add { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wc-add .wc-cap { grid-column: span 2; }
+.wc-previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.wc-previews[hidden] { display: none; }
+.wc-previews figure { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
+.wc-previews img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.wc-previews figcaption { padding: 7px 10px; font-size: .76rem; line-height: 1.4; color: var(--soft); }
+.wc-previews .is-small figcaption { background: #fbf3dc; color: #14254f; }
+.wc-fix-sum { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; padding: 11px 14px; border-left: 4px solid #e9c45c; border-radius: var(--radius-sm); background: #fbf3dc; color: #14254f; font-size: .88rem; font-weight: 600; }
+.wc-fix { margin: 0; padding: 9px 12px; list-style: none; border-radius: var(--radius-sm); background: #fbf3dc; color: #14254f; font-size: .8rem; line-height: 1.45; }
+.wc-lab { display: grid; gap: 4px; font-size: .78rem; font-weight: 600; color: var(--brand-800); }
+.wc-wrap .wc-lab input { font-weight: 400; }
+.wc-fix li + li { margin-top: 5px; }
+.wc-photo { align-self: start; }
+.wc-photos { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+@media (max-width: 700px) {
+    .wc-add { grid-template-columns: 1fr; }
+    .wc-add .wc-cap { grid-column: auto; }
+    .wc-photos { grid-template-columns: 1fr; }
+    .wc-previews { grid-template-columns: 1fr 1fr; }
+    .wc-wrap input[type=text], .wc-wrap input[type=date], .wc-wrap select { min-height: 44px; font-size: 16px; }
+    .wc-btn, .wc-btn.sm { min-height: 44px; }
+}

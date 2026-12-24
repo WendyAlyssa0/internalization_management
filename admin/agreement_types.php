@@ -193,16 +193,12 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="../asset/css/agreement_types.css">
 
 <div class="content apps-page">
 
-  <header class="pp-head">
-        <h2 class="pp-head-title">Agreement Type Management</h2>
-        <p class="pp-head-sub">Define and manage agreement types used across applicant contracts.</p>
-    </header>
+  <?= adminBanner(adminCount($totalCount ?? 0, 'type'), ['Agreement', 'types'], 'MOA, MOU and other agreements with partners.') ?>
 
   <div class="toolbar apps-toolbar">
     <div class="search-wrap">
@@ -211,7 +207,7 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
     <button type="button" class="create-btn" id="btnAdd">
       <i class="fa-solid fa-plus"></i>
-      Add Agreement Type
+      Add type
     </button>
   </div>
 

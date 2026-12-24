@@ -1,165 +1,25 @@
-/* Styles for user/travel_information.php */
-/* Mobility & Travel: clean style (same as Home and Documents). Scoped under .mt-page. */
-html body .mt-page, html body .mt-page * { box-sizing: border-box; }
-html body section.content-card.mt-page {
-    --mt-navy: #0c1f4a; --mt-blue: #1d3f93; --mt-blue2: #2f62c9; --mt-line: #e3e9f3; --mt-tint: #eef3fb; --mt-muted-c: #64748b;
-    padding: 0 !important; overflow: hidden; background: #fff !important;
-    border: 1px solid var(--mt-line) !important; border-radius: 16px !important;
-    box-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -18px rgba(12, 31, 74, .25) !important;
+/* Mobility & Travel only (user/travel_information.php). The shared look is in trip.css. */
+
+html body.applicant-portal #mainContent .tp .mt-more{margin-top:16px;border-top:1px solid #e8ebf2;padding-top:6px}
+html body.applicant-portal #mainContent .tp .mt-more > summary{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#2f529f;cursor:pointer}
+html body.applicant-portal #mainContent .tp .mt-more[open] > summary{margin-bottom:8px}
+html body.applicant-portal #mainContent .tp .mt-num{font-variant-numeric:tabular-nums}
+html body.applicant-portal #mainContent .tp .mt-reveal{min-height:32px;margin-left:6px;padding:2px 10px;border:1px solid #b9c5de;border-radius:99px;background:#fff;color:#2f529f;font-weight:700;font-size:.82rem;cursor:pointer}
+html body.applicant-portal #mainContent .tp #tfSubmit.is-wait{border-color:#edf0f6;background:#edf0f6;color:#566079}
+html body.applicant-portal #mainContent .tp .mt-say{margin-top:8px;text-align:center}
+html body.applicant-portal #mainContent .tp .mt-count{display:block;margin-top:4px;text-align:right;font-size:.83rem;color:#566079}
+html body.applicant-portal #mainContent .tp .mt-ask{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}
+html body.applicant-portal #mainContent .tp .mt-files li > a{flex:none}
+
+/* ---------- MOBILE ---------- */
+@media (max-width:640px){
+  html body.applicant-portal #mainContent .tp .mt-ask{grid-template-columns:1fr}
 }
 
-/* Header (white) */
-html body .mt-page .mt-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 22px 26px; border-bottom: 1px solid #edf1f7; background: #fff; }
-html body .mt-page .mt-head-copy { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 340px; }
-html body .mt-page .mt-tile { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; border-radius: 14px; background: var(--mt-tint); color: var(--mt-blue); font-size: 1.15rem; }
-html body .mt-page .mt-header h2 { margin: 0 0 4px; color: var(--mt-navy); font-family: var(--font-heading); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 800; }
-html body .mt-page .mt-header p { margin: 0; max-width: 64ch; color: var(--mt-muted-c); font-size: .9rem; line-height: 1.55; }
-html body .mt-page .mt-header .mt-badge { padding: 7px 14px; font-size: .82rem; }
-
-html body .mt-page .mt-body { padding: 22px 26px 26px; }
-
-/* Badges */
-html body .mt-page .mt-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; font-size: .76rem; font-weight: 700; text-transform: none; letter-spacing: 0; white-space: nowrap; }
-html body .mt-page .mt-badge.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-html body .mt-page .mt-badge.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-html body .mt-page .mt-badge.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-
-html body .mt-page .mt-muted { color: var(--mt-muted-c); font-size: .9rem; }
-html body .mt-page .mt-alert { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 12px; margin: 0 0 16px; font-weight: 600; font-size: .88rem; border: 1px solid; line-height: 1.5; }
-html body .mt-page .mt-alert i { margin-top: 3px; }
-html body .mt-page .mt-alert.success { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-html body .mt-page .mt-alert.error, html body .mt-page .mt-alert.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-html body .mt-page .mt-alert.info, html body .mt-page .mt-alert.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-html body .mt-page .mt-alert a { color: inherit; text-decoration: underline; }
-
-/* Application picker */
-html body .mt-page .mt-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; }
-html body .mt-page .mt-picker label { margin: 0; font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mt-muted-c); }
-html body .mt-page .mt-picker select { padding: 9px 36px 9px 12px; border: 1px solid #d3ddef; border-radius: 10px; font: inherit; font-weight: 600; color: var(--mt-navy); background-color: #fff; }
-html body .mt-page .mt-picker select:focus { outline: none; border-color: var(--mt-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
-
-/* Cards */
-html body .mt-page .mt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; margin-top: 18px; align-items: start; }
-html body .mt-page .mt-card { background: #fff; border: 1px solid var(--mt-line); border-radius: 14px; padding: 20px 22px; scroll-margin-top: calc(var(--topbar-h, 72px) + 16px); }
-html body .mt-page .mt-card.is-wide { grid-column: 1 / -1; }
-html body .mt-page .mt-card h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; font-family: var(--font-heading); font-size: 1.04rem; font-weight: 800; color: var(--mt-navy); }
-html body .mt-page .mt-card h3 > i { width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 10px; font-size: .85rem; background: var(--mt-tint); color: var(--mt-blue); }
-html body .mt-page .mt-card h3 .mt-badge { margin-left: auto; }
-
-/* Fact tiles */
-html body .mt-page .mt-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; }
-html body .mt-page .mt-dl > div { padding: 10px 12px; border-radius: 10px; background: #f8fafd; border: 1px solid #edf1f7; min-width: 0; }
-html body .mt-page .mt-dl > div.is-wide { grid-column: 1 / -1; }
-html body .mt-page .mt-dl dt { margin-bottom: 2px; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mt-muted-c); }
-html body .mt-page .mt-dl dd { margin: 0; font-weight: 700; font-size: .92rem; color: var(--mt-navy); overflow-wrap: anywhere; }
-html body .mt-page .mt-dl dd .mt-muted { font-weight: 500; font-size: .82rem; }
-
-/* Progress */
-html body .mt-page .mt-progress-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
-html body .mt-page .mt-progress-top h3 { margin: 0; }
-html body .mt-page .mt-pct { padding: 4px 12px; border-radius: 999px; background: var(--mt-tint); color: var(--mt-blue); font-size: .8rem; font-weight: 700; }
-html body .mt-page .mt-pct b { color: var(--mt-navy); }
-html body .mt-page .mt-bar { height: 8px; background: #e7edf7; border-radius: 99px; overflow: hidden; margin-bottom: 22px; }
-html body .mt-page .mt-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--mt-blue); }
-html body .mt-page .mt-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-html body .mt-page .mt-step { position: relative; text-align: center; font-size: .78rem; font-weight: 600; color: var(--mt-muted-c); }
-html body .mt-page .mt-step::before { content: ""; position: absolute; top: 18px; left: -50%; width: 100%; height: 2px; background: var(--mt-line); z-index: 0; }
-html body .mt-page .mt-step:first-child::before { display: none; }
-html body .mt-page .mt-step.done::before, html body .mt-page .mt-step.current::before { background: var(--mt-blue); }
-html body .mt-page .mt-step .dot { position: relative; z-index: 1; width: 38px; height: 38px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--mt-line); color: #94a3b8; font-size: .86rem; }
-html body .mt-page .mt-step.done { color: var(--mt-navy); }
-html body .mt-page .mt-step.done .dot { background: var(--mt-blue); border-color: var(--mt-blue); color: #fff; }
-html body .mt-page .mt-step.current { color: var(--mt-blue); font-weight: 800; }
-html body .mt-page .mt-step.current .dot { background: #fff; border-color: var(--mt-blue); color: var(--mt-blue); }
-html body .mt-page .mt-step.failed { color: #b91c1c; }
-html body .mt-page .mt-step.failed .dot { background: #fef2f2; border-color: #dc2626; color: #dc2626; }
-
-/* Flight route strip (plain blue banner) */
-html body .mt-page .mt-route { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin: 0 0 12px; padding: 16px 18px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #1d3f93, #2f62c9); }
-html body .mt-page .mt-route small { display: block; font-size: .66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f6cf6b; }
-html body .mt-page .mt-route b { display: block; margin-top: 3px; font-family: var(--font-heading); font-size: 1.02rem; overflow-wrap: anywhere; }
-html body .mt-page .mt-route span { display: block; margin-top: 3px; font-size: .8rem; color: rgba(255, 255, 255, .85); }
-html body .mt-page .mt-route .to { text-align: right; }
-html body .mt-page .mt-plane { display: flex; align-items: center; gap: 6px; color: #f6cf6b; font-size: 1.1rem; }
-html body .mt-page .mt-plane::before, html body .mt-page .mt-plane::after { content: ''; width: 24px; border-top: 2px dashed rgba(255, 255, 255, .5); }
-
-/* Documents table */
-html body .mt-page .mt-table-wrap { overflow-x: auto; border: 1px solid var(--mt-line); border-radius: 12px; }
-html body .mt-page .mt-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-html body .mt-page .mt-table th, html body .mt-page .mt-table td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #edf1f7; white-space: nowrap; }
-html body .mt-page .mt-table tbody tr:last-child td { border-bottom: 0; }
-html body .mt-page .mt-table tbody tr:hover { background: #f8fafd; }
-html body .mt-page .mt-table th { background: #f8fafd; color: var(--mt-muted-c); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-html body .mt-page .mt-table td:first-child { font-weight: 700; color: var(--mt-navy); }
-html body .mt-page .mt-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--mt-blue); }
-html body .mt-page .mt-link:hover { color: var(--mt-blue2); text-decoration: underline; }
-html body .mt-page .mt-table .mt-link, html body .mt-page .mt-dl .mt-link { padding: 4px 11px; border-radius: 8px; background: #fff; border: 1px solid #c4d2ec; text-decoration: none; font-size: .78rem; }
-html body .mt-page .mt-table .mt-link:hover, html body .mt-page .mt-dl .mt-link:hover { background: var(--mt-blue); border-color: var(--mt-blue); color: #fff; }
-
-/* Forms */
-html body .mt-page .mt-form label { display: block; margin: 0 0 6px; font-size: .82rem; font-weight: 700; color: var(--mt-navy); }
-html body .mt-page .mt-form select, html body .mt-page .mt-form textarea,
-html body .mt-page .mt-form input[type=date], html body .mt-page .mt-form input[type=time], html body .mt-page .mt-form input[type=text] {
-    width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1px solid #d3ddef; border-radius: 10px;
-    font: inherit; font-size: .9rem; background: #fff; color: var(--mt-navy); transition: border-color .2s, box-shadow .2s;
-}
-html body .mt-page .mt-form :is(select, textarea, input[type=date], input[type=time], input[type=text]):focus { outline: none; border-color: var(--mt-blue2); box-shadow: 0 0 0 3px rgba(47, 98, 201, .15); }
-html body .mt-page .mt-form textarea { resize: vertical; min-height: 76px; }
-html body .mt-page .mt-form input[type=file] { width: 100%; margin-bottom: 6px; font: inherit; font-size: .84rem; color: var(--mt-muted-c); }
-html body .mt-page .mt-form input[type=file]::file-selector-button { margin-right: 10px; padding: 8px 14px; border: 1px solid #c4d2ec; border-radius: 8px; cursor: pointer; background: #fff; color: var(--mt-blue); font: 700 .82rem var(--font-heading); }
-html body .mt-page .mt-form small { display: block; margin: 0 0 10px; font-size: .78rem; }
-html body .mt-page .mt-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-html body .mt-page .mt-form-grid .wide { grid-column: 1 / -1; }
-html body .mt-page .mt-opt { color: var(--mt-muted-c); font-weight: 500; }
-html body .mt-page .mt-counter { display: block; margin: -6px 0 12px; text-align: right; font-size: .76rem; color: var(--mt-muted-c); font-variant-numeric: tabular-nums; }
-html body .mt-page .mt-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: 0; border-radius: 10px; cursor: pointer; background: var(--mt-blue); color: #fff; font-family: var(--font-heading); font-weight: 700; font-size: .88rem; transition: background .2s; text-decoration: none; }
-html body .mt-page .mt-btn i { color: #f6cf6b; }
-html body .mt-page .mt-btn:hover { background: var(--mt-blue2); color: #fff; }
-html body .mt-page .mt-btn.is-gold { background: var(--mt-blue); color: #fff; }
-html body .mt-page .mt-btn.is-green { background: #16a34a; }
-html body .mt-page .mt-btn.is-green i { color: #fff; }
-html body .mt-page .mt-btn.is-green:hover { background: #15803d; }
-html body .mt-page .mt-reveal { margin-left: 8px; padding: 2px 10px; border-radius: 8px; background: #fff; border: 1px solid #c4d2ec; color: var(--mt-blue); font-size: .74rem; font-weight: 700; cursor: pointer; }
-html body .mt-page .mt-reveal:hover { background: var(--mt-blue); color: #fff; }
-
-html body .mt-page .mt-travel-form { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px dashed #c4d2ec; }
-html body .mt-page .mt-travel-form summary { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 8px; cursor: pointer; list-style: none; background: #fff; color: var(--mt-blue); font-weight: 700; font-size: .86rem; border: 1px solid #c4d2ec; }
-html body .mt-page .mt-travel-form summary::-webkit-details-marker { display: none; }
-html body .mt-page .mt-travel-form summary::before { content: "+"; font-weight: 800; }
-html body .mt-page .mt-travel-form[open] summary { margin-bottom: 14px; }
-html body .mt-page .mt-travel-form[open] summary::before { content: "–"; }
-
-/* Arrival check-in */
-html body .mt-page .mt-arrived { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: .9rem; line-height: 1.5; }
-html body .mt-page .mt-arrived i { margin-top: 2px; font-size: 1.1rem; color: #16a34a; }
-html body .mt-page .mt-arrived strong { display: block; color: #047857; }
-
-/* Quiet "saved" line (fades out) */
-html body .mt-page .mt-saved { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .88rem; font-weight: 600; color: #047857; transition: opacity .6s; }
-html body .mt-page .mt-saved i { color: #16a34a; }
-html body .mt-page .mt-saved.is-gone { opacity: 0; }
-
-/* Empty state */
-html body .mt-page .mt-empty { text-align: center; padding: 40px 24px; background: #f8fafd; border-radius: 14px; border: 1px dashed #cbd5e1; }
-html body .mt-page .mt-empty-icon { width: 60px; height: 60px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 14px; font-size: 1.4rem; background: var(--mt-tint); color: var(--mt-blue); }
-html body .mt-page .mt-empty h4 { margin: 0 0 6px; font: 800 1.15rem var(--font-heading); color: var(--mt-navy); }
-html body .mt-page .mt-empty p { max-width: 420px; margin: 0 auto 18px; }
-
-html body .mt-page a:focus-visible, html body .mt-page button:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
-
-@media (max-width: 860px) {
-    html body .mt-page .mt-steps { grid-template-columns: 1fr; gap: 10px; }
-    html body .mt-page .mt-step { display: flex; align-items: center; gap: 12px; text-align: left; }
-    html body .mt-page .mt-step::before { display: none; }
-    html body .mt-page .mt-step .dot { margin: 0; flex: 0 0 38px; }
-}
-@media (max-width: 640px) {
-    html body .mt-page .mt-header { padding: 18px 16px; }
-    html body .mt-page .mt-body { padding: 16px 14px 20px; }
-    html body .mt-page .mt-card { padding: 16px 14px; }
-    html body .mt-page .mt-form-grid { grid-template-columns: 1fr; }
-    html body .mt-page .mt-route { grid-template-columns: 1fr; }
-    html body .mt-page .mt-route .to { text-align: left; }
-    html body .mt-page .mt-plane { transform: rotate(90deg); justify-self: start; }
-    html body .mt-page .mt-btn { width: 100%; justify-content: center; }
+/* One column: the ticket comes right after the form */
+@media (max-width:1100px){
+  html body.applicant-portal #mainContent .tp .mt-grid > .u-col{display:contents}
+  html body.applicant-portal #mainContent .tp .mt-grid .u-pass{order:2}
+  html body.applicant-portal #mainContent .tp .mt-grid .mt-after{order:3}
+  html body.applicant-portal #mainContent .tp .mt-grid .mt-program{order:4}
 }

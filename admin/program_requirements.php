@@ -536,17 +536,13 @@ $copy = $pageCopy[$pageCategory];
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/program_requirements.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/program_requirements.css') ?>">
 
 <div class="content pp-page apps-page">
 
-    <header class="pp-head">
-        <h2 class="pp-head-title"><?= h($copy['label']) ?></h2>
-        <p class="pp-head-sub"><?= h($copy['sub']) ?></p>
-    </header>
+    <?= adminBanner(adminCount(count($requirements ?? []), 'requirement'), $isTravel ? ['Travel', 'requirements'] : ['Program', 'requirements'], $isTravel ? 'What approved participants send before they travel.' : 'What applicants need to send for each program.') ?>
 
     <div class="apps-toolbar">
         <div class="search-wrap">
@@ -589,11 +585,11 @@ $copy = $pageCopy[$pageCategory];
                 <tr>
                     <th>Requirement</th>
                     <th>Program</th>
-                    <?php if ($showCategory): ?><th>Mobility Program</th><?php endif; ?>
+                    <?php if ($showCategory): ?><th class="is-more">Mobility Program</th><?php endif; ?>
                     <th>Applicant Type</th>
                     <th>Status</th>
-                    <th>Template</th>
-                    <th>Created</th>
+                    <th class="is-more">Template</th>
+                    <th class="is-more">Created</th>
                     <th class="actions-cell">Actions</th>
                 </tr>
             </thead>
@@ -636,17 +632,15 @@ $copy = $pageCopy[$pageCategory];
                                     <span class="pill is-green"><i class="fa-solid fa-user-check"></i> Approved applicants only</span>
                                 </div>
                                 <?php else: ?>
-                                <div class="stage-line">
-                                    <span><?= $withApp ? '<i class="fa-solid fa-paper-plane"></i> With application' : '<i class="fa-solid fa-lock-open"></i> After approval' ?></span>
-                                    <button type="button" class="stage-toggle"
-                                            data-id="<?= (int)$row['id'] ?>" data-next="<?= $withApp ? '0' : '1' ?>"
-                                            title="<?= $withApp ? 'Collect this after approval instead' : 'Ask for this with the application instead' ?>">
-                                        <i class="fa-solid fa-arrow-right-arrow-left"></i> <?= $withApp ? 'After approval' : 'With application' ?>
-                                    </button>
-                                </div>
+                                <div class="stage-line"><?= $withApp ? 'With application' : 'After approval' ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="tpl-cell">
+                                <?php if (!$isTravel): ?>
+                                <button type="button" class="stage-toggle" data-id="<?= (int)$row['id'] ?>" data-next="<?= $withApp ? '0' : '1' ?>">
+                                    <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> <?= $withApp ? 'Ask for it after approval' : 'Ask for it with the application' ?>
+                                </button>
+                                <?php endif; ?>
                                 <form class="requirement-file-form" enctype="multipart/form-data">
                                     <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                                     <input type="hidden" name="action" value="upload_file">

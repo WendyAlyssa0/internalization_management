@@ -41,7 +41,7 @@
     --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, .12), 0 0 0 1px rgba(12, 31, 74, .03);
     --shadow-lg: 0 24px 48px -12px rgba(12, 31, 74, .28);
 
-    --font-heading: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-heading: 'Inter', system-ui, sans-serif;
     --font-body: 'Inter', system-ui, sans-serif;
     --transition: all .25s cubic-bezier(.4, 0, .2, 1);
 

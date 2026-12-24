@@ -1,138 +1,18 @@
-/* Styles for user/my_application_detail.php */
-/* =====================================================
-   APPLICATION DETAIL: clean style (same as Home and Documents)
-   White cards with a 1px border, soft icon tiles, solid blue buttons.
-   Scoped under .ad-page and .requirements-section.
-===================================================== */
-html body .ad-page, html body .requirements-section {
-    --ad-navy: #0c1f4a; --ad-blue: #1d3f93; --ad-blue2: #2f62c9; --ad-line: #e3e9f3; --ad-tint: #eef3fb; --ad-muted: #64748b;
-    --ad-shadow: 0 1px 2px rgba(12, 31, 74, .04), 0 8px 24px -18px rgba(12, 31, 74, .25);
-}
-html body .ad-page *, html body .requirements-section * { box-sizing: border-box; }
-html body .ad-page .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-html body section.content-card.ad-page {
-    padding: 0 !important; overflow: hidden; background: #fff !important;
-    border: 1px solid var(--ad-line) !important; border-radius: 16px !important; box-shadow: var(--ad-shadow) !important;
-}
+/* Application Details only (user/my_application_detail.php). The shared look is in trip.css. */
 
-/* Header (white) */
-html body .ad-page .ad-header { padding: 22px 26px 20px; background: #fff; border-bottom: 1px solid #edf1f7; color: var(--ad-navy); }
-html body .ad-page .back-link {
-    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px;
-    color: var(--ad-blue); font-size: .84rem; font-weight: 700; text-decoration: none;
-}
-html body .ad-page .back-link:hover { color: var(--ad-blue2); text-decoration: underline; }
-html body .ad-page .ad-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-html body .ad-page .ad-header h2 { margin: 0; color: var(--ad-navy); font-family: var(--font-heading); font-size: clamp(1.3rem, 2.3vw, 1.7rem); font-weight: 800; line-height: 1.25; }
-html body .ad-page .ad-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-html body .ad-page .ad-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
-    background: #f8fafd; border: 1px solid #edf1f7; color: var(--ad-navy); font-size: .8rem; font-weight: 600;
-}
-html body .ad-page .ad-chip i { color: var(--ad-blue); }
+html body.applicant-portal #mainContent .tp .ad-back{display:inline-flex;align-items:center;gap:8px;min-height:36px;margin-bottom:10px;text-decoration:none}
+html body.applicant-portal #mainContent .tp .ad-back:hover{text-decoration:underline}
+html body.applicant-portal #mainContent .tp .ad-wide{margin-top:16px}
+html body.applicant-portal #mainContent .tp .ad-sent{display:grid;grid-template-columns:1fr 1fr;gap:10px 36px;align-items:start}
+html body.applicant-portal #mainContent .tp .ad-sent > :only-child{grid-column:1/-1}
+html body.applicant-portal #mainContent .tp .ad-purpose{margin-top:9px !important;color:#14254f;overflow-wrap:anywhere}
+html body.applicant-portal #mainContent .tp .ad-docs{margin-top:6px !important}
+html body.applicant-portal #mainContent .tp .ad-docs .u-tag{flex:none}
+html body.applicant-portal #mainContent .tp .ad-bar{height:8px;margin:12px 0 4px;border-radius:9px;background:#e4eaf6;overflow:hidden}
+html body.applicant-portal #mainContent .tp .ad-bar > span{display:block;height:100%;border-radius:9px;background:#2f529f}
 
-/* Status badges */
-html body .ad-page .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid transparent; font-size: .82rem; font-weight: 700; text-transform: none; letter-spacing: 0; white-space: nowrap; }
-html body .ad-page .badge-pending   { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-html body .ad-page .badge-review,
-html body .ad-page .badge-traveling { background: var(--ad-tint); color: var(--ad-blue); border-color: #c4d2ec; }
-html body .ad-page .badge-approved  { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-html body .ad-page .badge-completed { background: var(--ad-navy); color: #fff; }
-html body .ad-page .badge-rejected  { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-
-/* Body */
-html body .ad-page .ad-body { padding: 22px 26px 26px; }
-html body .ad-page .ad-body > .wf-panel, html body .ad-page .ad-body > .wf-stepper { margin-bottom: 16px; }
-html body .ad-page .ad-section-title { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; font-family: var(--font-heading); font-size: 1.05rem; font-weight: 800; color: var(--ad-navy); }
-html body .ad-page .ad-section-title i,
-html body .requirements-section .requirements-header h3 i {
-    width: 34px; height: 34px; flex: 0 0 34px; display: inline-grid; place-items: center; border-radius: 10px; font-size: .85rem;
-    background: var(--ad-tint); color: var(--ad-blue);
-}
-
-/* Detail tiles */
-html body .ad-page .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-html body .ad-page .detail-item { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; }
-html body .ad-page .detail-item > i { width: 32px; height: 32px; flex: 0 0 32px; display: inline-grid; place-items: center; border-radius: 10px; background: var(--ad-tint); color: var(--ad-blue); font-size: .82rem; }
-html body .ad-page .detail-item > div { min-width: 0; }
-html body .ad-page .detail-item label { display: block; margin-bottom: 2px; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ad-muted); }
-html body .ad-page .detail-item strong { display: block; font-size: .93rem; font-weight: 700; color: var(--ad-navy); word-break: break-word; }
-html body .ad-page .detail-item.is-wide { grid-column: 1 / -1; }
-html body .ad-page .detail-item .ad-purpose { margin: 4px 0 0; line-height: 1.7; color: #1e293b; font-size: .92rem; }
-html body .ad-page .detail-item.is-decided-approved > i { background: #ecfdf5; color: #047857; }
-html body .ad-page .detail-item.is-decided-rejected > i { background: #fef2f2; color: #b91c1c; }
-
-/* Initial materials */
-html body .ad-page .ad-materials { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-html body .ad-page .ad-materials li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--ad-line); }
-html body .ad-page .ad-materials a { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ad-blue); text-decoration: none; }
-html body .ad-page .ad-materials a:hover { text-decoration: underline; }
-html body .ad-page .ad-mat-state { padding: 3px 10px; border-radius: 999px; font-size: .76rem; font-weight: 700; border: 1px solid transparent; }
-html body .ad-page .ad-mat-state.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-html body .ad-page .ad-mat-state.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-html body .ad-page .ad-mat-state.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-
-/* Button inside the workflow panel: solid blue */
-html body .ad-page .wf-btn-gold {
-    display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; border: 0;
-    background: var(--ad-blue); color: #fff; font-family: var(--font-heading); font-weight: 700; font-size: .88rem; text-decoration: none;
-    box-shadow: none; transition: background .2s;
-}
-html body .ad-page .wf-btn-gold i { color: #f6cf6b; }
-html body .ad-page .wf-btn-gold:hover { background: var(--ad-blue2); color: #fff; transform: none; }
-
-/* =====================================================
-   PROGRAM REQUIREMENTS
-===================================================== */
-html body .requirements-section {
-    margin-top: 20px; padding: 22px 24px; background: #fff;
-    border: 1px solid var(--ad-line); border-radius: 16px; box-shadow: var(--ad-shadow);
-}
-html body .requirements-section .requirements-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-html body .requirements-section .requirements-header h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; color: var(--ad-navy); font-size: 1.05rem; font-family: var(--font-heading); font-weight: 800; }
-html body .requirements-section .requirements-header p { margin: 0; max-width: 62ch; color: var(--ad-muted); font-size: .88rem; line-height: 1.6; }
-html body .requirements-section .requirements-header p a { color: var(--ad-blue); font-weight: 700; }
-html body .requirements-section .requirements-count { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; white-space: nowrap; background: var(--ad-tint); color: var(--ad-blue); font-size: .78rem; font-weight: 700; }
-html body .requirements-section .requirements-count b { color: var(--ad-navy); }
-html body .requirements-section .req-progress { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; font-size: .82rem; font-weight: 600; color: var(--ad-muted); }
-html body .requirements-section .req-progress .bar { flex: 1; height: 8px; border-radius: 999px; background: #e7edf7; overflow: hidden; }
-html body .requirements-section .req-progress .bar span { display: block; height: 100%; border-radius: 999px; background: var(--ad-blue); }
-html body .requirements-section .req-progress.is-done .bar span { background: #16a34a; }
-
-html body .requirements-section .requirements-list { display: flex; flex-direction: column; gap: 8px; }
-html body .requirements-section .requirement-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 12px; background: #f8fafd; border: 1px solid #edf1f7; transition: border-color .2s; }
-html body .requirements-section .requirement-item:hover { border-color: #d3ddef; }
-html body .requirements-section .requirement-content { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
-html body .requirements-section .requirement-icon { width: 38px; height: 38px; min-width: 38px; display: grid; place-items: center; border-radius: 10px; background: var(--ad-tint); color: var(--ad-blue); font-size: .95rem; }
-html body .requirements-section .requirement-info { min-width: 0; }
-html body .requirements-section .requirement-info strong { display: block; margin-bottom: 3px; color: var(--ad-navy); font-size: .94rem; font-weight: 700; }
-html body .requirements-section .requirement-info p { margin: 0; color: var(--ad-muted); font-size: .84rem; line-height: 1.5; }
-html body .requirements-section .requirement-side { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
-html body .requirements-section .requirement-type, html body .requirements-section .req-state { padding: 4px 11px; border-radius: 999px; font-size: .74rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
-html body .requirements-section .requirement-type.required { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-html body .requirements-section .requirement-type.optional { background: #fff; color: var(--ad-blue); border-color: #c4d2ec; }
-html body .requirements-section .req-state.missing  { background: #fff; color: #475569; border-color: var(--ad-line); }
-html body .requirements-section .req-state.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
-html body .requirements-section .req-state.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-html body .requirements-section .req-state.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-html body .requirements-section .req-when { display: inline-block; margin-top: 4px; font-size: .76rem; font-weight: 600; color: var(--ad-muted); }
-html body .requirements-section .req-template {
-    display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 12px; border-radius: 8px; text-decoration: none;
-    background: #fff; color: var(--ad-blue); border: 1px solid #c4d2ec; font-size: .78rem; font-weight: 700; transition: background .2s, color .2s;
-}
-html body .requirements-section .req-template:hover { background: var(--ad-blue); border-color: var(--ad-blue); color: #fff; }
-html body .requirements-section .req-template:hover i { color: #f6cf6b; }
-html body .requirements-section .requirements-empty { padding: 30px 20px; text-align: center; background: #f8fafd; border: 1px dashed #cbd5e1; border-radius: 12px; }
-html body .requirements-section .requirements-empty i { display: block; margin-bottom: 8px; font-size: 1.6rem; color: #94a3b8; }
-html body .requirements-section .requirements-empty p { margin: 0; color: var(--ad-muted); font-size: .88rem; }
-
-html body .ad-page a:focus-visible, html body .requirements-section a:focus-visible { outline: 3px solid #f6cf6b; outline-offset: 2px; }
-
-@media (max-width: 600px) {
-    html body .ad-page .ad-header { padding: 18px 16px; }
-    html body .ad-page .ad-body { padding: 16px; }
-    html body .ad-page .detail-grid { grid-template-columns: 1fr; }
-    html body .requirements-section { padding: 18px 16px; }
-    html body .requirements-section .requirement-item { flex-direction: column; align-items: flex-start; }
-    html body .requirements-section .requirement-side { justify-content: flex-start; margin-left: 52px; }
+/* ---------- MOBILE ---------- */
+@media (max-width:640px){
+  html body.applicant-portal #mainContent .tp .ad-sent{grid-template-columns:1fr}
+  html body.applicant-portal #mainContent .tp .ad-docs > li{flex-wrap:wrap}
 }

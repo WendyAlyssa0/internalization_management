@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/account_help.php'; // "Need help?" line
 
 // --- CSRF token setup -------------------------------------------------
 if (empty($_SESSION['csrf_token'])) {
@@ -160,6 +161,7 @@ if ($user && password_verify($password, $user['password_hash'])) {
 
     json_response([
         'success'  => true,
+        'name'     => (string)$user['first_name'],
         'redirect' => '../admin/dashboard.php'
     ]);
 
@@ -185,159 +187,105 @@ if ($user && password_verify($password, $user['password_hash'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PSU Internationalization</title>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../asset/css/login.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/login.css') ?>">
+    <title>Staff login · PSU Internationalization</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Same files as the applicant login (user_login.php), so both always look the same -->
+    <link rel="stylesheet" href="../asset/css/public/user_login.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_login.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
-    <link rel="stylesheet" href="../asset/css/public/login_choice.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/login_choice.css') ?>">
+    <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
+    <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
+    <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>
 </head>
-<body>
+<body class="account has-globe">
 
-<div class="login-card">
+    <?= account_loading_html() ?>
 
-    <!-- LEFT PANEL -->
-    <div class="login-left">
+    <canvas id="globeBg" aria-hidden="true"></canvas>
 
-        <div class="top-line"></div>
-
-        <!-- Dotted world-map backdrop -->
-        <div class="world-map" aria-hidden="true"></div>
-
-        <!-- Signature element: a partnership flight-path linking the -->
-        <!-- university to its international nodes -->
-        <svg class="flight-path" viewBox="0 0 480 380" preserveAspectRatio="none" aria-hidden="true">
-            <path id="routeLine" class="route-line" d="M 40 300 Q 180 60 260 140 T 440 60" />
-            <circle class="route-node" cx="40" cy="300" r="4" />
-            <circle class="route-node" cx="260" cy="140" r="4" />
-            <circle class="route-node route-node--home" cx="440" cy="60" r="5" />
-        </svg>
-
-        <div class="left-content">
-
-            <div class="left-eyebrow">Pangasinan State University</div>
-            <div class="left-title"><span class="accent">PSU</span><br>Internationalization</div>
-            <div class="left-underline"></div>
-            <div class="left-sub">Connecting the university to its global partners &mdash; one linkage at a time.</div>
-        </div>
-
-        <div class="left-footer">
-            <div class="left-dots">
-                <div class="dot active"></div>
-                <div class="dot"></div>
-                <div class="dot"></div>
+    <a class="skip-link" href="#username">Skip to login</a>
+    <div class="page">
+        <!-- LOGO -->
+        <header class="hero">
+            <div class="hero-top">
+                <a href="website.php" class="brand">
+                    <span class="brand-logo"><img src="../asset/img/psu_logo.png" alt="PSU logo" onerror="this.parentNode.classList.add('nologo')"><b>PSU</b></span>
+                    <div class="divider-line"></div>
+                    PSU Internationalization
+                </a>
             </div>
-            <div class="left-tagline">Admin Portal &nbsp;·&nbsp; Secure Access</div>
-        </div>
-    </div>
+        </header>
 
-    <!-- RIGHT PANEL -->
-    <div class="login-right">
-        <!-- Who is logging in? Two separate pages: applicants on user_login.php, office staff here -->
-        <nav class="login-choice" aria-label="Choose how to log in">
-            <a href="user_login.php">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
-                <span><strong>User</strong><small>Applicants</small></span>
-            </a>
-            <a href="login.php" aria-current="page">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span><strong>Admin</strong><small>Office staff</small></span>
-            </a>
-        </nav>
-        <div class="form-header">
-            <div class="form-title">Welcome back</div>
-            <div class="form-subtitle">Sign in to your administrator account</div>
-        </div>
-
-        <div id="loginError" class="error" style="display: none;"></div>
-
-        <form id="loginForm" method="POST" novalidate>
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-
-            <div class="field">
-                <label>Email Address</label>
-                <div class="field-wrap">
-                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 6.5 8 6 8-6"/></svg>
-                    <input type="email" name="username"
-                        placeholder="AD@psuizn.com"
-                        value="<?= htmlspecialchars($username) ?>"
-                        maxlength="254"
-                        required autocomplete="email" autofocus>
+        <main class="form-side">
+            <div class="login-card">
+                <!-- Who is logging in? Applicants use user_login.php, office staff use this page -->
+                <nav class="switch is-second" aria-label="Choose how to log in">
+                    <a href="user_login.php">User</a>
+                    <a href="login.php" class="on" aria-current="page">Admin</a>
+                </nav>
+                <div class="login-header">
+                    <h1>Welcome back</h1>
+                    <p>For office staff. Log in with your staff email.</p>
                 </div>
-            </div>
 
-            <div class="field">
-                <label>Password</label>
-                <div class="field-wrap">
-                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                    <input type="password" id="passwordInput" name="password"
-                        placeholder="Enter your password"
-                        maxlength="256"
-                        required autocomplete="current-password">
-                    <button type="button" class="toggle-password" aria-label="Show password" aria-pressed="false">
-                        <svg class="icon-svg eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <svg class="icon-svg eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a3 3 0 0 0 4.24 4.24"/><path d="M9.9 4.24A11 11 0 0 1 12 4c7 0 11 8 11 8a17.9 17.9 0 0 1-3.09 4.19M6.1 6.1A17.7 17.7 0 0 0 1 12s4 8 11 8a10.6 10.6 0 0 0 5-1.24"/></svg>
+                <div class="alert-error" id="loginError" role="alert" hidden>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <div id="loginErrorText"></div>
+                </div>
+
+                <form method="POST" id="loginForm">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                    <div class="form-group">
+                        <label class="form-label" for="username">Email <span class="req" aria-hidden="true">*</span></label>
+                        <div class="input-wrap">
+                            <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
+                            <input class="form-input" type="email" name="username" id="username"
+                                placeholder="Your staff email"
+                                value="<?= htmlspecialchars($username) ?>"
+                                maxlength="254" required autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="password">Password <span class="req" aria-hidden="true">*</span></label>
+                        <div class="input-wrap">
+                            <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <input class="form-input" type="password" name="password" id="password"
+                                placeholder="Enter your password"
+                                maxlength="256" required autocomplete="current-password" style="padding-right:48px;">
+                            <button type="button" class="toggle-pw" onclick="togglePw()" aria-label="Show or hide password" aria-pressed="false">
+                                <svg id="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        <div class="caps-hint" id="capsHint" hidden>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                            Caps Lock is on
+                        </div>
+                    </div>
+
+                    <div class="form-options">
+                        <label>
+                            <input type="checkbox" name="remember" <?= $remember ? 'checked' : '' ?>>
+                            Remember me
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="submitBtn">
+                        <span>Log in</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
+                </form>
+
+                <?= account_help_html() ?>
+                <div class="login-footer">
+                    <a class="back-link" href="website.php"><span aria-hidden="true">&larr;</span> Back to website</a>
                 </div>
             </div>
-
-            <div class="options">
-                <label>
-                    <input type="checkbox" name="remember" <?= $remember ? 'checked' : '' ?>>
-                    Remember me
-                </label>
-                <a href="forgot_pass.php" target="_blank" rel="noopener">Forgot password?</a>
-            </div>
-
-            <button type="submit" class="login-btn">
-                <span class="btn-label">Sign In</span>
-                <svg class="icon-svg btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="14 5 21 12 14 19"/></svg>
-            </button>
-        </form>
-
-        <div class="form-footer">
-            &copy; <?= date('Y') ?> Pangasinan State University &nbsp;·&nbsp; PSU Internationalization
-        </div>
+            <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>
+        </main>
     </div>
 
-</div>
-
-<!-- LOADING OVERLAY -->
-<div id="loadingOverlay">
-    <div class="loader-content">
-        <div class="globe-loader">
-            <svg viewBox="0 0 100 100" class="globe-svg" overflow="visible">
-                <defs>
-                    <clipPath id="globeClip">
-                        <circle cx="50" cy="50" r="46"/>
-                    </clipPath>
-                    <path id="planeArc" d="M -6 30 A 60 60 0 0 1 106 30" />
-                </defs>
-                <circle cx="50" cy="50" r="46" class="globe-outline"/>
-                <rect x="0" y="100" width="100" height="100" class="globe-fill" clip-path="url(#globeClip)"/>
-                <g class="globe-lines" clip-path="url(#globeClip)">
-                    <ellipse cx="50" cy="50" rx="20" ry="46" />
-                    <ellipse cx="50" cy="50" rx="40" ry="46" />
-                    <line x1="4" y1="50" x2="96" y2="50" />
-                    <line x1="8" y1="30" x2="92" y2="30" />
-                    <line x1="8" y1="70" x2="92" y2="70" />
-                </g>
-                <use href="#planeArc" class="plane-arc-guide" />
-                <g class="plane-icon">
-                    <animateMotion dur="1.1s" begin="0.1s" fill="freeze" rotate="auto" path="M -6 30 A 60 60 0 0 1 106 30" />
-                    <path d="M0 0 L7 2 L0 4 L1.5 2 Z" />
-                </g>
-            </svg>
-        </div>
-
-        <h2>Signing you in...</h2>
-
-        <div class="progress-bar">
-            <div class="progress"></div>
-        </div>
-    </div>
-</div>
-
-</body>
-
+<script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/login.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/login.js') ?>"></script>
+<script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
+</body>
 </html>

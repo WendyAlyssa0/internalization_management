@@ -61,7 +61,7 @@
     if (n < 0 || n > 30) return '';
     return n === 0 ? 'Closes today' : n === 1 ? 'Closes tomorrow' : `Closes in ${n} days`;
   }
-  // Left side of a program card: the last day to apply, or an icon when there is no date
+  // Top of a program card: the last day to apply, or an icon when there is no date
   function deadlineBox(p) {
     const d = parseDate(p.deadlineRaw);
     if (!d) return `<div class="card-logo">${p.emoji}</div>`;
@@ -141,14 +141,16 @@
   });
   const institutionList = Object.values(institutions);
 
-  const PER_PAGE = 4;
+  // Cards per page: 6 (rows of 3 or 2), or 4 on a phone so the page stays short
+  const PER_PAGE = window.matchMedia('(max-width: 640px)').matches ? 4 : 6;
+  const TYPES_SHOWN = 2; // the rest become "+2"; the program window shows all of them
   const state = {
     student: { all: studentPrograms, filtered: [...studentPrograms], page: 1, listContainer: 'studentProgramListContainer', paginationBar: 'studentPaginationBar', resultCount: 'resultCountStudent', sortSelect: 'sortSelectStudent' },
     faculty: { all: facultyPrograms, filtered: [...facultyPrograms], page: 1, listContainer: 'facultyProgramListContainer', paginationBar: 'facultyPaginationBar', resultCount: 'resultCountFaculty', sortSelect: 'sortSelectFaculty' },
     'non-teaching': { all: nonTeachingPrograms, filtered: [...nonTeachingPrograms], page: 1, listContainer: 'nonTeachingProgramListContainer', paginationBar: 'nonTeachingPaginationBar', resultCount: 'resultCountNonTeaching', sortSelect: 'sortSelectNonTeaching' }
   };
 
-  /* ---------- Partner institutions (logo-only, link out) ---------- */
+  /* ---------- Linkage logos: a click opens the partner's website, or its profile when no website is saved ---------- */
   function renderInstitutions() {
     const grid = document.getElementById('institutionsGridContainer');
     if (!grid) return;
@@ -170,29 +172,28 @@
     const list = marquee ? institutionList.concat(institutionList) : institutionList;
     list.forEach((inst, idx) => {
       const isCopy = marquee && idx >= institutionList.length; // second copy only fills the loop
-      // Logo only: the name shows on hover. With a website the logo links to it, otherwise it opens the partner profile.
       const card = document.createElement('div');
-      card.className = 'institution-card is-logo-only';
+      card.className = 'institution-card';
       const logoLink = document.createElement(inst.website ? 'a' : 'button');
       logoLink.className = 'institution-logo-link';
-      logoLink.title = inst.name + (inst.country && inst.country !== '—' ? ' · ' + inst.country : '');
-      logoLink.setAttribute('aria-label', inst.name + (inst.website ? ' (opens the partner website)' : ' (view profile)'));
+      logoLink.title = inst.name + (inst.country && inst.country !== '—' ? ', ' + inst.country : '');
+      logoLink.setAttribute('aria-label', inst.name + (inst.website ? ' (opens the website in a new tab)' : ' (view profile)'));
       if (inst.website) { logoLink.href = inst.website; logoLink.target = '_blank'; logoLink.rel = 'noopener noreferrer'; }
       else { logoLink.type = 'button'; logoLink.onclick = () => openProfile(inst.name); }
-      const logo = document.createElement('div');
-      logo.className = 'institution-logo-lg';
+      // No logo uploaded (or the file is missing): the partner's name stands in for it
+      const showName = () => {
+        const name = document.createElement('span');
+        name.className = 'institution-name';
+        name.textContent = inst.name;
+        logoLink.replaceChildren(name);
+      };
       if (inst.logo) {
         const img = document.createElement('img');
         img.src = '../' + inst.logo.replace(/^\/+/, '');
-        img.alt = inst.name;
-        img.onerror = () => { logo.textContent = initials(inst.name); };
-        logo.appendChild(img);
-      } else logo.textContent = initials(inst.name);
-      logoLink.appendChild(logo);
-      const caption = document.createElement('span');
-      caption.className = 'institution-caption';
-      caption.textContent = inst.name;
-      logoLink.appendChild(caption);
+        img.alt = '';
+        img.onerror = showName;
+        logoLink.appendChild(img);
+      } else showName();
       card.append(logoLink);
       if (isCopy) { card.setAttribute('aria-hidden', 'true'); logoLink.tabIndex = -1; }
       target.appendChild(card);
@@ -295,7 +296,7 @@
     }
 
     s.filtered.slice(start, start + PER_PAGE).forEach(p => {
-      const desc = p.desc.length > 130 ? p.desc.substring(0, 130) + '...' : p.desc;
+      const desc = p.desc.length > 160 ? p.desc.substring(0, 160) + '...' : p.desc;
       const logo = (institutions[p.institution] || {}).logo;
       const dates = dateRange(p.startDate, p.endDate);
       const card = document.createElement('div');
@@ -306,30 +307,27 @@
       card.setAttribute('aria-label', `${p.title}, ${p.institution}. Open details`);
       card.onclick = () => openModal(p);
       card.onkeydown = e => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openModal(p); } };
+      const facts = [
+        p.availability.startsWith('Opens') ? ['calendar', p.availability] : null,
+        dates ? ['calendar', dates] : null,
+        p.duration ? ['clock', p.duration] : null,
+        ['users', p.eligible],
+      ].filter(Boolean);
+      const moreTypes = p.types.slice(TYPES_SHOWN);
       card.innerHTML = `
-        ${deadlineBox(p)}
+        <div class="card-head">${deadlineBox(p)}</div>
         <div class="card-body">
-          <div class="card-top">
-            ${logo ? `<img class="card-partner" src="../${esc(logo.replace(/^\/+/, ''))}" alt="" onerror="this.remove()">` : ''}
-            <div class="card-names">
-              <div class="card-title">${esc(p.title)}</div>
-              <a class="card-institution" data-inst="${esc(p.institution)}">${ic('building')} ${esc(p.institution)}${p.country ? ' · ' + esc(p.country) : ''}</a>
-            </div>
-            ${daysLeft(p.deadlineRaw) ? `<span class="card-days">${daysLeft(p.deadlineRaw)}</span>` : ''}
-          </div>
+          ${daysLeft(p.deadlineRaw) ? `<span class="card-days">${daysLeft(p.deadlineRaw)}</span>` : ''}
+          ${logo ? `<img class="card-partner" src="../${esc(logo.replace(/^\/+/, ''))}" alt="" onerror="this.remove()">` : ''}
+          <div class="card-title">${esc(p.title)}</div>
+          <a class="card-institution" data-inst="${esc(p.institution)}">${esc(p.institution)}${p.country ? ', ' + esc(p.country) : ''}</a>
           ${desc ? `<div class="card-desc">${esc(desc)}</div>` : ''}
+          <ul class="card-facts">${facts.map(([icon, text]) => `<li>${ic(icon)}<span>${esc(text)}</span></li>`).join('')}</ul>
           <div class="card-tags">
-            ${p.types.map((t, i) => `<span class="tag${i === 0 && p.typeClass ? ' type-' + p.typeClass : ''}">${esc(t)}</span>`).join('')}
-            ${p.duration ? `<span class="tag">${ic('clock')} ${esc(p.duration)}</span>` : ''}
-            <span class="tag"${p.multiGroup ? ' style="font-weight:700"' : ''}>${ic('users')} ${p.multiGroup ? 'Open to: ' : ''}${esc(p.eligible)}</span>
-            ${p.availability.startsWith('Opens') ? `<span class="tag">${ic('calendar')} ${esc(p.availability)}</span>` : ''}
+            ${p.types.slice(0, TYPES_SHOWN).map((t, i) => `<span class="tag${i === 0 && p.typeClass ? ' type-' + p.typeClass : ''}">${esc(t)}</span>`).join('')}
+            ${moreTypes.length ? `<span class="tag" title="${esc(moreTypes.join(', '))}">+${moreTypes.length}</span>` : ''}
           </div>
-          <div class="card-foot">
-            <div class="card-foot-info">
-              ${dates ? `<span>${ic('calendar')} Program dates: ${esc(dates)}</span>` : ''}
-            </div>
-            <span class="card-cta">View details</span>
-          </div>
+          <div class="card-foot"><span class="card-cta">View details</span></div>
         </div>`;
       const instLink = card.querySelector('.card-institution');
       instLink.tabIndex = 0;

@@ -146,7 +146,7 @@ $roleLabel = $roleLabels[$role] ?? ucwords($role);
 
 /* Top bar: the current page's name and icon */
 $adminPageMeta = [
-    'home' => ['Dashboard', 'fa-chart-pie'],
+    'home' => ['Dashboard', 'fa-house'],
     'countries' => ['Countries', 'fa-earth-asia'], 'countries_addresses' => ['Countries & Addresses', 'fa-location-dot'],
     'partners' => ['Partner Institutions', 'fa-handshake'], 'agreement_types' => ['Agreement Types', 'fa-file-contract'],
     'program_category' => ['Program Categories', 'fa-tags'], 'degree_programs' => ['Degree Programs', 'fa-graduation-cap'],
@@ -172,11 +172,15 @@ $adminPageMeta = [
     <link rel="stylesheet" href="../asset/css/sidebar_theme.css">
     <link rel="stylesheet" href="../asset/css/report.css">
     <link rel="stylesheet" href="../asset/css/admin_fonts.css">
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/admin/dashboard.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/dashboard.css') ?>">
+    <!-- The new look: colours, menu, top bar and tables of every admin page -->
+    <link rel="stylesheet" href="../asset/css/user/trip.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/trip.css') ?>">
+    <link rel="stylesheet" href="../asset/css/admin/admin_theme.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_theme.css') ?>">
+    <link rel="stylesheet" href="../asset/css/admin/admin_parts.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_parts.css') ?>">
 </head>
 <body class="admin-portal">
 
@@ -185,17 +189,30 @@ $adminPageMeta = [
 <div class="topbar">
     <div class="topbar-left">
         <button class="sidebar-toggle" id="sidebarToggle" aria-label="Open menu">
-            <span class="material-symbols-outlined">menu</span>
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
         <span class="topbar-page">
             <span class="topbar-page-icon" aria-hidden="true"><i class="fa-solid <?= htmlspecialchars($adminPageIcon, ENT_QUOTES, 'UTF-8') ?>"></i></span>
             <span class="topbar-page-text">
-                <small>PSU Internationalization</small>
                 <span class="topbar-title"><?= htmlspecialchars($adminPageTitle, ENT_QUOTES, 'UTF-8') ?></span>
             </span>
         </span>
     </div>
 <div class="topbar-right">
+<?php
+/* WHERE IT SHOWS: who sees the result of this page (admin/module_map.php) */
+$superOnly = superAdminPages()[$page] ?? '';   // page name when this user may not open it
+$appearsIn = $superOnly !== '' ? [] : (adminPageAppearsIn()[$page] ?? []);
+if ($appearsIn): ?>
+<details class="adm-where">
+    <summary aria-label="Where this page shows"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>Where it shows</span></summary>
+    <div class="adm-where-box">
+        <?php foreach ($appearsIn as [$aud, $place]): [$audLabel, , $audIcon] = adminAudiences()[$aud]; ?>
+        <p><i class="<?= htmlspecialchars($audIcon, ENT_QUOTES, 'UTF-8') ?>" aria-hidden="true"></i><span><b><?= htmlspecialchars($audLabel, ENT_QUOTES, 'UTF-8') ?></b><?= htmlspecialchars($place, ENT_QUOTES, 'UTF-8') ?></span></p>
+        <?php endforeach; ?>
+    </div>
+</details>
+<?php endif; ?>
 <div class="adm-bell-wrap" id="admBellWrap">
     <button class="adm-bell" id="admBell" type="button" aria-expanded="false" aria-controls="admBellMenu"
             aria-label="Notifications<?= $bellUnread ? ' (' . $bellUnread . ' unread)' : '' ?>">
@@ -226,7 +243,6 @@ $adminPageMeta = [
 <div class="user" title="<?= htmlspecialchars($fullName . ($roleLabel !== '' ? ' · ' . $roleLabel : ''), ENT_QUOTES, 'UTF-8') ?>">
     <div class="user-avatar">
         <?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?>
-        <span class="status-dot"></span>
     </div>
     <div class="user-info">
         <span class="user-name"><?= htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8') ?></span>
@@ -250,26 +266,6 @@ if (!empty($_SESSION['flash'])): ?>
     </div>
     <?php unset($_SESSION['flash']);
 endif;
-
-/* =========================
-   WHERE THIS APPEARS
-   Tells the staff member who will see the result of this page
-   (admin/module_map.php).
-========================= */
-$superOnly = superAdminPages()[$page] ?? '';   // page name when this user may not open it
-$appearsIn = $superOnly !== '' ? [] : (adminPageAppearsIn()[$page] ?? []);
-if ($appearsIn): ?>
-    <div class="page-where" role="note">
-        <span class="page-where-title"><i class="fa-solid fa-eye"></i> Where this appears:</span>
-        <?php foreach ($appearsIn as [$aud, $place]):
-            [$audLabel, , $audIcon] = adminAudiences()[$aud]; ?>
-            <span class="page-where-chip aud-<?= htmlspecialchars($aud, ENT_QUOTES, 'UTF-8') ?>">
-                <i class="<?= htmlspecialchars($audIcon, ENT_QUOTES, 'UTF-8') ?>"></i>
-                <span><b><?= htmlspecialchars($audLabel, ENT_QUOTES, 'UTF-8') ?></b> › <?= htmlspecialchars($place, ENT_QUOTES, 'UTF-8') ?></span>
-            </span>
-        <?php endforeach; ?>
-    </div>
-<?php endif;
 
 /* =========================
    PAGE ROUTER
@@ -317,6 +313,8 @@ endif;
 </div>
 
 <script src="../asset/js/dashboard.js"></script>
+<script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
+<script src="../asset/js/admin/admin_parts.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/admin_parts.js') ?>"></script>
 <script src="../asset/js/admin/dashboard.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/dashboard.js') ?>"></script>
 </body>
 </html>

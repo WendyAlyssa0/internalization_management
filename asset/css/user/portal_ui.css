@@ -5,7 +5,7 @@
 html body.applicant-portal{
   --ui-navy:#14254f;--ui-blue:#2f529f;--ui-gold:#e9c45c;--ui-line:#dce1ea;--ui-soft:#f3f5f9;--ui-text:#3a4256;--ui-muted:#566079;
   --psu-navy:#14254f;--psu-blue:#2f529f;--psu-gold:#e9c45c;--psu-gold-light:#e9c45c;--psu-gold-deep:#7a5f17;
-  background:var(--ui-soft)}
+  background:#fcfcfd}
 
 /* ---------- Side menu ---------- */
 html body.applicant-portal #mainSidebar{--sb-navy:#14254f;--sb-blue:#2f529f;--sb-gold:#e9c45c;--sb-gold-light:#e9c45c;--sb-text:rgba(255,255,255,.94);--sb-muted:rgba(255,255,255,.82);
@@ -83,7 +83,7 @@ html body.applicant-portal :is(.notif-list,#modalBody,.pg-welcome-box){overflow-
 /* =====================================================
    DESIGN E: parts shared by the pages
    ===================================================== */
-html body.applicant-portal #mainContent .topbar{border-bottom:1px solid #dce1ea;box-shadow:none !important}
+html body.applicant-portal #mainContent .topbar{border-bottom:3px solid #e9c45c;box-shadow:none !important}
 html body.applicant-portal .topbar::after{display:none !important}
 html body.applicant-portal #mainContent .topbar .notification-bell .badge{border:2px solid #fff;background:#e9c45c;color:#14254f;animation:none;box-shadow:none}
 html body.applicant-portal #mainContent .topbar .pg-help-link{height:42px;padding:0 15px;font-size:.92rem;color:#2f529f;border-color:#dce1ea}
@@ -100,7 +100,7 @@ html body.applicant-portal #mainContent .e-head > span{flex:none;font-size:.92re
 html body.applicant-portal #mainContent .e-head > a{flex:none;font-size:.92rem;font-weight:600;color:#2f529f}
 html body.applicant-portal #mainContent .e-head > a:hover{text-decoration:underline}
 html body.applicant-portal #mainContent .e-none{margin:0;color:#566079;line-height:1.55}
-html body.applicant-portal #mainContent .e-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 18px;border:1px solid #2f529f;border-radius:10px;background:#2f529f;color:#fff;font:700 .95rem/1.25 var(--font-body,Inter,sans-serif);text-align:center;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s}
+html body.applicant-portal #mainContent .e-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 18px;border:1px solid #2f529f;border-radius:99px;background:#2f529f;color:#fff;font:700 .95rem/1.25 var(--font-body,Inter,sans-serif);text-align:center;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s}
 html body.applicant-portal #mainContent .e-btn:hover{background:#14254f;border-color:#14254f;color:#fff}
 html body.applicant-portal #mainContent .e-btn.is-line{background:#fff;border-color:#b9c4d9;color:#2f529f;font-weight:600}
 html body.applicant-portal #mainContent .e-btn.is-line:hover{background:#edf1f8;border-color:#2f529f;color:#2f529f}
@@ -110,7 +110,7 @@ html body.applicant-portal #mainContent .e-btn:disabled{opacity:.55;cursor:defau
 html body.applicant-portal #mainContent .e-link{display:inline-flex;align-items:center;gap:7px;min-height:42px;font-size:.93rem;font-weight:600;color:#2f529f}
 html body.applicant-portal #mainContent .e-link:hover{text-decoration:underline}
 html body.applicant-portal #mainContent .e-acts{display:flex;align-items:center;justify-content:flex-end;gap:12px}
-html body.applicant-portal #mainContent .e-tag{display:inline-block;padding:5px 12px;border-radius:8px;background:#e8eef9;color:#2f529f;font:700 .86rem/1.3 var(--font-body,Inter,sans-serif);white-space:nowrap}
+html body.applicant-portal #mainContent .e-tag{display:inline-block;padding:5px 12px;border-radius:99px;background:#e8eef9;color:#2f529f;font:700 .86rem/1.3 var(--font-body,Inter,sans-serif);white-space:nowrap}
 html body.applicant-portal #mainContent .e-tag.is-ok{background:#e5f3ea;color:#1a6d3b}
 html body.applicant-portal #mainContent .e-tag.is-wait{background:#fcf3d8;color:#6b4e00}
 html body.applicant-portal #mainContent .e-tag.is-no{background:#edf0f5;color:#48546e}
@@ -151,3 +151,4 @@ html body.applicant-portal #mainContent .pg-page h3{margin:0 0 6px;font:700 1rem
 html body.applicant-portal #mainContent .pg-page ol{margin:0;padding-left:20px;color:#33415f;font-size:.92rem;line-height:1.5}
 html body.applicant-portal #mainContent .pg-page li + li{margin-top:4px}
 html body.applicant-portal #mainContent .pg-welcome-head small{font-size:.9rem;letter-spacing:0;text-transform:none;color:#566079}
+html body.applicant-portal #mainContent .apps-page .ma-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 20px;border-radius:99px;font-weight:700;text-decoration:none}

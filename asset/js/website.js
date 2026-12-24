@@ -29,7 +29,7 @@
 
   const searchInput = $('#searchInput');
   if (searchInput) {
-    searchInput.placeholder = 'Search programs, countries, institutions';
+    searchInput.placeholder = 'Search a program or country';
     searchInput.setAttribute('aria-label', 'Search programs');
   }
   const typeFilter = $('#typeFilter');
@@ -40,7 +40,7 @@
   if (searchContainer) {
     const chips = document.createElement('div');
     chips.className = 'audience-chips';
-    chips.innerHTML = '<div class="chips-label">I am a…</div>' + AUDIENCES.map(a => {
+    chips.innerHTML = '<div class="chips-label">Show programs for</div>' + AUDIENCES.map(a => {
       const n = hasState && state[a.key] ? state[a.key].all.length : '';
       return `<a class="audience-chip" href="#${a.id}">${typeof ic === 'function' ? ic(a.icon) : ''}${a.label}${n !== '' ? `<span class="chip-count">${n}</span>` : ''}</a>`;
     }).join('');
@@ -218,20 +218,91 @@
   $('#modalInstitution')?.setAttribute('role', 'link');
   $('#modalInstitution')?.setAttribute('tabindex', '0');
 
-  /* ---------- Nav: close mobile menu on outside click, aria ---------- */
-  const toggle = $('#navToggle'), links = $('#navLinks');
-  if (toggle && links) {
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.addEventListener('click', () => setTimeout(() => toggle.setAttribute('aria-expanded', String(links.classList.contains('open'))), 0));
-    document.addEventListener('click', e => {
-      if (links.classList.contains('open') && !e.target.closest('nav')) {
-        links.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-      }
+  /* ---------- Menu ---------- */
+  const toggle = $('#navToggle'), links = $('#navLinks'), navBox = $('#navWrapper');
+  if (toggle && links && navBox) {
+    /* Phone: open, close, and the small menus inside */
+    const shade = document.createElement('div');
+    shade.className = 'nav-shade';
+    navBox.append(shade);
+    const sync = () => {
+      const open = links.classList.contains('open');
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
+      navBox.classList.toggle('is-open', open);
+      document.documentElement.classList.toggle('menu-open', open); // the page behind stays still
+    };
+    const close = () => { links.classList.remove('open'); };
+    new MutationObserver(sync).observe(links, { attributes: true, attributeFilter: ['class'] });
+    sync();
+    shade.addEventListener('click', close);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && links.classList.contains('open')) { close(); toggle.focus(); }
     });
+    window.matchMedia('(min-width: 1121px)').addEventListener('change', close);
+    $$('.nav-more', links).forEach(btn => btn.addEventListener('click', () => {
+      const li = btn.parentElement, open = !li.classList.contains('is-open');
+      $$('.nav-dropdown.is-open', links).forEach(x => { x.classList.remove('is-open'); $('.nav-more', x).setAttribute('aria-expanded', 'false'); });
+      li.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    }));
+
+    /* Computer: a yellow line slides to the link under the mouse, then back to the current section */
+    const ink = document.createElement('li');
+    ink.className = 'nav-ink';
+    ink.setAttribute('aria-hidden', 'true');
+    links.append(ink);
+    const tops = $$(':scope > li > .nav-link', links);
+    let over = null;
+    const slide = () => {
+      const a = over || tops.find(x => x.classList.contains('active'));
+      if (!a || !a.offsetWidth) { ink.style.opacity = 0; return; }
+      ink.style.opacity = 1;
+      ink.style.width = a.offsetWidth - 26 + 'px';
+      ink.style.transform = `translateX(${a.parentElement.offsetLeft + 13}px)`;
+    };
+    tops.forEach(a => {
+      a.parentElement.addEventListener('pointerenter', () => { over = a; slide(); });
+      a.parentElement.addEventListener('pointerleave', () => { over = null; slide(); });
+      new MutationObserver(slide).observe(a, { attributes: true, attributeFilter: ['class'] });
+    });
+    window.addEventListener('resize', slide);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(slide);
+    slide();
+
+    /* A soft shadow once the page is scrolled */
+    const lift = () => navBox.classList.toggle('is-lifted', window.scrollY > 12);
+    window.addEventListener('scroll', lift, { passive: true });
+    lift();
   }
 
   /* ---------- Long history text: show the start, open the rest on request ---------- */
+  // History timeline: show the first 4 events; the button opens the rest in a scrolling box
+  const evBox = $('#historyScroll');
+  const events = evBox ? Array.from(evBox.querySelectorAll('li')) : [];
+  const EVENTS_SHOWN = 4;
+  if (events.length > EVENTS_SHOWN + 1) {
+    const evBtn = document.createElement('button');
+    evBtn.type = 'button';
+    evBtn.className = 'history-events-btn';
+    evBtn.setAttribute('aria-controls', 'historyScroll');
+    const showEvents = open => {
+      events.forEach((li, i) => { li.hidden = !open && i >= EVENTS_SHOWN; });
+      evBox.classList.toggle('is-open', open);
+      evBox.scrollTop = 0;
+      if (open) evBox.setAttribute('tabindex', '0'); else evBox.removeAttribute('tabindex'); // keyboard scrolling
+      evBtn.setAttribute('aria-expanded', String(open));
+      evBtn.textContent = open ? 'Show fewer events' : 'Show all ' + events.length + ' events';
+    };
+    evBtn.addEventListener('click', () => {
+      const open = evBtn.getAttribute('aria-expanded') !== 'true';
+      showEvents(open);
+      if (!open) evBox.parentElement.scrollIntoView({ block: 'nearest' });
+    });
+    evBox.after(evBtn);
+    showEvents(false);
+  }
+
   const history = $('#historyText');
   if (history && history.scrollHeight > 340) {
     history.classList.add('is-short');

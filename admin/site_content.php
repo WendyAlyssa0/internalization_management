@@ -184,14 +184,11 @@ $audiences = adminAudiences();
 <link rel="stylesheet" href="../asset/css/site_content.css?v=<?= is_file(__DIR__ . '/../asset/css/site_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/site_content.css') : 1 ?>">
 
 <div class="content sc-page">
-    <div class="pp-head">
-        <h1 class="pp-head-title">Texts &amp; Options</h1>
-        <p class="pp-head-sub">Words and option lists that visitors and applicants read, grouped by where they appear. Edit a field and press Save; the change shows at once. Clear a field (or use <em>Use default</em>) to go back to the original text.</p>
-    </div>
+    <?= adminBanner('Words', ['Texts and', 'options'], 'Change a word here, press Save, and it changes on the website.') ?>
 
-    <details style="margin:0 0 18px;padding:10px 14px;background:#f7f9fc;border:1px solid #e2e8f0;border-radius:12px;font-size:.84rem;color:#475569;">
-        <summary style="cursor:pointer;font-weight:600;color:#17306b;">Where each part of the public website is edited</summary>
-        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><a href="?page=office_role" style="font-weight:600;color:#1d3f93;">Role of the Office</a>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><a href="?page=settings" style="font-weight:600;color:#1d3f93;">General Settings</a>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><a href="?page=website_content" style="font-weight:600;color:#1d3f93;">Website Content</a>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Texts &amp; Options (this page)</strong>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
+    <details class="a-note">
+        <summary>Where each part of the public website is edited</summary>
+        <ul style="margin:8px 0 0;padding-left:18px;"><li style="margin:2px 0;"><a href="?page=office_role">Role of the Office</a>: Role text, Contact Information, Functional Organization (About Us); footer Facebook and email</li><li style="margin:2px 0;"><a href="?page=settings">General Settings</a>: Vision, Mission, Background and History</li><li style="margin:2px 0;"><a href="?page=website_content">Website Content</a>: Activity photos (Photos section, hero background), History timeline</li><li style="margin:2px 0;"><strong style="color:#0c1f4a;">Texts &amp; Options (this page)</strong>: Hero text, About intro, section headings, program banners, How to apply, FAQ, call-to-action, footer text, Instagram and handbook links</li></ul>
         <p style="margin:6px 0 0;">Programs, partner institutions and announcements come from their own admin modules. <a href="../public/website.php" target="_blank" rel="noopener" style="color:#1d3f93;">Open the website ↗</a></p>
     </details>
 

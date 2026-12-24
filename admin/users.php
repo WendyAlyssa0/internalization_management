@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -600,10 +600,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
         <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">User Management</h2>
-        <p class="pp-head-sub"><?= $canStaff ? 'Manage staff and applicant accounts.' : ($isCampusCoordinator ? 'Manage applicant accounts for your campus.' : 'Manage applicant accounts. Staff accounts are managed by a Super Admin.') ?></p>
-    </header>
+    <?= adminBanner(adminCount($totalUsers ?? 0, 'account'), ['User', 'accounts'], $canStaff ? 'Staff and applicant accounts.' : ($isCampusCoordinator ? 'Applicant accounts of your campus.' : 'Applicant accounts. A Super Admin manages staff accounts.')) ?>
 
     <?php if (!$isCampusCoordinator): ?>
     <details class="um-roles">
@@ -664,10 +661,10 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                 <tr>
                     <th>Name</th>
                     <th>Role</th>
-                    <th>Applicant Type</th>
+                    <th class="is-more">Applicant Type</th>
                     <th>Campus</th>
                     <th>Status</th>
-                    <th>Created</th>
+                    <th class="is-more">Created</th>
                     <th>Action</th>
                 </tr>
             </thead>

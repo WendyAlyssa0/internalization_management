@@ -455,7 +455,6 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/inbound_students.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/inbound_students.css') ?>">
@@ -468,10 +467,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
         </div>
     <?php endif; ?>
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">Inbound Participants</h2>
-        <p class="pp-head-sub">Record visiting students, faculty, and non-teaching staff and assign their PSU program. Inbound participants do not pre-register. Add an email to give them a portal account for post-program submissions (narrative report, evaluation, documentation).</p>
-    </header>
+    <?= adminBanner(adminCount(count($participants ?? []), 'participant'), ['Inbound', 'participants'], 'People coming to PSU. The office adds them here.') ?>
 
     <?php if ($notice !== '' && !(is_array($newAccount) && !empty($newAccount['password']))): ?>
         <div class="ib-saved" id="ibSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= inboundEscape($notice) ?></div>
@@ -508,7 +504,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
             <input type="text" id="searchInput" placeholder="Search by name / institution / country / email">
         </div>
         <button class="apps-btn" id="openModalBtn" type="button">
-            <i class="fa fa-plus"></i> Add Participant
+            <i class="fa fa-plus"></i> Add participant
         </button>
     </div>
 
@@ -541,12 +537,12 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
                 <tr>
                     <th>Name</th>
                     <th>Type</th>
-                    <th>Institution</th>
+                    <th class="is-more">Institution</th>
                     <th>Country</th>
                     <th>Program</th>
                     <th>Dates</th>
-                    <th>Reports</th>
-                    <th>Portal</th>
+                    <th class="is-more">Reports</th>
+                    <th class="is-more">Portal</th>
                     <th>Action</th>
                 </tr>
             </thead>

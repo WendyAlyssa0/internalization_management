@@ -31,6 +31,7 @@ try {
             a.created_at,
             a.semester,
             a.school_year,
+            a.mobility_type,
             a.reason,
             a.reviewed_at,
             a.approval_date,
@@ -148,260 +149,144 @@ if (!function_exists('wfRenderStepper')) {
 $status = strtolower((string) $app['status']);
 
 
-/* Status -> [badge class, label icon] (sentence case label is built below) */
-[$badgeClass, $badgeIcon] = match ($status) {
-    'approved'     => ['badge-approved',  'fa-circle-check'],
-    'traveling'    => ['badge-traveling', 'fa-plane-departure'],
-    'completed'    => ['badge-completed', 'fa-flag-checkered'],
-    'rejected'     => ['badge-rejected',  'fa-circle-xmark'],
-    'under_review' => ['badge-review',    'fa-magnifying-glass'],
-    default        => ['badge-pending',   'fa-clock'],
-};
 $statusLabel = ucfirst(str_replace('_', ' ', $status ?: 'submitted'));
-$fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? date('M d, Y', $t) : 'TBA';
 $reqCount = count($requirements);
-$reqRequired = count(array_filter($requirements, static fn($r) => (int)($r['is_required'] ?? 0) === 1));
 /* Upload progress across all listed requirements (from the checklist states) */
 $reqUploaded = count(array_filter($requirements, static fn($r) => in_array((string)($r['state'] ?? ''), ['pending', 'approved'], true)));
 $reqPct      = $reqCount ? (int)round($reqUploaded / $reqCount * 100) : 0;
 $showReqProgress = $hasChecklist && $reqCount > 0 && $status !== 'rejected';
+
+/* ---------- what the page says ---------- */
+require_once __DIR__ . '/../config/trip_ui.php';
+$place    = trim((string)($app['country_name'] ?? ''));
+$program  = (string)($app['program_name'] ?? 'your program');
+$docsLink = '?page=documents&application=' . $appId;
+$decisionDate = $app['approval_date'] ?: $app['reviewed_at'];
+$docsLeft = max(0, (int)$docProgress['total'] - (int)$docProgress['done']);
+$niceDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? date('M j, Y', $t) : '';
+$goodName = $place !== '' ? $place : $program;
+
+$banner = match ($status) {
+    'approved'  => ['title' => [$place !== '' ? 'You are going to' : 'You are approved for', $goodName, '!']]
+                 + ($docsLeft > 0
+                    ? ['text' => 'Next: upload ' . $docsLeft . ($docsLeft === 1 ? ' document.' : ' documents.'), 'button' => [$docsLink, 'Upload documents']]
+                    : ['text' => 'Next: check your travel details.', 'button' => ['?page=travel_information&id=' . $appId, 'Travel details']]),
+    'traveling' => ['title' => ['Your program in', $goodName, ''], 'text' => 'Have a safe stay. Send your reports from the Post-program page.', 'button' => ['?page=post_program&application=' . $appId, 'Open my reports']],
+    'completed' => ['title' => ['You finished', $program, '!'], 'text' => 'Welcome back! Check that all your reports are in.', 'button' => ['?page=post_program&application=' . $appId, 'Open my reports']],
+    'rejected'  => ['title' => ['Not approved for', $program, ''], 'text' => 'Check your notifications for details from the office.', 'button' => ['?page=available_programs', 'See other programs']],
+    default     => ['title' => ['Your application for', $program, ''], 'text' => $status === 'under_review' ? 'The office is checking it now. We will notify you.' : 'Next: wait for the office to check it. We will notify you.'],
+} + ['tag' => $status === 'rejected' ? 'Not approved' : $statusLabel, 'to' => $place];
+
+/* Steps: same states as config/application_workflow.php, with the dates */
+$line = [];
+foreach (wfStages($status, ['done' => (int)$docProgress['done'], 'total' => (int)$docProgress['total']]) as [$sKey, , $caption, $sState, $sIcon]) {
+    [$name, $small] = match ($sKey) {
+        'submit'   => ['Sent', $niceDate($app['created_at']) ?: $caption],
+        'review'   => [$sState === 'done' ? 'Checked by the office' : 'Office review', $caption . '.'],
+        'decision' => [$sState === 'done' ? 'Approved' : ($sState === 'error' ? 'Not approved' : 'Decision'), $sState === 'locked' ? 'You will be notified.' : ($niceDate($decisionDate) ?: $caption . '.')],
+        default    => ['Documents', $sState === 'current' && (int)$docProgress['total'] === 0 ? 'No documents are needed yet.' : $caption . '.'],
+    };
+    $line[] = [$name, $small, ['done' => 'is-done', 'current' => 'is-now', 'error' => 'is-fail'][$sState] ?? '', $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-xmark' : $sIcon)];
+}
 ?>
+<?= tripAssets() ?>
 
 <link rel="stylesheet" href="../asset/css/user/my_application_detail.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/my_application_detail.css') ?>">
 
+<section class="tp ad-page" id="application-details" aria-label="Application details">
+    <a href="?page=my_applications" class="ad-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to applications</a>
 
-<!-- =====================================================
-     APPLICATION DETAILS
-===================================================== -->
+    <?php if (isset($_GET['submitted'])): ?>
+        <div class="u-note is-ok" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span><strong>Application sent.</strong> We will notify you when there is a decision.</span></div>
+    <?php endif; ?>
+    <?= tripBanner($banner) ?>
 
-<section class="content-card ad-page" id="application-details" aria-labelledby="application-title">
+    <div class="u-two">
+        <!-- Progress -->
+        <section class="u-card" aria-labelledby="ad-line">
+            <h3 id="ad-line">Your <em>application</em></h3>
+            <ol class="u-line">
+                <?php foreach ($line as [$name, $small, $cls, $icon]): ?>
+                    <li class="<?= $cls ?>"<?= $cls === 'is-now' ? ' aria-current="step"' : '' ?>><b aria-hidden="true"><i class="fa-solid <?= h($icon) ?>"></i></b><strong><?= h($name) ?></strong><span class="u-s"><?= h($small) ?></span></li>
+                <?php endforeach; ?>
+            </ol>
+        </section>
 
-    <div class="ad-header">
-        <a href="?page=my_applications" class="back-link">
-            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Applications
-        </a>
-
-        <div class="ad-title-row">
-            <h2 id="application-title"><?= h($app['program_name'] ?? 'Application details') ?></h2>
-            <span class="status-badge <?= h($badgeClass) ?>">
-                <i class="fa-solid <?= h($badgeIcon) ?>" aria-hidden="true"></i>
-                <span class="visually-hidden">Status:</span> <?= h($statusLabel) ?>
-            </span>
-        </div>
-
-        <div class="ad-chips">
-            <?php if (!empty($app['partner_institution'])): ?>
-                <span class="ad-chip"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> <?= h($app['partner_institution']) ?></span>
-            <?php endif; ?>
-            <?php if (!empty($app['country_name'])): ?>
-                <span class="ad-chip"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= h($app['country_name']) ?></span>
-            <?php endif; ?>
-            <?php if (!empty($app['start_date']) && !empty($app['end_date'])): ?>
-                <span class="ad-chip"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= h($fmtDate($app['start_date'])) ?> – <?= h($fmtDate($app['end_date'])) ?></span>
-            <?php endif; ?>
-        </div>
+        <!-- Program -->
+        <section class="u-pass" aria-label="Your program">
+            <?= tripTicketTop($program, (string)($app['mobility_type'] ?? ''), $place !== '' ? $place : 'Host') ?>
+            <dl class="u-facts">
+                <div><dt>Starts</dt><dd><?= h($niceDate($app['start_date']) ?: 'Not set yet') ?></dd></div>
+                <div><dt>Ends</dt><dd><?= h($niceDate($app['end_date']) ?: 'Not set yet') ?></dd></div>
+                <div class="is-wide"><dt>Host institution</dt><dd><?= h($app['partner_institution'] ?? 'Not set yet') ?></dd></div>
+            </dl>
+            <div class="u-cut"></div>
+            <div class="u-pass-end"><a class="u-btn is-line is-full" href="?page=program_detail&id=<?= (int)$app['program_id'] ?>">View program</a></div>
+        </section>
     </div>
 
-    <div class="ad-body">
-
-        <?php if (isset($_GET['submitted'])): ?>
-            <div class="wf-panel wf-success" role="status">
-                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                <div>
-                    <h4>Application submitted</h4>
-                    <p>Your pre-registration was received. You will be notified here and in Notifications once a decision is made.</p>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <!-- WORKFLOW PROGRESS -->
-        <?= wfRenderStepper($status, ['done' => (int)$docProgress['done'], 'total' => (int)$docProgress['total']]) ?>
-        <?php [$bTone, $bIcon, $bHead, $bBody] = wfBanner($status); ?>
-        <div class="wf-panel wf-<?= h($bTone) ?>" role="status">
-            <i class="fa-solid <?= h($bIcon) ?>" aria-hidden="true"></i>
-            <div>
-                <h4><?= h($bHead) ?></h4>
-                <p><?= h($bBody) ?></p>
-                <?php if (wfDocumentsUnlocked($status)): ?>
-                    <div class="wf-actions">
-                        <a class="wf-btn wf-btn-gold" href="?page=documents&application=<?= (int)$app['id'] ?>">
-                            <i class="fa-solid fa-file-arrow-up"></i> Go to document checklist
-                        </a>
-                    </div>
-                <?php endif; ?>
-            </div>
+    <?php if ($requirements): ?>
+    <!-- Requirements -->
+    <section class="u-card ad-wide" id="application-requirements" aria-labelledby="ad-req">
+        <div class="u-head" style="margin-bottom:4px">
+            <div><h3 id="ad-req">Program <em>requirements</em></h3>
+                <p class="u-s"><?= $status === 'rejected' ? 'Uploads are closed because this application was not approved.'
+                    : (wfDocumentsUnlocked($status) ? 'Upload each one on the Documents page.' : 'You can prepare these now. Uploading opens after approval.') ?></p></div>
+            <?php if ($status !== 'rejected'): ?><a class="u-btn is-line is-small" href="<?= h($docsLink) ?>">Open documents</a><?php endif; ?>
         </div>
-
-        <!-- APPLICATION INFORMATION -->
-        <h3 class="ad-section-title"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Application Details</h3>
-
-        <?php
-        $decisionDate = $app['approval_date'] ?: $app['reviewed_at'];
-        $decided = in_array($status, ['approved', 'rejected', 'traveling', 'completed'], true);
-        $details = [
-            ['fa-regular fa-user',          'Applicant Name',      trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: '—'],
-            ['fa-regular fa-envelope',      'Email Address',       $user['email'] ?? '—'],
-            ['fa-solid fa-building-columns','Partner Institution', $app['partner_institution'] ?? 'Not specified'],
-            ['fa-solid fa-location-dot',    'Host Country',        $app['country_name'] ?? 'Not specified'],
-            ['fa-regular fa-calendar',      'Program Start',       $fmtDate($app['start_date'] ?? null)],
-            ['fa-regular fa-calendar-check','Program End',         $fmtDate($app['end_date'] ?? null)],
-            ['fa-regular fa-paper-plane',   'Date Applied',        !empty($app['created_at']) ? $fmtDate($app['created_at']) : '—'],
-        ];
-        ?>
-        <div class="detail-grid">
-            <?php foreach ($details as [$dIcon, $dLabel, $dValue]): ?>
-                <div class="detail-item">
-                    <i class="<?= h($dIcon) ?>" aria-hidden="true"></i>
-                    <div>
-                        <label><?= h($dLabel) ?></label>
-                        <strong><?= h($dValue) ?></strong>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-
-            <div class="detail-item <?= $decided ? ($status === 'rejected' ? 'is-decided-rejected' : 'is-decided-approved') : '' ?>">
-                <i class="fa-solid fa-gavel" aria-hidden="true"></i>
-                <div>
-                    <label>Decision</label>
-                    <strong>
-                        <?php if ($decided): ?>
-                            <?= h($status === 'rejected' ? 'Not approved' : 'Approved') ?><?= $decisionDate ? ' · ' . h(date('M d, Y', strtotime($decisionDate))) : '' ?>
-                        <?php else: ?>
-                            Awaiting decision
-                        <?php endif; ?>
-                    </strong>
-                </div>
-            </div>
-        </div>
-
-        <!-- WHAT THE APPLICANT SUBMITTED -->
-        <?php if ($app['semester'] || $app['school_year'] || $app['reason'] || $initialMaterials): ?>
-            <h3 class="ad-section-title"><i class="fa-solid fa-file-signature" aria-hidden="true"></i> Your Pre-registration</h3>
-            <div class="detail-grid">
-                <div class="detail-item">
-                    <i class="fa-solid fa-calendar-week" aria-hidden="true"></i>
-                    <div><label>Term</label><strong><?= h($app['semester'] ?: '—') ?></strong></div>
-                </div>
-                <div class="detail-item">
-                    <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
-                    <div><label>School Year</label><strong><?= h($app['school_year'] ?: '—') ?></strong></div>
-                </div>
-                <?php if ($app['reason']): ?>
-                    <div class="detail-item is-wide">
-                        <i class="fa-solid fa-quote-left" aria-hidden="true"></i>
-                        <div>
-                            <label>Statement of Purpose</label>
-                            <p class="ad-purpose"><?= nl2br(h($app['reason'])) ?></p>
-                        </div>
-                    </div>
-                <?php endif; ?>
-                <?php if ($initialMaterials): ?>
-                    <div class="detail-item is-wide">
-                        <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
-                        <div style="flex:1">
-                            <label>Initial Application Materials</label>
-                            <ul class="ad-materials">
-                                <?php foreach ($initialMaterials as $mat):
-                                    $mStatus = (string)($mat['status'] ?? 'pending');
-                                    $mLabel = ['approved' => 'Accepted', 'rejected' => 'Not accepted'][$mStatus] ?? 'Submitted, for review';
-                                    $mTone  = in_array($mStatus, ['approved', 'rejected'], true) ? $mStatus : 'pending'; ?>
-                                    <li>
-                                        <a href="?page=documents&download_type=user_doc&id=<?= (int)$mat['program_requirement_id'] ?>&application=<?= (int)$app['id'] ?>" target="_blank" rel="noopener">
-                                            <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> <?= h($mat['requirement_name']) ?>
-                                        </a>
-                                        <span class="ad-mat-state <?= h($mTone) ?>"><?= h($mLabel) ?></span>
-                                    </li>
-                                <?php endforeach; ?>
-                            </ul>
-                        </div>
-                    </div>
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
-
-    </div>
-</section>
-
-
-<!-- =====================================================
-     PROGRAM REQUIREMENTS
-===================================================== -->
-
-<section class="requirements-section" id="application-requirements">
-
-    <div class="requirements-header">
-        <div>
-            <h3><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Program Requirements</h3>
-            <p>
-                <?php if (wfDocumentsUnlocked($status)): ?>
-                    Your application is approved. Upload each document from the
-                    <a href="?page=documents&application=<?= (int)$app['id'] ?>">document checklist</a>.
-                <?php elseif ($status === 'rejected'): ?>
-                    These are the program's requirements. Uploads are not available because this application was not approved.
-                <?php else: ?>
-                    You can download the templates and prepare these now. Uploading documents needed after approval opens once the administrator approves your application
-                    (<a href="?page=documents&application=<?= (int)$app['id'] ?>">open the checklist</a>).
-                <?php endif; ?>
-            </p>
-        </div>
-
-        <span class="requirements-count">
-            <b><?= $reqCount ?></b> <?= $reqCount === 1 ? 'Requirement' : 'Requirements' ?>
-            <?php if ($reqRequired && $reqRequired < $reqCount): ?> · <?= $reqRequired ?> required<?php endif; ?>
-        </span>
-
         <?php if ($showReqProgress): ?>
-            <div class="req-progress<?= $reqUploaded >= $reqCount ? ' is-done' : '' ?>">
-                <div class="bar" role="progressbar" aria-valuenow="<?= $reqPct ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Requirements uploaded"><span style="width: <?= $reqPct ?>%"></span></div>
-                <?= $reqUploaded ?> of <?= $reqCount ?> uploaded
-            </div>
+            <div class="ad-bar" role="progressbar" aria-valuenow="<?= $reqPct ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Requirements uploaded"><span style="width:<?= $reqPct ?>%"></span></div>
+            <p class="u-s"><?= $reqUploaded ?> of <?= $reqCount ?> uploaded</p>
         <?php endif; ?>
-    </div>
-
-    <?php if (empty($requirements)): ?>
-        <div class="requirements-empty">
-            <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-            <p>No requirements have been assigned to this program yet.</p>
-        </div>
-    <?php else: ?>
-        <div class="requirements-list">
-            <?php
-            $reqStateLabels = ['missing' => 'Not uploaded', 'pending' => 'Awaiting review', 'approved' => 'Verified', 'rejected' => 'Needs correction'];
-            foreach ($requirements as $requirement):
+        <ul class="e-list ad-docs">
+            <?php foreach ($requirements as $requirement):
                 $isReq   = (int)($requirement['is_required'] ?? 0) === 1;
                 $rState  = (string)($requirement['state'] ?? '');
                 $hasTpl  = !empty($requirement['template_file']) && $status !== 'rejected';
-                $withApp = !empty($requirement['submit_with_application']); ?>
-                <div class="requirement-item <?= $isReq ? 'is-required' : '' ?>">
-                    <div class="requirement-content">
-                        <div class="requirement-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></div>
-                        <div class="requirement-info">
-                            <strong><?= h($requirement['requirement_name']) ?></strong>
-                            <?php if (!empty($requirement['description'])): ?>
-                                <p><?= h($requirement['description']) ?></p>
-                            <?php endif; ?>
-                            <p><?= $withApp ? 'Submitted with the application' : 'Submitted after approval' ?><?= !empty($requirement['form_name']) ? ' · Form: ' . h($requirement['form_name']) : '' ?></p>
-                            <?php if ($rState === 'rejected' && trim((string)($requirement['remark'] ?? '')) !== ''): ?>
-                                <p style="color:#b91c1c"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> <?= h($requirement['remark']) ?></p>
-                            <?php endif; ?>
-                            <?php if (!empty($requirement['uploaded_at']) && $rState !== 'missing'): ?>
-                                <span class="req-when">Uploaded <?= h(date('M d, Y', strtotime((string)$requirement['uploaded_at']))) ?></span>
-                            <?php endif; ?>
-                            <?php if ($hasTpl): ?>
-                                <div><a class="req-template" href="dashboard.php?page=documents&download_type=template&id=<?= (int)$requirement['id'] ?>&application=<?= (int)$app['id'] ?>">
-                                    <i class="fa-solid fa-download" aria-hidden="true"></i> Download template</a></div>
-                            <?php endif; ?>
-                        </div>
+                $bits    = array_filter([
+                    !empty($requirement['submit_with_application']) ? 'Sent with the application' : 'Sent after approval',
+                    !empty($requirement['form_name']) ? 'Form: ' . $requirement['form_name'] : '',
+                    !empty($requirement['uploaded_at']) && $rState !== 'missing' ? 'Uploaded ' . $niceDate($requirement['uploaded_at']) : '',
+                ]);
+                [$rText, $rTone] = ['missing' => ['Not sent yet', ''], 'pending' => ['In review', 'is-wait'], 'approved' => ['Approved', 'is-ok'], 'rejected' => ['Please fix', 'is-bad']][$rState] ?? ['', ''];
+            ?>
+                <li>
+                    <div>
+                        <b><?= h($requirement['requirement_name']) ?><?= $isReq ? ' <i class="u-req">*</i>' : ' <em>(optional)</em>' ?></b>
+                        <?php if (!empty($requirement['description'])): ?><small><?= h($requirement['description']) ?></small><?php endif; ?>
+                        <small><?= h(implode('. ', $bits)) ?>.</small>
+                        <?php if ($rState === 'rejected' && trim((string)($requirement['remark'] ?? '')) !== ''): ?><small class="e-why"><?= h($requirement['remark']) ?></small><?php endif; ?>
+                        <?php if ($hasTpl): ?><small><a href="dashboard.php?page=documents&download_type=template&id=<?= (int)$requirement['id'] ?>&application=<?= $appId ?>">Download the form</a></small><?php endif; ?>
                     </div>
-                    <div class="requirement-side">
-                        <?php if ($rState !== '' && $status !== 'rejected'): ?>
-                            <span class="req-state <?= h($rState) ?>"><?= h($reqStateLabels[$rState] ?? ucfirst($rState)) ?></span>
-                        <?php endif; ?>
-                        <span class="requirement-type <?= $isReq ? 'required' : 'optional' ?>"><?= $isReq ? 'Required' : 'Optional' ?></span>
-                    </div>
-                </div>
+                    <?php if ($rText !== '' && $status !== 'rejected'): ?><span class="u-tag <?= $rTone ?>"><?= $rText ?></span><?php endif; ?>
+                </li>
             <?php endforeach; ?>
-        </div>
+        </ul>
+        <p class="u-s"><i class="u-req">*</i> Required</p>
+    </section>
     <?php endif; ?>
 
+    <!-- What the applicant sent -->
+    <section class="u-card ad-wide" aria-labelledby="ad-sent">
+        <h3 id="ad-sent">What <em>you sent</em></h3>
+        <div class="ad-sent">
+            <?= tripRows([
+                'Applicant' => trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')),
+                'Email'     => $user['email'] ?? '',
+                'Term'      => trim(($app['semester'] ?? '') . ' ' . ($app['school_year'] ?? '')),
+            ]) ?>
+            <?php if ($app['reason']): ?>
+                <div class="ad-purpose"><p class="u-s">Statement of purpose</p><?= nl2br(h($app['reason'])) ?></div>
+            <?php endif; ?>
+        </div>
+        <?php if ($initialMaterials): ?>
+            <ul class="e-list ad-docs">
+                <?php foreach ($initialMaterials as $mat): $mStatus = (string)($mat['status'] ?? 'pending'); ?>
+                    <li><div><b><a href="?page=documents&download_type=user_doc&id=<?= (int)$mat['program_requirement_id'] ?>&application=<?= $appId ?>" target="_blank" rel="noopener"><?= h($mat['requirement_name']) ?></a></b></div>
+                        <span class="u-tag <?= ['approved' => 'is-ok', 'rejected' => 'is-bad'][$mStatus] ?? 'is-wait' ?>"><?= ['approved' => 'Accepted', 'rejected' => 'Not accepted'][$mStatus] ?? 'In review' ?></span></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
 </section>
+<?= tripScripts() ?>

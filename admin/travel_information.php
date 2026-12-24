@@ -37,10 +37,10 @@ if (empty($_SESSION['csrf_token'])) {
 $csrfToken = $_SESSION['csrf_token'];
 
 $tiStatuses = [
-    'pending'   => ['Pending',   'ti-clock-hour-4'],
-    'traveling' => ['Traveling', 'ti-plane-departure'],
-    'completed' => ['Completed', 'ti-circle-check'],
-    'rejected'  => ['Cancelled', 'ti-circle-x'],
+    'pending'   => ['Pending',   'fa-clock'],
+    'traveling' => ['Traveling', 'fa-plane-departure'],
+    'completed' => ['Completed', 'fa-circle-check'],
+    'rejected'  => ['Cancelled', 'fa-circle-xmark'],
 ];
 
 /* Columns that really exist in travel_information.
@@ -633,25 +633,21 @@ $tiUrl = static function (array $changes): string {
 };
 ?>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <link rel="stylesheet" href="../asset/css/admin/travel_information.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/travel_information.css') ?>">
 
 <div class="content tv-page apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Travel Information</h2>
-        <p class="pp-head-sub">Where each participant is going, when they fly, and their flight details.</p>
-    </header>
+    <?= adminBanner(adminCount($stats['total'] ?? 0, 'trip'), ['Travel', 'information'], 'Where each participant goes and when they fly.') ?>
 
     <?php if ($loadError): ?>
-        <div class="tv-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
+        <div class="tv-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i> <?= h($loadError) ?></div>
     <?php elseif ($needsSql): ?>
-        <div class="tv-error is-warn" role="status"><i class="ti ti-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>database/migrations/migration_travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
+        <div class="tv-error is-warn" role="status"><i class="fa-solid fa-database"></i> <span>Travel status, destination, airline and return-flight fields are not in the database yet. Run <b>database/migrations/migration_travel_information_columns.sql</b> in phpMyAdmin to turn them on.</span></div>
     <?php endif; ?>
 
 
     <?php if ($upcoming): ?>
     <section class="tv-up" aria-label="Upcoming departures">
-        <div class="tv-up-head"><i class="ti ti-plane-departure"></i> Upcoming departures <span>Next 30 days</span></div>
+        <div class="tv-up-head"><i class="fa-solid fa-plane-departure"></i> Upcoming departures <span>Next 30 days</span></div>
         <div class="tv-up-list">
             <?php foreach ($upcoming as $t):
                 $d = $tvDetail($t); $ts = strtotime((string)$t['departure_date']); [$cd] = $tvCountdown($t, 'pending'); ?>
@@ -660,7 +656,7 @@ $tiUrl = static function (array $changes): string {
                     <span>
                         <strong><?= h($d['name']) ?></strong>
                         <?php if ($d['program'] !== ''): ?><em class="prog"><?= h($d['program']) ?></em><?php endif; ?>
-                        <?php if ($d['progDates'] !== ''): ?><em class="dates"><i class="ti ti-calendar-event" aria-hidden="true"></i> Program <?= h($d['progDates']) ?></em><?php endif; ?>
+                        <?php if ($d['progDates'] !== ''): ?><em class="dates"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Program <?= h($d['progDates']) ?></em><?php endif; ?>
                         <em><?= h($d['place'] ?: ($d['to'] ?: 'Destination not set')) ?><?= !empty($t['departure_time']) ? ' · ' . h(date('g:i A', (int)strtotime((string)$t['departure_time']))) : '' ?></em>
                         <i class="tag"><?= h($cd) ?></i>
                     </span>
@@ -725,10 +721,11 @@ $tiUrl = static function (array $changes): string {
                 <thead>
                     <tr>
                         <th>Participant</th>
-                        <th>Destination</th>
-                        <th>Flight</th>
+                        <th class="is-more">Destination</th>
+                        <th class="is-more">Flight</th>
                         <th>Departure &amp; arrival</th>
                         <th>Status</th>
+                        <th class="is-more">Update</th>
                         <th style="width:1%">Actions</th>
                     </tr>
                 </thead>
@@ -746,34 +743,34 @@ $tiUrl = static function (array $changes): string {
                                 <span class="tv-avatar"><?= h($tvInitials($d['name'])) ?></span>
                                 <div>
                                     <b><?= h($d['name']) ?></b>
-                                    <?php if ($d['program'] !== ''): ?><span class="tv-prog-tag"><i class="ti ti-school"></i><?= h($d['program']) ?></span><?php elseif ($d['email'] !== ''): ?><small><?= h($d['email']) ?></small><?php endif; ?>
-                                    <?php if ($d['progDates'] !== ''): ?><span class="tv-prog-dates" title="Program start and end"><i class="ti ti-calendar-event" aria-hidden="true"></i><?= h($d['progDates']) ?></span><?php endif; ?>
+                                    <?php if ($d['program'] !== ''): ?><span class="tv-prog-tag"><i class="fa-solid fa-school"></i><?= h($d['program']) ?></span><?php elseif ($d['email'] !== ''): ?><small><?= h($d['email']) ?></small><?php endif; ?>
+                                    <?php if ($d['progDates'] !== ''): ?><span class="tv-prog-dates" title="Program start and end"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><?= h($d['progDates']) ?></span><?php endif; ?>
                                 </div>
                             </div>
                         </td>
                         <td>
                             <div class="tv-dest">
                                 <?php if ($d['place'] !== ''): ?>
-                                    <b><i class="ti ti-map-pin"></i><?= h($d['place']) ?></b>
+                                    <b><i class="fa-solid fa-location-dot"></i><?= h($d['place']) ?></b>
                                     <?php if ($d['host'] !== ''): ?><small><?= h($d['host']) ?></small><?php endif; ?>
                                 <?php elseif ($d['to'] !== ''): ?>
-                                    <b><i class="ti ti-map-pin"></i><?= h($d['to']) ?></b>
+                                    <b><i class="fa-solid fa-location-dot"></i><?= h($d['to']) ?></b>
                                 <?php else: ?><span class="tv-none">Not set</span><?php endif; ?>
                             </div>
                         </td>
                         <td>
-                            <?php if ($d['flight'] !== ''): ?><span class="tv-flight"><i class="ti ti-plane-tilt"></i><?= h($d['flight']) ?></span>
+                            <?php if ($d['flight'] !== ''): ?><span class="tv-flight"><i class="fa-solid fa-plane-up"></i><?= h($d['flight']) ?></span>
                             <?php else: ?><span class="tv-none">Not set</span><?php endif; ?>
                             <?php if ($d['airline'] !== ''): ?><span class="tv-airline"><?= h($d['airline']) ?></span><?php endif; ?>
                         </td>
                         <td>
                             <div class="tv-route">
                                 <div class="tv-leg"><b><?= h($d['from'] ?: '—') ?></b><small><?= h($d['dep'] ?: 'Date not set') ?></small></div>
-                                <span class="tv-path" aria-hidden="true"><i class="ti ti-plane"></i></span>
+                                <span class="tv-path" aria-hidden="true"><i class="fa-solid fa-plane"></i></span>
                                 <div class="tv-leg"><b><?= h($d['to'] ?: '—') ?></b><small><?= h($d['arr'] ?: 'Date not set') ?></small></div>
                             </div>
                             <?php if ($d['ret'] !== ''): ?>
-                                <div class="tv-return"><i class="ti ti-plane-arrival"></i> Return <?= h($d['ret']) ?><?= $d['retFlight'] !== '' ? ' · ' . h($d['retFlight']) : '' ?></div>
+                                <div class="tv-return"><i class="fa-solid fa-plane-arrival"></i> Return <?= h($d['ret']) ?><?= $d['retFlight'] !== '' ? ' · ' . h($d['retFlight']) : '' ?></div>
                             <?php endif; ?>
                             <?php if ($cdText !== ''): ?><span class="tv-tag <?= h($cdClass) ?>"><?= h($cdText) ?></span><?php endif; ?>
                         </td>
@@ -788,30 +785,34 @@ $tiUrl = static function (array $changes): string {
                                 <?php if ($arrKey === 'arrived'): ?><button type="button" class="tv-undo" onclick='tvArrive(<?= $json ?>, false)'>Undo arrival</button><?php endif; ?>
                             <?php endif; ?>
                             <?php if (!empty($t['itinerary_path'])): ?>
-                                <a class="tv-doc" href="file.php?path=<?= rawurlencode((string)$t['itinerary_path']) ?>" target="_blank" rel="noopener"><i class="ti ti-file-text"></i> Travel document</a>
+                                <a class="tv-doc" href="file.php?path=<?= rawurlencode((string)$t['itinerary_path']) ?>" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> Travel document</a>
                             <?php endif; ?>
                         </td>
                         <td>
-                            <div class="tv-actions">
-                                <button type="button" class="tv-icon view" title="View details" aria-label="View details" onclick='tvView(<?= $json ?>)'><i class="ti ti-eye"></i></button>
-                                <button type="button" class="tv-icon edit" title="Edit travel info" aria-label="Edit travel info" onclick='tvForm(<?= $json ?>)'><i class="ti ti-pencil"></i></button>
+                            <div class="tv-actions tv-update">
                                 <?php if ($reviewOn && strtolower((string)($t['review_status'] ?? 'pending')) !== 'approved'): ?>
-                                    <button type="button" class="tv-icon done" title="Approve travel requirements" aria-label="Approve travel requirements" onclick="tvReview(<?= (int)$t['id'] ?>, 'approved')"><i class="ti ti-file-check"></i></button>
-                                    <button type="button" class="tv-icon cancel" title="Mark incomplete (send feedback)" aria-label="Mark travel requirements incomplete" onclick="tvReview(<?= (int)$t['id'] ?>, 'incomplete')"><i class="ti ti-file-alert"></i></button>
+                                    <button type="button" class="tv-icon done" title="Approve travel requirements" aria-label="Approve travel requirements" onclick="tvReview(<?= (int)$t['id'] ?>, 'approved')"><i class="fa-solid fa-file-circle-check"></i></button>
+                                    <button type="button" class="tv-icon cancel" title="Mark incomplete (send feedback)" aria-label="Mark travel requirements incomplete" onclick="tvReview(<?= (int)$t['id'] ?>, 'incomplete')"><i class="fa-solid fa-file-circle-exclamation"></i></button>
                                 <?php endif; ?>
                                 <?php if ($arrKey !== 'arrived' && in_array($status, ['pending', 'traveling'], true)): ?>
-                                    <button type="button" class="tv-icon arrive" title="Mark as arrived" aria-label="Mark as arrived" onclick='tvArrive(<?= $json ?>, true)'><i class="ti ti-map-pin-check"></i></button>
+                                    <button type="button" class="tv-icon arrive" title="Mark as arrived" aria-label="Mark as arrived" onclick='tvArrive(<?= $json ?>, true)'><i class="fa-solid fa-location-dot"></i></button>
                                 <?php endif; ?>
                                 <?php if ($hasStatus && $status === 'pending'): ?>
-                                    <button type="button" class="tv-icon go" title="Mark as traveling" aria-label="Mark as traveling" onclick='tvAsk(<?= $json ?>, "traveling")'><i class="ti ti-plane-departure"></i></button>
+                                    <button type="button" class="tv-icon go" title="Mark as traveling" aria-label="Mark as traveling" onclick='tvAsk(<?= $json ?>, "traveling")'><i class="fa-solid fa-plane-departure"></i></button>
                                 <?php endif; ?>
                                 <?php if (!$hasStatus): ?>
                                 <?php elseif ($status === 'pending' || $status === 'traveling'): ?>
-                                    <button type="button" class="tv-icon done" title="Mark as completed" aria-label="Mark as completed" onclick='tvAsk(<?= $json ?>, "completed")'><i class="ti ti-circle-check"></i></button>
-                                    <button type="button" class="tv-icon cancel" title="Cancel trip" aria-label="Cancel trip" onclick='tvAsk(<?= $json ?>, "rejected")'><i class="ti ti-circle-x"></i></button>
+                                    <button type="button" class="tv-icon done" title="Mark as completed" aria-label="Mark as completed" onclick='tvAsk(<?= $json ?>, "completed")'><i class="fa-solid fa-circle-check"></i></button>
+                                    <button type="button" class="tv-icon cancel" title="Cancel trip" aria-label="Cancel trip" onclick='tvAsk(<?= $json ?>, "rejected")'><i class="fa-solid fa-circle-xmark"></i></button>
                                 <?php else: ?>
-                                    <button type="button" class="tv-icon back" title="Move back to pending" aria-label="Move back to pending" onclick='tvAsk(<?= $json ?>, "pending")'><i class="ti ti-arrow-back-up"></i></button>
+                                    <button type="button" class="tv-icon back" title="Move back to pending" aria-label="Move back to pending" onclick='tvAsk(<?= $json ?>, "pending")'><i class="fa-solid fa-rotate-left"></i></button>
                                 <?php endif; ?>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="tv-actions">
+                                <button type="button" class="tv-icon view" title="View details" aria-label="View details" onclick='tvView(<?= $json ?>)'><i class="fa-solid fa-eye"></i></button>
+                                <button type="button" class="tv-icon edit" title="Edit travel info" aria-label="Edit travel info" onclick='tvForm(<?= $json ?>)'><i class="fa-solid fa-pen"></i></button>
                             </div>
                         </td>
                     </tr>
@@ -821,7 +822,7 @@ $tiUrl = static function (array $changes): string {
         </div>
         <?php else: ?>
             <div class="tv-empty">
-                <i class="ti ti-<?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'search' : 'plane-off' ?>"></i>
+                <i class="fa-solid fa-<?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'magnifying-glass' : 'plane-slash' ?>"></i>
                 <h3><?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'No trips match your filters' : 'No travel records yet' ?></h3>
                 <p><?= ($search !== '' || $statusFilter !== '' || $progFilter > 0 || $arrFilter !== '') ? 'Try another search word or status.' : 'Click “Add travel info” to record where a participant is going and when they fly.' ?></p>
             </div>
@@ -863,14 +864,14 @@ $tiUrl = static function (array $changes): string {
         <div class="tv-mbody">
             <div class="tv-ticket">
                 <div><small>From</small><b id="tvvFrom"></b><span id="tvvDep"></span></div>
-                <i class="ti ti-plane"></i>
+                <i class="fa-solid fa-plane"></i>
                 <div class="to"><small>To</small><b id="tvvTo"></b><span id="tvvArr"></span></div>
-                <div class="tv-ticket-dest" id="tvvDest"><i class="ti ti-map-pin"></i><span></span></div>
+                <div class="tv-ticket-dest" id="tvvDest"><i class="fa-solid fa-location-dot"></i><span></span></div>
             </div>
             <div class="tv-facts" id="tvvFacts"></div>
         </div>
         <div class="tv-mfoot">
-            <button type="button" class="tv-btn" id="tvvEdit"><i class="ti ti-pencil"></i> Edit</button>
+            <button type="button" class="tv-btn" id="tvvEdit"><i class="fa-solid fa-pen"></i> Edit</button>
             <button type="button" class="tv-btn is-primary" data-close>Close</button>
         </div>
     </div>
@@ -888,7 +889,7 @@ $tiUrl = static function (array $changes): string {
             <?php if ($needsSql): ?><p class="tv-hint">Only the flight fields can be saved until <b>database/migrations/migration_travel_information_columns.sql</b> is run.</p><?php endif; ?>
 
             <fieldset class="tv-fs">
-                <legend><i class="ti ti-map-pin"></i> Participant &amp; destination</legend>
+                <legend><i class="fa-solid fa-location-dot"></i> Participant &amp; destination</legend>
                 <div class="tv-grid">
                     <div class="tv-f span-3" data-f="application_id">
                         <label for="tvf_user"><?= $hasApps ? 'Approved applicant &amp; program' : 'Participant' ?> <em>*</em></label>
@@ -911,7 +912,7 @@ $tiUrl = static function (array $changes): string {
                             if ($hasApps && $lastProg !== null) echo '</optgroup>'; ?>
                         </select>
                         <span class="err"></span>
-                        <span class="tv-picked" id="tvfPicked" hidden><i class="ti ti-school"></i><span></span></span>
+                        <span class="tv-picked" id="tvfPicked" hidden><i class="fa-solid fa-school"></i><span></span></span>
                     </div>
                     <?php if ($has('destination_country')): ?>
                     <div class="tv-f" data-f="destination_country"><label for="tvf_country">Country <em>*</em></label><input id="tvf_country" name="destination_country" maxlength="100" placeholder="e.g. Thailand" required><span class="err"></span></div>
@@ -926,7 +927,7 @@ $tiUrl = static function (array $changes): string {
             </fieldset>
 
             <fieldset class="tv-fs">
-                <legend><i class="ti ti-plane-departure"></i> Departure flight</legend>
+                <legend><i class="fa-solid fa-plane-departure"></i> Departure flight</legend>
                 <div class="tv-grid">
                     <?php if ($has('airline')): ?>
                     <div class="tv-f" data-f="airline"><label for="tvf_airline">Airline</label><input id="tvf_airline" name="airline" maxlength="100" placeholder="e.g. Philippine Airlines"><span class="err"></span></div>
@@ -946,7 +947,7 @@ $tiUrl = static function (array $changes): string {
 
             <?php if ($has('return_date')): ?>
             <fieldset class="tv-fs">
-                <legend><i class="ti ti-plane-arrival"></i> Return flight</legend>
+                <legend><i class="fa-solid fa-plane-arrival"></i> Return flight</legend>
                 <div class="tv-grid">
                     <div class="tv-f" data-f="return_flight_number"><label for="tvf_retflight">Return flight number</label><input id="tvf_retflight" name="return_flight_number" maxlength="50" placeholder="e.g. PR 733" style="text-transform:uppercase"><span class="err"></span></div>
                     <div class="tv-f" data-f="return_date"><label for="tvf_retdate">Return date</label><input id="tvf_retdate" type="date" name="return_date"><span class="err"></span></div>
@@ -957,7 +958,7 @@ $tiUrl = static function (array $changes): string {
 
             <?php if ($has('remarks')): ?>
             <fieldset class="tv-fs">
-                <legend><i class="ti ti-notes"></i> Notes</legend>
+                <legend><i class="fa-solid fa-note-sticky"></i> Notes</legend>
                 <div class="tv-grid">
                     <div class="tv-f span-3" data-f="remarks"><label for="tvf_notes">Other travel info</label><textarea id="tvf_notes" name="remarks" maxlength="1000" placeholder="Layovers, baggage, airport pick-up, accommodation, contact person abroad…"></textarea><span class="err"></span></div>
                 </div>
@@ -966,7 +967,7 @@ $tiUrl = static function (array $changes): string {
         </div>
         <div class="tv-mfoot">
             <button type="button" class="tv-btn" data-close>Cancel</button>
-            <button type="submit" class="tv-btn is-primary" id="tvfSave"><i class="ti ti-device-floppy"></i> Save</button>
+            <button type="submit" class="tv-btn is-primary" id="tvfSave"><i class="fa-solid fa-floppy-disk"></i> Save</button>
         </div>
     </form>
 </div>
@@ -988,7 +989,7 @@ $tiUrl = static function (array $changes): string {
     </div>
 </div>
 
-<div class="tv-toast" id="tvToast" role="status" aria-live="polite"><i class="ti ti-circle-check"></i><span></span></div>
+<div class="tv-toast" id="tvToast" role="status" aria-live="polite"><i class="fa-solid fa-circle-check"></i><span></span></div>
 
 <script>
 window.TRAVEL_INFORMATION_DATA = {

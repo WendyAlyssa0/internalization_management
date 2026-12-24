@@ -53,9 +53,9 @@ try {
    (the website shows status ongoing/Published, already posted, not yet expired). */
 $today = date('Y-m-d');
 $stateInfo = [
-    'live'      => ['Live on website', 'ti-broadcast'],
-    'scheduled' => ['Scheduled', 'ti-calendar-time'],
-    'ended'     => ['Ended', 'ti-archive'],
+    'live'      => ['Live on website', 'fa-tower-broadcast'],
+    'scheduled' => ['Scheduled', 'fa-clock'],
+    'ended'     => ['Ended', 'fa-box-archive'],
 ];
 $counts = ['all' => count($announcements), 'live' => 0, 'scheduled' => 0, 'ended' => 0];
 foreach ($announcements as &$row) {
@@ -69,25 +69,21 @@ foreach ($announcements as &$row) {
 
     $row['days_left'] = ($row['state'] === 'live' && $exp !== '') ? (int)floor((strtotime($exp) - strtotime($today)) / 86400) : null;
     $ext = strtolower(pathinfo((string)$row['attachment_path'], PATHINFO_EXTENSION));
-    $row['file_icon'] = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) ? 'ti-photo'
-                      : ($ext === 'pdf' ? 'ti-file-type-pdf' : (in_array($ext, ['doc', 'docx'], true) ? 'ti-file-type-doc' : 'ti-paperclip'));
+    $row['file_icon'] = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) ? 'fa-image'
+                      : ($ext === 'pdf' ? 'fa-file-pdf' : (in_array($ext, ['doc', 'docx'], true) ? 'fa-file-word' : 'fa-paperclip'));
 }
 unset($row);
 
 $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
 ?>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <link rel="stylesheet" href="../asset/css/admin/announcements.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/announcements.css') ?>">
 
 <div class="content an-page apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Announcement Management</h2>
-        <p class="pp-head-sub">Create and manage announcements and invitations shown on the public website.</p>
-    </header>
+    <?= adminBanner((int)($counts['live'] ?? 0) . ' on the website', ['Website', 'announcements'], 'Visitors see the live ones on the public website.') ?>
 
     <?php if ($loadError): ?>
-        <div class="an-error" role="alert"><i class="ti ti-alert-circle"></i> <?= h($loadError) ?></div>
+        <div class="an-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i> <?= h($loadError) ?></div>
     <?php endif; ?>
 
 
@@ -98,7 +94,7 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
         </div>
         <div class="apps-toolbar-right">
             <div class="apps-tabs" role="tablist" aria-label="Filter announcements">
-                <?php foreach (['all' => ['All', 'ti-list']] + $stateInfo as $key => [$label, $icon]): ?>
+                <?php foreach (['all' => ['All', 'fa-list']] + $stateInfo as $key => [$label, $icon]): ?>
                     <button type="button" class="an-tab<?= $key === 'all' ? ' active' : '' ?>" data-filter="<?= h($key) ?>" role="tab" aria-selected="<?= $key === 'all' ? 'true' : 'false' ?>">
                         <?= h($label) ?><?php if ((int)$counts[$key]): ?><span class="tab-count"><?= (int)$counts[$key] ?></span><?php endif; ?>
                     </button>
@@ -108,9 +104,9 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
     </div>
 
     <div class="apps-filter">
-        <span style="flex:1;color:#64748b;font-size:.85rem"><i class="ti ti-world"></i> Live announcements show on the public website.</span>
-        <a class="apps-btn is-light" href="../public/website.php#announcements" target="_blank" rel="noopener noreferrer"><i class="fa fa-arrow-up-right-from-square"></i> View on website</a>
-        <button type="button" class="apps-btn" onclick="openAddModal()"><i class="fa fa-plus"></i> New Announcement</button>
+        <span style="flex:1;color:#64748b;font-size:.85rem"><i class="fa-solid fa-globe"></i> Live announcements show on the public website.</span>
+        <a class="an-icon" href="../public/website.php#announcements" target="_blank" rel="noopener noreferrer" title="View on website" aria-label="View on website"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+        <button type="button" class="apps-btn" onclick="openAddModal()"><i class="fa fa-plus"></i> New announcement</button>
     </div>
 
     <div class="an-card">
@@ -140,7 +136,7 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
                     <tr data-state="<?= h($state) ?>" data-search="<?= h(mb_strtolower($row['title'] . ' ' . $row['announcement'])) ?>">
                         <td>
                             <div class="an-main">
-                                <span class="an-ic <?= $tone ?>"><i class="ti ti-speakerphone"></i></span>
+                                <span class="an-ic <?= $tone ?>"><i class="fa-solid fa-bullhorn"></i></span>
                                 <div style="min-width:0">
                                     <div class="an-title"><?= h($row['title']) ?></div>
                                     <div class="an-snippet"><?= h($row['announcement']) ?></div>
@@ -156,7 +152,7 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
                         </td>
                         <td>
                             <?php if ($row['attachment_path']): ?>
-                                <a class="an-file" href="../<?= h($row['attachment_path']) ?>" target="_blank" rel="noopener noreferrer"><i class="ti <?= h($row['file_icon']) ?>"></i> View file</a>
+                                <a class="an-file" href="../<?= h($row['attachment_path']) ?>" target="_blank" rel="noopener noreferrer"><i class="fa-solid <?= h($row['file_icon']) ?>"></i> View file</a>
                             <?php else: ?><span class="an-none">—</span><?php endif; ?>
                         </td>
                         <td><span class="an-badge is-<?= h($state) ?>"><?= h($stateInfo[$state][0]) ?></span></td>
@@ -164,7 +160,7 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
                             <div class="an-actions">
                                 <button type="button" class="an-icon edit" title="Edit" aria-label="Edit <?= h($row['title']) ?>"
                                         onclick='openEditModal(<?= json_encode($editData, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}' ?>)'>
-                                    <i class="ti ti-pencil"></i>
+                                    <i class="fa-solid fa-pen"></i>
                                 </button>
                             </div>
                         </td>
@@ -175,10 +171,10 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
         </div>
 
         <div class="an-empty" id="anEmpty" <?= $announcements ? 'hidden' : '' ?>>
-            <i class="ti ti-speakerphone"></i>
+            <i class="fa-solid fa-bullhorn"></i>
             <h3 id="anEmptyTitle"><?= $announcements ? 'Nothing matches' : 'No announcements yet' ?></h3>
             <p id="anEmptyText"><?= $announcements ? 'Try another filter or search word.' : 'Post your first announcement and it will appear on the public website.' ?></p>
-            <?php if (!$announcements): ?><button type="button" class="an-btn is-primary" onclick="openAddModal()"><i class="ti ti-plus"></i> New Announcement</button><?php endif; ?>
+            <?php if (!$announcements): ?><button type="button" class="an-btn is-primary" onclick="openAddModal()"><i class="fa-solid fa-plus"></i> New Announcement</button><?php endif; ?>
         </div>
         <!-- Same paging bar as User Management -->
         <div class="an-foot" id="anFoot">
@@ -193,7 +189,7 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
   <div class="an-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <form id="announcementForm" enctype="multipart/form-data" novalidate>
       <div class="an-mhead">
-        <span class="an-ic"><i class="ti ti-speakerphone" id="modalIcon"></i></span>
+        <span class="an-ic"><i class="fa-solid fa-bullhorn" id="modalIcon"></i></span>
         <div>
           <h3 id="modalTitle">New Announcement</h3>
           <p id="modalSubtitle">Create a new announcement</p>
@@ -239,11 +235,11 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
         <div class="an-field">
           <label>Brochure or attachment <small>(optional: PDF, Word, JPG or PNG)</small></label>
           <label class="an-drop" id="dropZone">
-            <i class="ti ti-cloud-upload"></i>
+            <i class="fa-solid fa-cloud-arrow-up"></i>
             <div><strong id="dropTitle">Choose a file or drop it here</strong><span id="dropHint">Leave empty to keep the current attachment when editing.</span></div>
             <input type="file" id="attachment" name="attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
           </label>
-          <div class="an-current" id="currentFile"><i class="ti ti-paperclip"></i> Current file: <a href="#" target="_blank" rel="noopener noreferrer" id="currentFileLink">View</a></div>
+          <div class="an-current" id="currentFile"><i class="fa-solid fa-paperclip"></i> Current file: <a href="#" target="_blank" rel="noopener noreferrer" id="currentFileLink">View</a></div>
         </div>
       </div>
 
@@ -251,14 +247,14 @@ $fmt = static fn($d) => $d ? date('M j, Y', strtotime((string)$d)) : '—';
         <span class="an-note" id="liveNote"></span>
         <div class="an-mbtns">
           <button type="button" class="an-btn" id="modalCancel">Cancel</button>
-          <button type="submit" class="an-btn is-primary" id="formSubmit"><i class="ti ti-check"></i> <span id="formSubmitLabel">Save Announcement</span></button>
+          <button type="submit" class="an-btn is-primary" id="formSubmit"><i class="fa-solid fa-check"></i> <span id="formSubmitLabel">Save Announcement</span></button>
         </div>
       </div>
     </form>
   </div>
 </div>
 
-<div class="an-toast" id="toast" role="status" aria-live="polite"><i class="ti ti-circle-check"></i><span id="toastMessage"></span></div>
+<div class="an-toast" id="toast" role="status" aria-live="polite"><i class="fa-solid fa-circle-check"></i><span id="toastMessage"></span></div>
 
 <script>
 window.ANNOUNCEMENTS_DATA = {

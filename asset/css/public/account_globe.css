@@ -19,6 +19,15 @@
 .has-globe :is(.login-header,.register-header) p{font-size:.93rem;line-height:1.45;color:var(--muted)}
 .has-globe .step-title{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}   /* read by screen readers; the line under the title says it for everyone else */
 
+/* ---------- Log in | Sign up ---------- */
+.has-globe .switch{position:relative;display:grid;grid-template-columns:1fr 1fr;max-width:334px;margin:0 auto 16px;padding:4px;border-radius:13px;background:rgba(20,37,79,.13)}
+.has-globe .switch::before{content:'';position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:#2f529f;box-shadow:0 4px 10px -4px rgba(20,37,79,.6);transition:transform .22s cubic-bezier(.3,.8,.3,1)}
+.has-globe .switch.is-second::before{transform:translateX(100%)}
+.has-globe .switch a{position:relative;display:grid;place-items:center;min-height:40px;border-radius:10px;color:#14254f;font-weight:700;font-size:.95rem;text-decoration:none;transition:color .2s}
+.has-globe .switch a:not(.on):hover{color:#2f529f}
+.has-globe .switch .on{color:#fff}
+.has-globe .switch a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+
 /* ---------- Steps ---------- */
 .has-globe :is(.stepper,.otp-stepper){display:flex;align-items:flex-start;gap:0;margin:0 0 14px;padding:0}
 .has-globe :is(.stepper,.otp-stepper) .st{flex:0 0 72px;width:72px;display:flex;flex-direction:column;align-items:center;gap:5px}
@@ -32,10 +41,11 @@
 
 /* ---------- Fields ---------- */
 .has-globe .form-row,.has-globe .profile-box{gap:0 14px}
-.has-globe .form-group{margin-bottom:11px}
+.has-globe .form-group{margin-bottom:20px}   /* space between the boxes */
 .has-globe .form-label{margin-bottom:4px;font-size:.9rem;font-weight:700}
 .has-globe .form-label .opt{font-size:.84rem;color:var(--muted)}
 .has-globe .req{color:var(--bad)}
+.has-globe .alert-error[hidden]{display:none}
 .has-globe .form-input{height:42px;border:1.5px solid #bcc8de;border-radius:10px;font-size:.96rem}
 .has-globe .form-input::placeholder{color:#697186}
 .has-globe .form-input:disabled{background-color:#e6ebf5;color:#4d5872}
@@ -54,6 +64,18 @@
 .has-globe .checkbox-group a{color:#2a4a92}
 .has-globe :is(.alert-error,.alert-notice,.alert-success,.dup-note){margin-bottom:12px;padding:9px 13px;font-size:.88rem}
 
+/* ---------- The name of the box sits inside it; it gets small and moves up when you click or type ----------
+   Lists and dates always show something, so their name is always small. */
+.has-globe .form-group:has(.form-input){position:relative}
+.has-globe .form-group:has(.form-input) > .form-label{position:absolute;top:7px;left:48px;z-index:2;max-width:calc(100% - 60px);margin:0;overflow:hidden;color:#2a4a92;font-size:.96rem;font-weight:700;line-height:1.2;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
+  transform:scale(.78);transform-origin:0 0;transition:transform .18s ease-out,top .18s ease-out,color .18s}
+.has-globe .form-group:has(.form-input.no-ic) > .form-label{left:16px}
+.has-globe .form-group .form-input{height:54px;padding-top:21px;padding-bottom:5px}
+.has-globe .form-group:has(.form-input:disabled) > .form-label{color:#4d5872}
+.has-globe .form-group:has(.form-input:placeholder-shown:not(:focus,:autofill)) > .form-label{top:18px;color:#4d5872;font-weight:500;transform:none}
+.has-globe .form-input:placeholder-shown:not(:focus)::placeholder{color:transparent}   /* the example shows after you click */
+@media (prefers-reduced-motion:reduce){.has-globe .form-group > .form-label{transition:none!important}}
+
 /* ---------- Buttons and links ---------- */
 .has-globe .form-actions{gap:10px;margin-top:0}
 .has-globe :is(.btn-primary,.btn-submit,.btn-secondary,.btn-register){min-height:44px;padding-block:8px;border-radius:10px;font-size:.98rem}
@@ -61,7 +83,7 @@
 .has-globe :is(.btn-primary,.btn-submit):hover{background:#14254f}
 .has-globe :is(.btn-primary,.btn-submit,.btn-register) svg{display:none}
 .has-globe .form-actions .btn-secondary{min-width:92px}
-.has-globe .form-options{margin-bottom:8px;font-size:.88rem;color:var(--text)}
+.has-globe .form-options{margin:-4px 0 10px;font-size:.88rem;color:var(--text)}
 .has-globe .form-options a{font-weight:700;color:#2a4a92}
 .has-globe input[type=checkbox]{width:17px;height:17px}
 .has-globe .divider{margin:8px 0 6px;font-size:.86rem;color:var(--muted)}
@@ -81,6 +103,35 @@
 .has-globe .otp-actions .link-btn:disabled{color:#4d5872}
 .has-globe .done-ic{width:58px;height:58px}
 
+/* ---------- Smooth changes (with account.js) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  /* going from one account page to another: this page fades out, the next one fades in; the lion and globe stay */
+  .has-globe :is(.brand,.login-card,.register-card,.account-foot){animation:account-enter .32s cubic-bezier(.2,.8,.3,1)}
+  .is-leaving :is(.brand,.login-card,.register-card,.account-foot){opacity:0;transform:translateY(-8px);transition:opacity .15s ease-in,transform .15s ease-in}
+
+  /* the card stays and only its contents change (account_start.js and account.js) */
+  .is-swapping :is(.login-card,.register-card) > *{opacity:0;transform:translateX(calc(var(--out,-1) * 14px));transition:opacity .16s ease-in,transform .16s ease-in}
+  .is-swapping .keep-switch > .switch{opacity:1;transform:none}
+  .card-stays .has-globe :is(.brand,.login-card,.register-card,.account-foot){animation:none}
+  .from-card :is(.login-card,.register-card){max-width:var(--from-w)!important;height:var(--from-h);overflow:clip}
+  .from-card :is(.login-card,.register-card) > :not(.switch){opacity:0}
+
+  .has-globe .is-resizing{overflow:clip}
+  .has-globe .form-step.active{animation:account-step .34s cubic-bezier(.3,.8,.3,1)}
+  .has-globe :is(.field-error,.dup-note,.alert-error,.alert-notice,.alert-success,.caps-hint,.otp-error.show){animation:account-note .26s ease-out}
+  .has-globe :is(.stepper,.otp-stepper) .dot{transition:background-color .3s,color .3s,box-shadow .3s,transform .3s}
+  .has-globe .stepper .st.active .dot{transform:scale(1.08)}
+  .has-globe :is(.stepper,.otp-stepper) .lbl{transition:color .3s}
+  .has-globe .stepper .line i{transition:width .34s,transform .34s}
+  .is-leaving .switch::before{transition-duration:.15s}
+  .has-globe .form-input{transition:border-color .18s,box-shadow .18s,background-color .18s}
+  .has-globe :is(.btn-primary,.btn-submit,.btn-secondary,.btn-register){transition:background-color .2s,border-color .2s,transform .12s}
+  .has-globe :is(.btn-primary,.btn-submit,.btn-secondary,.btn-register):active{transform:scale(.98)}
+}
+@keyframes account-enter{from{opacity:0;transform:translateY(10px)}}
+@keyframes account-step{from{opacity:0;transform:translateX(calc(var(--dir,1) * 26px))}}
+@keyframes account-note{from{opacity:0;transform:translateY(-5px)}}
+
 /* ---------- Phone: same small card, boxes a little taller for fingers ---------- */
 @media (max-width:640px){
   .has-globe::before{opacity:.5;-webkit-mask-image:none;mask-image:none}
@@ -91,7 +142,30 @@
   .has-globe :is(.login-card,.register-card){padding:18px 18px 15px;border-radius:20px;background:rgba(255,255,255,.82);box-shadow:0 0 0 5px rgba(255,255,255,.16),0 24px 50px -20px rgba(8,18,50,.55)}
   .has-globe :is(.stepper,.otp-stepper) .st{flex-basis:62px;width:62px}
   .has-globe :is(.stepper .line,.otp-stepper .bar){margin-inline:-17px}
-  .has-globe .form-input{height:46px;font-size:1rem}   /* 16px text: iPhones do not zoom in */
+  .has-globe .form-group .form-input{height:56px;font-size:1rem}   /* 16px text: iPhones do not zoom in */
   .has-globe .login-link > span{display:none}   /* the two links stand on their own lines */
   .has-globe .login-link > span + a{display:block;margin-top:4px}
 }
+
+/* ---------- Loading screen after "Log in" (config/account_help.php). The globe and the lion stay behind it ---------- */
+.trip-load{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;color:#fff;opacity:0;visibility:hidden;transform:scale(.94);transition:opacity .3s ease-out,transform .3s cubic-bezier(.2,.8,.3,1),visibility .3s}
+.is-loading .trip-load{opacity:1;visibility:visible;transform:none}
+.has-globe .page{transition:opacity .22s ease-in,transform .22s ease-in}
+.is-loading .page{opacity:0;transform:scale(.96);pointer-events:none}
+.tl-ring{position:relative;display:grid;place-items:center;width:172px;height:172px;border-radius:50%;background:radial-gradient(circle,rgba(20,37,79,.42),rgba(20,37,79,.14) 70%)}
+.tl-ring::before{content:'';position:absolute;inset:8px;border:2px dashed rgba(255,255,255,.4);border-radius:50%}
+.tl-ring img{width:92px;height:92px;border:3px solid #e9c45c;border-radius:50%;background:#fff}
+.tl-trail{position:absolute;inset:6px;border-radius:50%;background:conic-gradient(from 0deg,transparent 35%,#e9c45c);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+.tl-orbit{position:absolute;inset:0}
+.tl-orbit svg{position:absolute;top:-9px;left:calc(50% - 16px);width:34px;height:34px;color:#fff;transform:rotate(90deg);filter:drop-shadow(0 3px 6px rgba(8,18,50,.5))}
+.is-loading :is(.tl-trail,.tl-orbit){animation:tl-fly 1.5s linear infinite}
+.is-in :is(.tl-trail,.tl-orbit){animation:tl-fly .95s cubic-bezier(.45,.05,.4,1) forwards}
+.is-in .tl-ring::after{content:'';position:absolute;inset:6px;border:5px solid #e9c45c;border-radius:50%;opacity:0;animation:tl-close .25s ease-out .85s forwards}
+.is-in .tl-dots{display:none}
+.tl-text{margin:0;font:700 1.45rem/1.3 'Inter',sans-serif;text-align:center;overflow-wrap:anywhere;text-shadow:0 2px 12px rgba(20,37,79,.5)}
+.tl-dots b{display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:#e9c45c;animation:tl-dot 1s ease-in-out infinite}
+.tl-dots b:nth-child(2){animation-delay:.15s}.tl-dots b:nth-child(3){animation-delay:.3s}
+@keyframes tl-fly{to{transform:rotate(1turn)}}
+@keyframes tl-close{to{opacity:1}}
+@keyframes tl-dot{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-6px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.trip-load,.has-globe .page,.is-loading :is(.tl-trail,.tl-orbit),.tl-dots b{animation:none;transition:none}}

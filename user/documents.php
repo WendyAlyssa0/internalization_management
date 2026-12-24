@@ -456,18 +456,6 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 <link rel="stylesheet" href="../asset/css/user/documents.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/documents.css') ?>">
 
 <div class="content-card docs-page">
-    <?php if ($isFormsView): ?>
-    <div class="docs-header">
-        <div>
-                <h2>Forms &amp; Templates</h2>
-                <p>Forms and templates required for your program. Download, complete and sign them, then upload the signed PDF copy.</p>
-        </div>
-        <?php if ($isFormsView && $formsSummary['total'] > 0): ?>
-            <div class="docs-header-stat"><strong><?= (int)$formsSummary['approved'] ?><small> / <?= (int)$formsSummary['total'] ?></small></strong><span>Forms verified</span></div>
-        <?php endif; ?>
-    </div>
-    <?php endif; ?>
-
     <div class="docs-body">
 
     <?php if ($message): ?>

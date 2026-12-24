@@ -1,6 +1,7 @@
 /* Interactive parts of public/website.php:
    search suggestions, saved programs and comparing them, buttons in the program window,
-   chosen filters above the list, photo viewer, moving lion, reading line.
+   chosen filters above the list, photo viewer, moving lion, reading line, cards that move while scrolling
+   and follow the cursor.
    Loads last. If this file is missing, the page still works without these extras. */
 (function () {
   'use strict';
@@ -434,5 +435,108 @@
     window.addEventListener('scroll', read, { passive: true });
     window.addEventListener('resize', read);
     read();
+  }
+
+  /* ---------- 7. Cards move while you scroll ----------
+     Off for visitors who turned off animations; every card is then simply there. */
+  if (!calm && 'IntersectionObserver' in window && Element.prototype.animate) {
+    /* a) Cards rise into place, one after the other, the first time they come into view.
+          To add or remove a kind of card, change this list. */
+    const CARDS = '.program-card,.how-step,.announce-card,.institutions-grid > .institution-card,.photo-card,.about-card,' +
+                  '.office-contact,.office-person,.history-timeline li,.faq-item,.cta-inner';
+    const waiting = new Set($$(CARDS).filter(c => c.getBoundingClientRect().top > window.innerHeight * .9 || !c.offsetParent));
+    waiting.forEach(c => c.classList.add('is-waiting'));
+    const rise = (card, turn) => {
+      waiting.delete(card);
+      seen.unobserve(card);
+      card.animate(
+        [{ opacity: 0, transform: 'perspective(900px) translateY(56px) rotateX(-16deg) scale(.96)' }, { opacity: 1, transform: 'none' }],
+        { duration: 620, delay: Math.min(turn, 6) * 90, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+      card.classList.remove('is-waiting'); // the animation keeps it hidden until its turn
+    };
+    const seen = new IntersectionObserver(entries => {
+      let turn = 0;
+      entries.forEach(en => {
+        const past = en.boundingClientRect.bottom < 0 && en.boundingClientRect.height > 0;
+        if (en.isIntersecting) rise(en.target, turn++);
+        else if (past) { waiting.delete(en.target); seen.unobserve(en.target); en.target.classList.remove('is-waiting'); } // jumped past it
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: .08 });
+    waiting.forEach(c => seen.observe(c));
+    window.addEventListener('beforeprint', () => waiting.forEach(c => c.classList.remove('is-waiting')));
+
+    /* b) The search card leans back and the globe and lion move slower than the page;
+       c) the history line fills up, and each dot turns yellow when you reach it. */
+    const timeline = $('.history-timeline');
+    let asked = false;
+    const move = () => {
+      asked = false;
+      if (hero) {
+        const y = Math.max(0, window.scrollY), h = hero.offsetHeight;
+        if (y <= h + 100) {
+          hero.style.setProperty('--sy', Math.round(y) + 'px');
+          hero.style.setProperty('--lean', Math.min(1, y / h).toFixed(3));
+        }
+      }
+      if (timeline) {
+        const r = timeline.getBoundingClientRect(), at = window.innerHeight * .72 - r.top;
+        timeline.style.setProperty('--fill', Math.max(0, Math.min(1, at / r.height)).toFixed(3));
+        $$('li', timeline).forEach(li => li.classList.toggle('is-ahead', li.offsetTop + 14 > at));
+      }
+    };
+    const ask = () => { if (!asked) { asked = true; requestAnimationFrame(move); } };
+    window.addEventListener('scroll', ask, { passive: true });
+    window.addEventListener('resize', ask);
+    const evBox = $('#historyScroll');
+    if (evBox) { evBox.addEventListener('scroll', ask, { passive: true }); evBox.parentElement.addEventListener('click', ask); }
+    move();
+  }
+
+  /* ---------- 8. Cards follow the cursor ----------
+     The card tilts toward the mouse and a soft light moves under it. Only with a real mouse,
+     and off for visitors who turned off animations. Colours and light: .card-light in the CSS. */
+  if (!calm && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const HOVER = '.program-card,.announce-card,.institution-card,.photo-card,.about-card,.office-contact,.office-person,.faq-item,.hero-card';
+    const MAX_TILT = 7; // degrees, for a small card; big cards tilt less
+    let on = null, last = null, waitingFrame = false;
+    const leave = () => {
+      if (!on) return;
+      on.classList.remove('is-followed');
+      on.style.setProperty('--tx', '0deg');
+      on.style.setProperty('--ty', '0deg');
+      on = null;
+    };
+    const follow = () => {
+      waitingFrame = false;
+      if (!on || !last) return;
+      const r = on.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (last.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (last.clientY - r.top) / r.height));
+      const tilt = Math.min(MAX_TILT, 1900 / Math.max(r.width, r.height));
+      on.style.setProperty('--tx', ((.5 - y) * 2 * tilt).toFixed(2) + 'deg');
+      on.style.setProperty('--ty', ((x - .5) * 2 * tilt).toFixed(2) + 'deg');
+      on.style.setProperty('--sx', ((.5 - x) * 18).toFixed(1) + 'px'); // the shadow falls away from the mouse
+      on.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      on.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+    };
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      const card = e.target.closest ? e.target.closest(HOVER) : null;
+      if (card !== on) {
+        leave();
+        if (card) {
+          on = card;
+          if (!card.querySelector(':scope > .card-light')) {
+            const light = el('span', 'card-light');
+            light.setAttribute('aria-hidden', 'true');
+            card.append(light);
+          }
+          card.classList.add('is-followed');
+        }
+      }
+      last = e;
+      if (on && !waitingFrame) { waitingFrame = true; requestAnimationFrame(follow); }
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', leave);
+    window.addEventListener('blur', leave);
   }
 })();

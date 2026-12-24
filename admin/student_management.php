@@ -143,10 +143,7 @@ if ($programCategoryCol) {
 <link rel="stylesheet" href="../asset/css/admin/student_management.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/student_management.css') ?>">
 
 <div class="content apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Applicant Directory</h2>
-        <p class="pp-head-sub">Approved mobility applicants and their records. Open one to see their program, mobility and timeline.</p>
-    </header>
+    <?= adminBanner(adminCount($totalStudents ?? 0, 'applicant'), ['Applicant', 'directory'], 'Approved applicants and their records.') ?>
 
     <div class="toolbar">
         <div class="search-wrap">
@@ -179,7 +176,7 @@ if ($programCategoryCol) {
                 <tr>
                     <th>Applicant</th>
                     <th>Program</th>
-                    <th>Department</th>
+                    <th class="is-more">Department</th>
                     <th>Destination</th>
                     <th>Approved</th>
                     <th class="actions-cell">Actions</th>
@@ -223,9 +220,7 @@ if ($programCategoryCol) {
                     </td>
                     <td style="white-space:nowrap"><?= !empty($s['reviewed_at']) ? h(date('M d, Y', strtotime($s['reviewed_at']))) : '—' ?></td>
                     <td class="actions-cell">
-                        <button type="button" class="action-btn view-btn" data-student="<?= htmlspecialchars($sJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="View details" aria-label="View details of <?= h($s['student_name']) ?>">
-                            <i class="fa fa-eye" aria-hidden="true"></i>
-                        </button>
+                        <button type="button" class="a-open view-btn" data-student="<?= htmlspecialchars($sJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="View details" aria-label="View details of <?= h($s['student_name']) ?>">Open</button>
                     </td>
                 </tr>
                 <?php endforeach; ?>

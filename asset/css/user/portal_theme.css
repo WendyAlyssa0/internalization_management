@@ -1790,7 +1790,7 @@ html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header
   .pp-header, .np-header, .ad-header, .hd-hello, .ib-head)::after { content: none !important; }
 html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
   .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) h2 {
-    margin: 0 !important; font-family: var(--font-heading, 'Plus Jakarta Sans', sans-serif); font-size: 1.6rem !important;
+    margin: 0 !important; font-family: var(--font-heading, 'Inter', sans-serif); font-size: 1.6rem !important;
     font-weight: 800 !important; line-height: 1.2 !important; color: #0c1f4a !important; letter-spacing: -.01em;
     background: none !important; -webkit-text-fill-color: currentColor !important;
 }
@@ -1893,7 +1893,7 @@ html body.applicant-portal .pd-page .pd-body:last-child { border-bottom: 1px sol
     --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, 0.12), 0 0 0 1px rgba(12, 31, 74, 0.03);
     --shadow-lg: 0 24px 48px -12px rgba(12, 31, 74, 0.28);
 
-    --font-heading: 'Plus Jakarta Sans', sans-serif;
+    --font-heading: 'Inter', sans-serif;
     --font-body: 'Inter', sans-serif;
     --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 

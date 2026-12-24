@@ -468,7 +468,6 @@ if ($isAdminRole) {
 }
 ?>
 <link rel="stylesheet" href="../asset/css/applications.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/documents.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/documents.css') ?>">
@@ -523,10 +522,7 @@ unset($keepParams['type'], $keepParams['p']);
 
 <div class="content docs-page apps-page">
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">Document Management</h2>
-        <p class="pp-head-sub">Handles all uploaded documents, including program and travel requirement uploads, passports and post-program submissions.</p>
-    </header>
+    <?= adminBanner(adminCount($totalDocs ?? 0, 'file'), ['Check', 'documents'], 'Open a file, then approve it or send it back.') ?>
 
     <?php if ($isAdminRole): ?>
     <section class="docs-section">
@@ -580,7 +576,7 @@ unset($keepParams['type'], $keepParams['p']);
                                 </div>
                             <?php endif; ?>
                         </td>
-                        <td><span class="status-badge status-<?= h($appStatus) ?>"><?= h(ucwords(str_replace('_', ' ', (string)$review['status']))) ?></span></td>
+                        <td><span class="status-badge status-<?= h($appStatus) ?>"><?= h(adminAppStatus($review['status'])[0]) ?></span></td>
                         <td class="actions-cell">
                             <a class="review-link" href="?page=documents&application_id=<?= (int)$review['id'] ?>" aria-label="Review documents of <?= h($who) ?>">
                                 <i class="fa-solid fa-clipboard-check"></i> Review
@@ -787,7 +783,7 @@ unset($keepParams['type'], $keepParams['p']);
         <div class="modal-header">
             <h3 id="confirm-title">Confirm Action</h3>
             <button type="button" class="modal-close" onclick="docsCloseConfirm()" aria-label="Close">
-                <i class="ti ti-x"></i>
+                <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
 

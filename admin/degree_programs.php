@@ -141,17 +141,8 @@ if (!function_exists('h')) {
         </div>
     <?php endif; ?>
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">Degree Program Lists</h2>
-        <p class="pp-head-sub">Maintain the campus-specific degree programs used for eligibility and applicant accounts. Applicants choose from the active programs of their campus.</p>
-    </header>
+    <?= adminBanner(adminCount($counts['all'] ?? 0, 'degree program'), ['Degree', 'programs'], 'Applicants choose from the active programs of their campus.') ?>
 
-    <div class="review-hint" role="note">
-        <span class="rh-step"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> <b><?= $counts['all'] ?></b> Degree programs</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
-        <span class="rh-step"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <b><?= $counts['active'] ?></b> Active</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
-        <span class="rh-step"><i class="fa-solid fa-ban" aria-hidden="true"></i> <b><?= $counts['inactive'] ?></b> Inactive</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
-        <span class="rh-step"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> <b><?= $campusesUsed ?></b> Campuses</span>
-    </div>
 
     <div class="apps-toolbar">
         <div class="search-wrap">

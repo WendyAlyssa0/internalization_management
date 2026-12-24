@@ -3,6 +3,7 @@ require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/role_helpers.php';
+require_once __DIR__ . '/../config/trip_ui.php';   // the blue banner
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -502,19 +503,27 @@ foreach ($partners as $pp) {
     }
 }
 
-/* Server-side search across name and partner */
-$where  = '';
+/* Search: program, partner or country */
+$from   = "FROM programs p LEFT JOIN partners pr ON p.partner_id = pr.id LEFT JOIN countries co ON co.id = p.country_id";
+$where  = 'WHERE 1=1';
 $params = [];
 if ($search !== '') {
-    $where = "WHERE (p.program_name LIKE :q1 OR pr.institution_name LIKE :q2)";
-    $like  = '%' . addcslashes($search, '%_\\') . '%';
-    $params[':q1'] = $like;
-    $params[':q2'] = $like;
+    $where .= " AND (p.program_name LIKE :q1 OR pr.institution_name LIKE :q2 OR co.country_name LIKE :q3)";
+    $params = array_fill_keys([':q1', ':q2', ':q3'], '%' . addcslashes($search, '%_\\') . '%');
 }
 
-$countStmt = $pdo->prepare("SELECT COUNT(*) FROM programs p LEFT JOIN partners pr ON p.partner_id = pr.id $where");
+/* Tabs: how many of each direction (empty = outbound) */
+$direction = in_array($_GET['dir'] ?? '', ['outbound', 'inbound'], true) ? $_GET['dir'] : 'all';
+$dirSql    = "CASE WHEN LOWER(TRIM(p.mobility_direction)) = 'inbound' THEN 'inbound' ELSE 'outbound' END";
+$tabCounts = ['all' => 0, 'outbound' => 0, 'inbound' => 0];
+$countStmt = $pdo->prepare("SELECT $dirSql AS dir, COUNT(*) AS n $from $where GROUP BY dir");
 $countStmt->execute($params);
-$totalPrograms = (int)$countStmt->fetchColumn();
+foreach ($countStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $tabCounts[$row['dir']] = (int)$row['n'];
+    $tabCounts['all'] += (int)$row['n'];
+}
+if ($direction !== 'all') $where .= " AND $dirSql = '$direction'";
+$totalPrograms = $tabCounts[$direction];
 $totalPages = max(1, (int)ceil($totalPrograms / $limit));
 if ($page > $totalPages) {
     $page = $totalPages;
@@ -532,8 +541,7 @@ $stmt = $pdo->prepare("
              WHEN COALESCE(p.application_end_date, p.end_date) < CURDATE() THEN 1
              ELSE 0
            END AS applications_closed
-    FROM programs p
-    LEFT JOIN partners pr ON p.partner_id = pr.id
+    $from
     $where
     ORDER BY p.id DESC
     LIMIT :limit OFFSET :offset
@@ -548,167 +556,116 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <link rel="stylesheet" href="../asset/css/programs.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="../asset/css/admin/programs.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/programs.css') ?>">
 
-<div class="content apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Program Management</h2>
-        <p class="pp-head-sub">Manage international programs, eligibility, and application windows</p>
-    </header>
+<?php $linkQ = $_GET; unset($linkQ['p'], $linkQ['delete'], $linkQ['partner_id']); ?>
+<div class="tp progs">
+    <?= tripBanner([
+        'small' => true,
+        'tag'   => $search !== '' ? $tabCounts['all'] . ' found' : $tabCounts['all'] . ($tabCounts['all'] === 1 ? ' program' : ' programs'),
+        'title' => ['Mobility', 'programs'],
+        'text'  => 'These show on the public website and in the applicant portal.',
+    ]) ?>
 
-    <div class="toolbar apps-toolbar">
-        <div class="search-wrap">
-            <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" value="<?= h($search) ?>"
-                   placeholder="Search by name / program"
-                   aria-label="Search programs by program name or partner institution">
-        </div>
-        <button type="button" class="create-btn" id="btnAddProgram">
-            <i class="fa fa-plus"></i> Add Program
-        </button>
+    <div class="a-tools">
+        <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="searchInput" value="<?= h($search) ?>" placeholder="Search program, partner or country"></label>
+        <nav class="a-tabs" aria-label="Direction">
+            <?php foreach (['all' => 'All', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
+            <a href="?<?= h(http_build_query(array_merge($linkQ, ['dir' => $key]))) ?>"<?= $direction === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
+            <?php endforeach; ?>
+        </nav>
+        <button type="button" class="u-btn" id="btnAddProgram"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add program</button>
     </div>
 
-    <div class="table-card">
+    <div class="u-card u-table">
+        <?php if (!$programs): ?>
+        <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+            <h3><?= $search !== '' ? 'No programs found' : 'No programs yet' ?></h3>
+            <p class="u-s"><?= $search !== '' ? 'Try another word.' : 'Press "Add program" to make one.' ?></p></div>
+        <?php else: ?>
         <table>
-            <thead>
-                <tr>
-                    <th>Program Name</th>
-                    <th>Program Type</th>
-                    <th>Eligible Participants</th>
-                    <th>Eligible Campus / Degree</th>
-                    <th>Direction</th>
-                    <th>Country</th>
-                    <th>Partner</th>
-                    <th>Slots</th>
-                    <th>Status</th>
-                    <th>Duration</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
+            <thead><tr><th>Program</th><th>Status</th><th>Country</th><th>Slots</th><th><span class="u-sr">Open</span></th></tr></thead>
             <tbody id="tableBody">
-            <?php if ($programs): ?>
-                <?php foreach ($programs as $p): ?>
-                    <?php
-                        $slotsTotal  = (int)($p['slots'] ?? 0);
-                        $slotsFilled = (int)($p['filled_slots'] ?? 0);
-                        $slotsFull   = $slotsTotal > 0 && $slotsFilled >= $slotsTotal;
-                        $appClosed   = (int)($p['applications_closed'] ?? 0) === 1;
+            <?php foreach ($programs as $p):
+                $slotsTotal  = (int)($p['slots'] ?? 0);
+                $slotsFilled = (int)($p['filled_slots'] ?? 0);
+                $appClosed   = (int)($p['applications_closed'] ?? 0) === 1;
+                $status      = trim((string)($p['status'] ?? '')) ?: 'Not set';
+                $statusClass = ['active' => 'is-ok', 'suspended' => 'is-bad'][strtolower($status)] ?? '';
 
-                        $participantLabels = programJsonList($p['eligible_participant_types'] ?? null);
-                        if (!$participantLabels) {
-                            $participantLabels = ($p['eligible_account_type'] ?? '') === 'Both'
-                                ? ['student', 'faculty']
-                                : [strtolower((string)($p['eligible_account_type'] ?? 'student'))];
-                        }
+                $types = programJsonList($p['program_types'] ?? null) ?: array_filter([(string)($p['program_type'] ?? '')]);
+                $for   = programJsonList($p['eligible_participant_types'] ?? null)
+                      ?: (($p['eligible_account_type'] ?? '') === 'Both' ? ['student', 'faculty'] : [strtolower((string)($p['eligible_account_type'] ?? '') ?: 'student')]);
 
-                        $campusIds = array_map('intval', programJsonList($p['eligible_campuses'] ?? null));
-                        $degreeIds = array_map('intval', programJsonList($p['eligible_degree_programs'] ?? null));
-                        $campusLabels = [];
-                        foreach ($campusIds as $cid) {
-                            if (isset($campusNamesById[$cid])) $campusLabels[] = $campusNamesById[$cid];
-                        }
-                        $degreeLabels = [];
-                        foreach ($degreeIds as $did) {
-                            if (isset($degreeNamesById[$did])) $degreeLabels[] = $degreeNamesById[$did];
-                        }
-                        $eligibilityText = implode(', ', $campusLabels);
-                        if ($degreeLabels) {
-                            $eligibilityText .= ($eligibilityText !== '' ? ' · ' : '') . implode(', ', $degreeLabels);
-                        }
-                        if ($eligibilityText === '') $eligibilityText = 'Not set';
-                    ?>
-                    <tr data-id="<?= (int)$p['id'] ?>">
-                        <td>
-                            <div class="program-name">
-                                <div class="program-icon"><i class="fa fa-graduation-cap"></i></div>
-                                <div class="program-info"><strong><?= h($p['program_name']) ?></strong></div>
-                            </div>
-                        </td>
-                        <td><?= h(implode(', ', programJsonList($p['program_types'] ?? null)) ?: ($p['program_type'] ?? '')) ?></td>
-                        <td><?= h(implode(', ', array_map('ucwords', $participantLabels))) ?></td>
-                        <td><?= h($eligibilityText) ?></td>
-                        <td><?= h(ucfirst($p['mobility_direction'] ?? 'outbound')) ?></td>
-                        <td><?= h($countryMap[$p['country_id']] ?? 'N/A') ?></td>
-                        <td><?= h($p['institution_name'] ?? 'N/A') ?></td>
-                        <td>
-                            <?php if ($slotsTotal > 0): ?>
-                                <span style="font-weight:600; <?= $slotsFull ? 'color:#b91c1c;' : '' ?>">
-                                    <?= $slotsFilled ?> / <?= $slotsTotal ?>
-                                </span>
-                                <?php if ($slotsFull): ?>
-                                    <br><small style="color:#b91c1c;">Full</small>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <span style="color:#b45309;" title="Edit this program and enter at least 1 slot">Not set (edit to add)</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <span class="status-badge status-<?= strtolower(h($p['status'])) ?>">
-                                <?= h($p['status']) ?>
-                            </span>
-                            <?php if ($appClosed): ?>
-                                <br><span class="badge--closed">Applications closed</span>
-                            <?php endif; ?>
-                        </td>
-                        <td><?= h(programDate($p['start_date'] ?? null)) ?> - <?= h(programDate($p['end_date'] ?? null)) ?></td>
-                        <td>
-                            <button type="button" class="action-btn edit-btn" aria-label="Edit program"
-                                    data-program='<?= htmlspecialchars(json_encode($p, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8") ?>'>
-                                <i class="fa fa-pen"></i>
-                            </button>
-                            <button type="button" class="action-btn duplicate-btn" aria-label="Duplicate as new batch"
-                                    data-id="<?= (int)$p['id'] ?>">
-                                <i class="fa fa-clone"></i>
-                            </button>
-                            <button type="button" class="action-btn delete-btn" aria-label="Delete program" data-id="<?= (int)$p['id'] ?>">
-                                <i class="fa fa-trash"></i>
-                            </button>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr>
-                    <td colspan="11">
-                        <div class="empty-state">
-                            <div class="empty-state-icon">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-                                    <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-                                </svg>
-                            </div>
-                            <?php if ($search !== ''): ?>
-                                <h3>No matching programs</h3>
-                                <p>Try a different program name or partner institution.</p>
-                            <?php else: ?>
-                                <h3>No programs yet</h3>
-                                <p>Click "Add Program" to create your first one.</p>
-                            <?php endif; ?>
-                        </div>
+                /* names of the chosen campuses and degree programs, each once */
+                $names    = static fn(?string $json, array $all): array => array_values(array_unique(array_intersect_key($all, array_flip(array_map('intval', programJsonList($json))))));
+                $campuses = $names($p['eligible_campuses'] ?? null, $campusNamesById);
+                $degrees  = $names($p['eligible_degree_programs'] ?? null, $degreeNamesById);
+
+                $country = $countryMap[(int)$p['country_id']] ?? 'Not set';
+                $partner = $p['institution_name'] ?? 'No partner';
+                $range   = static fn($from, $to): string => ($from || $to) ? programDate($from) . ' to ' . programDate($to) : 'Not set'; ?>
+                <tr data-id="<?= (int)$p['id'] ?>">
+                    <td><button type="button" class="p-name open-btn" title="View details"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></td>
+                    <td><span class="u-tag <?= $statusClass ?>"><?= h($status) ?></span><?php if ($appClosed && strtolower($status) === 'active'): ?><small class="p-closed">Applications closed</small><?php endif; ?></td>
+                    <td data-l="Country"><span><b><?= h($country) ?></b><small><?= h($partner) ?></small></span></td>
+                    <td data-l="Slots"><?php if ($slotsTotal > 0): ?><span class="p-slots" style="--p:<?= min(100, (int)round($slotsFilled / $slotsTotal * 100)) ?>%"><b><?= $slotsFilled ?> of <?= $slotsTotal ?></b><i aria-hidden="true"></i></span><?php else: ?>Not set<?php endif; ?></td>
+                    <td>
+                        <span class="u-acts">
+                            <button type="button" class="u-btn is-small p-view open-btn">View details</button>
+                            <button type="button" class="p-act edit-btn" title="Edit" aria-label="Edit <?= h($p['program_name']) ?>" data-program='<?= htmlspecialchars(json_encode($p, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>'><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                            <button type="button" class="p-act delete-btn" title="Delete" aria-label="Delete <?= h($p['program_name']) ?>" data-id="<?= (int)$p['id'] ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                        </span>
+                        <!-- What the window shows (programs.js) -->
+                        <template>
+                            <?= tripRows([
+                                'Status'            => $status . ($appClosed ? ', applications closed' : ''),
+                                'Type'              => implode(', ', $types),
+                                'For'               => implode(', ', array_map('ucwords', $for)),
+                                'Direction'         => ucfirst((string)($p['mobility_direction'] ?: 'outbound')),
+                                'Country'           => $country,
+                                'Partner'           => $partner,
+                                'Program dates'     => $range($p['start_date'] ?? null, $p['end_date'] ?? null),
+                                'Application dates' => $range($p['application_start_date'] ?? null, $p['application_end_date'] ?? null),
+                                'Slots'             => $slotsTotal > 0 ? $slotsFilled . ' of ' . $slotsTotal . ($slotsFilled >= $slotsTotal ? ' (full)' : ' taken') : 'Not set. Press Edit to add it.',
+                                'Applications'      => (string)(int)($p['application_count'] ?? 0),
+                            ]) ?>
+                            <?php foreach ([['Campuses', $campuses], ['Degree programs', $degrees]] as [$label, $list]): ?>
+                            <h4><?= $label ?><?= $list ? ' (' . count($list) . ')' : '' ?></h4>
+                            <?php if ($list): ?><ul class="p-list"><?php foreach ($list as $name): ?><li><?= h($name) ?></li><?php endforeach; ?></ul>
+                            <?php else: ?><p class="u-s">Not set</p><?php endif; ?>
+                            <?php endforeach; ?>
+                        </template>
                     </td>
                 </tr>
-            <?php endif; ?>
+            <?php endforeach; ?>
             </tbody>
         </table>
-
-        <div class="pagination">
-            <span>Showing <?= count($programs) ?> of <?= $totalPrograms ?> programs</span>
-            <div class="pages">
-                <?php $baseQ = $_GET; unset($baseQ['p'], $baseQ['delete'], $baseQ['partner_id']); ?>
-                <?php if ($page > 1): ?>
-                    <a class="page-arrow" aria-label="Previous page" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>"><i class="fa fa-angle-left"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled aria-label="Previous page"><i class="fa fa-angle-left"></i></button>
-                <?php endif; ?>
-
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+        <div class="u-foot">
+            <span><?= $offset + 1 ?> to <?= $offset + count($programs) ?> of <?= $totalPrograms ?></span>
+            <?php if ($totalPages > 1): ?>
+            <nav class="u-pages" aria-label="Pages">
+                <?php if ($page > 1): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
+                <?php for ($i = max(1, min($page - 1, $totalPages - 2)); $i <= min($totalPages, max($page + 1, 3)); $i++): ?>
+                <a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $i]))) ?>"<?= $i === $page ? ' class="is-on" aria-current="page"' : '' ?> aria-label="Page <?= $i ?>"><?= $i ?></a>
                 <?php endfor; ?>
+                <?php if ($page < $totalPages): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+            </nav>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+    </div>
 
-                <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" aria-label="Next page" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>"><i class="fa fa-angle-right"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled aria-label="Next page"><i class="fa fa-angle-right"></i></button>
-                <?php endif; ?>
+    <!-- One program: everything that is not in the table -->
+    <div class="u-win" id="programWin" role="dialog" aria-modal="true" aria-labelledby="pw-name">
+        <div class="u-win-box">
+            <div class="u-win-top"><h3 id="pw-name"></h3><button type="button" class="u-x" data-win-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+            <div class="u-win-in" id="pw-in"></div>
+            <div class="u-win-end">
+                <button type="button" class="u-btn is-red delete-btn" id="pw-delete">Delete</button>
+                <button type="button" class="u-btn is-line duplicate-btn" id="pw-copy" title="Makes a copy with new dates">New batch</button>
+                <button type="button" class="u-btn" id="pw-edit">Edit</button>
             </div>
         </div>
     </div>

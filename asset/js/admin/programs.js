@@ -182,7 +182,40 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* 5. EDIT / DUPLICATE / DELETE */
-    document.getElementById('tableBody').addEventListener('click', function (e) {
+    /* the window with the rest of the program */
+    const win = document.getElementById('programWin');
+    let openRow = null;
+    function closeWin(focusBack) {
+        if (!win.classList.contains('open')) return;
+        win.classList.remove('open');
+        document.body.style.overflow = '';
+        if (focusBack && openRow) openRow.querySelector('.open-btn').focus();
+    }
+    function openWin(row) {
+        openRow = row;
+        document.getElementById('pw-name').textContent = row.querySelector('td b').textContent;
+        document.getElementById('pw-in').replaceChildren(row.querySelector('template').content.cloneNode(true));
+        document.getElementById('pw-in').scrollTop = 0;
+        document.getElementById('pw-delete').dataset.id = row.dataset.id;
+        document.getElementById('pw-copy').dataset.id = row.dataset.id;
+        win.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        win.querySelector('.u-x').focus();
+    }
+    win.addEventListener('click', e => { if (e.target === win || e.target.closest('[data-win-close]')) closeWin(true); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWin(true); });
+    win.addEventListener('keydown', e => {          // the Tab key stays inside the window
+        if (e.key !== 'Tab') return;
+        const items = win.querySelectorAll('button');
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    document.getElementById('pw-edit').addEventListener('click', () => { closeWin(false); openRow.querySelector('.edit-btn').click(); });
+
+    document.querySelector('.progs').addEventListener('click', function (e) {
+        const openBtn = e.target.closest('.open-btn');
+        if (openBtn) { openWin(openBtn.closest('tr')); return; }
         const editBtn      = e.target.closest('.edit-btn');
         const deleteBtn    = e.target.closest('.delete-btn');
         const duplicateBtn = e.target.closest('.duplicate-btn');
@@ -254,7 +287,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(res => res.json())
                 .then(data => {
                     showToast(data.success ? 'success' : 'error', data.message);
-                    if (data.success) setTimeout(() => location.reload(), 900);
+                    if (data.success) { closeWin(false); setTimeout(() => location.reload(), 900); }
                 })
                 .catch(() => showToast('error', 'Server error.'));
         }
@@ -271,7 +304,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(res => res.json())
                 .then(data => {
                     showToast(data.success ? 'success' : 'error', data.message);
-                    if (data.success) deleteBtn.closest('tr').remove();
+                    if (data.success) { closeWin(false); setTimeout(() => location.reload(), 900); }
                 })
                 .catch(() => showToast('error', 'Server error.'));
         }

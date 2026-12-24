@@ -305,294 +305,246 @@ $doneCount   = 0;
 foreach ($items as $key => $def) {
     if (ppItemStatus($submissions[$key], $isOpen)[0] === 'approved') $doneCount++;
 }
-$fmtDate = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? date('M d, Y', $t) : 'TBA';
+
+/* ---------- what the page says ---------- */
+require_once __DIR__ . '/../config/trip_ui.php';
+$program = (string)($app['program_name'] ?? 'your program');
+$total   = count($items);
+$toSend  = [];                                   // items with nothing sent, or returned by the office
+foreach ($items as $key => $def) {
+    if (in_array(ppItemStatus($submissions[$key], $isOpen)[0], ['missing', 'attention'], true)) $toSend[] = $key;
+}
+$daysLeft = !empty($app['end_date']) ? (int)floor((strtotime((string)$app['end_date']) - strtotime('today')) / 86400) : 0;
+$refused = $app && !$isInbound && wfNormalize((string)$app['status']) === 'rejected';
+if ($refused && $ready) {
+    $banner = ['tag' => 'Not approved', 'title' => ['Nothing to send for', $program, ''], 'text' => $closedReason];
+} elseif ($app && $ready) {
+    $banner = [
+        'tag'   => $isOpen && !$appDone && $daysLeft > 0 ? $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's') . ' left' : ($isOpen ? 'Program ended' : 'Not open yet'),
+        'title' => $toSend ? [count($toSend) . (count($toSend) === 1 ? ' thing' : ' things') . ' to send for', $program, '']
+                           : ($doneCount === $total ? ['All done for', $program, '!'] : ['Everything is sent for', $program, '']),
+        'text'  => !$isOpen ? $closedReason
+                 : (!$toSend ? ($doneCount === $total ? 'The office approved everything. Thank you!' : 'The office is checking your files.')
+                 : (!$narrOpen && !$submissions['narrative_report'] ? 'You can send these early. The narrative report opens at the end.' : 'Choose a card, then send your file.')),
+        'ring'  => [$doneCount, $total],
+    ];
+} else {
+    $banner = ['title' => ['Your', 'reports', ''], 'text' => $isInbound
+        ? 'Send your reports, evaluation and photos here at the end of your stay.'
+        : 'Send your report, evaluation, certificate and photos here after your program.'];
+}
+/* The narrative report comes last while it is still closed */
+$cards = $items;
+if (!$narrOpen && isset($cards['narrative_report']) && !$submissions['narrative_report']) {
+    $narr = $cards['narrative_report'];
+    unset($cards['narrative_report']);
+    $cards['narrative_report'] = $narr;
+}
+$chosen = is_string($_POST['item'] ?? null) && isset($items[$_POST['item']]) ? $_POST['item'] : '';
+$canSend = [];
+foreach ($cards as $key => $def) {
+    $files  = $submissions[$key];
+    $locked = !$def['multiple'] && $files && $files[0]['status'] === 'approved';
+    // The narrative report is posted once: after submitting, only an "incomplete" decision reopens it.
+    $canSend[$key] = $key === 'narrative_report'
+        ? ($narrOpen && (!$files || strtolower((string)$files[0]['status']) === 'rejected'))
+        : ($isOpen && !$locked && (!$def['multiple'] || count($files) < PP_MAX_DOCUMENTATION_FILES));
+    if ($chosen === '' && $canSend[$key] && in_array($key, $toSend, true)) $chosen = $key;
+}
+if ($chosen === '') $chosen = (string)array_key_first($cards);
 ?>
-<link rel="stylesheet" href="../asset/css/workflow_ui.css">
+<?= tripAssets() ?>
+
 <link rel="stylesheet" href="../asset/css/user/post_program.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/post_program.css') ?>">
 
-
-<div class="content-card pp-page">
-    <div class="pp-header">
-        <div class="pp-tile" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
-        <div>
-            <h2>Post-program</h2>
-            <p><?= $isInbound
-                ? 'During your stay, send a short report each week. At the end, submit your narrative report, evaluation, and photos and documentation for the university.'
-                : 'During your program, send a short report each week. After the program, submit your narrative report, evaluation, certificate, and photos and documentation.' ?></p>
-        </div>
-    </div>
-
-    <div class="pp-body">
+<div class="tp pp-page">
     <?php if ($message): ?>
-        <div class="program-alert <?= h($msgType) ?>" role="<?= $msgType === 'success' ? 'status' : 'alert' ?>">
-            <i class="fa-solid <?= $msgType === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' ?>" aria-hidden="true"></i>
-            <?= h($message) ?>
+        <div class="u-note <?= $msgType === 'success' ? 'is-ok' : 'is-bad' ?>" role="<?= $msgType === 'success' ? 'status' : 'alert' ?>">
+            <i class="fa-solid <?= $msgType === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' ?>" aria-hidden="true"></i><span><?= h($message) ?></span>
         </div>
     <?php endif; ?>
+    <?= tripApps(array_map(static fn($a) => ['?page=post_program&application=' . (int)$a['id'], $a['program_name'] ?? 'Program', wfStatusLabel($a['status']), (int)$a['id'] === $appId], $isInbound ? [] : $apps)) ?>
+    <?= tripBanner($banner) ?>
 
     <?php if (!$ready): ?>
-        <div class="empty-state">
-            <div class="empty-icon"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i></div>
-            <h4>Post-program submissions are not set up yet</h4>
-            <p>Please ask the administrator to run <code>database/migrations/migration_requirements_catchup.sql</code>.</p>
-        </div>
+        <div class="u-note is-wait"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span>Post-program submissions are not set up yet. Please ask the administrator to run <code>database/migrations/migration_requirements_catchup.sql</code>.</span></div>
+    <?php elseif ($refused): ?>
+        <div class="u-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>You can still apply for another program. <a href="?page=available_programs">Browse programs</a></span></div>
     <?php elseif (!$app): ?>
-        <div class="empty-state">
-            <div class="empty-icon"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i></div>
-            <h4><?= $isInbound ? 'Your participant record is not ready yet' : 'No application on file' ?></h4>
-            <p><?= $isInbound ? 'The Internationalization Office has not linked your portal account to your participant record yet. Please contact the office.' : 'Once you join a program, its post-program submissions appear here.' ?></p>
-            <?php if (!$isInbound): ?><a href="?page=available_programs" class="btn-gold"><i class="fa-solid fa-globe" aria-hidden="true"></i> Browse Programs</a><?php endif; ?>
-        </div>
+        <div class="u-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><?= $isInbound
+            ? 'The Internationalization Office has not linked your portal account to your participant record yet. Please contact the office.'
+            : 'There is nothing to send yet. After you join a program, its reports show here. <a href="?page=available_programs">Browse programs</a>' ?></span></div>
     <?php else: ?>
 
-        <?php if (count($apps) > 1): ?>
-            <div class="wf-label">Submissions for</div>
-            <nav class="wf-apps" aria-label="Choose application">
-                <?php foreach ($apps as $a): ?>
-                    <a class="wf-app-tab <?= (int)$a['id'] === $appId ? 'is-active' : '' ?>"
-                       href="?page=post_program&application=<?= (int)$a['id'] ?>"
-                       <?= (int)$a['id'] === $appId ? 'aria-current="true"' : '' ?>>
-                        <strong><?= h($a['program_name'] ?? 'Program') ?></strong>
-                        <small><?= h(wfStatusLabel($a['status'])) ?></small>
-                    </a>
-                <?php endforeach; ?>
-            </nav>
-        <?php endif; ?>
-
         <?php if ($arOn): ?>
-        <!-- 1. During the program: weekly activity reports -->
-        <h3 class="pp-part"><span>1</span> During the program: weekly activity reports</h3>
-        <section class="pp-item ar-box" id="weekly-reports" aria-labelledby="ar-h">
-            <div class="pp-item-head">
-                <div class="pp-item-title">
-                    <div class="pp-item-icon" aria-hidden="true"><i class="fa-solid fa-calendar-week"></i></div>
-                    <div>
-                        <h4 id="ar-h">Weekly activity report
-                            <span class="pp-req is-required">One per week</span>
-                        </h4>
-                        <p class="help">What you did this week, what you learned and any concerns. The office replies to each report.</p>
-                    </div>
-                </div>
-                <span class="wf-chip <?= $weeklyOpen ? 'submitted' : 'missing' ?>"><i class="fa-solid fa-<?= $weeklyOpen ? 'pen' : 'lock' ?>" aria-hidden="true"></i>
-                    <?= $weeklyOpen ? 'Week ' . $curWeek . ' of your program' : ($appDone ? 'Program completed' : 'Not open yet') ?></span>
+        <!-- During the program: weekly activity reports -->
+        <section class="u-card pp-item" id="weekly-reports" aria-labelledby="ar-h">
+            <div class="u-head">
+                <div><h3 id="ar-h">Your <em>weekly report</em></h3>
+                    <p class="u-s">What you did, what you learned and any concerns. Send one each week; the office replies here.</p></div>
+                <span class="u-tag <?= $weeklyOpen ? 'is-gold' : '' ?>"><?= $weeklyOpen ? 'Week ' . $curWeek : ($appDone ? 'Program completed' : 'Not open yet') ?></span>
             </div>
-
             <?php if ($weeklyOpen && $openWeeks): ?>
-                <form class="pp-upload" method="POST" action="?page=post_program&application=<?= $appId ?>#weekly-reports"
+                <form class="pp-weekly u-form" method="POST" action="?page=post_program&application=<?= $appId ?>#weekly-reports"
                       data-confirm="Send this weekly report? It cannot be edited after sending.">
                     <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                     <input type="hidden" name="application_id" value="<?= $appId ?>">
-                    <div>
-                        <label for="ar-week">Week</label>
-                        <select id="ar-week" name="week_number" class="ar-select">
+                    <label class="u-bx"><span>Week <i class="u-req">*</i></span>
+                        <select name="week_number" required>
                             <?php foreach (array_reverse($openWeeks) as $w): ?>
                                 <option value="<?= $w ?>">Week <?= $w ?><?= $w === $curWeek ? ' (this week)' : '' ?></option>
                             <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="pp-narr">
-                        <label for="ar-text">Your report</label>
-                        <textarea id="ar-text" name="ar_report" rows="6" maxlength="<?= AR_MAX_CHARS ?>" data-count="ar-cnt" data-min="<?= AR_MIN_CHARS ?>" data-max="<?= AR_MAX_CHARS ?>" required
-                                  placeholder="e.g. Attended classes in software engineering, joined the cultural night, started my research with my host adviser."></textarea>
-                        <div class="pp-narr-foot">
-                            <small><?= AR_MIN_CHARS ?> to <?= number_format(AR_MAX_CHARS) ?> characters.</small>
-                            <small class="pp-count" id="ar-cnt" aria-live="polite">0 / <?= number_format(AR_MAX_CHARS) ?></small>
-                        </div>
-                    </div>
-                    <button type="submit" name="ar_submit" value="1" class="pp-btn"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send report</button>
+                        </select></label>
+                    <label class="u-bx"><span>Your report <i class="u-req">*</i></span>
+                        <textarea name="ar_report" rows="4" maxlength="<?= AR_MAX_CHARS ?>" data-count="ar-cnt" data-min="<?= AR_MIN_CHARS ?>" data-max="<?= AR_MAX_CHARS ?>" required
+                                  placeholder="e.g. Attended classes in software engineering, joined the cultural night, started my research with my host adviser."></textarea></label>
+                    <div class="pp-narr-foot"><span><?= AR_MIN_CHARS ?> to <?= number_format(AR_MAX_CHARS) ?> characters</span><span class="pp-count" id="ar-cnt" aria-live="polite">0 / <?= number_format(AR_MAX_CHARS) ?></span></div>
+                    <div class="u-end"><span class="u-s"><i class="u-req">*</i> Required</span><button type="submit" name="ar_submit" value="1" class="u-btn pp-btn">Send report</button></div>
                 </form>
             <?php elseif ($weeklyOpen): ?>
-                <p class="pp-note is-locked"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span>Your week <?= $curWeek ?> report is in. Next week's report opens on <?= h(date('M d, Y', strtotime(($app['start_date'] ?? 'today') . ' +' . ($curWeek * 7) . ' days'))) ?>.</span></p>
-            <?php elseif ($appDone): ?>
-                <p class="pp-note"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Your program is completed, so weekly reports are closed. Submit your final reports in part 2 below.</span></p>
+                <p class="u-note is-ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Your week <?= $curWeek ?> report is in. The next one opens on <?= h(date('M j, Y', strtotime(($app['start_date'] ?? 'today') . ' +' . ($curWeek * 7) . ' days'))) ?>.</span></p>
             <?php else: ?>
-                <p class="pp-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> <span><?= h($closedReason ?: 'Weekly reports open when your program starts.') ?></span></p>
+                <p class="u-note"><i class="fa-solid fa-lock" aria-hidden="true"></i><span><?= h($appDone ? 'Your program is completed, so weekly reports are closed. Send your final reports below.' : ($closedReason ?: 'Weekly reports open when your program starts.')) ?></span></p>
             <?php endif; ?>
-
             <?php if ($weekly): ?>
                 <ul class="ar-list">
                     <?php foreach ($weekly as $r): [$rKey, $rLabel] = arStatus($r); ?>
-                        <li class="ar-entry">
-                            <div class="ar-entry-head">
-                                <strong>Week <?= (int)$r['week_number'] ?></strong>
-                                <small>Sent <?= h(date('M d, Y g:i A', strtotime((string)$r['created_at']))) ?></small>
-                                <span class="ar-chip ar-<?= h($rKey) ?>"><?= h($rLabel) ?></span>
-                            </div>
-                            <p class="ar-text"><?= nl2br(h($r['report'])) ?></p>
+                        <li>
+                            <div class="u-end"><div><b>Week <?= (int)$r['week_number'] ?></b> <span class="u-s">Sent <?= h(date('M j, Y', strtotime((string)$r['created_at']))) ?></span></div>
+                                <span class="u-tag <?= ['waiting' => 'is-wait', 'ok' => 'is-ok', 'done' => 'is-ok', 'followup' => 'is-bad'][$rKey] ?? '' ?>"><?= h($rLabel) ?></span></div>
+                            <p><?= nl2br(h($r['report'])) ?></p>
                             <?php if (trim((string)$r['supervisor_feedback']) !== ''): ?>
-                                <div class="ar-feedback"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
-                                    <div><strong>Reply from the office<?= !empty($r['feedback_at']) ? ' · ' . h(date('M d, Y', strtotime((string)$r['feedback_at']))) : '' ?></strong>
-                                    <?= nl2br(h($r['supervisor_feedback'])) ?></div>
-                                </div>
+                                <div class="ar-reply"><strong>Reply from the office<?= !empty($r['feedback_at']) ? ', ' . h(date('M j, Y', strtotime((string)$r['feedback_at']))) : '' ?></strong><?= nl2br(h($r['supervisor_feedback'])) ?></div>
                             <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
         </section>
-
-        <!-- 2. After the program: final submissions -->
-        <h3 class="pp-part"><span>2</span> After the program: final reports</h3>
         <?php endif; ?>
 
-        <?php $pct = (int)round($doneCount / max(1, count($items)) * 100); ?>
-        <div class="pp-intro" id="pp-summary">
-            <div>
-                <h3><i class="fa-solid fa-earth-asia" aria-hidden="true"></i> <?= h($app['program_name'] ?? 'Your program') ?></h3>
-                <div class="pp-meta">
-                    <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= $isInbound ? 'Your stay: ' : '' ?><?= h($fmtDate($app['start_date'] ?? null)) ?> – <?= h($fmtDate($app['end_date'] ?? null)) ?></span>
-                    <?php if (!$isInbound): ?><span><i class="fa-solid fa-hashtag" aria-hidden="true"></i> Application <?= $appId ?></span><?php endif; ?>
-                    <span><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <?= h($isInbound ? ucfirst((string)$app['status']) : wfStatusLabel($app['status'])) ?></span>
-                </div>
-            </div>
-            <div class="pp-progress">
-                <strong><span><?= $doneCount ?> of <?= count($items) ?> approved</span><b><?= $pct ?>%</b></strong>
-                <div class="pp-bar" role="progressbar" aria-label="Approved submissions" aria-valuemin="0" aria-valuemax="<?= count($items) ?>" aria-valuenow="<?= $doneCount ?>">
-                    <span style="width: <?= $pct ?>%;"></span>
-                </div>
-            </div>
-        </div>
-
-        <?php if (!$isOpen): ?>
-            <div class="wf-panel wf-info" role="status">
-                <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                <div>
-                    <h4>Not open yet</h4>
-                    <p><?= h($closedReason) ?> You can already download the templates below.</p>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <div class="pp-grid" id="pp-items">
-            <?php foreach ($items as $key => $def):
+        <!-- The cards: choose one, its part opens below (asset/js/user/post_program.js) -->
+        <ol class="pp-path<?= $total === 3 ? ' is-three' : '' ?>" id="pp-items">
+            <?php foreach ($cards as $key => $def):
+                [$sKey] = ppItemStatus($submissions[$key], $isOpen);
                 $files = $submissions[$key];
-                [$sKey, $sLabel, $sIcon] = ppItemStatus($files, $isOpen);
-                $locked = !$def['multiple'] && $files && $files[0]['status'] === 'approved';
-                $isNarr = $key === 'narrative_report';
-                $isRequired = (bool)($def['required'] ?? true);
-                // The narrative report is posted once: after submitting, only an "incomplete" decision reopens it.
-                $canSubmit = $isNarr
-                    ? ($narrOpen && (!$files || strtolower((string)$files[0]['status']) === 'rejected'))
-                    : ($isOpen && !$locked && (!$def['multiple'] || count($files) < PP_MAX_DOCUMENTATION_FILES));
-                $tpl = $templates[$key] ?? null;
+                $wait  = $key === 'narrative_report' && $isOpen && !$narrOpen && !$files;
+                [$tag, $tone] = match (true) {
+                    $sKey === 'approved'  => ['Approved', 'is-ok'],
+                    $sKey === 'submitted' => ['In review', 'is-wait'],
+                    (bool)$files          => ['Please fix', 'is-bad'],
+                    $wait                 => [!empty($app['end_date']) ? 'Opens ' . date('M j, Y', strtotime((string)$app['end_date'])) : 'Opens at the end', ''],
+                    default               => [($def['required'] ?? true) ? 'Not sent yet' : 'Optional', ''],
+                };
             ?>
-                <section class="pp-item s-<?= h($sKey) ?>" id="pp-<?= h($key) ?>" aria-labelledby="pp-h-<?= h($key) ?>">
-                    <div class="pp-item-head">
-                        <div class="pp-item-title">
-                            <div class="pp-item-icon" aria-hidden="true"><i class="fa-solid <?= h($def['icon']) ?>"></i></div>
-                            <div>
-                                <h4 id="pp-h-<?= h($key) ?>"><?= h($def['label']) ?>
-                                    <span class="pp-req <?= $isRequired ? 'is-required' : 'is-optional' ?>"><?= $isRequired ? 'Required' : 'Optional' ?></span>
-                                </h4>
-                                <p class="help"><?= h($def['help']) ?></p>
-                            </div>
-                        </div>
-                        <span class="wf-chip <?= h($sKey) ?>"><i class="fa-solid <?= h($sIcon) ?>" aria-hidden="true"></i> <?= h($sLabel) ?></span>
-                    </div>
-
-                    <?php if ($tpl): ?>
-                        <div class="pp-template">
-                            <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
-                            <span>Template: <a href="dashboard.php?page=post_program&download_type=pp_template&item=<?= h($key) ?>"><?= h($tpl['form_name']) ?></a>.
-                            Download it, complete<?= $key === 'narrative_report' ? '' : ' and sign' ?> it, then upload the completed copy.</span>
-                        </div>
-                    <?php endif; ?>
-
-                    <?php if ($files): ?>
-                        <ul class="pp-files">
-                            <?php foreach ($files as $f):
-                                $fs = strtolower((string)$f['status']);
-                                [$fKey, $fLabel] = match ($fs) {
-                                    'approved' => ['approved', 'Approved'],
-                                    'rejected' => ['attention', 'Incomplete – please comply'],
-                                    default    => ['submitted', 'Pending review'],
-                                };
-                                $fName = (string)($f['original_name'] ?: basename((string)$f['file_path']));
-                                $fExt  = strtolower(pathinfo((string)$f['file_path'], PATHINFO_EXTENSION));
-                                $fUrl  = 'dashboard.php?page=post_program&download_type=pp_file&id=' . (int)$f['id'];
-                            ?>
-                                <li>
-                                    <div class="pp-file-main">
-                                        <?php if (in_array($fExt, ['jpg', 'jpeg', 'png'], true)): ?>
-                                            <span class="pp-thumb"><img src="<?= h($fUrl) ?>" alt="" loading="lazy"></span>
-                                        <?php else: ?>
-                                            <span class="pp-thumb <?= $fExt === 'pdf' ? 'is-pdf' : 'is-text' ?>" aria-hidden="true"><i class="fa-solid <?= $fExt === 'pdf' ? 'fa-file-pdf' : 'fa-file-lines' ?>"></i></span>
-                                        <?php endif; ?>
-                                        <div>
-                                            <div class="f-name"><?= h($fName) ?></div>
-                                            <div class="f-meta">
-                                                Uploaded <?= h(date('M d, Y g:i A', strtotime((string)$f['uploaded_at']))) ?>
-                                                <?php if (!empty($f['caption'])): ?> · <?= h($f['caption']) ?><?php endif; ?>
-                                            </div>
-                                            <?php if ($fs === 'rejected'): ?>
-                                                <div class="f-remark"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i> <strong>Feedback:</strong> <?= h(($f['remark'] ?? '') !== '' ? $f['remark'] : 'Incomplete – please comply. Please upload a corrected copy.') ?></div>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                    <div class="f-actions">
-                                        <span class="wf-chip <?= h($fKey) ?>"><?= h($fLabel) ?></span>
-                                        <a href="<?= h($fUrl) ?>" target="_blank" rel="noopener" aria-label="View <?= h($fName) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i> View</a>
-                                        <?php if ($def['multiple'] && $fs !== 'approved' && $isOpen): ?>
-                                            <form method="POST" action="?page=post_program&application=<?= $appId ?>#pp-<?= h($key) ?>" data-confirm="Remove this file?">
-                                                <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                                                <input type="hidden" name="application_id" value="<?= $appId ?>">
-                                                <input type="hidden" name="item" value="<?= h($key) ?>">
-                                                <input type="hidden" name="file_id" value="<?= (int)$f['id'] ?>">
-                                                <button type="submit" name="pp_remove" value="1" aria-label="Remove <?= h($fName) ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </div>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-
-                    <?php if ($isNarr && !$narrOpen && $isOpen): ?>
-                        <p class="pp-note is-wait"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> <span><?= h($narrReason) ?></span></p>
-                    <?php elseif ($isNarr && $files && !$canSubmit && !$locked): ?>
-                        <p class="pp-note is-wait"><i class="fa-solid fa-lock" aria-hidden="true"></i> <span>Submitted once. You can submit again only if the office marks it incomplete.</span></p>
-                    <?php endif; ?>
-                    <?php if ($canSubmit): ?>
-                        <form class="pp-upload" method="POST" enctype="multipart/form-data" action="?page=post_program&application=<?= $appId ?>#pp-<?= h($key) ?>"
-                              <?= $isNarr ? 'data-confirm="Submit your narrative report? It is submitted once and cannot be edited unless the office returns it."' : '' ?>>
-                            <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
-                            <input type="hidden" name="application_id" value="<?= $appId ?>">
-                            <input type="hidden" name="item" value="<?= h($key) ?>">
-                            <?php if ($isNarr): ?>
-                                <div class="pp-narr">
-                                    <label for="t-<?= h($key) ?>">Write your narrative report here</label>
-                                    <textarea id="t-<?= h($key) ?>" name="report_text" rows="10" maxlength="20000" data-count="cnt-<?= h($key) ?>"
-                                              placeholder="Describe your activities, what you learned, and how the program benefits you and the university."></textarea>
-                                    <div class="pp-narr-foot">
-                                        <small>300 to 20,000 characters. Submitted once, at the end of the program.</small>
-                                        <small class="pp-count" id="cnt-<?= h($key) ?>" aria-live="polite">0 / 20,000</small>
-                                    </div>
-                                </div>
-                                <div class="pp-or">or upload a PDF instead</div>
-                            <?php endif; ?>
-                            <div>
-                                <label for="f-<?= h($key) ?>"><?= $def['multiple'] ? 'Add photos or documents' : ($files ? 'Replace file' : 'Upload file') ?></label>
-                                <input id="f-<?= h($key) ?>" type="file" name="files[]" <?= $isNarr ? '' : 'required' ?>
-                                       accept="<?= $def['images'] ? 'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png' : 'application/pdf,.pdf' ?>"
-                                       <?= $def['multiple'] ? 'multiple data-max="8"' : '' ?>>
-                                <small><?= $def['images'] ? 'JPG, PNG or PDF, up to 5 MB each, up to 8 at a time.' : 'PDF only, up to 5 MB.' ?></small>
-                            </div>
-                            <?php if ($def['multiple']): ?>
-                                <div>
-                                    <label for="c-<?= h($key) ?>">Caption (optional)</label>
-                                    <input id="c-<?= h($key) ?>" type="text" name="caption" maxlength="255" placeholder="e.g. Orientation day at the host university">
-                                </div>
-                            <?php endif; ?>
-                            <button type="submit" name="pp_upload" value="1" class="pp-btn"><i class="fa-solid fa-upload" aria-hidden="true"></i> Submit</button>
-                        </form>
-                    <?php elseif ($locked): ?>
-                        <p class="pp-note is-locked"><i class="fa-solid fa-lock" aria-hidden="true"></i> <span>Approved. This file is locked.</span></p>
-                    <?php endif; ?>
-                </section>
+            <li>
+                <div class="u-card u-mini<?= $key === $chosen ? ' is-on' : '' ?>" data-card="pp-<?= h($key) ?>">
+                    <span class="u-ico" aria-hidden="true"><i class="fa-solid <?= h($def['icon']) ?>"></i></span>
+                    <h3><?= h($def['label']) ?></h3>
+                    <p class="u-s"><?= h($def['help']) ?></p>
+                    <span class="u-tag <?= $tone ?>"><?= h($tag) ?></span>
+                    <a class="u-btn is-line is-full pp-pick" href="#pp-<?= h($key) ?>"><span class="when-off"><?= $canSend[$key] ? ($files && !$def['multiple'] ? 'Send again' : 'Upload') : 'Open' ?></span><span class="when-on">Selected</span><span class="u-sr">: <?= h($def['label']) ?></span></a>
+                </div>
+            </li>
             <?php endforeach; ?>
-        </div>
+        </ol>
+
+        <?php foreach ($cards as $key => $def):
+            $files  = $submissions[$key];
+            $locked = !$def['multiple'] && $files && $files[0]['status'] === 'approved';
+            $isNarr = $key === 'narrative_report';
+            $tpl    = $templates[$key] ?? null;
+        ?>
+        <section class="u-card pp-item" id="pp-<?= h($key) ?>" data-part aria-labelledby="pp-h-<?= h($key) ?>">
+            <div class="u-head"><div><h3 id="pp-h-<?= h($key) ?>"><em><?= h($def['label']) ?></em></h3><p class="u-s"><?= h($def['help']) ?></p></div></div>
+
+            <?php if ($tpl): ?>
+                <p class="u-note"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i><span>Use this form: <a href="dashboard.php?page=post_program&download_type=pp_template&item=<?= h($key) ?>"><?= h($tpl['form_name']) ?></a>. Download it, complete<?= $isNarr ? '' : ' and sign' ?> it, then upload it here.</span></p>
+            <?php endif; ?>
+
+            <?php if ($files): ?>
+                <ul class="pp-files">
+                    <?php foreach ($files as $f):
+                        $fs = strtolower((string)$f['status']);
+                        $fName = (string)($f['original_name'] ?: basename((string)$f['file_path']));
+                        $fExt  = strtolower(pathinfo((string)$f['file_path'], PATHINFO_EXTENSION));
+                        $fUrl  = 'dashboard.php?page=post_program&download_type=pp_file&id=' . (int)$f['id'];
+                    ?>
+                        <li>
+                            <span class="pp-thumb" aria-hidden="true"><?php if (in_array($fExt, ['jpg', 'jpeg', 'png'], true)): ?><img src="<?= h($fUrl) ?>" alt="" loading="lazy"><?php else: ?><i class="fa-solid <?= $fExt === 'pdf' ? 'fa-file-pdf' : 'fa-file-lines' ?>"></i><?php endif; ?></span>
+                            <div class="pp-about"><b><?= h($fName) ?></b><span class="u-s">Sent <?= h(date('M j, Y, g:i A', strtotime((string)$f['uploaded_at']))) ?><?= !empty($f['caption']) ? '. ' . h($f['caption']) : '' ?></span></div>
+                            <div class="f-actions">
+                                <span class="u-tag <?= ['approved' => 'is-ok', 'rejected' => 'is-bad'][$fs] ?? 'is-wait' ?>"><?= ['approved' => 'Approved', 'rejected' => 'Please fix'][$fs] ?? 'In review' ?></span>
+                                <a class="u-btn is-line is-small" href="<?= h($fUrl) ?>" target="_blank" rel="noopener" aria-label="View <?= h($fName) ?>">View</a>
+                                <?php if ($def['multiple'] && $fs !== 'approved' && $isOpen): ?>
+                                    <form method="POST" action="?page=post_program&application=<?= $appId ?>#pp-<?= h($key) ?>" data-confirm="Remove this file?">
+                                        <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                                        <input type="hidden" name="application_id" value="<?= $appId ?>">
+                                        <input type="hidden" name="item" value="<?= h($key) ?>">
+                                        <input type="hidden" name="file_id" value="<?= (int)$f['id'] ?>">
+                                        <button class="u-btn is-red is-small" type="submit" name="pp_remove" value="1" aria-label="Remove <?= h($fName) ?>">Remove</button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        </li>
+                        <?php if ($fs === 'rejected'): ?>
+                            <li class="u-note is-bad"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i><span><strong>From the office:</strong> <?= h(($f['remark'] ?? '') !== '' ? $f['remark'] : 'Incomplete. Please upload a corrected copy.') ?></span></li>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+
+            <?php if ($canSend[$key]): ?>
+                <form class="pp-upload" method="POST" enctype="multipart/form-data" action="?page=post_program&application=<?= $appId ?>#pp-<?= h($key) ?>"
+                      <?= $isNarr ? 'data-confirm="Submit your narrative report? It is submitted once and cannot be edited unless the office returns it."' : '' ?>>
+                    <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
+                    <input type="hidden" name="application_id" value="<?= $appId ?>">
+                    <input type="hidden" name="item" value="<?= h($key) ?>">
+                    <div class="pp-left">
+                        <?php if ($isNarr): ?>
+                            <label class="u-bx"><span>Write your report here</span>
+                                <textarea name="report_text" rows="8" maxlength="20000" data-count="cnt-<?= h($key) ?>" placeholder="Your activities, what you learned, and how the program helps you and the university."></textarea></label>
+                            <div class="pp-narr-foot"><span>300 to 20,000 characters</span><span class="pp-count" id="cnt-<?= h($key) ?>" aria-live="polite">0 / 20,000</span></div>
+                            <div class="pp-or">or upload a PDF</div>
+                        <?php endif; ?>
+                        <div class="u-up <?= $isNarr ? '' : 'is-tall' ?>">
+                            <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                            <span><strong><?= $def['multiple'] ? 'Drop your photos or documents here' : ($files ? 'Drop the new file here' : 'Drop your file here') ?> <?= $isNarr ? '' : '<i class="u-req">*</i>' ?></strong><span data-name>or choose <?= $def['multiple'] ? 'them' : 'it' ?> from your device</span></span>
+                            <span class="u-btn is-line" aria-hidden="true">Choose file<?= $def['multiple'] ? 's' : '' ?></span>
+                            <input type="file" name="files[]" aria-label="<?= h($def['label']) ?>: <?= $def['images'] ? 'JPG, PNG or PDF' : 'PDF' ?>, up to 5 MB" <?= $isNarr ? '' : 'required' ?>
+                                   accept="<?= $def['images'] ? 'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png' : 'application/pdf,.pdf' ?>"
+                                   <?= $def['multiple'] ? 'multiple data-max="8"' : '' ?>>
+                        </div>
+                        <?php if ($def['multiple']): ?>
+                            <label class="u-bx"><span>Caption <small>(optional)</small></span><input type="text" name="caption" maxlength="255" placeholder="e.g. Orientation day at the host university"></label>
+                        <?php endif; ?>
+                    </div>
+                    <div class="pp-side">
+                        <h3>Before you send</h3>
+                        <ul class="u-check">
+                            <?php foreach (match ($key) {
+                                'narrative_report' => ['Write it or upload a PDF', 'You can send it only once', 'PDF up to 5 MB'],
+                                'evaluation'       => ['All parts are filled in', 'You signed it', 'PDF only, up to 5 MB'],
+                                'documentation'    => ['JPG, PNG or PDF', 'Up to 5 MB each', 'Up to 8 files at a time'],
+                                default            => ['The scan is easy to read', 'PDF only, up to 5 MB'],
+                            } as $tip): ?><li class="is-in"><i class="fa-solid fa-check" aria-hidden="true"></i><?= h($tip) ?></li><?php endforeach; ?>
+                        </ul>
+                        <button type="submit" name="pp_upload" value="1" class="u-btn is-full pp-btn">Submit</button>
+                    </div>
+                </form>
+            <?php elseif ($locked): ?>
+                <p class="u-note is-ok" style="margin-bottom:0"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Approved. Nothing more to do here.</span></p>
+            <?php elseif ($isNarr && $files): ?>
+                <p class="u-note" style="margin-bottom:0"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Sent. You can send it again only if the office returns it.</span></p>
+            <?php else: ?>
+                <p class="u-note" style="margin-bottom:0"><i class="fa-solid fa-lock" aria-hidden="true"></i><span><?= h($isNarr && $isOpen ? $narrReason : ($closedReason ?: 'You already have ' . PP_MAX_DOCUMENTATION_FILES . ' files. Remove one to add another.')) ?></span></p>
+            <?php endif; ?>
+        </section>
+        <?php endforeach; ?>
+        <script>/* no jump: show only the chosen part before the page is painted */
+        document.querySelectorAll('.pp-page [data-part]').forEach(function (p) { p.hidden = p.id !== 'pp-<?= h($chosen) ?>'; });</script>
     <?php endif; ?>
-    </div>
 </div>
 
+<?= tripScripts(true) ?>
 <script src="../asset/js/user/post_program.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/post_program.js') ?>"></script>

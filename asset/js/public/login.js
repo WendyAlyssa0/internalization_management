@@ -1,60 +1,54 @@
-/* Script for public/login.php */
-const form = document.getElementById("loginForm");
-const loadingOverlay = document.getElementById("loadingOverlay");
-const loginError = document.getElementById("loginError");
-const button = form.querySelector(".login-btn");
+/* Script for public/login.php (staff login). Empty boxes are checked in account.js. */
+(function () {
+    'use strict';
+    const id = x => document.getElementById(x);
+    const form = id('loginForm'), button = id('submitBtn'), pw = id('password');
+    const label = button.querySelector('span');
 
-const ARROW_SVG = '<svg class="icon-svg btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="14 5 21 12 14 19"/></svg>';
+    /* Show or hide the password (called by the button in the page) */
+    const EYE = id('eye-icon').innerHTML;
+    window.togglePw = function () {
+        const show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        document.querySelector('.toggle-pw').setAttribute('aria-pressed', String(show));
+        id('eye-icon').innerHTML = EYE + (show ? '<line x1="3" y1="3" x2="21" y2="21"/>' : '');
+    };
 
-function setButtonIdle() {
-    button.disabled = false;
-    button.innerHTML = '<span class="btn-label">Sign In</span>' + ARROW_SVG;
-}
+    const caps = e => { id('capsHint').hidden = !(e.getModifierState && e.getModifierState('CapsLock')); };
+    pw.addEventListener('keydown', caps);
+    pw.addEventListener('keyup', caps);
+    pw.addEventListener('blur', () => { id('capsHint').hidden = true; });
 
-// Password show/hide toggle
-const toggleBtn = document.querySelector(".toggle-password");
-const passwordInput = document.getElementById("passwordInput");
+    function ready() { button.disabled = false; label.textContent = 'Log in'; }
+    function problem(text) {
+        ready();
+        id('loginErrorText').textContent = text;
+        id('loginError').hidden = false;
+        pw.focus();
+        pw.select();
+    }
 
-toggleBtn.addEventListener("click", function () {
-    const showing = toggleBtn.classList.toggle("is-visible");
-    passwordInput.type = showing ? "text" : "password";
-    toggleBtn.setAttribute("aria-pressed", String(showing));
-    toggleBtn.setAttribute("aria-label", showing ? "Hide password" : "Show password");
-});
-
-form.addEventListener("submit", function (e) {
-    e.preventDefault();
-
-    loginError.style.display = "none";
-    loginError.textContent = "";
-
-    button.disabled = true;
-    button.innerHTML = '<span class="btn-label">Signing In...</span>';
-
-    fetch("", {
-        method: "POST",
-        body: new FormData(form)
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            loadingOverlay.classList.add("show");
-
-            // Short, honest loading animation — matches the globe
-            // fill + plane arc (~1.1s), then redirect.
-            setTimeout(() => {
-                window.location.href = data.redirect;
-            }, 1300);
-
-        } else {
-            setButtonIdle();
-            loginError.textContent = data.error;
-            loginError.style.display = "block";
-        }
-    })
-    .catch(() => {
-        setButtonIdle();
-        loginError.textContent = "Unable to contact the server.";
-        loginError.style.display = "block";
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        id('loginError').hidden = true;
+        button.disabled = true;
+        label.textContent = 'Logging in\u2026';
+        fetch('', { method: 'POST', body: new FormData(form) })
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success) return problem(data.error);
+                /* The plane flies one round, the yellow ring closes, then the dashboard opens */
+                id('loadingText').textContent = 'Welcome back' + (data.name ? ', ' + data.name : '') + '!';
+                document.body.classList.add('is-loading', 'is-in');
+                setTimeout(() => { location.href = data.redirect; }, 1100);
+            })
+            .catch(() => problem('Unable to contact the server. Please try again.'));
     });
-});
+
+    /* Browser Back button */
+    window.addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+        document.body.classList.remove('is-loading', 'is-in');
+        ready();
+    });
+})();

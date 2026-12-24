@@ -280,7 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
         $failAt('Passwords do not match.', 4);
     }
     if (!$agree_terms) {
-        $failAt('You must agree to the Terms and Conditions.', 4);
+        $failAt('You must agree to the Terms of Service and Privacy Policy.', 4);
     }
 
     // Save to database
@@ -383,6 +383,7 @@ if ($setupError !== '') {
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
+    <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>
 </head>
 <body class="account has-globe">
 
@@ -405,6 +406,11 @@ if ($setupError !== '') {
     <!-- RIGHT FORM CARD -->
     <main class="form-side">
         <div class="register-card is-wide">
+            <!-- Log in | Sign up -->
+            <nav class="switch is-second" aria-label="Log in or sign up">
+                <a href="user_login.php">Log in</a>
+                <a href="register.php" class="on" aria-current="page">Sign up</a>
+            </nav>
             <div class="register-header">
                 <h1>Create your account</h1>
                 <p id="stepText"><?= !$registrationOpen ? 'Registration is closed' : ($reg_success ? 'You are almost there' : 'Write your name as it appears on your PSU ID.') ?></p>
@@ -497,7 +503,7 @@ if ($setupError !== '') {
 
                     <div class="dup-note" id="personDup" role="alert" hidden>You may already have an account: one exists with this name and date of birth. <a href="user_login.php">Log in</a> instead, or contact the Internationalization Office.</div>
 
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
+                    <p class="req-note"><span class="req">*</span> Required</p>
                     <div class="form-actions" style="justify-content: flex-end;">
                         <button type="button" class="btn-primary" onclick="nextStep(2, 1)">Next</button>
                     </div>
@@ -597,7 +603,7 @@ if ($setupError !== '') {
                         <button type="button" class="more-fields" id="moreFields" aria-expanded="false" hidden></button>
                     </div>
 
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
+                    <p class="req-note"><span class="req">*</span> Required</p>
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(1)">Back</button>
                         <button type="button" class="btn-primary" onclick="nextStep(3, 2)">Next</button>
@@ -630,7 +636,7 @@ if ($setupError !== '') {
                         <div class="dup-note" id="emailDup" role="alert" hidden></div>
                     </div>
 
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
+                    <p class="req-note"><span class="req">*</span> Required</p>
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(2)">Back</button>
                         <button type="button" class="btn-primary" onclick="nextStep(4, 3)">Next</button>
@@ -669,10 +675,10 @@ if ($setupError !== '') {
 
                     <label class="checkbox-group">
                         <input type="checkbox" name="agree_terms" required>
-                        <span>I agree to the <a href="#">Terms and Conditions</a> and <a href="#">Privacy Policy</a>. <span class="req" aria-hidden="true">*</span></span>
+                        <span>I agree to the <a href="legal.php?page=terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="legal.php?page=privacy" target="_blank" rel="noopener">Privacy Policy</a>. <span class="req" aria-hidden="true">*</span></span>
                     </label>
 
-                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
+                    <p class="req-note"><span class="req">*</span> Required</p>
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(3)">Back</button>
                         <button type="submit" class="btn-primary" id="submitBtn" onclick="return validateFinal()">Create my account</button>
@@ -684,7 +690,6 @@ if ($setupError !== '') {
 
             <?= account_help_html() ?>
             <div class="login-link">
-                Already have an account? <a href="user_login.php">Log in</a> <span aria-hidden="true">&middot;</span>
                 <a href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a>
             </div>
         </div>
@@ -692,6 +697,7 @@ if ($setupError !== '') {
     </main>
 </div>
 
+<script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <?php if ($registrationOpen): ?>
 <script>
 window.REGISTER_DATA = {
@@ -702,8 +708,13 @@ window.REGISTER_DATA = {
     accountType: <?= json_encode($reg_account_type) ?>,
 };
 </script>
-<script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/register.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/register.js') ?>"></script>
+<script>
+/* If register.js is missing, say so instead of a Next button that does nothing */
+if (typeof nextStep !== 'function') {
+    document.getElementById('registerForm').insertAdjacentHTML('afterbegin', '<div class="alert-error" role="alert"><div>This form could not load. Please refresh the page. If it stays, the file asset/js/public/register.js is missing.</div></div>');
+}
+</script>
 <?php endif; ?>
 <script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
 

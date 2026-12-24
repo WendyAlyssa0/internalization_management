@@ -1,0 +1,216 @@
+/* SAME PARTS ON EVERY ADMIN PAGE: buttons, icon buttons, labels, tables, filters, windows and forms.
+   To change a button or a table on all pages, change it here. Script: asset/js/admin/admin_parts.js
+   "!important" is needed because each page still loads its own older style file after this one.
+   1. page   2. search row and filters   3. buttons   4. labels   5. tables   6. windows and forms
+   7. pages with other parts   8. tablet and phone */
+
+/* ---------- 1. Page ---------- */
+html body.admin-portal .container > :is(.content,.wc-wrap,.content-card){max-width:1080px !important;padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important}
+html body.admin-portal .a-top{width:100%;max-width:none}html body.admin-portal .a-top .u-ban{margin-bottom:14px}
+html body.admin-portal .apps-page .review-hint{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:0;border:0;background:none;box-shadow:none}
+html body.admin-portal .apps-page .review-hint[hidden],html body.admin-portal .apps-page .review-hint .rh-sep{display:none}
+html body.admin-portal .apps-page .review-hint .rh-step{padding:5px 13px;border-radius:99px;background:#e4eaf6;color:#33415f;font-size:.85rem;font-weight:500}
+html body.admin-portal .apps-page .review-hint .rh-step b{color:#14254f}html body.admin-portal .apps-page .review-hint .rh-step i{color:#2f529f}
+html body.admin-portal .a-note{margin:0 0 14px;padding:0;border:1px solid #dce1ea;border-radius:16px;background:#fff;color:#3a4256;font-size:.92rem;line-height:1.55}
+html body.admin-portal .a-note summary{padding:13px 18px;color:#14254f;font-weight:600;cursor:pointer}
+html body.admin-portal .a-note ul{margin:0;padding:0 18px 0 36px}html body.admin-portal .a-note li{margin:5px 0}html body.admin-portal .a-note p{margin:8px 18px 14px}
+html body.admin-portal .a-note a{color:#2f529f !important;font-weight:600}
+
+/* ---------- 2. Search row and filters ---------- */
+html body.admin-portal .apps-page :is(.toolbar,.apps-toolbar){display:flex !important;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px !important;padding:0 !important;border:0;background:none;box-shadow:none}
+html body.admin-portal .apps-page .apps-toolbar-right{display:contents}
+html body.admin-portal .apps-page .search-wrap{position:relative;display:flex !important;align-items:center;flex:1 1 150px !important;max-width:none !important;min-width:0 !important;height:46px;min-height:46px;margin:0;padding:0 18px !important;border:1.5px solid #b9c5de !important;border-radius:99px !important;background:#fff !important;box-shadow:none !important}
+html body.admin-portal .apps-page .search-wrap:focus-within{border-color:#2f529f !important;box-shadow:0 0 0 3px rgba(47,82,159,.16) !important}
+html body.admin-portal .apps-page .search-wrap > i{position:static !important;flex:none;margin:0 11px 0 0;color:#2f529f !important;font-size:1rem;transform:none !important}
+html body.admin-portal .apps-page .search-wrap input{flex:1;width:100%;min-width:0;height:100%;margin:0;padding:0 !important;border:0 !important;outline:0 !important;background:none !important;box-shadow:none !important;font:500 .95rem/1 var(--font) !important;color:#14254f}
+html body.admin-portal .apps-page .search-wrap input::placeholder{color:#6a7389;text-overflow:ellipsis}
+html body.admin-portal .apps-page :is(.tabs,.apps-tabs){display:inline-flex !important;flex-wrap:nowrap;gap:2px;max-width:100%;margin:0;padding:4px !important;overflow-x:auto;border:0 !important;border-radius:99px !important;background:#e1e7f1 !important;box-shadow:none !important;scrollbar-width:none}
+html body.admin-portal .apps-page :is(.tabs,.apps-tabs) > *{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:38px;padding:6px 13px !important;border:0 !important;border-radius:99px !important;background:none;color:#33415f !important;font-size:.92rem !important;font-weight:600 !important;white-space:nowrap;cursor:pointer}
+html body.admin-portal .apps-page :is(.tabs,.apps-tabs) > :hover:not(.active){background:none !important;color:#2f529f !important}
+html body.admin-portal .apps-page :is(.tabs,.apps-tabs) > .active{background:#2f529f !important;color:#fff !important;box-shadow:none !important}
+html body.admin-portal .apps-page .tab-count{margin:0;padding:0 !important;min-width:0;background:none !important;color:inherit !important;font:inherit !important;line-height:1 !important}
+html body.admin-portal .a-dot{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e9c45c;color:#14254f;font-size:.76rem}html body.admin-portal .a-dot[hidden]{display:none}
+html body.admin-portal .apps-page .a-panel{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:12px;margin:0 0 14px !important;padding:16px !important;border:1px solid #dce1ea !important;border-radius:16px !important;background:#fff !important;box-shadow:0 8px 20px -14px rgba(20,37,79,.35) !important}
+html body.admin-portal .apps-page .a-panel[hidden]{display:none !important}
+html body.admin-portal .apps-page .a-panel :is(.a-fbox,.filter-item){display:block;min-width:0;margin:0;padding:7px 13px 6px;border:1.5px solid #b9c5de;border-radius:11px;background:#fff}
+html body.admin-portal .apps-page .a-panel :is(.a-fbox,.filter-item):focus-within{border-color:#2f529f;box-shadow:0 0 0 3px rgba(47,82,159,.16)}
+html body.admin-portal .apps-page .a-panel :is(.a-fbox > span,.filter-item label){display:block;margin:0;color:#2f529f;font-size:.79rem !important;font-weight:700;letter-spacing:0;line-height:1.35;text-transform:none}
+html body.admin-portal .apps-page .a-panel select{width:100% !important;height:26px !important;min-height:0 !important;margin:0 !important;padding:0 18px 0 0 !important;border:0 !important;border-radius:0 !important;outline:0 !important;background-color:transparent !important;background-position:right center !important;box-shadow:none !important;font:500 .95rem/1.4 var(--font) !important;color:#14254f !important}
+html body.admin-portal .apps-page .a-panel select:disabled{color:#6a7389 !important;opacity:1}
+html body.admin-portal .apps-page .a-panel :is(button,a){align-self:center}
+html body.admin-portal .apps-page .apps-filter:not(.a-panel){display:flex !important;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px !important;padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important}
+html body.admin-portal .apps-page .apps-filter:not(.a-panel){justify-content:flex-end}
+html body.admin-portal .apps-page .apps-filter:not(.a-panel) > span{color:#566079 !important;font-size:.92rem !important}
+
+/* ---------- 3. Buttons: blue, white, green and red ---------- */
+html body.admin-portal :is(.apps-btn,.create-btn,.pp-create,.btn-confirm,.btn-submit,.btn-primary,.btn-secondary,.btn-cancel,.btn-outline,.btn-ghost,.btn-reset,.btn-action,.filter-clear,.a-panel button[type=submit],.an-btn,.tv-btn,.nt-btn,.wc-btn,.or-btn,.or-add,.sc-save,.pp-btn,.input-btn,.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.ib-copy,.logo-btn,.regen-btn,.um-gen){display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:44px;padding:9px 20px !important;border:1px solid #2f529f !important;border-radius:99px !important;background:#2f529f !important;color:#fff !important;font:700 .92rem/1.25 var(--font) !important;letter-spacing:0;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none !important;transform:none !important;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+html body.admin-portal :is(.apps-btn,.create-btn,.pp-create,.btn-confirm,.btn-submit,.btn-primary,.btn-secondary,.btn-cancel,.btn-outline,.btn-ghost,.btn-reset,.btn-action,.filter-clear,.a-panel button[type=submit],.an-btn,.tv-btn,.nt-btn,.wc-btn,.or-btn,.or-add,.sc-save,.pp-btn,.input-btn,.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.ib-copy,.logo-btn,.regen-btn,.um-gen):hover:not(:disabled){border-color:#14254f !important;background:#14254f !important}
+html body.admin-portal :is(.apps-btn,.create-btn,.pp-create,.btn-confirm,.btn-submit,.btn-primary,.btn-secondary,.btn-cancel,.btn-outline,.btn-ghost,.btn-reset,.btn-action,.filter-clear,.a-panel button[type=submit],.an-btn,.tv-btn,.nt-btn,.wc-btn,.or-btn,.or-add,.sc-save,.pp-btn,.input-btn,.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.ib-copy,.logo-btn,.regen-btn,.um-gen) i{color:inherit !important;font-size:.95rem}
+html body.admin-portal :is(.apps-btn.is-light,.btn-secondary,.btn-cancel,.btn-outline,.btn-ghost,.btn-reset,.filter-clear,.an-btn:not(.is-primary),.tv-btn:not(.is-primary):not(.is-danger),.nt-btn:not(.is-primary):not(.is-danger),.wc-btn.ghost,.or-btn-ghost,.or-add,.pp-btn:not(.is-primary),.input-btn,.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.ib-copy,.logo-btn,.regen-btn,.um-gen){border-color:#b9c5de !important;background:#fff !important;color:#2f529f !important}
+html body.admin-portal :is(.apps-btn.is-light,.btn-secondary,.btn-cancel,.btn-outline,.btn-ghost,.btn-reset,.filter-clear,.an-btn:not(.is-primary),.tv-btn:not(.is-primary):not(.is-danger),.nt-btn:not(.is-primary):not(.is-danger),.wc-btn.ghost,.or-btn-ghost,.or-add,.pp-btn:not(.is-primary),.input-btn,.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.ib-copy,.logo-btn,.regen-btn,.um-gen):hover:not(:disabled){border-color:#2f529f !important;background:#edf1f8 !important;color:#2f529f !important}
+html body.admin-portal :is(.nt-btn.is-danger,.wc-btn.danger,.tv-btn.is-danger,.btn-submit.is-danger,.btn-action--reject,#ntClearAll){border-color:#e7b9b5 !important;background:#fff !important;color:#b3261e !important}
+html body.admin-portal :is(.nt-btn.is-danger,.wc-btn.danger,.tv-btn.is-danger,.btn-submit.is-danger,.btn-action--reject,#ntClearAll):hover:not(:disabled){border-color:#b3261e !important;background:#fbe9e7 !important;color:#b3261e !important}
+html body.admin-portal .btn-submit.is-success{border-color:#1a6d3b !important;background:#1a6d3b !important}
+html body.admin-portal :is(.apps-btn,.create-btn,.pp-create,.btn-confirm,.btn-submit,.btn-primary,.btn-secondary,.btn-cancel,.btn-outline,.btn-ghost,.btn-reset,.btn-action,.filter-clear,.a-panel button[type=submit],.an-btn,.tv-btn,.nt-btn,.wc-btn,.or-btn,.or-add,.sc-save,.pp-btn,.input-btn,.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.ib-copy,.logo-btn,.regen-btn,.um-gen):disabled{opacity:.55;cursor:not-allowed}
+html body.admin-portal :is(.a-open,.review-link,.stage-toggle,.ib-arrive,.ob-arrive,.wc-btn.sm,.logo-btn,.regen-btn,.um-gen){min-height:38px;padding:6px 14px !important;font-size:.86rem !important}
+/* white squares with a grey icon: edit, delete, view... */
+html body.admin-portal :is(.action-btn,.an-icon,.nt-icon,.tv-icon){display:inline-grid !important;place-items:center;flex:none;width:42px !important;height:42px !important;min-width:0;margin:0;padding:0 !important;border:1px solid #dce1ea !important;border-radius:11px !important;background:#fff !important;color:#5b6b86 !important;font-size:1rem !important;box-shadow:none !important;transform:none !important;cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+html body.admin-portal :is(.action-btn,.an-icon,.nt-icon,.tv-icon) i{color:inherit !important;font-size:1rem !important}
+html body.admin-portal :is(.action-btn,.an-icon,.nt-icon,.tv-icon):hover:not(:disabled){border-color:#2f529f !important;background:#edf1f8 !important;color:#2f529f !important}
+html body.admin-portal :is(.action-btn:is(.approve-btn,.activate-btn),.tv-icon:is(.done,.arrive),.nt-icon.read):hover:not(:disabled){border-color:#1a6d3b !important;background:#e5f3ea !important;color:#1a6d3b !important}
+html body.admin-portal :is(.action-btn:is(.delete-btn,.reject-btn,.deactivate-btn),.tv-icon.cancel,.nt-icon.del):hover:not(:disabled){border-color:#b3261e !important;background:#fbe9e7 !important;color:#b3261e !important}
+html body.admin-portal :is(.action-btn,.an-icon,.nt-icon,.tv-icon):disabled{opacity:.4;cursor:not-allowed}
+html body.admin-portal :is(.actions,.an-actions,.tv-actions,.nt-actions,.tpl-row){display:flex;align-items:center;gap:8px}
+html body.admin-portal .action-btn.a-view{display:none !important}
+
+/* ---------- 4. Labels ---------- */
+html body.admin-portal :is(.status-badge,.badge,.pill,.mp-pill,.ob-tag,.an-badge,.tv-badge,.tv-tag,.ib-stay,.ob-travel,.type-badge){display:inline-flex;align-items:center;gap:6px;width:auto;padding:4px 12px !important;border:0 !important;border-radius:99px !important;background:#e4eaf6 !important;color:#14254f !important;font-size:.83rem !important;font-weight:700 !important;letter-spacing:0;line-height:1.4;text-transform:none;white-space:nowrap;box-shadow:none !important}
+html body.admin-portal :is(.status-badge,.badge,.pill,.mp-pill,.ob-tag,.an-badge,.tv-badge,.tv-tag,.ib-stay,.ob-travel,.type-badge)::before{display:none !important}
+html body.admin-portal :is(.status-badge,.badge,.pill,.mp-pill,.ob-tag,.an-badge,.tv-badge,.tv-tag,.ib-stay,.ob-travel,.type-badge) i{color:inherit !important;font-size:.8rem}
+html body.admin-portal :is(.status-badge:is(.status-active,.status-approved,.status-completed,.status-complete,.status-verified,.status-done,.status-traveling),.badge-active,.an-badge.is-live,.ib-stay.arrived,.ib-stay.ongoing,.ob-travel.arrived,.tv-badge:is(.is-completed,.completed,.is-arrived),.pill.is-green){background:#e5f3ea !important;color:#14532d !important}
+html body.admin-portal :is(.status-badge.status-pending,.status-badge.status-submitted:not(:has(i)),.an-badge.is-scheduled,.ib-stay.due,.ob-travel.waiting,.tv-badge:is(.is-pending,.pending),.badge-super){background:#e9c45c !important;color:#14254f !important}
+html body.admin-portal :is(.status-badge:is(.status-rejected,.status-cancelled,.status-suspended,.status-expired,.status-incomplete),.tv-badge:is(.is-rejected,.rejected),.badge-inactive){background:#fbe9e7 !important;color:#8c1d18 !important}
+html body.admin-portal button.status-toggle{cursor:pointer}html body.admin-portal button.status-toggle:hover{outline:2px solid #2f529f}
+
+/* ---------- 5. Tables ---------- */
+html body.admin-portal :is(.table-card,.an-card,.tv-card,.nt-card){margin:0 0 16px;padding:0;overflow:hidden;border:1px solid #dce1ea !important;border-radius:16px !important;background:#fff;box-shadow:0 8px 20px -14px rgba(20,37,79,.35) !important}
+html body.admin-portal .a-box{overflow-x:auto}html body.admin-portal .table-card.a-box{overflow:hidden}
+html body.admin-portal .a-table{width:100% !important;min-width:0 !important;margin:0;border:0;border-collapse:collapse;table-layout:auto !important}
+html body.admin-portal .a-table thead{border:0 !important;background:#2f529f !important}
+html body.admin-portal .a-table thead th{position:static;width:auto !important;height:44px;padding:0 14px !important;border:0 !important;background:none !important;color:#fff !important;font:600 .88rem/1.3 var(--font) !important;letter-spacing:0 !important;text-align:left;text-transform:none !important;white-space:nowrap}
+html body.admin-portal .a-table thead th :is(a,i,span){color:#fff !important}
+html body.admin-portal .a-table tbody td{height:auto;padding:10px 14px !important;border:0 !important;border-top:1px solid #e8ebf2 !important;background:none;color:#3a4256;font-size:.94rem !important;line-height:1.45;text-align:left;vertical-align:middle !important}
+html body.admin-portal .a-table tbody tr:first-child td{border-top:0 !important}
+html body.admin-portal .a-table tbody tr{background:none;transition:background-color .15s}html body.admin-portal .a-table tbody tr:hover{background:#f3f6fc !important}
+html body.admin-portal .a-table .is-acts{width:1% !important;text-align:right;white-space:nowrap}html body.admin-portal .a-table .is-acts :is(.actions,.an-actions,.tv-actions){justify-content:flex-end}
+html body.admin-portal .a-table td :is(strong,.cell-person,.an-title,.cell-stack > span:first-child:not(.status-badge),.a-name){color:#14254f !important;font-size:.94rem !important;font-weight:600 !important;line-height:1.45}
+html body.admin-portal .a-table td :is(small,.cell-sub,.cell-note,.pp-sub,.ob-sub,.an-snippet){color:#566079 !important;font-size:.85rem !important;font-weight:400 !important;line-height:1.45}
+html body.admin-portal .a-table td .a-name.a-name.a-name.a-name{color:#2f529f !important;cursor:pointer}html body.admin-portal .a-name:hover{text-decoration:underline}
+html body.admin-portal .a-more{display:none}
+html body.admin-portal .a-table :is(.user-avatar,.person-avatar){display:grid;place-items:center;flex:none;width:38px !important;height:38px !important;border:0 !important;border-radius:50% !important;background:#e4eaf6 !important;color:#2f529f !important;font-size:.84rem !important;font-weight:700;box-shadow:none !important}
+html body.admin-portal .a-table :is(.name-icon,.country-icon,.agreement-icon,.category-icon,.program-icon,.dp-ic,.au-icon,.act-icon,.action-icon,.campus-icon,.an-ic,.doc-icon,.partner-logo:not(.has-img)){display:grid;place-items:center;flex:none;width:38px !important;height:38px !important;border:0 !important;border-radius:11px !important;background:#e4eaf6 !important;color:#2f529f !important;font-size:.95rem !important;box-shadow:none !important}
+html body.admin-portal .a-table :is(.name-icon,.country-icon,.agreement-icon,.category-icon,.an-ic) i{color:#2f529f !important;font-size:.95rem}
+html body.admin-portal .a-table .mini-bar{height:6px;border-radius:99px;background:#e4eaf6}html body.admin-portal .a-table .mini-bar i{height:100%;border-radius:99px;background:#e9c45c}html body.admin-portal .a-table .mini-bar i.is-full{background:#1a6d3b}
+html body.admin-portal .apps-page :is(.toolbar,.apps-toolbar) > .an-icon{width:46px !important;height:46px !important}
+html body.admin-portal .a-table .an-snippet{display:-webkit-box;max-width:46ch;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:1}
+html body.admin-portal .a-table .an-dates b{color:#566079;font-size:.85rem;font-weight:400;letter-spacing:0;text-transform:none}
+html body.admin-portal :is(.pagination,.an-foot,.nt-foot,.tv-foot){display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:14px;min-height:54px;padding:9px 14px !important;border:0;border-top:1px solid #e8ebf2 !important;background:#fff !important;color:#566079 !important;font-size:.92rem !important}
+html body.admin-portal :is(.pages,.an-pages,.tv-pages){display:flex;align-items:center;gap:6px}
+html body.admin-portal :is(.pages,.an-pages,.tv-pages) :is(a,button){display:grid;place-items:center;min-width:36px !important;width:auto;height:36px !important;padding:0 6px !important;border:1px solid #dce1ea !important;border-radius:10px !important;background:#fff !important;color:#2f529f !important;font:600 .92rem/1 var(--font) !important;box-shadow:none !important}
+html body.admin-portal :is(.pages,.an-pages,.tv-pages) :is(a,button).active{border-color:#2f529f !important;background:#2f529f !important;color:#fff !important}
+html body.admin-portal :is(.pages,.an-pages,.tv-pages) button:disabled{display:none}
+html body.admin-portal :is(.empty-state,.an-empty,.nt-empty,.tv-empty){padding:36px 20px !important;text-align:center}
+html body.admin-portal :is(.an-empty,.nt-empty,.tv-empty) > i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 12px;border:0;border-radius:12px;background:#e4eaf6;color:#2f529f;font-size:1.08rem;box-shadow:none}
+html body.admin-portal :is(.an-empty,.nt-empty,.tv-empty)[hidden]{display:none}
+html body.admin-portal .docs-page .section-head{margin:18px 0 12px;padding:0}html body.admin-portal .docs-page .section-head h3{font-size:1.2rem !important;font-weight:700;color:#14254f}html body.admin-portal .docs-page .section-head h3 i{display:none}
+html body.admin-portal .docs-page .section-count{border:0;background:none;color:#566079;font-size:.92rem;font-weight:400}
+
+/* ---------- 6. Windows and forms ---------- */
+html body.admin-portal :is(.modal-box,.an-modal,.tv-modal,.a-win-box){overflow:hidden;border:0 !important;border-radius:18px !important;background:#fff;box-shadow:0 24px 48px -12px rgba(20,37,79,.5) !important}
+html body.admin-portal :is(.modal-header,.modal-head,.an-mhead,.tv-mhead,.a-win-top){display:flex;justify-content:space-between;align-items:center;gap:14px;margin:0;padding:15px 22px !important;border:0 !important;border-bottom:4px solid #e9c45c !important;border-radius:0 !important;background:#2f529f !important}
+html body.admin-portal :is(.modal-header,.modal-head,.an-mhead,.tv-mhead,.a-win-top) :is(h2,h3){margin:0;color:#fff !important;font-size:1.15rem !important;font-weight:700}
+html body.admin-portal :is(.modal-header,.modal-head,.an-mhead,.tv-mhead,.a-win-top) :is(p,small,.modal-subtitle){margin:0;color:#eef2fb !important;font-size:.9rem !important}
+html body.admin-portal :is(.modal-header,.modal-head,.an-mhead,.tv-mhead,.a-win-top) :is(.modal-icon,.modal-icon-badge,.dp-modal-icon,.an-ic){display:none !important}
+html body.admin-portal :is(.modal-header,.modal-head,.an-mhead,.tv-mhead,.a-win-top) > div{min-width:0;margin:0}
+html body.admin-portal :is(.modal-close,.an-x,.tv-x,.a-x){display:grid !important;place-items:center;flex:none;width:38px !important;height:38px !important;margin:0 0 0 auto;padding:0 !important;border:0 !important;border-radius:50% !important;background:rgba(255,255,255,.16) !important;color:#fff !important;font-size:1.05rem !important;box-shadow:none !important;transform:none !important;cursor:pointer}
+html body.admin-portal :is(.modal-close,.an-x,.tv-x,.a-x):hover{background:#fff !important;color:#2f529f !important}html body.admin-portal :is(.modal-close,.an-x,.tv-x,.a-x) i{color:inherit !important}
+html body.admin-portal :is(.form-actions,.modal-footer,.an-mfoot,.tv-mfoot,.modal-actions){display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 22px !important;border:0;border-top:1px solid #e8ebf2 !important;background:#f7f9fd !important}
+html body.admin-portal :is(.modal-section-title,.form-section-title){color:#2f529f !important;font-size:1rem !important;font-weight:700 !important;letter-spacing:0 !important;text-transform:none !important}
+html body.admin-portal .container :is(.form-input,.an-input,.tv-input,.pp-select,.form-control),html body.admin-portal :is(.modal-box,.an-modal,.tv-modal,.a-win-box) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select,textarea){border:1.5px solid #b9c5de !important;border-radius:11px !important;background-color:#fff !important;color:#14254f;font-family:var(--font) !important;font-size:.95rem !important;box-shadow:none}
+html body.admin-portal .container :is(.form-input,.an-input,.tv-input,.form-control):focus,html body.admin-portal :is(.modal-box,.an-modal,.tv-modal) :is(input,select,textarea):focus{border-color:#2f529f !important;outline:0;box-shadow:0 0 0 3px rgba(47,82,159,.16) !important}
+html body.admin-portal .modal-overlay.show{display:flex;opacity:1;visibility:visible}html body.admin-portal .modal-overlay.show .modal-box{opacity:1;transform:none}
+/* the window with the hidden columns */
+html body.admin-portal .a-win{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:20px;background:rgba(20,37,79,.5)}
+html body.admin-portal .a-win.open{display:grid;animation:u-win .2s ease-out}
+html body.admin-portal .a-win-box{display:flex;flex-direction:column;width:100%;max-width:560px;max-height:calc(100vh - 40px)}
+html body.admin-portal .a-win-in{margin:0;padding:8px 22px 16px;overflow-y:auto}
+html body.admin-portal .a-win-in > div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid #e8ebf2}html body.admin-portal .a-win-in > div:first-child{border-top:0}
+html body.admin-portal .a-win-in dt{flex:none;color:#566079;font-size:.94rem;font-weight:400}
+html body.admin-portal .a-win-in dd{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;margin:0;color:#14254f;font-size:.94rem;font-weight:600;text-align:right;overflow-wrap:anywhere}
+html body.admin-portal .a-win-in dd :is(small,.tpl-hint,.cell-sub){color:#566079;font-size:.85rem !important;font-weight:400}
+
+/* ---------- 7. Pages with other parts ---------- */
+/* Program requirements: the template box */
+html body.admin-portal .requirement-file-form{display:flex;flex-direction:column;gap:6px;margin:0}html body.admin-portal .a-win-in :is(.requirement-file-form,.form-link){align-items:flex-end;text-align:right}
+html body.admin-portal .upload-trigger input{position:absolute;width:1px;height:1px;opacity:0}html body.admin-portal .upload-trigger{position:relative}
+html body.admin-portal .form-link{display:flex;flex-direction:column;gap:4px;margin:4px 0 0}html body.admin-portal .form-link label{color:#566079;font-size:.85rem;font-weight:400;letter-spacing:0;text-transform:none}
+html body.admin-portal .stage-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:5px;color:#566079;font-size:.85rem}
+html body.admin-portal :is(.ib-undo,.ob-undo,.tv-undo){color:#2f529f;font-size:.85rem;font-weight:600}
+html body.admin-portal .stage-line{font-weight:400}html body.admin-portal .a-table :is(.contact-cell div,.um-sub){color:#566079 !important;font-size:.85rem !important;font-weight:400 !important}
+/* Notifications */
+html body.admin-portal .nt-item{padding:13px 16px;border-color:#e8ebf2 !important}html body.admin-portal .nt-item.is-unread{background:#fdf9ec !important;box-shadow:inset 4px 0 0 #e9c45c}
+html body.admin-portal .nt-type{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#e4eaf6 !important;color:#2f529f !important}html body.admin-portal .nt-type i{font-size:.95rem}
+html body.admin-portal .nt-title{color:#14254f;font-size:.94rem;font-weight:600}html body.admin-portal .nt-msg{color:#3a4256;font-size:.92rem}html body.admin-portal .nt-time{color:#566079;font-size:.85rem}html body.admin-portal .nt-dot{background:#2f529f}
+html body.admin-portal .nt-label{color:#566079;font-size:.82rem;font-weight:400;letter-spacing:0;text-transform:none}
+html body.admin-portal .nt-bulk{background:#fff;border-color:#e8ebf2}
+/* Travel */
+html body.admin-portal .tv-up{border-radius:16px;background:#2f529f !important;box-shadow:none}html body.admin-portal .tv-up-head{color:#fff;font-size:1rem;letter-spacing:0;text-transform:none}
+html body.admin-portal .tv-avatar{background:#e4eaf6 !important;color:#2f529f !important}html body.admin-portal .tv-mhead .tv-avatar{display:none}
+html body.admin-portal .tv-route{min-width:0;gap:8px;grid-template-columns:auto auto auto;justify-content:start}html body.admin-portal .tv-leg small{font-size:.85rem}html body.admin-portal .tv-path{color:#2f529f}html body.admin-portal .tv-path::before,html body.admin-portal .tv-path::after{width:9px;border-color:#a9b9da}
+html body.admin-portal :is(.tv-prog-tag,.tv-prog-dates,.tv-flight,.tv-review){padding:0;border:0;background:none !important;color:#566079 !important;font-size:.85rem;font-weight:400}html body.admin-portal :is(.tv-prog-tag,.tv-prog-dates,.tv-flight,.tv-dest b) i{color:#2f529f !important}
+html body.admin-portal .tv-dest{display:flex;flex-direction:column}html body.admin-portal :is(.a-win,.is-open) .tv-dest{align-items:flex-end}
+html body.admin-portal .tv-ticket{background:#2f529f !important}html body.admin-portal .tv-ticket :is(small,i){color:#e9c45c;letter-spacing:0;text-transform:none}html body.admin-portal .tv-modal small{letter-spacing:0 !important;text-transform:none !important}
+html body.admin-portal .tv-mbody :is(.tv-info,.tv-items,.tv-grid) small{color:#566079 !important}
+html body.admin-portal .tv-fs legend{color:#2f529f;font-size:1rem;letter-spacing:0;text-transform:none}html body.admin-portal .tv-fs legend i{background:#e4eaf6;color:#2f529f}
+/* the update buttons show their name in the window and on phones */
+html body.admin-portal .tv-update{flex-wrap:wrap;justify-content:flex-end}
+html body.admin-portal .tv-update .tv-icon{display:inline-flex !important;align-items:center;justify-content:center;gap:8px;width:auto !important;height:auto !important;min-height:38px;padding:6px 14px !important;border-color:#b9c5de !important;border-radius:99px !important;color:#2f529f !important;font:700 .86rem/1.25 var(--font) !important}
+html body.admin-portal .tv-update .tv-icon::after{content:attr(title)}html body.admin-portal .tv-update .tv-icon i{font-size:.86rem !important}
+html body.admin-portal .tv-update .tv-icon.cancel{border-color:#e7b9b5 !important;color:#b3261e !important}
+html body.admin-portal :is(.tv-up-card i.tag){background:#e9c45c;color:#14254f}html body.admin-portal .tv-up-card em.prog{color:#e9c45c}
+html body.admin-portal .tv-table :is(b,strong){color:#14254f;font-weight:600}html body.admin-portal .tv-doc{color:#2f529f;font-weight:600}
+/* Texts, Office, Photos, Settings */
+html body.admin-portal .ov-card{border:1px solid #dce1ea !important;border-radius:16px;box-shadow:0 8px 20px -14px rgba(20,37,79,.35)}html body.admin-portal .ov-card::after,html body.admin-portal .ov-card::before{display:none}
+html body.admin-portal .ov-card small{letter-spacing:0;text-transform:none;font-size:.85rem}html body.admin-portal .ov-icon{border-radius:12px !important;background:#e4eaf6 !important;color:#2f529f !important}html body.admin-portal .ov-card.is-warn .ov-icon,html body.admin-portal .ov-card.is-off .ov-icon{background:#e9c45c !important;color:#14254f !important}
+html body.admin-portal :is(.sc-module,.or-card,.wc-card,.settings-card,.sc-card,.card){border-color:#dce1ea !important;border-radius:16px !important;box-shadow:0 8px 20px -14px rgba(20,37,79,.35) !important}
+html body.admin-portal .sc-module-head{background:#2f529f !important;border-bottom:4px solid #e9c45c}
+html body.admin-portal .sc-module-head :is(.sc-module-ic,i){color:#fff}
+html body.admin-portal .sc-jump a{border-color:#b9c5de;border-radius:99px;color:#2f529f;font-size:.92rem;font-weight:600}
+html body.admin-portal :is(.sc-page,.or-page,.wc-wrap,.content) :is(h3,h4){color:#14254f}
+html body.admin-portal :is(.sc-page,.or-page,.wc-wrap,.settings-layout,.settings-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select,textarea){border:1.5px solid #b9c5de;border-radius:11px;background-color:#fff;color:#14254f}
+html body.admin-portal .wc-wrap{display:flex;flex-direction:column;gap:14px !important}html body.admin-portal .wc-wrap > *{margin-block:0 !important}html body.admin-portal .wc-wrap > .a-top{margin-bottom:-14px !important}
+html body.admin-portal .wc-wrap input[type=file]::file-selector-button{border:0;border-radius:99px;background:#2f529f;color:#fff}
+html body.admin-portal .wc-tabs{display:inline-flex;align-self:flex-start;gap:2px;margin:0 0 14px;padding:4px;border:0;border-radius:99px;background:#e1e7f1}
+html body.admin-portal .wc-tabs a{min-height:38px;padding:8px 18px;border:0 !important;border-radius:99px;color:#33415f;font-size:.92rem;font-weight:600}html body.admin-portal .wc-tabs a.on{background:#2f529f;color:#fff !important}
+
+/* ---------- 8. Tablet and phone: a row shows the name and status, a tap opens the rest ---------- */
+@media (max-width:1100px){
+  html body.admin-portal .a-box{overflow:hidden}
+  html body.admin-portal .a-table,html body.admin-portal .a-table thead,html body.admin-portal .a-table tbody{display:block}
+  html body.admin-portal .a-table thead tr{display:flex !important;justify-content:space-between;align-items:center}
+  html body.admin-portal .a-table thead th{display:none !important}html body.admin-portal .a-table thead th:is(.is-name,.is-status){display:flex !important;align-items:center}
+  html body.admin-portal .a-table thead th.is-status{padding-right:46px !important}
+  html body.admin-portal .a-table tbody tr:not(.is-full){position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:12px 46px 12px 14px;border-top:1px solid #e8ebf2;cursor:pointer}
+  html body.admin-portal .a-table tbody tr:first-child{border-top:0}html body.admin-portal .a-table tbody tr.is-full,html body.admin-portal .a-table tbody tr.is-full td{display:block}
+  html body.admin-portal .a-table tbody tr:not(.is-full) > td{display:none;order:3;width:auto !important;min-width:0;max-width:none;padding:0 !important;border:0 !important}
+  html body.admin-portal .a-table tbody tr > td.is-name{display:block;order:1}html body.admin-portal .a-table tbody tr > td.is-status{display:block;order:2;justify-self:end;text-align:right}
+  html body.admin-portal .a-table tbody tr[style*="none"]{display:none !important}
+  html body.admin-portal .a-table td.is-name > *{min-width:0}html body.admin-portal .a-table td.is-name *{overflow-wrap:anywhere}
+  html body.admin-portal .a-more{position:absolute;right:4px;top:13px;display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;background:none;color:#2f529f;cursor:pointer}
+  html body.admin-portal .a-more i{transition:transform .2s}html body.admin-portal .a-table .is-open .a-more i{transform:rotate(180deg)}html body.admin-portal .a-table tbody tr.is-open{background:#f3f6fc !important}
+  html body.admin-portal .a-table tbody tr.is-open > td:not(.is-name):not(.is-status){grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:14px;margin:9px -32px 0 0;padding-top:9px !important;border-top:1px solid #dce1ea !important;text-align:right;white-space:normal}
+  html body.admin-portal .a-table tr.is-open > td:not(.is-name):not(.is-status)[data-l]::before{content:attr(data-l);flex:none;color:#566079;font-size:.9rem}
+  html body.admin-portal .a-table tr.is-open > td.is-acts > *{flex:1}html body.admin-portal .a-table td.is-acts .actions{justify-content:flex-end}
+  html body.admin-portal .a-table td :is(.requirement-file-form,.form-link,.cell-stack){align-items:flex-end;text-align:right}
+  html body.admin-portal .a-table td.tpl-cell{flex-wrap:wrap}
+  html body.admin-portal .a-table td:has(.tv-route){flex-wrap:wrap}html body.admin-portal .a-table .tv-route{width:100%;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}html body.admin-portal .tv-leg small,html body.admin-portal .tv-prog-dates,html body.admin-portal .tv-review{white-space:normal !important}
+  html body.admin-portal .a-table td .tv-leg:first-child{text-align:left}
+  html body.admin-portal .a-name{pointer-events:none}
+  html body.admin-portal .action-btn.a-view{display:inline-flex !important;flex:1;align-items:center;justify-content:center;width:auto !important;border-color:#2f529f !important;border-radius:99px !important;background:#2f529f !important;color:#fff !important;font:700 .86rem/1.25 var(--font) !important}
+}
+@media (min-width:1101px){html body.admin-portal .a-table .is-more{display:none !important}}
+@media (max-width:860px){html body.admin-portal .apps-page .a-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  html body.admin-portal .apps-page :is(.toolbar,.apps-toolbar){flex-direction:row !important}
+  html body.admin-portal .apps-page .search-wrap{flex:1 1 0 !important;width:auto !important}
+  html body.admin-portal .apps-page :is(.toolbar,.apps-toolbar):not(:has(.a-filters-btn,.an-icon)) .search-wrap{flex:1 1 100% !important}
+  html body.admin-portal .apps-page .a-filters-btn{order:0;padding-inline:16px !important}
+  html body.admin-portal .apps-page :is(.tabs,.apps-tabs){order:3;flex:1 1 100%;width:100%}html body.admin-portal .apps-page :is(.tabs,.apps-tabs) > *{flex:1 0 auto;padding:6px 12px !important}
+  html body.admin-portal .apps-page :is(.toolbar,.apps-toolbar) > :is(.create-btn,.apps-btn,.pp-create):not(.a-filters-btn){order:4;flex:1 1 100%;width:100%}
+  html body.admin-portal .apps-page .a-panel{grid-template-columns:minmax(0,1fr)}
+  html body.admin-portal .apps-page .search-wrap input{font-size:16px !important}
+  html body.admin-portal :is(.modal-overlay,.modal-backdrop,.an-overlay,.tv-overlay,.a-win){padding:0 !important;place-items:end stretch;align-items:flex-end}
+  html body.admin-portal :is(.modal-box,.an-modal,.tv-modal,.a-win-box){width:100% !important;max-width:none !important;max-height:90vh;margin:0 !important;border-radius:18px 18px 0 0 !important}
+  html body.admin-portal :is(.form-actions,.modal-footer,.an-mfoot,.tv-mfoot,.modal-actions) > :is(button,a){flex:1}
+}
+@media (max-width:380px){html body.admin-portal .container{overflow-x:clip}html body.admin-portal .a-table :is(.user-avatar,.person-avatar){display:none}}

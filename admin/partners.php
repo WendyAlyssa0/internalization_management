@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/roles.php';
@@ -662,10 +662,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countr
 <link rel="stylesheet" href="../asset/css/admin/partners.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/partners.css') ?>">
 
 <div class="content partners-page apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Partner Institution Management</h2>
-        <p class="pp-head-sub">Manage international partner database, MOA/MOU agreements, collaboration records, and institutional profiles.</p>
-    </header>
+    <?= adminBanner(adminCount($totalPartners ?? 0, 'partner'), ['Partner', 'institutions'], 'Schools abroad with an agreement with PSU.') ?>
 
     <div class="toolbar">
         <form class="search-wrap" method="get" action="">
@@ -676,9 +673,8 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countr
             <input type="text" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search by institution / country / contact person">
         </form>
         <button type="button" class="create-btn" id="btnAddPartner">
-            <i class="fa fa-plus"></i> Add Partner
+            <i class="fa fa-plus"></i> Add partner
         </button>
-        <a class="create-btn" href="dashboard.php?page=programs" style="background:#0284c7;">Continue to Programs</a>
     </div>
 
     <div class="table-card">
@@ -737,8 +733,8 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countr
                     <td class="actions-cell">
                         <?php $iname = h($partner['institution_name']); ?>
                         <div class="actions">
-                            <button type="button" class="action-btn view-btn" data-act="view"
-                                    title="View details" aria-label="View details of <?= $iname ?>"><i class="fa fa-eye" aria-hidden="true"></i> <span>View details</span></button>
+                            <button type="button" class="action-btn view-btn a-view" data-act="view"
+                                    title="View details" aria-label="View details of <?= $iname ?>">View details</button>
                             <button type="button" class="action-btn edit-btn" data-act="edit"
                                     title="Edit" aria-label="Edit <?= $iname ?>"><i class="fa fa-pen"></i></button>
                             <?php if ($status === 'inactive'): ?>

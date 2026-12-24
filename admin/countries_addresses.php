@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 ob_start();
 require_once __DIR__ . '/../config/db.php';
@@ -252,16 +252,12 @@ unset($keepQ['p'], $keepQ['f_country'], $keepQ['f_region'], $keepQ['f_province']
 ?>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/countries_addresses.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/countries_addresses.css') ?>">
 
 <div class="content apps-page">
-  <header class="pp-head">
-        <h2 class="pp-head-title">Country & Address Management</h2>
-        <p class="pp-head-sub">Manage partner countries and their associated addresses.</p>
-    </header>
+  <?= adminBanner(adminCount($totalCount ?? 0, 'address', 'addresses'), ['Countries and', 'addresses'], 'Used by partners and programs.') ?>
 
   <form method="get" id="searchForm" class="toolbar apps-toolbar">
     <?php /* keep ?page=countries_addresses (and anything else) so the dashboard stays on this page */ ?>
@@ -279,7 +275,7 @@ unset($keepQ['p'], $keepQ['f_country'], $keepQ['f_region'], $keepQ['f_province']
       <a class="filter-clear" href="?<?= h(http_build_query($keepQ)) ?>" title="Clear filters"><i class="fa-solid fa-xmark"></i> Clear</a>
     <?php endif; ?>
     <button type="button" class="create-btn" id="btnAddCountry">
-      <i class="fa-solid fa-plus"></i> Add Country / Address
+      <i class="fa-solid fa-plus"></i> Add address
     </button>
   </form>
 
@@ -331,9 +327,9 @@ unset($keepQ['p'], $keepQ['f_country'], $keepQ['f_region'], $keepQ['f_province']
       <thead>
         <tr>
           <th>Country</th>
-          <th>Region</th>
-          <th>Province</th>
-          <th>City</th>
+          <th class="is-more">Region</th>
+          <th class="is-more">Province</th>
+          <th class="is-more">City</th>
           <th>Full Address</th>
           <th>Status</th>
           <th class="actions-cell">Action</th>

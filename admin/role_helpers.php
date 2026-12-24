@@ -155,3 +155,47 @@ if (!function_exists('adminRoleGuide')) {
         ];
     }
 }
+
+/* The label of an application status in the admin tables: [text, colour class of .u-tag] */
+if (!function_exists('adminAppStatus')) {
+    function adminAppStatus($status): array
+    {
+        $key = strtolower(str_replace(' ', '_', trim((string)$status)));
+        return [
+            ''             => ['New', 'is-wait'],
+            'submitted'    => ['New', 'is-wait'],
+            'pending'      => ['New', 'is-wait'],
+            'under_review' => ['In review', ''],
+            'approved'     => ['Approved', 'is-ok'],
+            'traveling'    => ['Traveling', 'is-ok'],
+            'completed'    => ['Completed', 'is-ok'],
+            'rejected'     => ['Not approved', 'is-bad'],
+            'declined'     => ['Not approved', 'is-bad'],
+            'cancelled'    => ['Cancelled', 'is-bad'],
+        ][$key] ?? [ucfirst(str_replace('_', ' ', $key)), ''];
+    }
+}
+
+/* First letters of a name, for the round picture in a table */
+if (!function_exists('adminInitials')) {
+    function adminInitials(string $name): string
+    {
+        $words = preg_split('/\s+/', trim($name), -1, PREG_SPLIT_NO_EMPTY);
+        $first = array_map(static fn($w) => mb_strtoupper(mb_substr($w, 0, 1)), array_slice($words, 0, 2));
+        return implode('', $first) ?: '?';
+    }
+}
+
+/* The blue banner on top of an admin page. $title = [white words, yellow words] */
+if (!function_exists('adminBanner')) {
+    require_once __DIR__ . '/../config/trip_ui.php';
+    function adminBanner(string $tag, array $title, string $text): string
+    {
+        return '<div class="tp a-top">' . tripBanner(['small' => true, 'tag' => $tag, 'title' => $title, 'text' => $text]) . '</div>';
+    }
+    /* 1 program, 2 programs */
+    function adminCount($n, string $one, string $many = ''): string
+    {
+        return number_format((int)$n) . ' ' . ((int)$n === 1 ? $one : ($many !== '' ? $many : $one . 's'));
+    }
+}

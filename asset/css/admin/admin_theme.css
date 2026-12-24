@@ -1,0 +1,177 @@
+/* THE LOOK OF THE ADMIN PORTAL. Loaded in admin/dashboard.php, for every admin page.
+   Same colours as the public website: navy #14254f, blue #2f529f, yellow #e9c45c.
+   1. page   2. side menu   3. top bar   4. the new tables   5. tablet and phone
+   "!important" is needed in 2 and 3: the older files of those pages load later.
+   ":is(.admin-portal,#a#a)" in 4 and 5 only makes those rules stronger than user/trip.css; there is no id "a". */
+
+/* ---------- 1. Page ---------- */
+html body.admin-portal,html body.admin-portal :is(.content,.apps-page,.modal-box){--font:'Inter','Segoe UI',system-ui,sans-serif;--font-sans:var(--font);--font-body:var(--font);--font-label:var(--font);--font-display:'Inter',sans-serif;--font-heading:'Inter',sans-serif;
+  --gold:#e9c45c;--gold-light:#e9c45c;--gold-deep:#7a5f17;--brand-900:#14254f;--brand-800:#14254f;--blue-700:#2f529f;--gradient-primary:#2f529f;--gradient-primary-hover:#14254f;--tint:#edf1f8;--focus-ring:rgba(47,82,159,.18);--line:#dce1ea;--topbar-h:72px}
+html body.admin-portal{background:#fcfcfd !important}
+html body.admin-portal .container{margin-top:0 !important;padding-top:22px !important}
+html body.admin-portal .container > :is(.content,.tp){max-width:1080px;margin-inline:auto !important}
+html body:is(.admin-portal,#a#a) .tp{max-width:1080px}
+html body.admin-portal :is(a,button,summary,input,select,textarea):focus-visible{outline:3px solid #e9c45c;outline-offset:2px}
+
+/* ---------- 2. Side menu ---------- */
+html body.admin-portal #mainSidebar{border-right:0;background:#2f529f !important;box-shadow:none !important}
+html body.admin-portal #mainSidebar .sidebar-header{border-color:rgba(255,255,255,.2);background:none}
+html body.admin-portal #mainSidebar .brand-logo{border:2px solid #e9c45c;outline:0;background:none}
+html body.admin-portal #mainSidebar .brand-text h4{font-size:15px;font-weight:700}
+html body.admin-portal #mainSidebar .brand-text small{font-size:12.5px;font-weight:600;color:#e9c45c}
+html body.admin-portal #mainSidebar .menu-find input{border-radius:99px;background:rgba(255,255,255,.14);font-size:14px}
+html body.admin-portal #mainSidebar :is(.dropdown-toggle,.dropdown-toggle .toggle-label,.dropdown-toggle .toggle-label span,.sidebar-menu a:not(.active)){color:#fff !important}
+html body.admin-portal #mainSidebar :is(.dropdown-toggle .toggle-label i,.dropdown-menu a > i,.dropdown-toggle > i.fa-chevron-down){color:rgba(255,255,255,.8)}
+html body.admin-portal #mainSidebar .sidebar-menu a:hover:not(.active){background:rgba(255,255,255,.12)}
+html body.admin-portal #mainSidebar .sidebar-menu a.active{background:#fff !important;color:#2f529f !important;box-shadow:none !important}
+html body.admin-portal #mainSidebar .sidebar-menu a.active > i{color:#2f529f !important}
+html body.admin-portal #mainSidebar .nav-count,html body.admin-portal #mainSidebar a.active .nav-count{background:#e9c45c;color:#14254f}
+html body.admin-portal #mainSidebar .sidebar-footer{border-color:rgba(255,255,255,.2)}
+html body.admin-portal #mainSidebar .logout-btn{border:1px solid rgba(255,255,255,.35);background:none}
+html body.admin-portal #mainSidebar .logout-btn:hover{background:rgba(255,255,255,.12)}
+html body.admin-portal #mainSidebar .logout-btn i{color:#e9c45c}
+
+/* ---------- 3. Top bar. It starts beside the menu, so the page name is not hidden ---------- */
+html body.admin-portal > .topbar{left:var(--sidebar-w,272px);width:auto;margin-left:var(--sidebar-w,272px);border-bottom:3px solid #e9c45c !important;background:#fff !important;backdrop-filter:none;box-shadow:none !important}
+html body.admin-portal > .topbar::after{display:none}
+html body.admin-portal .topbar .topbar-page-icon{background:#2f529f;color:#fff;box-shadow:none}
+html body.admin-portal .topbar .topbar-title{font-family:var(--font-heading) !important;color:#14254f !important}
+html body.admin-portal .topbar .user{border-color:#dce1ea}
+html body.admin-portal .topbar .user-avatar{background:#2f529f !important;color:#fff !important;box-shadow:none}
+html body.admin-portal .topbar .user-name{color:#14254f}
+html body.admin-portal .topbar .user-role,html body.admin-portal .topbar .user-role.is-super{margin:0;padding:0;background:none;font-size:.82rem;font-weight:400;letter-spacing:0;text-transform:none;color:#566079}
+html body.admin-portal .adm-bell{border-color:#dce1ea;border-radius:50%;color:#2f529f}
+html body.admin-portal .adm-bell .adm-bell-count{background:#e9c45c;color:#14254f}
+html body.admin-portal .adm-bell-head h4 span,html body.admin-portal .adm-bell-item .ic{background:#e4eaf6;color:#2f529f}
+html body.admin-portal .adm-bell-head a{color:#2f529f}
+html body.admin-portal .adm-bell-item.unread{background:#fdf9ec}
+html body.admin-portal .adm-bell-item :is(p,small){color:#566079}
+html body.admin-portal .adm-where{position:relative}
+html body.admin-portal .adm-where summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid #dce1ea;border-radius:99px;background:#fff;color:#2f529f;font-weight:600;font-size:.92rem;white-space:nowrap;list-style:none;cursor:pointer}
+html body.admin-portal .adm-where summary::-webkit-details-marker{display:none}
+html body.admin-portal .adm-where summary:hover,html body.admin-portal .adm-where[open] summary{border-color:#2f529f}
+html body.admin-portal .adm-where-box{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:320px;padding:8px 16px;border:1px solid #dce1ea;border-radius:16px;background:#fff;box-shadow:0 18px 40px -18px rgba(20,37,79,.45)}
+html body.admin-portal .adm-where-box p{display:flex;gap:12px;margin:0;padding:10px 0;font-size:.92rem;line-height:1.45;color:#3a4256}
+html body.admin-portal .adm-where-box p + p{border-top:1px solid #e8ebf2}
+html body.admin-portal .adm-where-box i{width:18px;margin-top:4px;color:#2f529f;text-align:center}
+html body.admin-portal .adm-where-box b{display:block;color:#14254f}
+
+/* ---------- 4. New tables: search, tabs, filters, rows (.tp pages) ---------- */
+html body:is(.admin-portal,#a#a) .tp .a-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+html body:is(.admin-portal,#a#a) .tp .a-search{position:relative;flex:1 1 240px;min-width:0}
+html body:is(.admin-portal,#a#a) .tp .a-search i{position:absolute;left:17px;top:50%;color:#2f529f;transform:translateY(-50%);pointer-events:none}
+html body:is(.admin-portal,#a#a) .tp .a-search input{width:100%;height:46px;margin:0;padding:0 18px 0 44px;border:1.5px solid #b9c5de;border-radius:99px;background:#fff;font:500 .95rem/1 var(--font);color:#14254f;box-shadow:none}
+html body:is(.admin-portal,#a#a) .tp .a-search input::placeholder{color:#6a7389;text-overflow:ellipsis}
+html body:is(.admin-portal,#a#a) .tp .a-search input:focus{border-color:#2f529f;outline:0;box-shadow:0 0 0 3px rgba(47,82,159,.16)}
+html body:is(.admin-portal,#a#a) .tp .a-tabs{display:inline-flex;gap:2px;max-width:100%;padding:4px;overflow-x:auto;border-radius:99px;background:#e1e7f1;scrollbar-width:none}
+html body:is(.admin-portal,#a#a) .tp .a-tabs a:not(.is-on){color:#33415f !important}
+html body:is(.admin-portal,#a#a) .tp .a-tabs a{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 15px;border-radius:99px;font-size:.92rem;font-weight:600;white-space:nowrap;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp .a-tabs a:not(.is-on):hover{color:#2f529f !important}
+html body:is(.admin-portal,#a#a) .tp .a-tabs .is-on{background:#2f529f;color:#fff !important}
+html body:is(.admin-portal,#a#a) .tp .a-dot{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e9c45c;color:#14254f;font-size:.76rem}
+html body:is(.admin-portal,#a#a) .tp .a-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px;padding:16px}
+html body:is(.admin-portal,#a#a) .tp .a-filters .u-end{grid-column:1/-1}
+html body:is(.admin-portal,#a#a) .tp .u-table{margin:0;padding:0;overflow:hidden}
+html body:is(.admin-portal,#a#a) .tp .u-table table{width:100%;margin:0;border:0;border-collapse:collapse}
+html body:is(.admin-portal,#a#a) .tp .u-table thead{border:0;background:#2f529f}
+html body:is(.admin-portal,#a#a) .tp .u-table th{padding:0 14px;height:44px;border:0;background:none;color:#fff;font:600 .88rem/1.3 var(--font);letter-spacing:0;text-align:left;text-transform:none;white-space:nowrap}
+html body:is(.admin-portal,#a#a) .tp .u-table th a{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:#fff !important;font-weight:600;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp .u-table th a i{font-size:.78rem;opacity:.65}
+html body:is(.admin-portal,#a#a) .tp .u-table th[aria-sort] a i{color:#e9c45c;opacity:1}
+html body:is(.admin-portal,#a#a) .tp .u-table td{padding:10px 14px;border:0;border-top:1px solid #e8ebf2;font-size:.94rem;line-height:1.45;color:#3a4256;text-align:left;vertical-align:middle}
+html body:is(.admin-portal,#a#a) .tp .u-table tbody tr:first-child td{border-top:0}
+html body:is(.admin-portal,#a#a) .tp .u-table tbody tr{background:none;transition:background-color .15s}
+html body:is(.admin-portal,#a#a) .tp .u-table tbody tr:hover{background:#f3f6fc}
+html body:is(.admin-portal,#a#a) .tp .u-table td b{display:block;font-weight:600;color:#14254f;overflow-wrap:break-word}
+html body:is(.admin-portal,#a#a) .tp .u-who small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body:is(.admin-portal,#a#a) .tp .u-table td small{display:block;font-size:.85rem;color:#566079;overflow-wrap:break-word}
+html body:is(.admin-portal,#a#a) .tp .u-table .is-num{text-align:right;font-variant-numeric:tabular-nums}
+html body:is(.admin-portal,#a#a) .tp .u-table .is-line1{white-space:nowrap}
+html body:is(.admin-portal,#a#a) .tp .u-table a.u-tag{color:#14254f;font-weight:700;text-decoration:none}html body:is(.admin-portal,#a#a) .tp .u-table a.u-tag:hover{outline:2px solid #2f529f}
+html body:is(.admin-portal,#a#a) .tp .u-who{display:flex;align-items:center;gap:12px;min-width:0}
+html body:is(.admin-portal,#a#a) .tp .u-who > span:last-child{min-width:0}
+html body:is(.admin-portal,#a#a) .tp .u-ava{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#e4eaf6;color:#2f529f;font-weight:700;font-size:.84rem}
+html body:is(.admin-portal,#a#a) .tp .u-who .u-ico{width:38px;height:38px;font-size:.95rem}
+html body:is(.admin-portal,#a#a) .tp .u-acts{display:flex;justify-content:flex-end;gap:8px}
+html body:is(.admin-portal,#a#a) .tp .u-foot{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:54px;padding:9px 14px;border-top:1px solid #e8ebf2;font-size:.92rem;color:#566079}
+html body:is(.admin-portal,#a#a) .tp .u-pages{display:flex;gap:6px}
+html body:is(.admin-portal,#a#a) .tp .u-pages a{display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:1px solid #dce1ea;border-radius:10px;background:#fff;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp .u-pages a:hover{border-color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp .u-pages .is-on{border-color:#2f529f;background:#2f529f;color:#fff}
+html body:is(.admin-portal,#a#a) .tp .u-none{padding:36px 20px;text-align:center}
+html body:is(.admin-portal,#a#a) .tp .u-none .u-ico{margin:0 auto 12px;background:#e4eaf6;color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp .u-more{display:none}
+html body:is(.admin-portal,#a#a) .tp .u-title{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:20px 0 12px}
+html body:is(.admin-portal,#a#a) .tp .u-title h3{font-size:1.2rem}
+html body:is(.admin-portal,#a#a) .tp .u-link{border:0;background:none;padding:6px 0;color:#2f529f;font:600 .92rem/1.4 var(--font);cursor:pointer}
+html body:is(.admin-portal,#a#a) .tp .u-link:hover{text-decoration:underline}
+
+/* Window that opens over the page */
+html body:is(.admin-portal,#a#a) .tp .u-win{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:20px;background:rgba(20,37,79,.5)}
+html body:is(.admin-portal,#a#a) .tp .u-win.open{display:grid;animation:u-win .2s ease-out}
+html body:is(.admin-portal,#a#a) .tp .u-win-box{display:flex;flex-direction:column;width:100%;max-width:620px;max-height:calc(100vh - 40px);overflow:hidden;border-radius:18px;background:#fff;box-shadow:0 24px 48px -12px rgba(20,37,79,.5)}
+html body:is(.admin-portal,#a#a) .tp .u-win-box.is-small{max-width:430px}
+html body:is(.admin-portal,#a#a) .tp .u-win-top{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 22px;border-bottom:4px solid #e9c45c;background:#2f529f}
+html body:is(.admin-portal,#a#a) .tp .u-win-top h3{color:#fff;font-size:1.15rem}html body:is(.admin-portal,#a#a) .tp .u-win-top p{color:#eef2fb;font-size:.9rem}
+html body:is(.admin-portal,#a#a) .tp .u-x{display:grid;place-items:center;flex:none;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:1rem;cursor:pointer}
+html body:is(.admin-portal,#a#a) .tp .u-x:hover{background:#fff;color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp .u-win-in{overflow-y:auto;padding:16px 22px}
+html body:is(.admin-portal,#a#a) .tp .u-win-in h4{margin:14px 0 0;font:700 1rem/1.4 var(--font-heading);color:#2f529f}html body:is(.admin-portal,#a#a) .tp .u-win-in h4:first-child{margin-top:0}
+html body:is(.admin-portal,#a#a) .tp .u-win-end{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;padding:14px 22px;border-top:1px solid #e8ebf2;background:#f7f9fd}
+html body:is(.admin-portal,#a#a) .tp .u-btn.is-ok{border-color:#1a6d3b;background:#1a6d3b}html body:is(.admin-portal,#a#a) .tp .u-btn.is-ok:hover{border-color:#14532d;background:#14532d}
+html body:is(.admin-portal,#a#a) .tp .u-btn.is-danger{border-color:#b3261e;background:#b3261e;color:#fff}html body:is(.admin-portal,#a#a) .tp .u-btn.is-danger:hover{border-color:#8c1d18;background:#8c1d18}
+@keyframes u-win{from{opacity:0}}
+
+html body:is(.admin-portal,#a#a) .tp [hidden]{display:none !important}
+html body.admin-portal .u-toast{position:fixed;left:50%;bottom:26px;z-index:90;max-width:calc(100vw - 32px);padding:13px 22px;border-left:5px solid #e9c45c;border-radius:12px;background:#14254f;color:#fff;font-weight:600;transform:translateX(-50%);animation:u-win .2s ease-out}
+html body.admin-portal .u-toast.is-error{border-left-color:#fff;background:#8c1d18}
+
+/* ---------- 5. Tablet and phone ---------- */
+@media (max-width:1100px){
+  html body:is(.admin-portal,#a#a) .tp .a-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* a row: name and status. Tap to open the rest */
+  html body:is(.admin-portal,#a#a) .tp .u-table table,html body:is(.admin-portal,#a#a) .tp .u-table thead,html body:is(.admin-portal,#a#a) .tp .u-table tbody{display:block}
+  html body:is(.admin-portal,#a#a) .tp .u-table thead tr{display:flex;justify-content:space-between}
+  html body:is(.admin-portal,#a#a) .tp .u-table th{display:none}html body:is(.admin-portal,#a#a) .tp .u-table th:nth-child(-n+2){display:flex;align-items:center}
+  html body:is(.admin-portal,#a#a) .tp .u-table th:nth-child(2){padding-right:46px}
+  html body:is(.admin-portal,#a#a) .tp .u-table tbody tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:12px 46px 12px 14px;border-top:1px solid #e8ebf2;cursor:pointer}
+  html body:is(.admin-portal,#a#a) .tp .u-table tbody tr:first-child{border-top:0}
+  html body:is(.admin-portal,#a#a) .tp .u-table td{display:none;padding:0;border:0}
+  html body:is(.admin-portal,#a#a) .tp .u-table td:nth-child(-n+2){display:block}
+  html body:is(.admin-portal,#a#a) .tp .u-more{position:absolute;right:4px;top:13px;display:grid;place-items:center;width:42px;height:42px;border:0;background:none;color:#2f529f;cursor:pointer}
+  html body:is(.admin-portal,#a#a) .tp .u-more i{transition:transform .2s}
+  html body:is(.admin-portal,#a#a) .tp .u-table .is-open{background:#f3f6fc}
+  html body:is(.admin-portal,#a#a) .tp .u-table .is-open .u-more i{transform:rotate(180deg)}
+  html body:is(.admin-portal,#a#a) .tp .u-table .is-open td:nth-child(n+3){grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:14px;margin:9px -32px 0 0;padding-top:9px;border-top:1px solid #dce1ea;text-align:right}
+  html body:is(.admin-portal,#a#a) .tp .u-table .is-open td[data-l]::before{content:attr(data-l);flex:none;color:#566079;font-size:.9rem}
+  html body:is(.admin-portal,#a#a) .tp .u-table .u-acts{flex:1}html body:is(.admin-portal,#a#a) .tp .u-table .u-acts > *{flex:1}
+  /* short tables of 2 columns stay as they are */
+  html body:is(.admin-portal,#a#a) .tp .u-table.is-two tbody tr{padding-right:14px;cursor:auto}html body:is(.admin-portal,#a#a) .tp .u-table.is-two th:nth-child(2){padding-right:14px}
+  html body:is(.admin-portal,#a#a) .tp .is-two .u-who small{white-space:normal}
+}
+@media (max-width:860px){
+  html body.admin-portal > .topbar{left:0;margin-left:0}
+  html body.admin-portal .container{padding:16px 14px 40px !important}
+  html body.admin-portal .sidebar-toggle{align-items:center;justify-content:center;width:44px;height:44px;border-color:#dce1ea;border-radius:12px;color:#2f529f;font-size:1.1rem}
+  html body.admin-portal .adm-where summary span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html body.admin-portal .adm-where summary{justify-content:center;width:44px;padding:0;border-radius:50%}
+  html body.admin-portal .adm-where-box{position:fixed;left:14px;right:14px;top:72px;width:auto}
+  html body.admin-portal .topbar .topbar-right{gap:8px}
+}
+@media (max-width:640px){
+  html body:is(.admin-portal,#a#a) .tp .a-search{flex:1 1 0}
+  html body:is(.admin-portal,#a#a) .tp .a-tabs{order:3;flex:1 1 100%}
+  html body:is(.admin-portal,#a#a) .tp .a-tabs a{flex:1 0 auto;padding:6px 12px}
+  html body:is(.admin-portal,#a#a) .tp .a-tools > .u-btn{padding-inline:16px}
+  html body:is(.admin-portal,#a#a) .tp .u-ban.is-small{padding:15px 16px}
+  html body:is(.admin-portal,#a#a) .tp .a-filters{grid-template-columns:minmax(0,1fr)}
+  html body:is(.admin-portal,#a#a) .tp .u-win{padding:0;place-items:end stretch}
+  html body:is(.admin-portal,#a#a) .tp .u-win-box{max-width:none !important;max-height:88vh;border-radius:18px 18px 0 0}
+  html body:is(.admin-portal,#a#a) .tp .u-win-end .u-btn{flex:1}
+  html body.admin-portal .topbar .user{padding:4px}html body.admin-portal .topbar .user-info{display:none}
+}
+@media (max-width:380px){
+  html body.admin-portal .topbar .adm-where,html body:is(.admin-portal,#a#a) .tp .u-ava{display:none}
+  html body:is(.admin-portal,#a#a) .tp .a-tabs a{padding:6px 9px;font-size:.86rem}
+}
+@media (prefers-reduced-motion:reduce){html body:is(.admin-portal,#a#a) .tp *{animation:none !important;transition:none !important}}

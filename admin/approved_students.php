@@ -166,10 +166,7 @@ ksort($typeNames);
 <link rel="stylesheet" href="../asset/css/admin/approved_students.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/approved_students.css') ?>">
 
 <div class="content apps-page">
-    <header class="pp-head">
-        <h2 class="pp-head-title">Approved Participants</h2>
-        <p class="pp-head-sub">Students, faculty and staff approved in Applications Management, including those already traveling or completed. Inbound visitors are on the Inbound Participants page.</p>
-    </header>
+    <?= adminBanner(adminCount(count($students ?? []), 'participant'), ['Approved', 'participants'], 'Everyone approved, traveling or done.') ?>
 
     <?php if ($loadError !== ''): ?>
         <div class="as-note" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> <?= h($loadError) ?></div>

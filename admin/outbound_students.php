@@ -228,7 +228,6 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
 ?>
 
 <link rel="stylesheet" href="../asset/css/users.css">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/outbound_students.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/outbound_students.css') ?>">
@@ -241,10 +240,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
         </div>
     <?php endif; ?>
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">Outbound Participants</h2>
-        <p class="pp-head-sub">PSU students, faculty and staff applying to go abroad. Once approved, see who has arrived at their host institution: participants check in on Mobility &amp; Travel, or the office marks them here.</p>
-    </header>
+    <?= adminBanner(adminCount($counts['total'] ?? 0, 'application'), ['Outbound', 'participants'], 'PSU people going abroad, and who has arrived.') ?>
 
     <?php if ($notice !== ''): ?>
         <div class="ob-saved" id="obSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= outboundEscape($notice) ?></div>
@@ -301,13 +297,13 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
             <thead>
                 <tr>
                     <th>Applicant</th>
-                    <th>Type</th>
-                    <th>Campus</th>
-                    <th>Degree Program</th>
+                    <th class="is-more">Type</th>
+                    <th class="is-more">Campus</th>
+                    <th class="is-more">Degree Program</th>
                     <th>Mobility Program</th>
                     <th>Status</th>
                     <th>Arrival</th>
-                    <th>Submitted</th>
+                    <th class="is-more">Submitted</th>
                 </tr>
             </thead>
             <tbody id="tableBody">
@@ -357,9 +353,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
                             <?php endif; ?>
                         </td>
                         <td>
-                            <span class="status-badge <?= outboundEscape(outboundStatusClass($statusRaw)) ?>">
-                                <?= outboundEscape(ucwords(str_replace('_', ' ', $statusRaw ?: 'submitted'))) ?>
-                            </span>
+                            <span class="status-badge <?= outboundEscape(outboundStatusClass($statusRaw)) ?>"><?= outboundEscape(adminAppStatus($statusRaw)[0]) ?></span>
                         </td>
                         <td>
                             <?php if ($tKey === 'na'): ?>

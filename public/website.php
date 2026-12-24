@@ -335,58 +335,11 @@ $personInitials = static function (string $name): string {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../asset/css/psu_lion.css">
 <link rel="stylesheet" href="../asset/css/responsive.css">
-<link rel="stylesheet" href="../asset/css/public/website.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_clean.css') ?>">
+<link rel="stylesheet" href="../asset/css/public/website_clean.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_clean.css') ?>">
 </head>
 <body>
 <a class="skip-link" href="#programs">Skip to programs</a>
 
-<!-- NAV: Overview | Programs (Student / Faculty) | Partner Institutions -->
-<div class="nav-wrapper" id="navWrapper">
-  <nav>
-    <a href="#overview" class="nav-brand">
-      <div class="nav-logo-frame">
-        <!-- Place the official PSU logo at ../asset/img/psu_logo.png -->
-        <img src="../asset/img/psu_logo.png" alt="PSU logo" class="nav-logo-img"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-        <span class="nav-logo-fallback">PSU</span>
-      </div>
-      <div class="nav-title">Internationalization</div>
-    </a>
-
-    <ul class="nav-links" id="navLinks">
-      <li><a href="#overview" class="nav-link" data-spy="overview">Overview</a></li>
-      <li class="nav-dropdown">
-        <a href="#programs" class="nav-link" data-spy="programs">Programs ▾</a>
-        <ul class="dropdown-menu">
-          <li><a href="#studentPrograms" data-spy="studentPrograms">Student Programs</a></li>
-          <li><a href="#facultyPrograms" data-spy="facultyPrograms">Faculty Programs</a></li>
-          <li><a href="#nonTeachingPrograms" data-spy="nonTeachingPrograms">Non-teaching Programs</a></li>
-        </ul>
-      </li>
-      <li><a href="#announcements" class="nav-link" data-spy="announcements">Announcements</a></li>
-      <li><a href="#institutionsGrid" class="nav-link" data-spy="institutionsGrid">Partner Institutions</a></li>
-      <li class="nav-dropdown">
-        <a href="#about" class="nav-link" data-spy="about">About Us ▾</a>
-        <ul class="dropdown-menu">
-          <li><a href="#about" data-spy="about">About the Office</a></li>
-          <li><a href="#history" data-spy="history">History</a></li>
-          <li><a href="#photos" data-spy="photos">Photos</a></li>
-        </ul>
-      </li>
-    </ul>
-
-    <div class="nav-actions">
-      <?php if ($registrationOpen): ?><a href="register.php" class="btn-outline">Create Account</a><?php endif; ?>
-      <a href="user_login.php" class="btn-solid">
-        Log In Now
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
-      </a>
-      <button class="nav-hamburger" id="navToggle" aria-label="Menu"><span></span><span></span><span></span></button>
-    </div>
-  </nav>
-</div>
-
-<!-- HERO / OVERVIEW -->
 <?php
 if (!function_exists('ui_icon')) {
   function ui_icon(string $name): string {
@@ -419,6 +372,71 @@ if (!function_exists('ui_icon')) {
   }
 }
 ?>
+<!-- MENU: sliding underline, small menus with icons, and the phone menu are in website.js -->
+<div class="nav-wrapper" id="navWrapper">
+  <nav>
+    <a href="#overview" class="nav-brand">
+      <div class="nav-logo-frame">
+        <!-- Place the official PSU logo at ../asset/img/psu_logo.png -->
+        <img src="../asset/img/psu_logo.png" alt="PSU logo" class="nav-logo-img"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <span class="nav-logo-fallback">PSU</span>
+      </div>
+      <div class="nav-title">Internationalization<small>Pangasinan State University</small></div>
+    </a>
+    <?php
+    $chevron = '<svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    /* One line of a small menu: link, icon, name, short text, number of programs (or null) */
+    $subLink = static function (string $id, string $icon, string $name, string $text, ?int $count = null) use ($h): void { ?>
+          <li><a href="#<?= $id ?>" data-spy="<?= $id ?>">
+            <span class="sub-ic"><?= ui_icon($icon) ?></span>
+            <span class="sub-text"><b><?= $h($name) ?></b><small><?= $h($text) ?></small></span>
+            <?php if ($count !== null): ?><span class="sub-count" title="<?= $count ?> open"><?= $count ?></span><?php endif; ?>
+          </a></li>
+    <?php }; ?>
+
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#overview" class="nav-link" data-spy="overview">Home</a></li>
+      <li class="nav-dropdown">
+        <a href="#programs" class="nav-link" data-spy="programs">Programs <?= $chevron ?></a>
+        <button type="button" class="nav-more" aria-expanded="false" aria-label="Show program groups"><?= $chevron ?></button>
+        <ul class="dropdown-menu">
+          <?php
+          $subLink('studentPrograms', 'cap', 'Students', 'Exchange and internships', (int)($studentStats['totalPrograms'] ?? 0));
+          $subLink('facultyPrograms', 'teacher', 'Faculty', 'Teaching and research', (int)($facultyStats['totalPrograms'] ?? 0));
+          $subLink('nonTeachingPrograms', 'staff', 'Non-teaching', 'Training and staff mobility', (int)($nonTeachingStats['totalPrograms'] ?? 0));
+          ?>
+        </ul>
+      </li>
+      <li><a href="#announcements" class="nav-link" data-spy="announcements">Announcements</a></li>
+      <li><a href="#institutionsGrid" class="nav-link" data-spy="institutionsGrid">Partners</a></li>
+      <li class="nav-dropdown">
+        <a href="#about" class="nav-link" data-spy="about">About <?= $chevron ?></a>
+        <button type="button" class="nav-more" aria-expanded="false" aria-label="Show About pages"><?= $chevron ?></button>
+        <ul class="dropdown-menu">
+          <?php
+          $subLink('about', 'building', 'The office', 'What we do and who we are');
+          $subLink('history', 'clock', 'History', 'Our story since 2013');
+          $subLink('photos', 'globe', 'Photos', 'Visits and activities');
+          $subLink('faq', 'inbox', 'Questions', 'Answers to common questions');
+          ?>
+        </ul>
+      </li>
+      <li class="nav-phone">
+        <?php if ($registrationOpen): ?><a href="register.php" class="btn-outline">Create account</a><?php endif; ?>
+        <a href="user_login.php" class="btn-solid">Log in</a>
+      </li>
+    </ul>
+
+    <div class="nav-actions">
+      <?php if ($registrationOpen): ?><a href="register.php" class="btn-outline">Create account</a><?php endif; ?>
+      <a href="user_login.php" class="btn-solid">Log in</a>
+      <button type="button" class="nav-hamburger" id="navToggle" aria-label="Menu" aria-controls="navLinks"><span></span><span></span><span></span></button>
+    </div>
+  </nav>
+</div>
+
+<!-- HERO / OVERVIEW -->
 <?php
   // Animated lion: drop a short looping clip at asset/video/psu-lion.mp4 (and optionally .webm).
   // If no clip is there, the still lion image (asset/img/psu-lion.png) is shown instead.
@@ -457,10 +475,14 @@ if (!function_exists('ui_icon')) {
   <div class="hero-lion" aria-hidden="true">
     <div class="hl-img hl-base"></div>
   </div>
+  <!-- The moving globe of the login page (globe.js) -->
+  <canvas id="globeBg" data-place="banner" aria-hidden="true"></canvas>
   <?php endif; ?>
   <div class="hero-content">
     <div class="hero-eyebrow"><span><?= $h(site_text('web_hero_eyebrow')) ?></span></div>
     <h1><?= $h(site_text('web_hero_title')) ?> <em><?= $h(site_text('web_hero_highlight')) ?></em></h1>
+    <?php if (trim(site_text('web_hero_desc')) !== ''): ?><p class="hero-intro"><?= $h(site_text('web_hero_desc')) ?></p><?php endif; ?>
+    <div class="hero-card">
     <div class="search-container">
       <div class="search-bar">
         <div class="search-input-wrapper">
@@ -478,11 +500,11 @@ if (!function_exists('ui_icon')) {
         </div>
         <button class="search-btn" onclick="applySearch()">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-          Search Programs
+          Search
         </button>
       </div>
     </div>
-
+    </div>
   </div>
 </section>
 
@@ -587,11 +609,13 @@ foreach ($audienceSections as $i => $a):
             $place = implode(' · ', array_filter([$p['institution'], $p['country']]));
             $deadlineTs = strtotime((string)($p['apply_end'] ?: $p['end_date'])); ?>
         <div class="program-card">
+          <div class="card-head">
           <?php if ($deadlineTs): ?>
           <div class="card-logo card-date"><span>Apply by</span><strong><?= date('j', $deadlineTs) ?></strong><span><?= date('M Y', $deadlineTs) ?></span></div>
           <?php else: ?>
           <div class="card-logo"><?= ui_icon($a['icon']) ?></div>
           <?php endif; ?>
+          </div>
           <div class="card-body">
             <div class="card-title"><?= $h($p['title']) ?></div>
             <?php if ($place !== ''): ?><span class="card-institution"><?= $h($place) ?></span><?php endif; ?>
@@ -601,7 +625,6 @@ foreach ($audienceSections as $i => $a):
               <?php if ((string)$p['duration'] !== ''): ?><span class="tag"><?= $h($p['duration']) ?></span><?php endif; ?>
             </div>
             <div class="card-foot">
-              <span></span>
               <a class="card-cta" style="text-decoration:none" href="<?= $registrationOpen ? 'register.php?program_id=' . (int)$p['id'] . '&amp;account_type=' . $h($k) : 'user_login.php' ?>"><?= $registrationOpen ? 'Pre-register' : 'Log in' ?></a>
             </div>
           </div>
@@ -645,17 +668,17 @@ foreach ($audienceSections as $i => $a):
   <?php elseif (!$announcements): ?>
     <div class="announce-empty"><?= ui_icon('inbox') ?><p><?= $h(website_text('webx_announce_empty')) ?></p></div>
   <?php else: ?>
-    <div class="announce-grid<?= count($announcements) === 1 ? ' is-single' : '' ?>">
+    <div class="announce-grid">
       <?php foreach ($announcements as $ai => $announcement):
           $pubTs   = strtotime((string)$announcement['publish_date']);
           $isNew   = $pubTs && (time() - $pubTs) < 7 * 86400;
           $status  = strtolower((string)$announcement['status']) === 'published' ? 'Published' : 'Ongoing';
           $body    = (string)$announcement['announcement'];
-          $isLong  = mb_strlen($body) > 260;
+          $isLong  = mb_strlen($body) > 90;
           $attachmentPath = ltrim((string)($announcement['attachment_path'] ?? ''), '/\\');
           $hasAttachment  = strpos($attachmentPath, 'uploads/announcements/') === 0 && strpos($attachmentPath, '..') === false;
       ?>
-        <article class="announce-card<?= $ai === 0 ? ' is-featured' : '' ?>"<?= $ai === 0 && count($announcements) > 2 ? ' style="grid-row:span ' . (count($announcements) - 1) . '"' : '' ?>>
+        <article class="announce-card">
           <div class="announce-date" aria-hidden="true">
             <strong><?= $pubTs ? date('d', $pubTs) : '' ?></strong>
             <span><?= $pubTs ? date('M', $pubTs) : '' ?></span>
@@ -668,9 +691,9 @@ foreach ($audienceSections as $i => $a):
             </div>
             <h3><?= $h($announcement['title']) ?></h3>
             <p class="announce-meta">
-              Posted <time datetime="<?= $h($announcement['publish_date']) ?>"><?= $h(date('M d, Y', $pubTs ?: time())) ?></time>
+              <span class="announce-posted">Posted <time datetime="<?= $h($announcement['publish_date']) ?>"><?= $h(date('M d, Y', $pubTs ?: time())) ?></time></span>
               <?php if (!empty($announcement['expiry_date'])): ?>
-                · Until <time datetime="<?= $h($announcement['expiry_date']) ?>"><?= $h(date('M d, Y', strtotime((string)$announcement['expiry_date']))) ?></time>
+                Until <time datetime="<?= $h($announcement['expiry_date']) ?>"><?= $h(date('M d, Y', strtotime((string)$announcement['expiry_date']))) ?></time>
               <?php endif; ?>
             </p>
             <p class="announce-text<?= $isLong ? ' is-clamped' : '' ?>" id="announce-text-<?= (int)$ai ?>"><?= $h($body) ?></p>
@@ -696,10 +719,9 @@ foreach ($audienceSections as $i => $a):
   </div>
   <div class="institutions-grid" id="institutionsGridContainer">
     <?php foreach ($partnersForJs as $pt): ?>
-    <div class="institution-card is-logo-only">
-      <a class="institution-logo-link"<?= $pt['website'] !== '' ? ' href="' . $h($pt['website']) . '" target="_blank" rel="noopener noreferrer"' : '' ?>>
-        <span class="institution-logo-lg"><?php if ($pt['logo'] !== ''): ?><img src="../<?= $h($pt['logo']) ?>" alt=""><?php else: ?><?= $h($personInitials($pt['name'])) ?><?php endif; ?></span>
-        <span class="institution-caption"><?= $h($pt['name']) ?></span>
+    <div class="institution-card">
+      <a class="institution-logo-link" title="<?= $h($pt['name']) ?>"<?= $pt['website'] !== '' ? ' href="' . $h($pt['website']) . '" target="_blank" rel="noopener noreferrer"' : '' ?>>
+        <?php if ($pt['logo'] !== ''): ?><img src="../<?= $h($pt['logo']) ?>" alt="<?= $h($pt['name']) ?>"><?php else: ?><span class="institution-name"><?= $h($pt['name']) ?></span><?php endif; ?>
       </a>
     </div>
     <?php endforeach; ?>
@@ -781,9 +803,11 @@ foreach ($audienceSections as $i => $a):
   <!-- Functional Organization (like the OVPLIA page) -->
   <div class="office-org" aria-labelledby="officeOrgTitle">
     <h3 class="office-block-title" id="officeOrgTitle">Functional Organization</h3>
-    <div class="office-org-grid">
+    <!-- The first person in the list is the head of the office; the others are the team below -->
+    <div class="office-org-chart">
       <?php foreach ($officeStaff as $pi => $person): ?>
-        <button type="button" class="office-person" data-person="<?= (int)$pi ?>" aria-haspopup="dialog"
+        <?php if ($pi === 1): $teamSize = count($officeStaff) - 1; ?><div class="office-org-grid<?= $teamSize <= 4 ? ' is-one-row' : '' ?>" style="--team:<?= $teamSize ?>"><?php endif; ?>
+        <button type="button" class="office-person<?= $pi === 0 ? ' is-head' : '' ?>" data-person="<?= (int)$pi ?>" aria-haspopup="dialog"
                 aria-label="<?= $h($person['name']) ?><?= $person['position'] !== '' ? ', ' . $h($person['position']) : '' ?>. View profile">
           <div class="office-person-photo">
             <?php if ($person['photo'] !== ''): ?>
@@ -795,10 +819,11 @@ foreach ($audienceSections as $i => $a):
           <span class="office-person-text">
             <strong><?= $h($person['name']) ?></strong>
             <?php if ($person['position'] !== ''): ?><span><?= $h($person['position']) ?></span><?php endif; ?>
-            <em class="office-person-more">View profile →</em>
+            <em class="office-person-more">View profile <span aria-hidden="true">→</span></em>
           </span>
         </button>
       <?php endforeach; ?>
+      <?php if (count($officeStaff) > 1): ?></div><?php endif; ?>
     </div>
   </div>
 
@@ -839,6 +864,9 @@ foreach ($audienceSections as $i => $a):
       <p id="historyText"><?= $aboutText('about_history') ?></p>
     </article>
     <?php if ($milestones): ?>
+    <!-- Many events: the first 4 show, a button opens the rest in a scrolling box (website.js) -->
+    <div class="history-events">
+    <div class="history-scroll" id="historyScroll">
     <ol class="history-timeline">
       <?php foreach ($milestones as $m): ?>
         <li>
@@ -850,6 +878,8 @@ foreach ($audienceSections as $i => $a):
         </li>
       <?php endforeach; ?>
     </ol>
+    </div>
+    </div>
     <?php endif; ?>
   </div>
 </section>
@@ -1008,6 +1038,7 @@ foreach ($audienceSections as $i => $a):
     </div>
     <div class="footer-bottom">
       <p>&copy; <?= date('Y') ?> Pangasinan State University · Office of International Affairs. All rights reserved.</p>
+      <p class="footer-legal"><a href="legal.php?page=terms">Terms of Service</a><a href="legal.php?page=privacy">Privacy Policy</a></p>
       <?php if ($facebookUrl !== '' || $instagramUrl !== ''): ?>
       <div class="footer-socials">
         <?php if ($facebookUrl !== ''): ?><a href="<?= $h($facebookUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><?= ui_icon('facebook') ?></a><?php endif; ?>
@@ -1031,5 +1062,6 @@ window.WEBSITE_PROGRAMS_DATA = {
 <script src="../asset/js/public/website_programs.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_programs.js') ?>"></script>
 <script src="../asset/js/website.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/website.js') ?>"></script>
 <script src="../asset/js/public/website_interactive.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_interactive.js') ?>"></script>
+<?php if ($hasLionPhoto): ?><script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script><?php endif; ?>
 </body>
 </html>

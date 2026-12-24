@@ -169,10 +169,7 @@ $hasFilter = ($search !== '' || $action !== '');
 
 <div class="content apps-page">
 
-    <header class="pp-head">
-        <h2 class="pp-head-title">Audit Trail</h2>
-        <p class="pp-head-sub">System activity records and user tracking.</p>
-    </header>
+    <?= adminBanner(adminCount($totalLogs ?? 0, 'record'), ['Audit', 'trail'], 'Who changed what, and when.') ?>
 
     <div class="review-hint" role="note">
         <span class="rh-step"><i class="fa-solid fa-bolt" aria-hidden="true"></i> <b><?= $todayCount ?></b> actions today</span>

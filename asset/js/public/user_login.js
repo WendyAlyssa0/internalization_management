@@ -13,23 +13,14 @@ function togglePw() {
     }
 }
 
-// Handle login loading state
-document.getElementById('loginForm').addEventListener('submit', function(e) {
-    // Show full screen overlay
-    document.getElementById('loadingOverlay').classList.add('active');
-
-    // Add loading state to button (hides text and icon)
-    const btn = document.getElementById('submitBtn');
-    btn.classList.add('loading');
-
-    // Eased progress: moves fast, then slows near the end so it never looks "stuck at 100%"
-    let progress = 0;
-    const progressBar = document.getElementById('progressBarFill');
-
-    window.__loginProgress = setInterval(() => {
-        progress += (92 - progress) * 0.04;
-        progressBar.style.width = progress.toFixed(1) + '%';
-    }, 100);
+// Loading screen. It waits a moment, so a wrong password that is answered fast does not show it
+let loadingTimer = 0;
+document.getElementById('loginForm').addEventListener('submit', function () {
+    document.getElementById('submitBtn').classList.add('loading');
+    loadingTimer = setTimeout(() => {
+        document.getElementById('loadingText').textContent = 'Logging you in';
+        document.body.classList.add('is-loading');
+    }, 120);
 });
 
 // Caps Lock warning on the password field
@@ -45,10 +36,9 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
 // Browser Back button: reset the loading overlay if the page is restored from cache
 window.addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
-    clearInterval(window.__loginProgress);
-    document.getElementById('loadingOverlay').classList.remove('active');
+    clearTimeout(loadingTimer);
+    document.body.classList.remove('is-loading');
     document.getElementById('submitBtn').classList.remove('loading');
-    document.getElementById('progressBarFill').style.width = '0%';
 });
 
 // After a failed attempt, put the cursor in the password field

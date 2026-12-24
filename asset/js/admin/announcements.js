@@ -14,7 +14,7 @@
     const t = $('toast');
     $('toastMessage').textContent = message;
     t.className = 'an-toast' + (type === 'error' ? ' error' : '');
-    t.querySelector('i').className = 'ti ' + (type === 'error' ? 'ti-alert-circle' : 'ti-circle-check');
+    t.querySelector('i').className = 'fa-solid ' + (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check');
     requestAnimationFrame(() => t.classList.add('show'));
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
@@ -53,9 +53,9 @@
       if (o.label) el.setAttribute('aria-label', o.label);
       btns.append(el);
     };
-    add('<i class="ti ti-chevron-left"></i>', page - 1, { arrow: true, label: 'Previous page', disabled: page <= 1 });
+    add('<i class="fa-solid fa-chevron-left"></i>', page - 1, { arrow: true, label: 'Previous page', disabled: page <= 1 });
     for (let i = 1; i <= totalPages; i++) add(String(i), i, { active: i === page, label: 'Page ' + i });
-    add('<i class="ti ti-chevron-right"></i>', page + 1, { arrow: true, label: 'Next page', disabled: page >= totalPages });
+    add('<i class="fa-solid fa-chevron-right"></i>', page + 1, { arrow: true, label: 'Next page', disabled: page >= totalPages });
   }
   document.querySelectorAll('.an-tab').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('.an-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
@@ -111,7 +111,7 @@
     resetForm();
     $('modalTitle').textContent = 'New Announcement';
     $('modalSubtitle').textContent = 'It appears in Announcements & Invitations on the public website.';
-    $('modalIcon').className = 'ti ti-speakerphone';
+    $('modalIcon').className = 'fa-solid fa-bullhorn';
     $('formSubmitLabel').textContent = 'Publish Announcement';
     pubIn.value = localToday();
     expIn.value = addDays(localToday(), 30);
@@ -130,7 +130,7 @@
     statusIn.value = data.status || 'ongoing';
     $('modalTitle').textContent = 'Edit Announcement';
     $('modalSubtitle').textContent = 'Changes appear on the public website right after saving.';
-    $('modalIcon').className = 'ti ti-pencil';
+    $('modalIcon').className = 'fa-solid fa-pen';
     $('formSubmitLabel').textContent = 'Save Changes';
     $('dropHint').textContent = 'Leave empty to keep the current attachment.';
     if (data.attachment_path) {
