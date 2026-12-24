@@ -150,8 +150,9 @@ $lockedLink = static function (string $icon, string $label): void {
         <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
-        <?php else: /* before approval: one locked line; Post-program appears after approval */ ?>
+        <?php else: /* before approval: both show with a lock */ ?>
         <?php $lockedLink('fa-solid fa-plane-departure', 'Mobility & travel'); ?>
+        <?php $lockedLink('fa-solid fa-flag-checkered', 'Post-program'); ?>
         <?php endif; ?>
         <?php endif; ?>
 
