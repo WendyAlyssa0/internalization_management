@@ -61,6 +61,11 @@ if ($id < 1) {
 
 /* 4. HANDLE DELETE */
 if ($action === 'delete') {
+    if (!canDeleteApplications()) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Only a Super Admin can delete an application.']);
+        exit();
+    }
     try {
         $stmt = $pdo->prepare('DELETE FROM applications WHERE id = ?');
         $stmt->execute([$id]);
@@ -86,6 +91,11 @@ $validStatuses = ['approved', 'rejected', 'submitted', 'under_review'];
 if (!$status || !in_array($status, $validStatuses, true)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Invalid status requested']);
+    exit();
+}
+if (in_array($status, ['approved', 'rejected'], true) && !canDecideApplications()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Only an approving official or a Super Admin can approve or reject.']);
     exit();
 }
 

@@ -1,5 +1,10 @@
 <?php
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
+
+/* Old page, not used any more. It skipped the Super Admin rules, so it now opens User Accounts. */
+header('Location: dashboard.php?page=users');
+exit;
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

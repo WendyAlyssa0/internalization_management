@@ -97,8 +97,8 @@ $pages = [
     'site_content'         => ['icon' => 'fa-solid fa-pen-to-square', 'label' => 'Texts & Options', 'title' => 'Website and portal texts and option lists', 'show' => canManageSystem()],
 
     'users'                => ['icon' => 'fa-solid fa-user-gear', 'label' => 'User Accounts', 'show' => canManageSystem() || adminCurrentRole() === 'campus coordinator'],
-    'settings'             => ['icon' => 'fa-solid fa-sliders', 'label' => 'Settings', 'show' => canManageSystem()],
-    'audit_trail'          => ['icon' => 'fa-solid fa-clock-rotate-left', 'label' => 'Audit Trail', 'show' => canManageSystem()],
+    'settings'             => ['icon' => 'fa-solid fa-sliders', 'label' => 'Settings', 'show' => canManageSettings()],
+    'audit_trail'          => ['icon' => 'fa-solid fa-clock-rotate-left', 'label' => 'Audit Trail', 'show' => canViewAuditTrail()],
 ];
 $sections = $groupIcons = [];
 foreach ($menuOrder as $label => [$icon, $keys]) {
@@ -135,7 +135,7 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
             <img src="../asset/img/psu_logo.png" alt="PSU logo" class="brand-logo">
             <div class="brand-text">
                 <h4 title="PSU Internationalization">Internationalization</h4>
-                <small>Admin Portal</small>
+                <small><?= $isSuperAdmin ? 'Super Admin' : (isAdmin() ? 'Admin' : 'Admin Portal') ?></small>
             </div>
         </div>
         <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">

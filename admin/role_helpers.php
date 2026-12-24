@@ -68,3 +68,90 @@ if (!function_exists('canManageAnnouncements')) {
         return canManagePrograms();
     }
 }
+
+/* =====================================================================
+   ADMIN vs SUPER ADMIN
+   Super Admin: full control (accounts of staff, settings, audit trail, final decisions).
+   Admin:       the daily work (programs, partners, documents, mobility, website, applicants).
+   To change who may do something, change it here. The menu, the pages and the save
+   requests all use these functions.
+===================================================================== */
+
+/* Create, edit or delete staff accounts and choose a person's role */
+if (!function_exists('canManageStaffAccounts')) {
+    function canManageStaffAccounts(): bool
+    {
+        return isSuperAdmin();
+    }
+}
+
+/* May this user edit the account of someone with $targetRole? An admin may also edit their own. */
+if (!function_exists('canManageAccount')) {
+    function canManageAccount(string $targetRole, bool $isSelf = false): bool
+    {
+        $targetRole = str_replace('_', ' ', strtolower(trim($targetRole)));
+        return canManageStaffAccounts() || $targetRole === 'applicant' || ($isSelf && isAdmin());
+    }
+}
+
+/* Settings page */
+if (!function_exists('canManageSettings')) {
+    function canManageSettings(): bool
+    {
+        return isSuperAdmin();
+    }
+}
+
+/* Audit Trail page */
+if (!function_exists('canViewAuditTrail')) {
+    function canViewAuditTrail(): bool
+    {
+        return isSuperAdmin();
+    }
+}
+
+/* Final approve / reject of an application (approving officials too) */
+if (!function_exists('canDecideApplications')) {
+    function canDecideApplications(): bool
+    {
+        return isApprover() || isSuperAdmin();
+    }
+}
+
+/* Permanently delete an application */
+if (!function_exists('canDeleteApplications')) {
+    function canDeleteApplications(): bool
+    {
+        return isSuperAdmin();
+    }
+}
+
+/* Dashboard pages only a Super Admin may open: page => name */
+if (!function_exists('superAdminPages')) {
+    function superAdminPages(): array
+    {
+        return array_filter([
+            'settings'    => canManageSettings() ? '' : 'Settings',
+            'audit_trail' => canViewAuditTrail() ? '' : 'Audit Trail',
+        ]);
+    }
+}
+
+/* "Who can do what" list on the User Accounts page: [task, Admin, Super Admin] */
+if (!function_exists('adminRoleGuide')) {
+    function adminRoleGuide(): array
+    {
+        return [
+            ['Programs, partners and requirements', true, true],
+            ['Check documents and requirements', true, true],
+            ['Mobility, travel and post-program', true, true],
+            ['Announcements and website content', true, true],
+            ['Applicant accounts', true, true],
+            ['Approve or reject applications', false, true],
+            ['Delete applications', false, true],
+            ['Staff accounts and roles', false, true],
+            ['Settings', false, true],
+            ['Audit trail', false, true],
+        ];
+    }
+}

@@ -108,6 +108,16 @@ $currentRole = adminCurrentRole();
 $isSuperAdmin = ($currentRole === 'super admin');
 $isCampusCoordinator = ($currentRole === 'campus coordinator');
 
+$canStaff = canManageStaffAccounts();   // staff accounts and roles: Super Admin only (role_helpers.php)
+$myId = (int)$_SESSION['user_id'];
+
+/* The system must always keep one active Super Admin */
+$otherSuperAdmins = static function (int $exceptId) use ($pdo): int {
+    $st = $pdo->prepare("SELECT COUNT(*) FROM users WHERE LOWER(REPLACE(user_role, '_', ' ')) = 'super admin' AND LOWER(status) = 'active' AND id <> ?");
+    $st->execute([$exceptId]);
+    return (int)$st->fetchColumn();
+};
+
 $currentUserStmt = $pdo->prepare('SELECT campus_id FROM users WHERE id = ?');
 $currentUserStmt->execute([(int)$_SESSION['user_id']]);
 $currentCampusId = (int)($currentUserStmt->fetchColumn() ?: 0);
@@ -173,12 +183,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
         http_response_code(403);
         exit('Campus coordinators can only manage applicant accounts.');
     }
-    if (!$isSuperAdmin && $targetRole === 'campus coordinator') {
-        http_response_code(403);
-        exit('Only a Super Admin can delete a campus coordinator.');
+    if (!canManageAccount($targetRole)) {
+        $_SESSION['error'] = 'Only a Super Admin can delete a staff account.';
+        header("Location: dashboard.php?page=users");
+        exit();
     }
-    if (!$isSuperAdmin && $targetRole === 'super admin') {
-        $_SESSION['error'] = 'Only a Super Admin can delete another Super Admin.';
+    if ($targetRole === 'super admin' && $otherSuperAdmins($deleteId) === 0) {
+        $_SESSION['error'] = 'This is the only active Super Admin, so it cannot be deleted.';
         header("Location: dashboard.php?page=users");
         exit();
     }
@@ -245,14 +256,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_create'])) {
     ], true)) {
         $createErrors[] = 'Invalid role.';
     }
-    if ($role === 'campus coordinator' && !$isSuperAdmin) {
-        $createErrors[] = 'Only a Super Admin can create a campus coordinator.';
-    }
-    if ($isCampusCoordinator && $role !== 'applicant') {
-        $createErrors[] = 'Campus coordinators can create applicant accounts only.';
-    }
-    if (!$isSuperAdmin && $role === 'super admin') {
-        $createErrors[] = 'Only a Super Admin can create another Super Admin.';
+    if (!$canStaff && $role !== 'applicant') {
+        $createErrors[] = 'Only a Super Admin can create staff accounts.';
     }
     if ($role === 'applicant' && !in_array($accountType, ['student', 'faculty', 'non-teaching'], true)) {
         $createErrors[] = 'Choose Student, Faculty, or Non-teaching as the applicant type.';
@@ -439,12 +444,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
             $editErrors[] = 'A campus coordinator account already exists for that campus.';
         }
     }
-    if (!$isSuperAdmin && $role === 'super admin') {
-        $editErrors[] = 'Only a Super Admin can grant Super Admin privileges.';
-    }
-    if (!$isSuperAdmin && $role === 'campus coordinator') {
-        $editErrors[] = 'Only a Super Admin can assign the campus coordinator role.';
-    }
     if ($role === 'campus coordinator' && $campusId <= 0) {
         $editErrors[] = 'Choose a campus for the coordinator account.';
     }
@@ -455,17 +454,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     $targetRole = strtolower(str_replace('_', ' ', (string)($target['user_role'] ?? '')));
 
     if (!$target) $editErrors[] = 'User account not found.';
-    if (!$isSuperAdmin && $targetRole === 'campus coordinator') {
-        $editErrors[] = 'Only a Super Admin can edit a campus coordinator.';
+    if ($target && !canManageAccount($targetRole, $editId === $myId)) {
+        $editErrors[] = 'Only a Super Admin can edit a staff account.';
+    } elseif ($target && !$canStaff && ($role !== $targetRole || ($editId === $myId && $status !== 'active'))) {
+        $editErrors[] = 'Only a Super Admin can change a role or turn off a staff account.';
+    }
+    if ($targetRole === 'super admin' && ($role !== 'super admin' || $status !== 'active') && $otherSuperAdmins($editId) === 0) {
+        $editErrors[] = 'This is the only active Super Admin. Make another Super Admin first.';
     }
     if ($isCampusCoordinator && $target && (int)$target['campus_id'] !== $currentCampusId) {
         $editErrors[] = 'You can only manage accounts from your campus.';
     }
     if ($isCampusCoordinator && $targetRole !== 'applicant') {
         $editErrors[] = 'Campus coordinators can only manage applicant accounts.';
-    }
-    if (!$isSuperAdmin && $targetRole === 'super admin') {
-        $editErrors[] = 'Only a Super Admin can edit another Super Admin.';
     }
 
     if (empty($editErrors)) {
@@ -532,8 +533,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     $stmt->execute([$editId]);
     $editUser = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-    if ($editUser && !$isSuperAdmin && strtolower($editUser['user_role']) === 'super admin') {
-        $_SESSION['error'] = 'Only a Super Admin can edit another Super Admin.';
+    if ($editUser && !canManageAccount((string)$editUser['user_role'], $editId === $myId)) {
+        $_SESSION['error'] = 'Only a Super Admin can edit a staff account.';
         header("Location: dashboard.php?page=users");
         exit();
     }
@@ -544,10 +545,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_edit'])) {
     if ($editUser && $isCampusCoordinator && strtolower((string)$editUser['user_role']) !== 'applicant') {
         http_response_code(403);
         exit('Campus coordinators can only manage applicant accounts.');
-    }
-    if ($editUser && !$isSuperAdmin && strtolower((string)$editUser['user_role']) === 'campus coordinator') {
-        http_response_code(403);
-        exit('Only a Super Admin can edit a campus coordinator.');
     }
 }
 
@@ -605,8 +602,24 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
 
     <header class="pp-head">
         <h2 class="pp-head-title">User Management</h2>
-        <p class="pp-head-sub"><?= $isCampusCoordinator ? 'Manage applicant accounts for your campus.' : 'Manage system accounts, coordinator assignments, and applicant types.' ?></p>
+        <p class="pp-head-sub"><?= $canStaff ? 'Manage staff and applicant accounts.' : ($isCampusCoordinator ? 'Manage applicant accounts for your campus.' : 'Manage applicant accounts. Staff accounts are managed by a Super Admin.') ?></p>
     </header>
+
+    <?php if (!$isCampusCoordinator): ?>
+    <details class="um-roles">
+        <summary><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> What Admin and Super Admin can do</summary>
+        <ul>
+            <li class="um-roles-head"><span>Task</span><b>Admin</b><b>Super Admin</b></li>
+            <?php foreach (adminRoleGuide() as [$task, $adminCan, $superCan]): ?>
+            <li><span><?= h($task) ?></span>
+                <?php foreach ([$adminCan, $superCan] as $yes): ?>
+                <i class="fa-solid <?= $yes ? 'fa-check is-yes' : 'fa-lock is-no' ?>" role="img" aria-label="<?= $yes ? 'Yes' : 'No' ?>"></i>
+                <?php endforeach; ?>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+    </details>
+    <?php endif; ?>
 
     <div class="apps-toolbar">
         <div class="search-wrap">
@@ -614,7 +627,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
             <input type="text" id="searchInput" placeholder="Search by name / email / ID number">
         </div>
         <button class="apps-btn" id="openModalBtn" type="button">
-            <i class="fa fa-plus"></i> Add Account
+            <i class="fa fa-plus"></i> <?= $canStaff ? 'Add Account' : 'Add Applicant' ?>
         </button>
     </div>
 
@@ -687,7 +700,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                             </div>
                         </td>
                         <td>
-                            <span class="badge"><?= h(ucwords($role)) ?></span>
+                            <span class="badge<?= $role === 'super admin' ? ' badge-super' : ($role === 'admin' ? ' badge-admin' : '') ?>"><?= h(ucwords($role)) ?></span>
                         </td>
                         <td>
                             <?php if ($rowInbound): ?>
@@ -705,12 +718,17 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                         <td><?= !empty($u['created_at']) && strtotime((string)$u['created_at']) > 0 ? date('M d, Y', strtotime((string)$u['created_at'])) : '—' ?></td>
                         <td>
                             <div class="actions">
+                                <?php $isMe = (int)$u['id'] === $myId;
+                                if (!canManageAccount($role, $isMe)): ?>
+                                <span class="um-locked" title="Only a Super Admin can change a staff account"><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked</span>
+                                <?php else: ?>
                                 <a href="?page=users&edit_id=<?= (int)$u['id'] ?>"
                                    class="action-btn edit-btn"
                                    title="Edit user"
                                    aria-label="Edit <?= h($fullname) ?>">
                                     <i class="fa fa-pen"></i>
                                 </a>
+                                <?php if (!$isMe): /* nobody deletes their own account */ ?>
                                 <form method="POST" style="display:inline;" class="delete-user-form">
                                     <input type="hidden" name="delete_id" value="<?= (int)$u['id'] ?>">
                                     <input type="hidden" name="csrf"      value="<?= h($csrf) ?>">
@@ -723,6 +741,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                                         <i class="fa fa-trash"></i>
                                     </button>
                                 </form>
+                                <?php endif; endif; ?>
                             </div>
                         </td>
                     </tr>
@@ -764,7 +783,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                 <div class="modal-icon"><i class="fa-solid fa-user-plus"></i></div>
                 <div>
                     <h3 id="createModalTitle">Add Account</h3>
-                    <p>Super Admins can create campus coordinators; campus coordinators create applicant accounts for their campus.</p>
+                    <p><?= $canStaff ? 'Create a staff or applicant account.' : 'Create an applicant account. Only a Super Admin can add staff.' ?></p>
                 </div>
             </div>
             <button class="modal-close" id="closeCreateModalBtn" type="button" aria-label="Close modal">
@@ -835,7 +854,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                         <label>System Role <span class="required">*</span></label>
                         <select name="role" id="roleSelect" required>
                             <?php
-                            /* Every role the server accepts; Super Admin and Campus Coordinator only for Super Admins */
+                            /* Every role the server accepts; staff roles only for Super Admins */
                             $roles = [
                                 'applicant'          => 'Applicant',
                                 'admin'              => 'Admin',
@@ -845,8 +864,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                                 'bor secretary'      => 'BOR Secretary',
                                 'super admin'        => 'Super Admin',
                             ];
-                            if (!$isSuperAdmin) unset($roles['super admin'], $roles['campus coordinator']);
-                            if ($isCampusCoordinator) $roles = ['applicant' => 'Applicant'];
+                            if (!$canStaff) $roles = ['applicant' => 'Applicant'];
                             $selectedCRole = $_POST['role'] ?? 'applicant';
                             foreach ($roles as $val => $label):
                             ?>
@@ -1030,8 +1048,8 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
                                 'approving official' => 'Approving Official',
                                 'bor secretary' => 'BOR Secretary',
                             ];
-                            if (!$isSuperAdmin) unset($roles['super admin'], $roles['campus coordinator']);
-                            if ($isCampusCoordinator || $editIsInbound) $roles = ['applicant' => $editIsInbound ? 'Applicant (Inbound participant)' : 'Applicant'];
+                            if (!$canStaff && $editUser && $editId === $myId) $roles = array_intersect_key($roles, [$currentRole => 1]); // own account: role stays
+                            elseif (!$canStaff || $editIsInbound) $roles = ['applicant' => $editIsInbound ? 'Applicant (Inbound participant)' : 'Applicant'];
                             $selectedRole = strtolower(str_replace('_', ' ', (string)($_POST['edit_role'] ?? ($editUser['user_role'] ?? ''))));
                             foreach ($roles as $val => $label):
                             ?>

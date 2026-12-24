@@ -36,8 +36,8 @@ function handleApplicationAction(string $action): void
 
     /* Same rules the buttons on applications.php use */
     $allowed = $action === 'delete'
-        ? canManageSystem()
-        : (isApprover() || isSuperAdmin());
+        ? canDeleteApplications()
+        : canDecideApplications();
     if (!$allowed) {
         applicationActionReply(false, 'You do not have permission to do that.', 403);
     }

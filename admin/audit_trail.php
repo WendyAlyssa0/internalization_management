@@ -17,9 +17,9 @@ if (!isset($_SESSION['user_id'])) {
    Based on the DFD, the Administrator receives "Activity logs".
    Approvers, Coordinators, and Applicants should NOT see this.
 ========================= */
-if (!canManageSystem()) { // Checks for 'admin' or 'super_admin'
+if (!canViewAuditTrail()) { // Super Admin only (role_helpers.php)
     http_response_code(403);
-    exit('Forbidden — only Administrators can view the Audit Trail.');
+    exit('Forbidden — only a Super Admin can view the Audit Trail.');
 }
 
 $pdo = db();

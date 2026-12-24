@@ -135,7 +135,8 @@ $fullName  = trim("$firstName $lastName");
 $initials = strtoupper(mb_substr($firstName, 0, 1) . mb_substr($lastName, 0, 1));
 if ($initials === '') $initials = 'U';
 $roleLabels = [
-    'admin'       => 'Administrator',
+    'admin'       => 'Admin',
+    'super admin' => 'Super Admin',
     'administrator' => 'Administrator',
     'coordinator' => 'Coordinator',
     'ovplia staff' => 'OVPLIA Staff',
@@ -222,7 +223,7 @@ $adminPageMeta = [
         </div>
     </div>
 </div>
-<div class="user" title=""<?= htmlspecialchars($fullName . ($roleLabel !== '' ? ' · ' . $roleLabel : ''), ENT_QUOTES, 'UTF-8') ?>">
+<div class="user" title="<?= htmlspecialchars($fullName . ($roleLabel !== '' ? ' · ' . $roleLabel : ''), ENT_QUOTES, 'UTF-8') ?>">
     <div class="user-avatar">
         <?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?>
         <span class="status-dot"></span>
@@ -230,7 +231,7 @@ $adminPageMeta = [
     <div class="user-info">
         <span class="user-name"><?= htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8') ?></span>
         <?php if ($roleLabel !== ''): ?>
-            <span class="user-role"><?= htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="user-role<?= isSuperAdmin() ? ' is-super' : '' ?>"><?= htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8') ?></span>
         <?php endif; ?>
     </div>
 </div>
@@ -255,7 +256,8 @@ endif;
    Tells the staff member who will see the result of this page
    (admin/module_map.php).
 ========================= */
-$appearsIn = adminPageAppearsIn()[$page] ?? [];
+$superOnly = superAdminPages()[$page] ?? '';   // page name when this user may not open it
+$appearsIn = $superOnly !== '' ? [] : (adminPageAppearsIn()[$page] ?? []);
 if ($appearsIn): ?>
     <div class="page-where" role="note">
         <span class="page-where-title"><i class="fa-solid fa-eye"></i> Where this appears:</span>
@@ -272,6 +274,14 @@ if ($appearsIn): ?>
 /* =========================
    PAGE ROUTER
 ========================= */
+if ($superOnly !== ''): ?>
+    <section class="super-only">
+        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+        <h2><?= htmlspecialchars($superOnly, ENT_QUOTES, 'UTF-8') ?> is for the Super Admin</h2>
+        <p>Your account can't open this page. Ask a Super Admin if something here needs to change.</p>
+        <a href="dashboard.php?page=home">Back to Dashboard</a>
+    </section>
+<?php else:
 switch ($page) {
     case 'home':                 require __DIR__ . '/reports.php'; break;
     case 'countries_addresses':  require __DIR__ . '/countries_addresses.php'; break;
@@ -302,6 +312,7 @@ switch ($page) {
     case 'site_content':         require __DIR__ . '/site_content.php'; break;
     default:                     require __DIR__ . '/reports.php'; break;
 }
+endif;
 ?>
 </div>
 
