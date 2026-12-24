@@ -1,0 +1,97 @@
+/* Create account, Login and Forgot password: small see-through card on a moving globe (asset/js/public/globe.js).
+   Loads after account.css. Any account page with class "has-globe" on <body> and the canvas gets this look.
+   Card size: change --card (Login, Forgot password) and --card-wide (Create account). */
+.has-globe{--card:390px;--card-wide:520px;--glass:rgba(255,255,255,.76);--muted:#3f4963;--text:#303a54;--bad:#a11a26;background:radial-gradient(ellipse 45% 60% at 18% 50%,#4870b8,transparent),radial-gradient(ellipse 40% 60% at 88% 62%,#6078ac,transparent),#2f529f}
+#globeBg{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
+.has-globe::before{opacity:.75;background-position:50% 0;background-size:auto 128vh;-webkit-mask-image:radial-gradient(ellipse 34% 62% at 50% 68%,#000 55%,transparent);mask-image:radial-gradient(ellipse 34% 62% at 50% 68%,#000 55%,transparent)}
+.has-globe .page{justify-content:center;padding:18px 20px 14px}
+.has-globe .hero{margin-bottom:18px}
+.has-globe .brand{gap:11px;font-size:1.08rem;font-weight:700}
+.has-globe .brand .divider-line{display:none}
+.has-globe .brand-logo{width:42px;height:42px}
+.has-globe .account-foot{margin-top:18px;font-size:.84rem}
+
+/* ---------- See-through card with a soft ring ---------- */
+.has-globe :is(.login-card,.register-card){max-width:var(--card);padding:20px 28px 16px;border-top-width:5px;border-radius:24px;background:var(--glass);box-shadow:0 0 0 7px rgba(255,255,255,.15),0 28px 60px -22px rgba(8,18,50,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.has-globe .register-card.is-wide{max-width:var(--card-wide)}
+.has-globe :is(.login-header,.register-header){margin-bottom:12px}
+.has-globe :is(.login-header,.register-header) h1{margin-bottom:2px;font-size:1.45rem}
+.has-globe :is(.login-header,.register-header) p{font-size:.93rem;line-height:1.45;color:var(--muted)}
+.has-globe .step-title{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}   /* read by screen readers; the line under the title says it for everyone else */
+
+/* ---------- Steps ---------- */
+.has-globe :is(.stepper,.otp-stepper){display:flex;align-items:flex-start;gap:0;margin:0 0 14px;padding:0}
+.has-globe :is(.stepper,.otp-stepper) .st{flex:0 0 72px;width:72px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.has-globe :is(.stepper .line,.otp-stepper .bar){flex:1;height:3px;margin:12.5px -22px 0;border-radius:0;background:rgba(255,255,255,.55)}
+.has-globe .otp-stepper .bar.fill{background:var(--gold)}
+.has-globe :is(.stepper,.otp-stepper) .dot{position:relative;z-index:1;width:28px;height:28px;border:0;background:#fff;color:#303a54;font-size:.84rem;font-weight:700}
+.has-globe :is(.stepper,.otp-stepper) .st.active .dot{background:#2f529f;color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.45)}
+.has-globe :is(.stepper,.otp-stepper) .st.done .dot{background:var(--gold);color:var(--navy)}
+.has-globe :is(.stepper,.otp-stepper) .lbl{display:block;font-size:.82rem;font-weight:600;color:#303a54}
+.has-globe :is(.stepper,.otp-stepper) .st.active .lbl{color:#2f529f}
+
+/* ---------- Fields ---------- */
+.has-globe .form-row,.has-globe .profile-box{gap:0 14px}
+.has-globe .form-group{margin-bottom:11px}
+.has-globe .form-label{margin-bottom:4px;font-size:.9rem;font-weight:700}
+.has-globe .form-label .opt{font-size:.84rem;color:var(--muted)}
+.has-globe .req{color:var(--bad)}
+.has-globe .form-input{height:42px;border:1.5px solid #bcc8de;border-radius:10px;font-size:.96rem}
+.has-globe .form-input::placeholder{color:#697186}
+.has-globe .form-input:disabled{background-color:#e6ebf5;color:#4d5872}
+.has-globe :is(.type-hint,.field-hint,.pw-rule,.strength-text,.match-text,.field-error){margin-top:4px;font-size:.84rem}
+.has-globe .match-text:empty,.has-globe .strength-text:empty,.has-globe .type-hint:empty{display:none}
+.has-globe .strength{margin-top:7px}
+.has-globe .strength i{background:#fff}
+.has-globe :is(.field-error,.match-text.bad){font-weight:600}
+.has-globe .req-note{margin:0 0 7px;font-size:.84rem;color:var(--muted)}
+.has-globe .radio-pill span{min-height:66px;gap:4px;padding:7px 5px;border-radius:11px;font-size:.88rem}
+.has-globe .radio-pill svg{width:22px;height:22px}
+.has-globe .radio-pill input:checked + span::after{top:5px;right:5px;width:18px;height:18px;font-size:.7rem}
+.has-globe .more-fields{min-height:36px;margin-bottom:6px;font-size:.88rem;color:#2a4a92}
+.has-globe .account-note,.has-globe .sent-to{margin-bottom:12px;padding:9px 13px;background:rgba(255,255,255,.68);font-size:.88rem;line-height:1.5}
+.has-globe .checkbox-group{gap:9px;margin:2px 0 10px;font-size:.88rem}
+.has-globe .checkbox-group a{color:#2a4a92}
+.has-globe :is(.alert-error,.alert-notice,.alert-success,.dup-note){margin-bottom:12px;padding:9px 13px;font-size:.88rem}
+
+/* ---------- Buttons and links ---------- */
+.has-globe .form-actions{gap:10px;margin-top:0}
+.has-globe :is(.btn-primary,.btn-submit,.btn-secondary,.btn-register){min-height:44px;padding-block:8px;border-radius:10px;font-size:.98rem}
+.has-globe :is(.btn-primary,.btn-submit){background:linear-gradient(90deg,#2f529f,#4a70b8 50%,#2f529f)}
+.has-globe :is(.btn-primary,.btn-submit):hover{background:#14254f}
+.has-globe :is(.btn-primary,.btn-submit,.btn-register) svg{display:none}
+.has-globe .form-actions .btn-secondary{min-width:92px}
+.has-globe .form-options{margin-bottom:8px;font-size:.88rem;color:var(--text)}
+.has-globe .form-options a{font-weight:700;color:#2a4a92}
+.has-globe input[type=checkbox]{width:17px;height:17px}
+.has-globe .divider{margin:8px 0 6px;font-size:.86rem;color:var(--muted)}
+.has-globe .divider::before,.has-globe .divider::after{background:rgba(255,255,255,.75)}
+.has-globe .account-help{margin-top:11px;padding:7px 4px;border-radius:10px;background:rgba(255,255,255,.68);font-size:.82rem;letter-spacing:-.01em}
+.has-globe :is(.login-link,.login-footer){margin-top:10px;padding-top:9px;border-top:1.5px solid rgba(255,255,255,.7);font-size:.85rem;line-height:1.5;color:var(--muted)}
+.has-globe :is(.login-link,.login-footer) a{font-weight:700;color:#2f529f;white-space:nowrap}
+.has-globe .login-footer{font-size:.8rem}
+.has-globe .back-link{display:block;margin-top:2px;font-size:1em}
+
+/* ---------- Forgot password ---------- */
+.has-globe .otp-row{gap:7px}
+.has-globe .otp-box{height:46px;border:1.5px solid #bcc8de;border-radius:10px;font-size:1.2rem}
+.has-globe #emailForm .btn-secondary{margin-top:8px}
+.has-globe .otp-actions{margin-top:8px}
+.has-globe .otp-actions .link-btn{font-weight:700;color:#2a4a92}
+.has-globe .otp-actions .link-btn:disabled{color:#4d5872}
+.has-globe .done-ic{width:58px;height:58px}
+
+/* ---------- Phone: same small card, boxes a little taller for fingers ---------- */
+@media (max-width:640px){
+  .has-globe::before{opacity:.5;-webkit-mask-image:none;mask-image:none}
+  .has-globe .page{justify-content:flex-start;padding:16px 18px 14px}
+  .has-globe .hero{margin-bottom:16px}
+  .has-globe .brand{font-size:1rem}
+  .has-globe .brand-logo{width:38px;height:38px}
+  .has-globe :is(.login-card,.register-card){padding:18px 18px 15px;border-radius:20px;background:rgba(255,255,255,.82);box-shadow:0 0 0 5px rgba(255,255,255,.16),0 24px 50px -20px rgba(8,18,50,.55)}
+  .has-globe :is(.stepper,.otp-stepper) .st{flex-basis:62px;width:62px}
+  .has-globe :is(.stepper .line,.otp-stepper .bar){margin-inline:-17px}
+  .has-globe .form-input{height:46px;font-size:1rem}   /* 16px text: iPhones do not zoom in */
+  .has-globe .login-link > span{display:none}   /* the two links stand on their own lines */
+  .has-globe .login-link > span + a{display:block;margin-top:4px}
+}

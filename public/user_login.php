@@ -182,9 +182,12 @@ $pageTitle = $pageTitles[$page];
     <?php endif; ?>
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
+    <?php if ($page === 'login'): ?>
+    <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
+    <?php endif; ?>
 </head>
 
-<body<?= $page === 'login' ? ' class="account"' : '' ?>>
+<body<?= $page === 'login' ? ' class="account has-globe"' : '' ?>>
 
 <?php if ($page === 'login'): ?>
 
@@ -204,6 +207,8 @@ $pageTitle = $pageTitles[$page];
             <div class="progress-bar-fill" id="progressBarFill"></div>
         </div>
     </div>
+
+    <canvas id="globeBg" aria-hidden="true"></canvas>
 
     <a class="skip-link" href="#username">Skip to login</a>
     <div class="page">
@@ -246,7 +251,7 @@ $pageTitle = $pageTitles[$page];
 
                 <form method="POST" action="?page=login" id="loginForm">
                     <div class="form-group">
-                        <label class="form-label" for="username">Email</label>
+                        <label class="form-label" for="username">Email <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="username" id="username"
@@ -257,7 +262,7 @@ $pageTitle = $pageTitles[$page];
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="password">Password</label>
+                        <label class="form-label" for="password">Password <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input class="form-input" type="password" name="password" id="password"
@@ -281,6 +286,7 @@ $pageTitle = $pageTitles[$page];
                         <a href="user_forgot_pass.php">Forgot password?</a>
                     </div>
 
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <button type="submit" class="btn-submit" id="submitBtn">
                         <span>Log in</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -301,7 +307,7 @@ $pageTitle = $pageTitles[$page];
                 <?= account_help_html() ?>
                 <div class="login-footer">
                     By logging in, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.
-                    <div class="card-links"><a class="back-link" href="website.php">&larr; Back to programs</a></div>
+                    <div class="card-links"><a class="back-link" href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a></div>
                 </div>
             </div>
             <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>
@@ -315,6 +321,7 @@ window.USER_LOGIN_DATA = {
 </script>
 <script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/user_login.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/user_login.js') ?>"></script>
+<script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
 
 <?php elseif ($page === 'browse'): ?>
 

@@ -382,8 +382,11 @@ if ($setupError !== '') {
     <link rel="stylesheet" href="../asset/css/public/register.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/register.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
+    <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
 </head>
-<body class="account">
+<body class="account has-globe">
+
+<canvas id="globeBg" aria-hidden="true"></canvas>
 
 <a class="skip-link" href="#step-1">Skip to form</a>
 
@@ -404,7 +407,7 @@ if ($setupError !== '') {
         <div class="register-card is-wide">
             <div class="register-header">
                 <h1>Create your account</h1>
-                <p><?= $registrationOpen ? '4 short steps. Have your PSU ID and an email ready.' : 'Registration is closed' ?></p>
+                <p id="stepText"><?= !$registrationOpen ? 'Registration is closed' : ($reg_success ? 'You are almost there' : 'Write your name as it appears on your PSU ID.') ?></p>
             </div>
 
             <?php if (!$registrationOpen): ?>
@@ -448,7 +451,6 @@ if ($setupError !== '') {
             <?php endif; ?>
 
             <form method="POST" action="register.php" id="registerForm" novalidate<?= $reg_verify !== null ? ' hidden' : '' ?>>
-                <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
 
                 <!-- STEP 1: PERSONAL INFO -->
                 <div class="form-step <?= ($reg_step === 1) ? 'active' : '' ?>" id="step-1">
@@ -475,7 +477,7 @@ if ($setupError !== '') {
                         <div class="form-group">
                             <label class="form-label">Sex <span class="req" aria-hidden="true">*</span></label>
                             <div class="input-wrap">
-                                <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="4"/><path d="M12 14v7M8 18h8M19 5l-3 3M17 3l2 2"/></svg>
+                                <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M12 13v8M9 18h6"/></svg>
                                 <select class="form-input" name="sex" required>
                                     <option value="">Choose one</option>
                                     <option value="Male" <?= $reg_sex === 'Male' ? 'selected' : '' ?>>Male</option>
@@ -495,6 +497,7 @@ if ($setupError !== '') {
 
                     <div class="dup-note" id="personDup" role="alert" hidden>You may already have an account: one exists with this name and date of birth. <a href="user_login.php">Log in</a> instead, or contact the Internationalization Office.</div>
 
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <div class="form-actions" style="justify-content: flex-end;">
                         <button type="button" class="btn-primary" onclick="nextStep(2, 1)">Next</button>
                     </div>
@@ -594,6 +597,7 @@ if ($setupError !== '') {
                         <button type="button" class="more-fields" id="moreFields" aria-expanded="false" hidden></button>
                     </div>
 
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(1)">Back</button>
                         <button type="button" class="btn-primary" onclick="nextStep(3, 2)">Next</button>
@@ -626,6 +630,7 @@ if ($setupError !== '') {
                         <div class="dup-note" id="emailDup" role="alert" hidden></div>
                     </div>
 
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(2)">Back</button>
                         <button type="button" class="btn-primary" onclick="nextStep(4, 3)">Next</button>
@@ -667,6 +672,7 @@ if ($setupError !== '') {
                         <span>I agree to the <a href="#">Terms and Conditions</a> and <a href="#">Privacy Policy</a>. <span class="req" aria-hidden="true">*</span></span>
                     </label>
 
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <div class="form-actions">
                         <button type="button" class="btn-secondary" onclick="nextStep(3)">Back</button>
                         <button type="submit" class="btn-primary" id="submitBtn" onclick="return validateFinal()">Create my account</button>
@@ -678,10 +684,9 @@ if ($setupError !== '') {
 
             <?= account_help_html() ?>
             <div class="login-link">
-                Already have an account? <a href="user_login.php">Log in</a>
+                Already have an account? <a href="user_login.php">Log in</a> <span aria-hidden="true">&middot;</span>
+                <a href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a>
             </div>
-            <a class="back-link" href="website.php">&larr; Back to programs</a>
-
         </div>
             <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>
     </main>
@@ -700,6 +705,7 @@ window.REGISTER_DATA = {
 <script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/register.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/register.js') ?>"></script>
 <?php endif; ?>
+<script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
 
 </body>
 </html>

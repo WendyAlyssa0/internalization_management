@@ -18,6 +18,6 @@ if (!function_exists('account_help_html')) {
         $ways = [];
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) $ways[] = '<a href="mailto:' . $h($email) . '">' . $h($email) . '</a>';
         if (($c['about_contact_phone'] ?? '') !== '') $ways[] = '<span style="white-space:nowrap">' . $h($c['about_contact_phone']) . '</span>';
-        return $ways ? '<p class="account-help"><strong>Need help?</strong> Contact the office: ' . implode(' or ', $ways) . '</p>' : '';
+        return $ways ? '<p class="account-help">Need help? ' . implode(' or ', $ways) . '</p>' : '';
     }
 }

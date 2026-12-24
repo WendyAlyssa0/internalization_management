@@ -2,7 +2,16 @@
 const stepNodes = document.querySelectorAll('#stepper .st');
 const lineNodes = document.querySelectorAll('#stepper .line');
 
+/* The line under the title: what to do in this step */
+const STEP_TEXT = {
+    1: 'Write your name as it appears on your PSU ID.',
+    2: 'Your role helps us show the programs open to you.',
+    3: 'You will use your email to log in.',
+    4: 'Last step! Create your password.'
+};
+
 function updateStepper(step) {
+    if (!document.querySelector('.alert-success')) document.getElementById('stepText').textContent = STEP_TEXT[step] || '';
     stepNodes.forEach(node => {
         const s = Number(node.dataset.s);
         node.classList.toggle('active', s === step);

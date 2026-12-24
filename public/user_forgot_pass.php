@@ -228,8 +228,11 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
     <link rel="stylesheet" href="../asset/css/public/user_forgot_pass.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_forgot_pass.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
+    <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
 </head>
-<body class="account">
+<body class="account has-globe">
+
+<canvas id="globeBg" aria-hidden="true"></canvas>
 
 <a class="skip-link" href="#main-card">Skip to form</a>
 
@@ -249,17 +252,17 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
     <main class="form-side">
         <div class="register-card" id="main-card">
 
+            <div class="register-header">
+                <h1><?= e($titles[$step][0]) ?></h1>
+                <p><?= e($titles[$step][1]) ?></p>
+            </div>
+
             <div class="otp-stepper" aria-label="Progress">
                 <div class="st <?= $stepNo === 1 ? 'active' : 'done' ?>"><div class="dot"><?= $stepNo > 1 ? '✓' : '1' ?></div><span class="lbl">Email</span></div>
                 <div class="bar <?= $stepNo > 1 ? 'fill' : '' ?>"></div>
                 <div class="st <?= $stepNo === 2 ? 'active' : ($stepNo > 2 ? 'done' : '') ?>"><div class="dot"><?= $stepNo > 2 ? '✓' : '2' ?></div><span class="lbl">Verify</span></div>
                 <div class="bar <?= $stepNo > 2 ? 'fill' : '' ?>"></div>
                 <div class="st <?= $stepNo === 3 ? 'active' : '' ?>"><div class="dot">3</div><span class="lbl">Done</span></div>
-            </div>
-
-            <div class="register-header">
-                <h1><?= e($titles[$step][0]) ?></h1>
-                <p><?= e($titles[$step][1]) ?></p>
             </div>
 
             <?php if ($error): ?>
@@ -275,12 +278,13 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                     <input type="hidden" name="action" value="send">
                     <div class="form-group">
-                        <label class="form-label" for="email">Email</label>
+                        <label class="form-label" for="email">Email <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="email" id="email" placeholder="e.g. juan.delacruz@psu.edu.ph" required autofocus autocomplete="email" autocapitalize="off" spellcheck="false" value="<?= e($prefillEmail) ?>">
                         </div>
                     </div>
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <button type="submit" class="btn-primary" id="sendBtn">
                         <span>Send me the code</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -298,7 +302,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     <input type="hidden" name="otp" id="otpValue">
 
                     <div class="form-group">
-                        <label class="form-label" id="otpLabel">6-digit code</label>
+                        <label class="form-label" id="otpLabel">6-digit code <span class="req" aria-hidden="true">*</span></label>
                         <div class="otp-row" role="group" aria-labelledby="otpLabel">
                             <?php for ($i = 0; $i < 6; $i++): ?>
                                 <input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" aria-label="Digit <?= $i + 1 ?>" <?= $i === 0 ? 'autocomplete="one-time-code" autofocus' : 'autocomplete="off"' ?>>
@@ -308,7 +312,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="pw">New password</label>
+                        <label class="form-label" for="pw">New password <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap pw-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input class="form-input" type="password" name="password" id="pw" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters">
@@ -319,7 +323,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="pw2">Type the new password again</label>
+                        <label class="form-label" for="pw2">Type the new password again <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input class="form-input" type="password" name="confirm_password" id="pw2" required autocomplete="new-password" placeholder="Same password">
@@ -327,6 +331,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
                         <div class="match-text" id="matchText" aria-live="polite"></div>
                     </div>
 
+                    <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
                     <button type="submit" class="btn-primary" id="resetBtn">
                         <span>Save new password</span>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -360,6 +365,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
             <?php if ($step !== 'done' && registration_open()): ?>
             <div class="login-link">
                 Don't have an account? <a href="register.php">Create one</a>
+                <a class="back-link" href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a>
             </div>
             <?php endif; ?>
         </div>
@@ -374,6 +380,7 @@ window.USER_FORGOT_PASS_DATA = {
 </script>
 <script src="../asset/js/public/account.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account.js') ?>"></script>
 <script src="../asset/js/public/user_forgot_pass.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/user_forgot_pass.js') ?>"></script>
+<script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
 
 </body>
 </html>
