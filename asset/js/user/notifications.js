@@ -58,15 +58,17 @@ function updateCounts() {
     const markAllBtn = document.getElementById('markAllBtn');
     if (markAllBtn) markAllBtn.disabled = counts.unread === 0;
 
-    /* Header badge and summary on this page */
-    const badge = document.getElementById('npHeaderBadge');
-    if (badge) { badge.textContent = counts.unread > 99 ? '99+' : counts.unread; badge.hidden = counts.unread === 0; }
+    /* Title of this page, and the yellow box when its own update is read */
     const summary = document.getElementById('npSummary');
-    const strong = summary ? summary.querySelector('strong') : null;
-    if (summary && counts.unread === 0) {
-        summary.textContent = "You're all caught up.";
-    } else if (strong) {
-        strong.textContent = counts.unread + ' unread';
+    if (summary) {
+        const strong = summary.querySelector('strong');
+        if (counts.unread === 0) summary.textContent = 'You are all caught up';
+        else if (strong) { strong.textContent = counts.unread; summary.querySelector('span').textContent = counts.unread === 1 ? 'update' : 'updates'; }
+    }
+    const urgent = document.getElementById('npUrgent');
+    if (urgent) {
+        const row = document.querySelector('.np-page .notif-item[data-id="' + urgent.dataset.for + '"]');
+        if (row && row.dataset.read === 'read') urgent.remove();
     }
 
     /* Bell in the top bar (dashboard.php) so both stay in step */

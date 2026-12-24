@@ -3,13 +3,12 @@
  * config/portal_guide.php: help for new users of the applicant portal (user/dashboard.php)
  *
  *  1. A welcome window on the first visit: what the portal is for and the four main steps.
- *     Reopen it with any element that has data-open-welcome (the "How it works" link in the top bar).
- *  2. "How this page works": three short steps under each page title. It can be hidden; a small
- *     "Show help for this page" link brings it back. Both choices are remembered in the browser,
- *     per account.
+ *     Reopen it with any element that has data-open-welcome (the "Help" button in the top bar).
+ *  2. Short steps for the page that is open. They show at the top of the same window when "Help"
+ *     in the top bar is pressed, so the page itself stays clean.
  *
  * portalGuideRender($page, $isInbound, $userId, $firstName, $contact) prints everything; the page
- * keeps working without JavaScript (the guide simply stays at the top of the page).
+ * keeps working without JavaScript.
  */
 
 if (!function_exists('portalGuideSteps')) {
@@ -30,21 +29,21 @@ if (!function_exists('portalGuideSteps')) {
                     'At the end, submit your narrative report, evaluation and photos. When all are approved, your stay is completed.',
                 ]],
                 'notifications' => ['Your updates', [
-                    'Unread notifications have a blue dot.',
+                    'New notifications have a blue dot.',
                     'Open one to go straight to the page it is about.',
                     'Use the filters to find replies, reminders or announcements.',
                 ]],
                 'profile' => ['Your account', [
                     'Check that your name and contact details are right.',
                     'Your program and dates are set by the office.',
-                    'Change your password under Security.',
+                    'Change your password under Password.',
                 ]],
             ][$page] ?? null;
         }
         return [
             'home' => ['Start here', [
-                '"Your next step" always tells you what to do now. Press its button to go there.',
-                'The programs you can apply for are listed below it.',
+                'The yellow part of the ticket tells you what to do now. Press its button to go there.',
+                'Your steps, dates and to-do list are on the same page. If you have no trip yet, the programs open for you are listed.',
                 'Decisions, reminders and replies from the office appear under Notifications.',
             ]],
             'available_programs' => ['Choosing a program', [
@@ -63,12 +62,12 @@ if (!function_exists('portalGuideSteps')) {
                 'Submit. The Internationalization Office reviews it and notifies you of the decision.',
             ]],
             'my_applications' => ['Following your applications', [
-                'Each application shows four steps: pre-registration, review, decision and documents.',
+                'The bar on each application shows the step it is on now.',
                 'Open "View details" to see what you submitted.',
                 'Once approved, press "Upload documents" to start your checklist.',
             ]],
             'application_status' => ['Following your applications', [
-                'Each application shows four steps: pre-registration, review, decision and documents.',
+                'The bar on each application shows the step it is on now.',
                 'Open "View details" to see what you submitted.',
                 'Once approved, press "Upload documents" to start your checklist.',
             ]],
@@ -78,7 +77,7 @@ if (!function_exists('portalGuideSteps')) {
                 'After approval, go to the document checklist to upload your requirements.',
             ]],
             'documents' => ['Uploading your documents', [
-                'Your checklist appears here after your application is approved.',
+                'Files to upload or fix are at the top. Files you already sent are below.',
                 'If a requirement has a template, download it, fill it in and upload it as a PDF.',
                 'The office checks each file. A rejected file shows the reason, so you can upload it again.',
             ]],
@@ -93,14 +92,14 @@ if (!function_exists('portalGuideSteps')) {
                 'After the program, submit your final reports. When all are approved, your program is completed.',
             ]],
             'notifications' => ['Your updates', [
-                'Unread notifications have a blue dot.',
+                'New notifications have a blue dot.',
                 'Open one to go straight to the page it is about.',
                 'Use the filters to find decisions, documents or deadlines.',
             ]],
             'profile' => ['Keeping your profile complete', [
                 'Your profile fills in every application form, so keep it complete and correct.',
                 'A few fields, like your login email and classification, are set by the office.',
-                'Change your password under Security.',
+                'Change your password under Password.',
             ]],
         ][$page] ?? null;
     }
@@ -136,21 +135,7 @@ if (!function_exists('portalGuideSteps')) {
                ['fa-folder-open', 'Upload your documents', 'After approval, a checklist tells you what to submit.'],
                ['fa-plane-departure', 'Travel and report', 'Add your flight, check in when you arrive, then send your reports.']];
         ?>
-<link rel="stylesheet" href="../asset/css/shared/portal_guide.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/portal_guide.css') ?>">
-
-<?php if ($guide): [$gTitle, $gSteps] = $guide; ?>
-<section class="pg-guide" id="pgGuide" aria-labelledby="pgGuideTitle" data-guide-key="<?= $e($page) ?>">
-    <span class="pg-guide-icon" aria-hidden="true"><i class="fa-solid fa-lightbulb"></i></span>
-    <div class="pg-guide-body">
-        <h3 id="pgGuideTitle">How this page works: <?= $e($gTitle) ?></h3>
-        <ol>
-            <?php foreach ($gSteps as $s): ?><li><?= $e($s) ?></li><?php endforeach; ?>
-        </ol>
-    </div>
-    <button type="button" class="pg-guide-close" id="pgGuideClose" aria-label="Hide this help"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> Hide</button>
-</section>
-<button type="button" class="pg-guide-show" id="pgGuideShow" hidden><i class="fa-regular fa-lightbulb" aria-hidden="true"></i> Show help for this page</button>
-<?php endif; ?>
+<?php /* Styles: asset/css/user/portal_ui.css (website) and portal_mobile.css (phones) */ ?>
 
 <div class="pg-welcome" id="pgWelcome" role="dialog" aria-modal="true" aria-labelledby="pgWelcomeTitle">
     <div class="pg-welcome-box">
@@ -161,6 +146,12 @@ if (!function_exists('portalGuideSteps')) {
                 ? 'This portal is where you follow your program at Pangasinan State University and send your reports to the Internationalization Office.'
                 : 'This portal is where you apply for international mobility programs and follow your application until you travel and come back.' ?></p>
         </div>
+        <?php if ($guide): [$gTitle, $gSteps] = $guide; /* shown when "Help" is pressed, not on the first visit */ ?>
+        <section class="pg-page" id="pgPage" aria-labelledby="pgPageTitle" hidden>
+            <h3 id="pgPageTitle">This page: <?= $e($gTitle) ?></h3>
+            <ol><?php foreach ($gSteps as $s): ?><li><?= $e($s) ?></li><?php endforeach; ?></ol>
+        </section>
+        <?php endif; ?>
         <ol class="pg-welcome-steps">
             <?php foreach ($steps as $i => [$icon, $title, $text]): ?>
                 <li><span class="n" aria-hidden="true"><b><?= $i + 1 ?></b><i class="fa-solid <?= $e($icon) ?>"></i></span><div><strong><?= $e($title) ?></strong><span><?= $e($text) ?></span></div></li>

@@ -121,7 +121,7 @@ function showField(id, visible, requiredInputId = null) {
 }
 
 function setLabel(id, text, required) {
-    document.getElementById(id).innerHTML = text + (required ? '' : ' <span class="opt">(optional)</span>');
+    document.getElementById(id).innerHTML = text + (required ? ' <span class="req" aria-hidden="true">*</span>' : ' <span class="opt">(optional)</span>');
 }
 
 function toggleAccountType(type) {
@@ -146,7 +146,7 @@ function toggleAccountType(type) {
     document.getElementById('position').placeholder = isStudent ? 'e.g. Student, Class President'
         : (isFaculty ? 'e.g. Instructor I, Program Chair' : 'e.g. Administrative Officer II');
 
-    document.getElementById('programLabel').textContent = (isFaculty ? 'Program you teach in' : 'Program');
+    setLabel('programLabel', isFaculty ? 'Program you teach in' : 'Program', true);
     document.getElementById('typeHint').textContent = TYPE_HINTS[type] || '';
     filterPrograms();
     foldOptional();
@@ -197,6 +197,7 @@ function checkEmails() {
         ? 'The institutional email must end in ' + EMAIL_DOMAIN + '. Put any other address under Personal Email.' : '');
     pers.setCustomValidity(!v && !p ? 'Enter your PSU email or a personal email. One of them is enough.'
         : (v && p && v === p.toLowerCase() ? 'Your personal email must be different from your institutional email.' : ''));
+    setLabel('personalLabel', 'Personal email', !v);   // one email is enough: optional once a PSU email is typed
     document.getElementById('loginHint').textContent = v ? 'You will log in with ' + inst.value.trim() + '.'
         : (p ? 'You will log in with ' + p + '.' : '');
 }

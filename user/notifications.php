@@ -85,20 +85,12 @@ $categoryOf = static function (array $n): string {
     };
 };
 $tagLabels = [
-    'decisions'     => 'Application decisions',
-    'requirements'  => 'Requirements & deadlines',
-    'reviews'       => 'Document reviews',
-    'announcements' => 'Announcements & invitations',
-    'mobility'      => 'Mobility updates',
+    'decisions'     => 'Decisions',
+    'requirements'  => 'Requirements',
+    'reviews'       => 'Documents',
+    'announcements' => 'News',
+    'mobility'      => 'Travel',
 ];
-$filterIcons = [
-    'decisions'     => 'fa-file-circle-check',
-    'requirements'  => 'fa-list-check',
-    'reviews'       => 'fa-file-shield',
-    'announcements' => 'fa-bullhorn',
-    'mobility'      => 'fa-plane-departure',
-];
-
 /* Counts */
 $totalCount  = count($notifications);
 $unreadCount = 0;
@@ -153,41 +145,42 @@ foreach ($notifications as $n) {
 
 
 <div class="content-card np-page">
-    <div class="np-header">
-        <div class="np-header-left">
-            <div class="np-header-icon" aria-hidden="true">
-                <i class="fa-solid fa-bell"></i>
-                <b id="npHeaderBadge" <?= $unreadCount === 0 ? 'hidden' : '' ?>><?= $unreadCount > 99 ? '99+' : $unreadCount ?></b>
-            </div>
-            <div>
-                <h2>Notifications</h2>
-                <p id="npSummary">
-                    <?php if ($unreadCount > 0): ?>
-                        You have <strong><?= $unreadCount ?> unread</strong> of <?= $totalCount ?>. <?= h(site_text('portal_intro_notifications')) ?>
-                    <?php else: ?>
-                        You're all caught up. <?= h(site_text('portal_intro_notifications')) ?>
-                    <?php endif; ?>
-                </p>
-            </div>
+    <div class="e-title">
+        <div>
+            <h2 id="npSummary"><?php if ($unreadCount > 0): ?><strong><?= $unreadCount ?></strong> new <span><?= $unreadCount === 1 ? 'update' : 'updates' ?></span><?php else: ?>You are all caught up<?php endif; ?></h2>
+            <p><?= h(site_text('portal_intro_notifications')) ?></p>
         </div>
-        <button type="button" class="btn-mark-all" id="markAllBtn" onclick="markAllRead()" <?= $unreadCount === 0 ? 'disabled' : '' ?>>
-            <i class="fa-solid fa-check-double" aria-hidden="true"></i> Mark all as read
-        </button>
+        <button type="button" class="e-btn is-line" id="markAllBtn" onclick="markAllRead()" <?= $unreadCount === 0 ? 'disabled' : '' ?>>Mark all as read</button>
     </div>
+
+    <?php
+    /* The newest unread update that asks for something: missing or rejected requirements */
+    $urgent = null;
+    foreach ($notifications as $n) {
+        if (!$n['is_read'] && !empty($n['link']) && in_array($categoryOf($n), ['requirements', 'reviews'], true)
+            && preg_match('/incomplete|missing|reject|comply/i', $n['title'] . ' ' . $n['message']) && !str_contains((string)$n['title'], 'Approved')) { $urgent = $n; break; }
+    }
+    if ($urgent): ?>
+    <section class="np-urgent" id="npUrgent" data-for="<?= (int)$urgent['id'] ?>">
+        <span class="e-ico" aria-hidden="true"><i class="fa-solid fa-file-circle-exclamation"></i></span>
+        <div><b><?= h($urgent['title']) ?></b><p><?= h($urgent['message']) ?></p></div>
+        <a class="e-btn is-dark" href="?page=notifications&open=<?= (int)$urgent['id'] ?>">Open</a>
+    </section>
+    <?php endif; ?>
 
     <div class="np-body">
         <?php if (!empty($notifications)): ?>
-        <div class="np-filters" role="group" aria-label="Filter notifications">
+        <div class="np-filters e-seg" role="group" aria-label="Filter notifications">
             <button type="button" class="np-filter-btn active" data-filter="all" aria-pressed="true" onclick="filter('all', this)">
-                <i class="fa-solid fa-layer-group" aria-hidden="true"></i> All <span class="filter-count"><?= $totalCount ?></span>
+                All <span class="filter-count"><?= $totalCount ?></span>
             </button>
             <button type="button" class="np-filter-btn" data-filter="unread" aria-pressed="false" onclick="filter('unread', this)">
-                <i class="fa-solid fa-envelope" aria-hidden="true"></i> Unread <span class="filter-count"><?= $unreadCount ?></span>
+                Unread <span class="filter-count"><?= $unreadCount ?></span>
             </button>
             <?php foreach ($tagLabels as $key => $label):
                 if ((int)$typeCounts[$key] === 0) continue;   // hide empty categories ?>
                 <button type="button" class="np-filter-btn" data-filter="<?= h($key) ?>" aria-pressed="false" onclick="filter('<?= h($key) ?>', this)">
-                    <i class="fa-solid <?= h($filterIcons[$key]) ?>" aria-hidden="true"></i> <?= h($label) ?> <span class="filter-count"><?= (int)$typeCounts[$key] ?></span>
+                    <?= h($label) ?> <span class="filter-count"><?= (int)$typeCounts[$key] ?></span>
                 </button>
             <?php endforeach; ?>
         </div>
@@ -202,7 +195,6 @@ foreach ($notifications as $n) {
                     <?php foreach ($items as $n):
                         [$icon, $mod] = $iconFor($n);
                         $cat      = $categoryOf($n);
-                        $tagLabel = $tagLabels[$cat];
                         $isUnread = !$n['is_read'];
                         $hasLink  = !empty($n['link']) || $fallbackLink($n) !== null;
                         $openHref = !empty($n['link']) ? '?page=notifications&open=' . (int)$n['id'] : $fallbackLink($n);
@@ -225,17 +217,16 @@ foreach ($notifications as $n) {
                             <div class="notif-title"><?= h($n['title']) ?></div>
                             <div class="notif-message"><?= h($n['message']) ?></div>
                             <div class="notif-foot">
-                                <span class="notif-tag"><i class="fa-solid <?= h($filterIcons[$cat]) ?>" aria-hidden="true"></i> <?= h($tagLabel) ?></span>
                                 <?php if ($hasLink): ?>
                                     <a class="notif-open" href="<?= h($openHref) ?>" onclick="event.stopPropagation()">
-                                        <?= $cat === 'announcements' && str_starts_with((string)$n['title'], 'Announcement') ? 'Read announcement' : 'Open' ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                        <?= $cat === 'announcements' && str_starts_with((string)$n['title'], 'Announcement') ? 'Read announcement' : 'Open' ?>
                                     </a>
                                 <?php endif; ?>
                             </div>
                         </div>
 
                         <div class="notif-meta">
-                            <time class="notif-time" datetime="<?= $when ? h(date('c', $when)) : '' ?>"><?= $when ? h(date('M d, g:i A', $when)) : '' ?></time>
+                            <time class="notif-time" datetime="<?= $when ? h(date('c', $when)) : '' ?>"><?= $when ? h(date($groupLabel === 'Today' || $groupLabel === 'Yesterday' ? 'g:i A' : 'M j', $when)) : '' ?></time>
                             <span class="notif-status-dot" aria-hidden="true"></span>
                         </div>
                     </div>

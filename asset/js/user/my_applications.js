@@ -1,9 +1,9 @@
 /* Script for user/my_applications.php */
 /* Filter applications by status group */
 (function () {
-    var bar = document.querySelector('.apps-page .ma-filter');
+    var bar = document.querySelector('.apps-page .e-seg');
     if (!bar) return;
-    var cards = document.querySelectorAll('.apps-page .app-card');
+    var cards = document.querySelectorAll('.apps-page .acard');
     var none  = document.getElementById('maNone');
     bar.addEventListener('click', function (e) {
         var btn = e.target.closest('button[data-filter]');

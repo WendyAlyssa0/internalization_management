@@ -138,3 +138,43 @@ html body .pf-page .btn-danger-solid:disabled { opacity: .5; cursor: not-allowed
     html body .pf-page .pf-savebar { margin: 4px -14px -20px; padding: 12px 14px; }
     html body .pf-page .btn-save { width: 100%; }
 }
+/* =====================================================
+   DESIGN E: profile (user/profile.php). Name at the top, small menu at the side, simple form.
+   ===================================================== */
+html body.applicant-portal #mainContent .pf-page{display:grid;grid-template-columns:232px minmax(0,1fr);gap:18px;align-items:start}
+html body.applicant-portal #mainContent .pf-page .pf-header{position:relative;overflow:hidden;grid-column:1/-1;display:flex;align-items:center;gap:20px;margin:0;padding:24px 28px;border:0;border-bottom:5px solid #e9c45c;border-radius:16px;background:#2f529f;box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .pf-header::before{content:'';position:absolute;inset:0 0 0 40%;width:auto;height:auto;border:0;border-radius:0;opacity:.5;mix-blend-mode:lighten;pointer-events:none;background:url('../../img/psu-lion-hero.jpg') center 32%/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,#0000,#000 60%);mask-image:linear-gradient(90deg,#0000,#000 60%)}
+html body.applicant-portal #mainContent .pf-page .pf-header::after{content:none}
+html body.applicant-portal #mainContent .pf-page .pf-header > *{position:relative}
+html body.applicant-portal #mainContent .pf-page .profile-avatar-large{display:grid;place-items:center;flex:none;width:78px;height:78px;margin:0;border:4px solid #e9c45c;border-radius:50%;background:#fff;color:#2f529f;font:800 1.55rem var(--font-heading);box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .pf-who{flex:1;min-width:0}
+html body.applicant-portal #mainContent .pf-page .pf-who h2{margin:0;font:800 1.7rem/1.25 var(--font-heading);color:#fff;overflow-wrap:anywhere}
+html body.applicant-portal #mainContent .pf-page .pf-who p{margin:2px 0 0;font-size:1rem;color:#fff}
+html body.applicant-portal #mainContent .pf-page .pf-complete{display:flex;align-items:center;gap:14px;flex:none;width:330px;max-width:40%;margin:0;padding:0;border:0;background:none;box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .pf-complete > b{font:800 2.05rem/1 var(--font-heading);color:#e9c45c}
+html body.applicant-portal #mainContent .pf-page .pf-complete > div{flex:1;min-width:0}
+html body.applicant-portal #mainContent .pf-page .pf-complete .bar{height:8px;margin:0 0 6px;border-radius:9px;background:rgba(255,255,255,.28);overflow:hidden}
+html body.applicant-portal #mainContent .pf-page .pf-complete .bar > span{display:block;height:100%;border-radius:9px;background:#e9c45c}
+html body.applicant-portal #mainContent .pf-page .pf-complete small{display:block;font-size:.88rem;line-height:1.4;color:#fff}
+html body.applicant-portal #mainContent .pf-page .profile-tabs{display:flex;flex-direction:column;gap:2px;margin:0;padding:8px;border:1px solid #dce1ea;border-radius:14px;background:#fff;overflow:visible;box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .profile-tab{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;padding:9px 13px;border:0;border-radius:9px;background:none;color:#33415f;font:600 .95rem/1.3 var(--font-body,Inter,sans-serif);box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .profile-tab::after,html body.applicant-portal #mainContent .pf-page .profile-tab::before{content:none}
+html body.applicant-portal #mainContent .pf-page .profile-tab i{width:20px;margin:0;text-align:center;color:#2f529f}
+html body.applicant-portal #mainContent .pf-page .profile-tab:hover{background:#f3f5f9}
+html body.applicant-portal #mainContent .pf-page .profile-tab.active{background:#e8eef9;color:#2f529f;font-weight:700}
+html body.applicant-portal #mainContent .pf-page .profile-tab.danger-tab,html body.applicant-portal #mainContent .pf-page .profile-tab.danger-tab i{color:#b3261e}
+html body.applicant-portal #mainContent .pf-page .profile-tab.danger-tab.active{background:#fbe9e7}
+html body.applicant-portal #mainContent .pf-page .pf-body{min-width:0;margin:0;padding:0;border:0;background:none;box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .pf-card{margin:0 0 16px;padding:20px 22px;border:1px solid #dce1ea;border-radius:14px;background:#fff;box-shadow:none}
+html body.applicant-portal #mainContent .pf-page .pf-card > h3{display:block;margin:0;font:700 1.15rem/1.35 var(--font-heading);color:#14254f}
+html body.applicant-portal #mainContent .pf-page .pf-card > h3 > i{display:none}
+html body.applicant-portal #mainContent .pf-page .pf-card > .pf-sub{margin:2px 0 16px;font-size:.95rem;color:#566079}
+html body.applicant-portal #mainContent .pf-page .input-wrapper > svg{display:none}   /* no icons inside the boxes: easier to read */
+html body.applicant-portal #mainContent .pf-page .input-wrapper :is(input,select){height:46px;padding:0 14px;border:1px solid #b9c4d9;border-radius:10px;background-color:#fff;font-size:1rem;color:#14254f}
+html body.applicant-portal #mainContent .pf-page .input-wrapper select{padding-right:36px}
+html body.applicant-portal #mainContent .pf-page .pf-has-toggle input{padding-right:50px}
+html body.applicant-portal #mainContent .pf-page .input-wrapper :disabled{background-color:#f3f5f9;border-color:#dce1ea;color:#4d5a78;opacity:1}
+html body.applicant-portal #mainContent .pf-page .profile-form-group label{font-size:.93rem;font-weight:600;color:#14254f}
+html body.applicant-portal #mainContent .pf-page .opt{font-weight:400;color:#566079}
+html body.applicant-portal #mainContent .pf-page :is(.pf-header,.profile-tabs,.pf-body){margin:0 !important}
+html body.applicant-portal #mainContent .pf-page .pf-savebar{margin:0;border-radius:14px;border:1px solid #dce1ea;background:#fff;box-shadow:0 -10px 20px -18px rgba(20,37,79,.35)}

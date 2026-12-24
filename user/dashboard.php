@@ -315,23 +315,12 @@ $pageStyles = [
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     
-    <!-- External CSS -->
-    <link rel="stylesheet" href="../asset/css/user_accessibility.css">
-    <link rel="stylesheet" href="../asset/css/upload_docs.css">
-    <link rel="stylesheet" href="../asset/css/notifications.css">
-    <link rel="stylesheet" href="../asset/css/user_dashboard.css">
+    <!-- Styles. Order matters: base, this page, theme, website look, phone look -->
+    <link rel="stylesheet" href="../asset/css/user/portal_base.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_base.css') ?>">
     <?php foreach ($pageStyles[$page] ?? [] as $stylesheet): ?>
         <link rel="stylesheet" href="../asset/css/<?= h($stylesheet) ?>">
     <?php endforeach; ?>
-    <!-- Applicant portal visual refresh (presentation only; loaded last so it styles the shell and home page) -->
-    <link rel="stylesheet" href="../asset/css/applicant_portal.css">
-    <!-- Design pass matching the reviewed mockup (presentation only; must stay last) -->
-    <link rel="stylesheet" href="../asset/css/applicant_redesign.css">
-
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-    <link rel="stylesheet" href="../asset/css/user/dashboard.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/dashboard.css') ?>">
+    <link rel="stylesheet" href="../asset/css/user/portal_theme.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_theme.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <!-- Shared look of the portal: website colours, next step, quick menu for phones -->
     <link rel="stylesheet" href="../asset/css/user/portal_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_ui.css') ?>">
@@ -358,7 +347,7 @@ $pageStyles = [
         
         <div class="topbar-actions">
             <!-- New-user help: reopens the welcome window (config/portal_guide.php) -->
-            <button type="button" class="pg-help-link" data-open-welcome title="How the portal works"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>How it works</span></button>
+            <button type="button" class="pg-help-link" data-open-welcome title="Help for this page"><i class="fa-regular fa-circle-question" aria-hidden="true"></i><span>Help</span></button>
             <!-- Notification Bell -->
             <div class="notif-wrapper" id="notifWrapper">
                 <button class="notification-bell<?= $unreadCount > 0 ? ' has-unread' : '' ?>" id="notifToggle" type="button"

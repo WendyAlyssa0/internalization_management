@@ -72,21 +72,12 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
 <link rel="stylesheet" href="../asset/css/user/my_applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/my_applications.css') ?>">
 
 <section class="content-card apps-page" aria-labelledby="applications-title">
-    <header class="apps-header ma-card">
-        <div class="apps-head-copy">
-            <div class="ma-tile" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></div>
-            <div>
-                <h2 id="applications-title"><?= $currentPage === 'application_status' ? 'Application Status' : 'My Applications' ?></h2>
-                <p><?= h(site_text('portal_intro_applications')) ?></p>
-            </div>
+    <header class="e-title">
+        <div>
+            <h2 id="applications-title">Your applications</h2>
+            <p><?= h(site_text('portal_intro_applications')) ?></p>
         </div>
-        <?php if ($applications): ?>
-            <div class="apps-stats">
-                <div class="apps-stat"><strong><?= $appsTotal ?></strong><span>Total</span></div>
-                <div class="apps-stat"><strong><?= $groupCounts['waiting'] ?></strong><span>In review</span></div>
-                <div class="apps-stat"><strong><?= $groupCounts['active'] ?></strong><span>Approved</span></div>
-            </div>
-        <?php endif; ?>
+        <?php if ($applications): ?><a class="e-btn" href="?page=available_programs"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Apply<span class="e-wide"> to a program</span></span></a><?php endif; ?>
     </header>
 
     <?php
@@ -115,7 +106,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
         </div>
     <?php else: ?>
         <?php if ($appsTotal > 1): ?>
-            <div class="ma-filter" role="group" aria-label="Filter applications">
+            <div class="e-seg" role="group" aria-label="Filter applications">
                 <button type="button" class="active" data-filter="all" aria-pressed="true">All <b><?= $appsTotal ?></b></button>
                 <?php foreach (['waiting' => 'In review', 'active' => 'Approved', 'done' => 'Completed', 'rejected' => 'Not approved'] as $gKey => $gLabel):
                     if (!$groupCounts[$gKey]) continue; ?>
@@ -127,14 +118,30 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
         <div class="app-list">
             <?php foreach ($applications as $application):
                 $status = strtolower((string)($application['status'] ?? '')) ?: 'submitted';
-                /* Status -> [badge class, card class, icon] */
-                [$badgeClass, $cardClass, $badgeIcon] = match ($status) {
-                    'approved'     => ['badge-approved',  'is-approved',  'fa-circle-check'],
-                    'traveling'    => ['badge-traveling', 'is-traveling', 'fa-plane-departure'],
-                    'completed'    => ['badge-completed', 'is-completed', 'fa-flag-checkered'],
-                    'rejected'     => ['badge-rejected',  'is-rejected',  'fa-circle-xmark'],
-                    'under_review' => ['badge-review',    'is-review',    'fa-magnifying-glass'],
-                    default        => ['badge-pending',   'is-pending',   'fa-clock'],
+                $s        = wfNormalize($status);
+                $reqTotal = (int)$application['req_total'];
+                $reqDone  = min($reqTotal, (int)$application['req_done']);
+                $docsLeft = $reqTotal - $reqDone;
+                $appId    = (int)$application['id'];
+                /* Badge: [class, label] */
+                [$badge, $badgeText] = match ($s) {
+                    'approved'  => ['is-ok', 'Approved'],
+                    'traveling' => ['is-ok', 'Traveling'],
+                    'completed' => ['is-ok', 'Completed'],
+                    'rejected'  => ['is-no', 'Not approved'],
+                    default     => ['is-wait', $s === 'under_review' ? 'In review' : 'Sent'],
+                };
+                /* Where it is on the bar: Sent, Review, Documents, Travel, Program */
+                $at = match ($s) { 'approved' => $docsLeft > 0 ? 2 : 3, 'traveling' => 4, 'completed' => 5, 'rejected' => -1, default => 1 };
+                /* What to do next: [bold, text, button label, link, main button?] */
+                $next = match (true) {
+                    $s === 'approved' && $docsLeft > 0 => ['Next:', "upload your documents. {$reqDone} of {$reqTotal} sent.", 'Upload documents', '?page=documents&application=' . $appId, true],
+                    $s === 'approved'  => ['Next:', 'check your travel details.', 'Travel details', '?page=travel_information&id=' . $appId, true],
+                    $s === 'traveling' => ['Next:', 'send your weekly report.', 'Open Post-program', '?page=post_program&application=' . $appId, true],
+                    $s === 'completed' => ['Finished.', 'You completed this program.', '', '', false],
+                    $s === 'rejected'  => ['Not approved.', 'You can apply to another program.', 'See programs', '?page=available_programs', false],
+                    $reqTotal > 0      => ['Nothing to do now.', 'We will tell you when there is a decision.', "See requirements ({$reqTotal})", '?page=documents&application=' . $appId, false],
+                    default            => ['Nothing to do now.', 'We will tell you when there is a decision.', '', '', false],
                 };
                 $partnerInst = $application['partner_institution'] ?? null;
                 $countryName = $application['country_name'] ?? null;
@@ -142,50 +149,34 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
                 $endDay      = $fmtDay($application['end_date'] ?? null);
                 $appliedDay  = $fmtDay($application['created_at'] ?? null);
             ?>
-                <article class="app-card ma-card <?= $cardClass ?>" data-group="<?= h($appGroup($status)) ?>">
-                    <div class="app-info">
-                        <div class="app-title"><?= h($application['program_name'] ?? 'Program unavailable') ?></div>
-                        <div class="app-meta">
-                            <?php if ($partnerInst): ?>
-                                <span><i class="fa-solid fa-building-columns" aria-hidden="true"></i> <?= h($partnerInst) ?></span>
-                            <?php endif; ?>
-                            <?php if ($countryName): ?>
-                                <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= h($countryName) ?></span>
-                            <?php endif; ?>
-                            <?php if ($startDay && $endDay): ?>
-                                <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= h($startDay) ?> – <?= h($endDay) ?></span>
-                            <?php endif; ?>
+                <article class="acard <?= $badge ?>" data-group="<?= h($appGroup($status)) ?>">
+                    <div class="acard-place"><strong><?= h($countryName ?: 'Your program') ?></strong><i class="fa-solid fa-plane" aria-hidden="true"></i></div>
+                    <div class="acard-main">
+                        <div class="acard-top">
+                            <div>
+                                <h3><?= h($application['program_name'] ?? 'Program unavailable') ?></h3>
+                                <p><?= h(implode(' ', array_filter([$partnerInst ? $partnerInst . '.' : '', $startDay && $endDay ? $startDay . ' to ' . $endDay . '.' : '', $appliedDay ? 'Applied ' . $appliedDay . '.' : '']))) ?></p>
+                            </div>
+                            <span class="e-tag <?= $badge ?>"><?= $badgeText ?></span>
                         </div>
-                        <?php if ($appliedDay): ?>
-                            <span class="app-applied">Applied <?= h($appliedDay) ?></span>
+                        <?php if ($at >= 0): ?>
+                        <ol class="acard-steps" aria-label="Progress">
+                            <?php foreach (['Sent', 'Review', 'Documents', 'Travel', 'Program'] as $si => $sl): ?>
+                                <li class="<?= $si < $at ? 'is-done' : ($si === $at ? 'is-now' : '') ?>"<?= $si === $at ? ' aria-current="step"' : '' ?>><?= $sl ?><?php if ($si < $at): ?><span class="sr-only"> (done)</span><?php endif; ?></li>
+                            <?php endforeach; ?>
+                        </ol>
                         <?php endif; ?>
+                        <div class="acard-foot">
+                            <p><b><?= h($next[0]) ?></b> <?= h($next[1]) ?></p>
+                            <div class="e-acts">
+                                <a class="e-btn is-line" href="?page=my_application_detail&id=<?= $appId ?>">View details</a>
+                                <?php if ($next[2] !== ''): ?><a class="e-btn <?= $next[4] ? '' : 'is-line' ?>" href="<?= h($next[3]) ?>"><?= h($next[2]) ?></a><?php endif; ?>
+                            </div>
+                        </div>
                     </div>
-
-                    <div class="app-status">
-                        <span class="status-badge <?= $badgeClass ?>">
-                            <i class="fa-solid <?= $badgeIcon ?>" aria-hidden="true"></i>
-                            <?= h(ucfirst(str_replace('_', ' ', $status))) ?>
-                        </span>
-                        <?php if (wfDocumentsUnlocked($status)): ?>
-                            <a class="ma-btn primary" href="?page=documents&application=<?= (int)$application['id'] ?>">
-                                <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Upload documents
-                            </a>
-                        <?php elseif ($status !== 'rejected' && (int)$application['req_total'] > 0): ?>
-                            <?php /* Sir Kim: requirements and their templates are visible before approval */ ?>
-                            <a class="ma-btn ghost" href="?page=documents&application=<?= (int)$application['id'] ?>">
-                                <i class="fa-solid fa-list-check" aria-hidden="true"></i> Requirements (<?= (int)$application['req_total'] ?>)
-                            </a>
-                        <?php endif; ?>
-                        <a class="ma-btn <?= wfDocumentsUnlocked($status) ? 'ghost' : 'primary' ?>" href="?page=my_application_detail&id=<?= (int)$application['id'] ?>">
-                            View details <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                        </a>
-                    </div>
-
-                    <?= wfRenderStepper($status, ['done' => (int)$application['req_done'], 'total' => (int)$application['req_total']]) ?>
-                    <p class="app-next"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Next:</strong> <?= h(wfBanner($status)[2]) ?>.</span></p>
                 </article>
             <?php endforeach; ?>
-            <div class="ma-card ma-none" id="maNone">No applications in this group.</div>
+            <div class="e-card e-none" id="maNone" style="display:none">No applications in this group.</div>
         </div>
     <?php endif; ?>
 </section>

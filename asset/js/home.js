@@ -1,51 +1,60 @@
-/* ===================================================
-   PSU × IZN — Applicant Portal
-   Dashboard interactions (account menu + sidebar mobile)
-   =================================================== */
-
 document.addEventListener("DOMContentLoaded", () => {
   // ---- Account dropdown ----
-  const accountMenu = document.querySelector(".account-menu");
+  const accountMenu    = document.querySelector(".account-menu");
   const accountTrigger = document.querySelector(".account-trigger");
 
   if (accountMenu && accountTrigger) {
+    const setAccountOpen = (open) => {
+      accountMenu.classList.toggle("open", open);
+      accountTrigger.setAttribute("aria-expanded", String(open));
+    };
+    accountTrigger.setAttribute("aria-expanded", "false");
+    accountTrigger.setAttribute("aria-haspopup", "true");
+
     accountTrigger.addEventListener("click", (e) => {
       e.stopPropagation();
-      // FIX: Changed from 'active' to 'open' to match your CSS
-      accountMenu.classList.toggle("open");
+      setAccountOpen(!accountMenu.classList.contains("open"));
     });
 
-    // Close dropdown when clicking outside
     document.addEventListener("click", (e) => {
-      if (!accountMenu.contains(e.target)) {
-        accountMenu.classList.remove("open");
-      }
+      if (!accountMenu.contains(e.target)) setAccountOpen(false);
     });
   }
 
-  // ---- Mobile Sidebar Toggle ----
+  // ---- Mobile sidebar ----
   const mobileMenuBtn = document.querySelector(".mobile-menu");
-  const sidebar = document.getElementById("sidebar");
-  const body = document.body;
+  const sidebar       = document.getElementById("sidebar");
+  const body          = document.body;
 
   if (mobileMenuBtn && sidebar) {
+    const setSidebarOpen = (open) => {
+      sidebar.classList.toggle("is-open", open);
+      body.classList.toggle("sidebar-open", open);
+      mobileMenuBtn.setAttribute("aria-expanded", String(open));
+    };
+    mobileMenuBtn.setAttribute("aria-expanded", "false");
+
     mobileMenuBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      sidebar.classList.toggle("is-open");
-      body.classList.toggle("sidebar-open");
-      
-      // Optional: Update aria-expanded for accessibility
-      const isExpanded = sidebar.classList.contains("is-open");
-      mobileMenuBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+      setSidebarOpen(!sidebar.classList.contains("is-open"));
     });
 
-    // Close sidebar when clicking the dark overlay outside of it
-    body.addEventListener("click", (e) => {
-      if (body.classList.contains("sidebar-open") && !sidebar.contains(e.target) && !mobileMenuBtn.contains(e.target)) {
-        sidebar.classList.remove("is-open");
-        body.classList.remove("sidebar-open");
-        mobileMenuBtn.setAttribute("aria-expanded", "false");
-      }
+    document.addEventListener("click", (e) => {
+      if (!body.classList.contains("sidebar-open")) return;
+      if (sidebar.contains(e.target) || mobileMenuBtn.contains(e.target)) return;
+      setSidebarOpen(false);
     });
   }
+
+  // ---- Escape closes both ----
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    accountMenu?.classList.remove("open");
+    accountTrigger?.setAttribute("aria-expanded", "false");
+    if (body.classList.contains("sidebar-open")) {
+      sidebar.classList.remove("is-open");
+      body.classList.remove("sidebar-open");
+      mobileMenuBtn?.setAttribute("aria-expanded", "false");
+    }
+  });
 });

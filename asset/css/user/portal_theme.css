@@ -1,0 +1,2515 @@
+/* Applicant portal: theme used by every page (loaded after portal_base.css).
+   For new changes, edit portal_ui.css (website) or portal_mobile.css (phones).
+   Contents, in loading order (keep this order):
+     1. Portal look
+     2. Redesign
+     3. Top bar, menus and dropdowns
+*/
+
+
+/* ==========================================================
+   1. Portal look
+   ========================================================== */
+/* =====================================================================
+   PSUxIZN Applicant Portal: 2026 visual refresh
+   ---------------------------------------------------------------------
+   Presentation only. Loaded last by user/dashboard.php, so it restyles the
+   existing markup without changing any PHP, data or behaviour.
+
+   Every rule is scoped under body.applicant-portal, which gives it a higher
+   specificity than the inline <style> blocks in user/dashboard.php and
+   user/home.php. Home-page components are additionally scoped under
+   .home-dashboard so other applicant pages keep their own look.
+   Removing the <link> to this file restores the previous design.
+
+   Sections
+     0. Tokens
+     1. Page background & typography
+     2. Sidebar
+     3. Top header
+     4. Page frame & shared cards
+     5. Welcome hero & approval banner
+     6. Statistics cards
+     7. Action cards: pending requirements & notifications
+     8. Status badges
+     9. Application progress timeline
+    10. Responsive
+    11. Reduced motion
+   ===================================================================== */
+
+/* 0. Tokens ----------------------------------------------------------- */
+body.applicant-portal {
+    --ap-navy: #0b1a30;
+    --ap-navy-2: #10264a;
+    --ap-blue: #1c3d6e;
+    --ap-blue-soft: #eaf1fb;
+    --ap-gold: #e4b134;
+    --ap-gold-deep: #b8860b;
+    --ap-gold-soft: #fdf6e3;
+    --ap-surface: #ffffff;
+    --ap-canvas: #f4f6fb;
+    --ap-line: #e6ebf2;
+    --ap-line-strong: #d7dfeb;
+    --ap-ink: #0f172a;
+    --ap-ink-2: #334155;
+    --ap-muted: #64748b;
+    --ap-faint: #94a3b8;
+
+    --ap-ok: #15803d;      --ap-ok-bg: #ecfdf3;      --ap-ok-line: #bbf7d0;
+    --ap-warn: #a16207;    --ap-warn-bg: #fffbeb;    --ap-warn-line: #fde68a;
+    --ap-info: #1d4ed8;    --ap-info-bg: #eff6ff;    --ap-info-line: #bfdbfe;
+    --ap-bad: #b91c1c;     --ap-bad-bg: #fef2f2;     --ap-bad-line: #fecaca;
+    --ap-neutral: #475569; --ap-neutral-bg: #f1f5f9; --ap-neutral-line: #e2e8f0;
+
+    --ap-r-sm: 10px;
+    --ap-r: 16px;
+    --ap-r-lg: 22px;
+    --ap-shadow-xs: 0 1px 2px rgba(15, 23, 42, .04);
+    --ap-shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px -6px rgba(15, 23, 42, .08);
+    --ap-shadow-md: 0 2px 4px rgba(15, 23, 42, .04), 0 16px 32px -16px rgba(11, 26, 48, .18);
+    --ap-ease: cubic-bezier(.2, .8, .2, 1);
+
+    /* Shared variables the existing pages already read */
+    --psu-navy: var(--ap-navy);
+    --psu-blue: var(--ap-blue);
+    --psu-gold: var(--ap-gold);
+    --psu-gold-light: #f0c85a;
+    --bg-main: var(--ap-canvas);
+    --border-light: var(--ap-line);
+    --text-main: var(--ap-ink);
+    --text-muted: var(--ap-muted);
+    --text-light: var(--ap-faint);
+    --radius-sm: var(--ap-r-sm);
+    --radius: var(--ap-r);
+    --radius-lg: var(--ap-r-lg);
+    --shadow-sm: var(--ap-shadow-xs);
+    --shadow-card: var(--ap-shadow-md);
+    --topbar-h: 76px;
+}
+
+/* 1. Page background & typography ------------------------------------ */
+/* html prefix: the inline <style> in user/dashboard.php comes after this file */
+html body.applicant-portal {
+    background-color: var(--ap-canvas);
+    /* Soft brand glow instead of the old grid pattern */
+    background-image:
+        radial-gradient(1200px 420px at 85% -120px, rgba(228, 177, 52, .10), transparent 70%),
+        radial-gradient(900px 380px at 30% -160px, rgba(28, 61, 110, .10), transparent 70%);
+    background-size: auto;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    color: var(--ap-ink);
+    font-size: 15px;
+    line-height: 1.6;
+}
+body.applicant-portal h1,
+body.applicant-portal h2,
+body.applicant-portal h3,
+body.applicant-portal h4 {
+    color: var(--ap-navy);
+    letter-spacing: -0.02em;
+}
+body.applicant-portal :focus-visible {
+    outline: 3px solid rgba(228, 177, 52, .55);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+/* 2. Sidebar ---------------------------------------------------------- */
+body.applicant-portal .sidebar {
+    background: linear-gradient(180deg, #0b1a30 0%, #0d2142 55%, #0b1a30 100%);
+    background-size: auto;
+    border-right: 1px solid rgba(255, 255, 255, .06);
+    padding: 22px 14px 18px;
+    box-shadow: 1px 0 0 rgba(255, 255, 255, .02), 8px 0 32px -24px rgba(0, 0, 0, .6);
+}
+body.applicant-portal .sidebar::after { display: none; }
+
+/* Logo area */
+body.applicant-portal .sidebar .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px 22px;
+    margin: 0 0 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+body.applicant-portal .sidebar .brand-logo {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    padding: 3px;
+    background: linear-gradient(135deg, var(--ap-gold), #f6d77a);
+    box-shadow: 0 6px 18px -6px rgba(228, 177, 52, .55);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+body.applicant-portal .sidebar .brand-logo img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #fff;
+}
+body.applicant-portal .sidebar .brand-text b {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: .98rem;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+body.applicant-portal .sidebar .brand-text small {
+    display: block;
+    margin-top: 4px;
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ap-gold);
+}
+
+/* Section labels */
+body.applicant-portal .nav-section {
+    margin: 22px 12px 8px;
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, .38);
+}
+body.applicant-portal .nav-section:first-child { margin-top: 2px; }
+
+/* Menu items */
+body.applicant-portal .sidebar-nav { gap: 2px; }
+body.applicant-portal .nav-link {
+    position: relative;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    font-size: .88rem;
+    font-weight: 500;
+    color: rgba(226, 232, 240, .82);
+    transition: background .2s var(--ap-ease), color .2s var(--ap-ease), transform .2s var(--ap-ease);
+}
+body.applicant-portal .nav-link i {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 9px;
+    font-size: .9rem;
+    color: rgba(203, 213, 225, .85);
+    background: rgba(255, 255, 255, .04);
+    opacity: 1;
+    transition: background .2s var(--ap-ease), color .2s var(--ap-ease);
+}
+body.applicant-portal .nav-link:hover {
+    background: rgba(255, 255, 255, .06);
+    color: #fff;
+    transform: translateX(2px);
+}
+body.applicant-portal .nav-link:hover i {
+    color: var(--ap-gold);
+    background: rgba(228, 177, 52, .12);
+}
+body.applicant-portal .nav-link.active {
+    background: linear-gradient(90deg, rgba(228, 177, 52, .16) 0%, rgba(228, 177, 52, .04) 100%);
+    border-color: rgba(228, 177, 52, .18);
+    color: #fff;
+    font-weight: 600;
+}
+body.applicant-portal .nav-link.active::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 50%;
+    width: 4px;
+    height: 24px;
+    transform: translateY(-50%);
+    border-radius: 0 4px 4px 0;
+    background: var(--ap-gold);
+    box-shadow: 0 0 12px rgba(228, 177, 52, .6);
+}
+body.applicant-portal .nav-link.active i {
+    color: var(--ap-navy);
+    background: var(--ap-gold);
+}
+body.applicant-portal .nav-link em {
+    background: var(--ap-gold);
+    color: var(--ap-navy);
+    box-shadow: 0 0 0 3px rgba(228, 177, 52, .18);
+}
+
+/* Sub-menu (in-page sections) */
+body.applicant-portal .nav-subnav {
+    margin: 4px 0 8px 27px;
+    padding-left: 14px;
+    border-left: 1px dashed rgba(255, 255, 255, .14);
+    gap: 1px;
+}
+body.applicant-portal .nav-sublink {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: .8rem;
+    color: rgba(203, 213, 225, .72);
+}
+body.applicant-portal .nav-sublink:hover { color: #fff; background: rgba(255, 255, 255, .05); }
+body.applicant-portal .nav-sublink.is-current {
+    color: var(--ap-gold);
+    background: rgba(228, 177, 52, .10);
+    font-weight: 600;
+}
+body.applicant-portal .nav-sublink.is-current::before { left: -15px; width: 2px; }
+
+/* Footer */
+body.applicant-portal .sidebar-foot {
+    margin-top: 20px;
+    padding: 16px 10px 0;
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    font-size: .7rem;
+    line-height: 1.5;
+    color: rgba(203, 213, 225, .5);
+}
+
+/* 3. Top header ------------------------------------------------------- */
+body.applicant-portal .topbar {
+    height: var(--topbar-h);
+    padding: 0 40px;
+    background: rgba(255, 255, 255, .78);
+    backdrop-filter: saturate(160%) blur(14px);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+    border-bottom: 1px solid rgba(215, 223, 235, .7);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .6), 0 6px 24px -18px rgba(11, 26, 48, .25);
+}
+body.applicant-portal .topbar-title {
+    font-family: var(--font-heading);
+    font-size: 1.28rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ap-navy);
+}
+body.applicant-portal .topbar-actions { gap: 12px; }
+body.applicant-portal .sidebar-toggle {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--ap-surface);
+    border: 1px solid var(--ap-line);
+    box-shadow: var(--ap-shadow-xs);
+}
+
+/* Notification icon */
+body.applicant-portal .notification-bell {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--ap-surface);
+    border: 1px solid var(--ap-line);
+    color: var(--ap-ink-2);
+    box-shadow: var(--ap-shadow-xs);
+    transition: transform .2s var(--ap-ease), box-shadow .2s var(--ap-ease), border-color .2s var(--ap-ease), color .2s;
+}
+body.applicant-portal .notification-bell:hover,
+body.applicant-portal .notif-wrapper.open .notification-bell {
+    color: var(--ap-navy);
+    border-color: var(--ap-line-strong);
+    background: var(--ap-surface);
+    box-shadow: var(--ap-shadow-sm);
+    transform: translateY(-1px);
+}
+body.applicant-portal .notification-bell .badge {
+    top: -5px;
+    right: -5px;
+    min-width: 20px;
+    height: 20px;
+    background: #e11d48;
+    border: 2px solid #fff;
+    box-shadow: 0 4px 10px -2px rgba(225, 29, 72, .5);
+}
+
+/* Dropdowns */
+body.applicant-portal .notif-dropdown,
+body.applicant-portal .user-dropdown-menu {
+    border-radius: var(--ap-r);
+    border: 1px solid var(--ap-line);
+    box-shadow: 0 24px 48px -20px rgba(11, 26, 48, .28), 0 2px 6px rgba(15, 23, 42, .05);
+}
+body.applicant-portal .notif-dropdown { width: 360px; }
+body.applicant-portal .notif-header { background: var(--ap-surface); padding: 16px 18px; }
+body.applicant-portal .notif-header a { color: var(--ap-blue); }
+body.applicant-portal .notif-list { padding: 6px; }
+body.applicant-portal .notif-item { border-radius: 12px; padding: 12px; }
+body.applicant-portal .notif-item.unread { background: var(--ap-gold-soft); }
+body.applicant-portal .notif-item:hover { background: var(--ap-canvas); }
+body.applicant-portal .notif-icon { border-radius: 12px; }
+body.applicant-portal .notif-icon.gold { background: #fef3c7; color: var(--ap-gold-deep); }
+body.applicant-portal .notif-icon.blue { background: var(--ap-blue-soft); color: var(--ap-blue); }
+
+/* Profile area */
+body.applicant-portal .topbar .user {
+    padding: 5px 14px 5px 5px;
+    gap: 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ap-line);
+    background: var(--ap-surface);
+    box-shadow: var(--ap-shadow-xs);
+    transition: box-shadow .2s var(--ap-ease), border-color .2s var(--ap-ease), transform .2s var(--ap-ease);
+}
+body.applicant-portal .topbar .user:hover,
+body.applicant-portal .user-dropdown-wrapper.open .user {
+    border-color: var(--ap-line-strong);
+    box-shadow: var(--ap-shadow-sm);
+    transform: translateY(-1px);
+}
+body.applicant-portal .user-avatar {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--ap-gold), #f3cd63);
+    color: var(--ap-navy);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55);
+}
+body.applicant-portal .user-name { font-size: .86rem; color: var(--ap-navy); }
+body.applicant-portal .user-role { font-size: .72rem; color: var(--ap-muted); }
+body.applicant-portal .dropdown-item { border-radius: 10px; }
+
+/* 4. Page frame & shared cards --------------------------------------- */
+body.applicant-portal .page-body {
+    max-width: 1240px;
+    padding: 36px 40px 56px;
+}
+body.applicant-portal .content-card {
+    border-radius: var(--ap-r-lg);
+    border: 1px solid var(--ap-line);
+    box-shadow: var(--ap-shadow-sm);
+}
+body.applicant-portal .page-header h2 { font-size: 1.6rem; letter-spacing: -0.025em; }
+
+/* 5. Welcome hero & approval banner ----------------------------------- */
+body.applicant-portal .home-dashboard { gap: 28px; }
+
+body.applicant-portal .home-dashboard .welcome-header {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    margin: 0;
+    padding: 40px 44px;
+    border-radius: var(--ap-r-lg);
+    border: 1px solid var(--ap-line);
+    background:
+        linear-gradient(115deg, #ffffff 0%, #f6f8fd 48%, #fdf7e6 100%);
+    box-shadow: var(--ap-shadow-sm);
+}
+/* Decorative globe rings: a quiet nod to international mobility */
+body.applicant-portal .home-dashboard .welcome-header::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    right: -70px;
+    top: 50%;
+    width: 340px;
+    height: 340px;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at center, transparent 44%, rgba(28, 61, 110, .07) 44.5%, transparent 45.5%),
+        radial-gradient(circle at center, transparent 60%, rgba(28, 61, 110, .06) 60.5%, transparent 61.5%),
+        radial-gradient(circle at center, transparent 76%, rgba(228, 177, 52, .16) 76.5%, transparent 77.5%),
+        radial-gradient(circle at 35% 35%, rgba(228, 177, 52, .16), transparent 60%);
+}
+body.applicant-portal .home-dashboard .welcome-header::after {
+    content: "";
+    position: absolute;
+    left: 44px;
+    top: 0;
+    width: 64px;
+    height: 4px;
+    border-radius: 0 0 4px 4px;
+    background: linear-gradient(90deg, var(--ap-gold), #f3cd63);
+}
+body.applicant-portal .home-dashboard .welcome-header h2 {
+    font-size: clamp(1.6rem, 1.2rem + 1.3vw, 2.2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    color: var(--ap-navy);
+    margin: 0 0 10px;
+    max-width: 640px;
+}
+body.applicant-portal .home-dashboard .welcome-header p {
+    font-size: 1.02rem;
+    color: var(--ap-muted);
+    max-width: 560px;
+}
+
+/* Approval banner */
+body.applicant-portal .home-dashboard .approval-banner {
+    position: relative;
+    overflow: hidden;
+    margin: 0;
+    padding: 30px 34px;
+    gap: 22px;
+    border-radius: var(--ap-r-lg);
+    border: 1px solid rgba(255, 255, 255, .06);
+    background: linear-gradient(120deg, #0b1a30 0%, #13305a 70%, #1c3d6e 100%);
+    background-size: auto;
+    box-shadow: 0 24px 48px -28px rgba(11, 26, 48, .7);
+}
+body.applicant-portal .home-dashboard .approval-banner::after {
+    content: "";
+    position: absolute;
+    right: -60px;
+    bottom: -90px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(228, 177, 52, .22), transparent 65%);
+    pointer-events: none;
+}
+body.applicant-portal .home-dashboard .banner-icon {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    background: rgba(228, 177, 52, .14);
+    border: 1px solid rgba(228, 177, 52, .32);
+    font-size: 1.5rem;
+}
+body.applicant-portal .home-dashboard .banner-body { position: relative; z-index: 1; }
+body.applicant-portal .home-dashboard .banner-body h3 { font-size: 1.3rem; letter-spacing: -0.02em; color: #ffffff; }
+body.applicant-portal .home-dashboard .banner-body p { color: #cbd5e1; }
+body.applicant-portal .home-dashboard .banner-dates {
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .09);
+    margin: 6px 0 16px !important;
+}
+body.applicant-portal .btn-gold {
+    border-radius: 12px;
+    padding: 12px 22px;
+    background: linear-gradient(135deg, var(--ap-gold) 0%, #f0c85a 100%);
+    color: var(--ap-navy);
+    box-shadow: 0 10px 22px -12px rgba(228, 177, 52, .9);
+    transition: transform .2s var(--ap-ease), box-shadow .2s var(--ap-ease), filter .2s;
+}
+/* Banner button: no extra top margin; full width only on phones (see 10. Responsive) */
+body.applicant-portal .home-dashboard .approval-banner .btn-gold { margin-top: 0; width: auto; }
+body.applicant-portal .btn-gold:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.03);
+    box-shadow: 0 16px 28px -14px rgba(228, 177, 52, .95);
+}
+
+/* 6. Statistics cards ------------------------------------------------- */
+body.applicant-portal .home-dashboard .stat-grid {
+    /* 4 across on wide screens, 2 x 2 below 1100px (no orphan card) */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+body.applicant-portal .home-dashboard .stat-card {
+    position: relative;
+    overflow: hidden;
+    padding: 22px 22px;
+    gap: 16px;
+    border-radius: var(--ap-r);
+    border: 1px solid var(--ap-line);
+    background: var(--ap-surface);
+    box-shadow: var(--ap-shadow-xs);
+    transition: transform .25s var(--ap-ease), box-shadow .25s var(--ap-ease), border-color .25s var(--ap-ease);
+}
+body.applicant-portal .home-dashboard .stat-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--ap-line-strong);
+    box-shadow: var(--ap-shadow-md);
+}
+body.applicant-portal .home-dashboard .stat-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    font-size: 1.2rem;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .04);
+}
+body.applicant-portal .home-dashboard .stat-icon.blue  { background: var(--ap-blue-soft); color: var(--ap-blue); }
+body.applicant-portal .home-dashboard .stat-icon.gold  { background: #fef3c7; color: var(--ap-gold-deep); }
+body.applicant-portal .home-dashboard .stat-icon.green { background: var(--ap-ok-bg); color: var(--ap-ok); }
+body.applicant-portal .home-dashboard .stat-icon.red   { background: #fff1f2; color: #e11d48; }
+body.applicant-portal .home-dashboard .stat-content { min-width: 0; }
+body.applicant-portal .home-dashboard .stat-value {
+    font-size: 1.95rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--ap-navy);
+    font-variant-numeric: tabular-nums;
+}
+body.applicant-portal .home-dashboard .stat-label {
+    margin-top: 6px;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--ap-muted);
+    letter-spacing: .01em;
+}
+
+/* 7. Action cards: pending requirements & notifications -------------- */
+body.applicant-portal .home-dashboard .action-grid { gap: 22px; }
+body.applicant-portal .home-dashboard .progress-card {
+    padding: 26px;
+    border-radius: var(--ap-r-lg);
+    border: 1px solid var(--ap-line);
+    background: var(--ap-surface);
+    box-shadow: var(--ap-shadow-xs);
+    transition: box-shadow .25s var(--ap-ease), border-color .25s var(--ap-ease);
+}
+body.applicant-portal .home-dashboard .action-grid .progress-card:hover {
+    border-color: var(--ap-line-strong);
+    box-shadow: var(--ap-shadow-sm);
+}
+body.applicant-portal .home-dashboard .progress-head { align-items: center; }
+body.applicant-portal .home-dashboard .progress-title {
+    font-family: var(--font-heading);
+    font-size: 1.04rem;
+    font-weight: 700;
+    color: var(--ap-navy);
+    letter-spacing: -0.01em;
+}
+/* Icon chip in front of card titles */
+body.applicant-portal .home-dashboard .action-grid .progress-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+body.applicant-portal .home-dashboard .action-grid .progress-title i {
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 11px;
+    background: #fef3c7;
+    color: var(--ap-gold-deep);
+    font-size: .95rem;
+}
+body.applicant-portal .home-dashboard #alerts-title i {
+    background: var(--ap-blue-soft);
+    color: var(--ap-blue);
+}
+
+/* Link buttons ("My documents", "View all", "Upload", "View details") */
+body.applicant-portal .home-dashboard .progress-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--ap-line);
+    background: var(--ap-canvas);
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--ap-blue);
+    white-space: nowrap;
+    transition: background .2s var(--ap-ease), color .2s, border-color .2s, transform .2s var(--ap-ease);
+}
+body.applicant-portal .home-dashboard .progress-link:hover {
+    background: var(--ap-gold-soft);
+    border-color: var(--ap-warn-line);
+    color: var(--ap-navy);
+    transform: translateY(-1px);
+}
+body.applicant-portal .home-dashboard .action-more .progress-link,
+body.applicant-portal .home-dashboard .progress-empty .progress-link {
+    padding: 3px 10px;
+    margin-left: 4px;
+}
+
+/* Empty states */
+body.applicant-portal .home-dashboard .action-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px dashed var(--ap-line-strong);
+    background: linear-gradient(180deg, #fbfcfe 0%, #f6f8fb 100%);
+    font-size: .9rem;
+    line-height: 1.5;
+    color: var(--ap-ink-2);
+}
+body.applicant-portal .home-dashboard .action-empty i {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ap-ok-bg);
+    color: var(--ap-ok) !important;
+    font-size: 1rem;
+}
+
+/* Requirement groups */
+body.applicant-portal .home-dashboard .req-group + .req-group {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--ap-line);
+}
+body.applicant-portal .home-dashboard .req-group-head {
+    align-items: center;
+    margin-bottom: 12px;
+    font-family: var(--font-heading);
+    font-size: .92rem;
+    color: var(--ap-navy);
+}
+body.applicant-portal .home-dashboard .action-list { gap: 8px; }
+body.applicant-portal .home-dashboard .action-list li {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--ap-line);
+    background: #fbfcfe;
+    font-size: .88rem;
+    flex-wrap: wrap;
+    transition: background .2s, border-color .2s;
+}
+body.applicant-portal .home-dashboard .action-list li:hover {
+    background: #fff;
+    border-color: var(--ap-line-strong);
+}
+body.applicant-portal .home-dashboard .action-name {
+    font-weight: 600;
+    color: var(--ap-ink);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Notifications list */
+body.applicant-portal .home-dashboard .action-list.alerts li {
+    gap: 12px;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+}
+body.applicant-portal .home-dashboard .alert-icon {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 11px;
+    border: 0;
+}
+body.applicant-portal .home-dashboard .alert-icon::before { display: none; }
+body.applicant-portal .home-dashboard .alert-body strong { font-size: .9rem; color: var(--ap-navy); }
+body.applicant-portal .home-dashboard .alert-body span { font-size: .85rem; line-height: 1.5; color: var(--ap-muted); }
+body.applicant-portal .home-dashboard .alert-body small { font-size: .74rem; color: var(--ap-faint); font-weight: 500; }
+body.applicant-portal .home-dashboard .action-more { font-size: .82rem; color: var(--ap-muted); }
+
+/* 8. Status badges ---------------------------------------------------- */
+/* Soft background, clear text colour, sentence case, small status dot. */
+body.applicant-portal .home-dashboard .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: .76rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+body.applicant-portal .home-dashboard .pill i { margin: 0; font-size: .72rem; }
+body.applicant-portal .home-dashboard .pill.green { background: var(--ap-ok-bg);      color: var(--ap-ok);      border-color: var(--ap-ok-line); }
+body.applicant-portal .home-dashboard .pill.gold  { background: var(--ap-warn-bg);    color: var(--ap-warn);    border-color: var(--ap-warn-line); }
+body.applicant-portal .home-dashboard .pill.blue  { background: var(--ap-info-bg);    color: var(--ap-info);    border-color: var(--ap-info-line); }
+body.applicant-portal .home-dashboard .pill.red   { background: var(--ap-bad-bg);     color: var(--ap-bad);     border-color: var(--ap-bad-line); }
+body.applicant-portal .home-dashboard .pill.navy  { background: #e8eef8;              color: var(--ap-navy);    border-color: #d3deef; }
+body.applicant-portal .home-dashboard .pill.gray  { background: var(--ap-neutral-bg); color: var(--ap-neutral); border-color: var(--ap-neutral-line); }
+/* Icon-only badges in the notification list keep their square chip */
+body.applicant-portal .home-dashboard .alert-icon.pill { padding: 0; }
+body.applicant-portal .home-dashboard .badge-row { gap: 8px; margin-top: 12px; }
+
+/* 9. Application progress timeline (main highlight) ------------------ */
+body.applicant-portal .home-dashboard .progress-section { gap: 18px; }
+body.applicant-portal .home-dashboard .progress-section > h3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.3rem;
+    letter-spacing: -0.02em;
+}
+body.applicant-portal .home-dashboard .progress-section > h3::before {
+    content: "";
+    width: 6px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--ap-gold), var(--ap-blue));
+}
+
+/* Application cards in the progress section */
+body.applicant-portal .home-dashboard .progress-section > .progress-card {
+    position: relative;
+    overflow: hidden;
+    padding: 30px 32px;
+    box-shadow: var(--ap-shadow-sm);
+}
+body.applicant-portal .home-dashboard .progress-section > .progress-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--ap-blue) 0%, var(--ap-gold) 100%);
+}
+body.applicant-portal .home-dashboard .progress-section > .progress-card:hover { box-shadow: var(--ap-shadow-md); }
+body.applicant-portal .home-dashboard .progress-section > .progress-card > .progress-head {
+    align-items: flex-start;
+    margin-bottom: 30px;
+}
+body.applicant-portal .home-dashboard .progress-section > .progress-card > .progress-head .progress-title {
+    font-size: 1.22rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+body.applicant-portal .home-dashboard .progress-sub { margin-top: 4px; font-size: .86rem; color: var(--ap-muted); }
+
+/* Timeline track */
+body.applicant-portal .home-dashboard .stepper {
+    position: relative;
+    gap: 0;
+    margin: 0 0 30px;
+    padding: 22px 8px 18px;
+    border-radius: var(--ap-r);
+    background: linear-gradient(180deg, #f8fafd 0%, #f3f6fb 100%);
+    border: 1px solid var(--ap-line);
+}
+body.applicant-portal .home-dashboard .step {
+    padding: 0 6px;
+    font-size: .84rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ap-faint);
+}
+/* Connector between steps */
+body.applicant-portal .home-dashboard .step::before {
+    top: 19px;
+    left: calc(-50% + 26px);
+    width: calc(100% - 52px);
+    height: 4px;
+    border-radius: 4px;
+    background: var(--ap-line-strong);
+}
+/* Step indicator */
+body.applicant-portal .home-dashboard .step-dot {
+    width: 42px;
+    height: 42px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    border: 2px solid var(--ap-line-strong);
+    background: #fff;
+    color: var(--ap-faint);
+    font-size: .85rem;
+    box-shadow: 0 0 0 5px #f5f7fb;
+    transition: transform .25s var(--ap-ease), box-shadow .25s var(--ap-ease);
+}
+/* Completed step */
+body.applicant-portal .home-dashboard .step.done { color: var(--ap-navy); }
+body.applicant-portal .home-dashboard .step.done::before { background: linear-gradient(90deg, var(--ap-blue), #2c5799); }
+body.applicant-portal .home-dashboard .step.done .step-dot {
+    border-color: var(--ap-blue);
+    background: linear-gradient(135deg, var(--ap-blue), #2c5799);
+    color: #fff;
+    box-shadow: 0 0 0 5px #f5f7fb, 0 8px 18px -8px rgba(28, 61, 110, .7);
+}
+/* Active step */
+body.applicant-portal .home-dashboard .step.current { color: var(--ap-navy); font-weight: 700; }
+body.applicant-portal .home-dashboard .step.current::before { background: linear-gradient(90deg, #2c5799, var(--ap-gold)); }
+body.applicant-portal .home-dashboard .step.current .step-dot {
+    border: 3px solid var(--ap-gold);
+    background: #fff;
+    color: var(--ap-gold-deep);
+    box-shadow: 0 0 0 5px rgba(228, 177, 52, .18), 0 8px 20px -8px rgba(228, 177, 52, .8);
+    animation: ap-step-glow 2.4s var(--ap-ease) infinite;
+}
+body.applicant-portal .home-dashboard .step.current .step-dot:empty::after {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ap-gold);
+}
+/* Rejected step */
+body.applicant-portal .home-dashboard .step.rejected { color: var(--ap-bad); }
+body.applicant-portal .home-dashboard .step.rejected::before { background: var(--ap-bad-line); }
+body.applicant-portal .home-dashboard .step.rejected .step-dot {
+    border-color: #dc2626;
+    background: #dc2626;
+    color: #fff;
+    box-shadow: 0 0 0 5px #fdecec, 0 8px 18px -8px rgba(220, 38, 38, .7);
+}
+@keyframes ap-step-glow {
+    0%, 100% { box-shadow: 0 0 0 5px rgba(228, 177, 52, .18), 0 8px 20px -8px rgba(228, 177, 52, .8); }
+    50%      { box-shadow: 0 0 0 9px rgba(228, 177, 52, .08), 0 8px 20px -8px rgba(228, 177, 52, .8); }
+}
+
+/* Progress bars (documents & mobility) */
+body.applicant-portal .home-dashboard .bar {
+    height: 8px;
+    border-radius: 999px;
+    background: #edf1f7;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .06);
+}
+body.applicant-portal .home-dashboard .bar > span {
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--ap-blue), #3b6cb5);
+    transition: width .8s var(--ap-ease);
+}
+body.applicant-portal .home-dashboard .bar.gold > span  { background: linear-gradient(90deg, #d49b1d, var(--ap-gold)); }
+body.applicant-portal .home-dashboard .bar.green > span { background: linear-gradient(90deg, #15803d, #22c55e); }
+body.applicant-portal .home-dashboard .bar-label {
+    margin: 8px 0 18px;
+    font-size: .82rem;
+    font-weight: 500;
+    color: var(--ap-muted);
+}
+body.applicant-portal .home-dashboard .bar-label span:last-child {
+    font-weight: 700;
+    color: var(--ap-navy);
+    font-variant-numeric: tabular-nums;
+}
+/* Mobility block */
+body.applicant-portal .home-dashboard .progress-section > .progress-card > div[style*="border-top"] {
+    margin-top: 4px;
+    padding: 20px 22px !important;
+    border: 1px solid var(--ap-line) !important;
+    border-radius: var(--ap-r);
+    background: #fbfcfe;
+}
+body.applicant-portal .home-dashboard .progress-meta {
+    gap: 10px 22px;
+    font-size: .86rem;
+    color: var(--ap-muted);
+}
+body.applicant-portal .home-dashboard .progress-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+body.applicant-portal .home-dashboard .progress-meta i { color: var(--ap-gold-deep); }
+body.applicant-portal .home-dashboard .progress-empty {
+    padding: 36px 20px;
+    border-radius: var(--ap-r-lg);
+    border: 2px dashed var(--ap-line-strong);
+    background: var(--ap-surface);
+    color: var(--ap-muted);
+    font-size: .95rem;
+}
+
+/* 10. Responsive ------------------------------------------------------ */
+/* Never wider than the screen */
+body.applicant-portal main.container { min-width: 0; overflow-x: clip; }
+body.applicant-portal .page-body { min-width: 0; }
+
+@media (max-width: 1200px) {
+    body.applicant-portal .page-body { padding: 32px 32px 48px; }
+}
+
+@media (max-width: 1100px) {
+    body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1024px) {
+    body.applicant-portal .topbar { padding: 0 24px; }
+    body.applicant-portal .page-body { padding: 28px 24px 44px; }
+    body.applicant-portal .home-dashboard .welcome-header { padding: 34px 32px; }
+    body.applicant-portal .home-dashboard .welcome-header::after { left: 32px; }
+}
+
+@media (max-width: 860px) {
+    /* Mobile drawer: sidebar.js adds .open (the base styles only knew .is-open) */
+    body.applicant-portal .sidebar.open,
+    body.applicant-portal .sidebar.is-open { transform: translateX(0); }
+    body.applicant-portal.sidebar-open::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 35;
+        background: rgba(11, 26, 48, .5);
+        backdrop-filter: blur(2px);
+    }
+    /* Shadow only while the drawer is open, so nothing shows at the left edge when closed */
+    body.applicant-portal .sidebar { width: min(300px, 86vw); box-shadow: none; }
+    body.applicant-portal .sidebar.open,
+    body.applicant-portal .sidebar.is-open { box-shadow: 24px 0 48px -24px rgba(0, 0, 0, .6); }
+    body.applicant-portal .topbar { padding: 0 16px; --topbar-h: 68px; height: 68px; }
+    body.applicant-portal .topbar-title { font-size: 1.1rem; }
+    body.applicant-portal .page-body { padding: 22px 16px 40px; }
+    body.applicant-portal .home-dashboard { gap: 22px; }
+    body.applicant-portal .home-dashboard .welcome-header { padding: 30px 24px 28px; }
+    body.applicant-portal .home-dashboard .welcome-header::before { width: 240px; height: 240px; right: -90px; opacity: .8; }
+    body.applicant-portal .home-dashboard .welcome-header::after { left: 24px; }
+    body.applicant-portal .home-dashboard .progress-section > .progress-card { padding: 24px 20px; }
+    body.applicant-portal .home-dashboard .progress-card { padding: 22px 20px; }
+}
+
+@media (max-width: 640px) {
+    body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    body.applicant-portal .home-dashboard .stat-card { flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px 16px; }
+    body.applicant-portal .home-dashboard .stat-icon { width: 44px; height: 44px; border-radius: 13px; font-size: 1.05rem; }
+    body.applicant-portal .home-dashboard .stat-value { font-size: 1.6rem; }
+    body.applicant-portal .home-dashboard .approval-banner { padding: 24px 22px; }
+    body.applicant-portal .home-dashboard .progress-head { gap: 10px; }
+    body.applicant-portal .home-dashboard .progress-section > .progress-card > div[style*="border-top"] { padding: 16px !important; }
+
+    /* Timeline becomes vertical on phones */
+    body.applicant-portal .home-dashboard .stepper {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        padding: 18px 18px 6px;
+    }
+    body.applicant-portal .home-dashboard .step {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 56px;
+        padding: 0 0 14px;
+        text-align: left;
+        font-size: .92rem;
+    }
+    body.applicant-portal .home-dashboard .step-dot { margin: 0; flex-shrink: 0; width: 38px; height: 38px; }
+    body.applicant-portal .home-dashboard .step::before {
+        top: auto;
+        bottom: calc(100% - 14px);
+        left: 17px;
+        width: 4px;
+        height: 30px;
+    }
+    body.applicant-portal .home-dashboard .step.done::before,
+    body.applicant-portal .home-dashboard .step.current::before { background: linear-gradient(180deg, #2c5799, var(--ap-blue)); }
+    body.applicant-portal .home-dashboard .step.current::before { background: linear-gradient(180deg, #2c5799, var(--ap-gold)); }
+}
+
+@media (max-width: 520px) {
+    body.applicant-portal .topbar .user { padding: 4px; }
+    body.applicant-portal .notification-bell { width: 40px; height: 40px; border-radius: 12px; }
+    body.applicant-portal .home-dashboard .welcome-header h2 { font-size: 1.5rem; }
+    body.applicant-portal .home-dashboard .welcome-header p { font-size: .95rem; }
+    body.applicant-portal .home-dashboard .action-list li { padding: 10px; }
+    body.applicant-portal .home-dashboard .pill { font-size: .72rem; padding: 3px 9px; white-space: normal; }
+    body.applicant-portal .home-dashboard .approval-banner .btn-gold { width: 100%; }
+}
+
+/* 11. Reduced motion -------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    body.applicant-portal *,
+    body.applicant-portal *::before,
+    body.applicant-portal *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+
+/* ==========================================================
+   2. Redesign
+   ========================================================== */
+/* =====================================================================
+   PSU Internationalization · Applicant Portal: design pass (Dec 2026)
+   ---------------------------------------------------------------------
+   Presentation only. No PHP, data, routes or JavaScript behaviour are
+   touched. Loaded LAST by user/dashboard.php, after applicant_portal.css,
+   and scoped under body.applicant-portal so it wins over earlier rules.
+   Delete the <link> to this file to go back to the previous look.
+
+   Direction (from the reviewed mockup)
+     - Sidebar is left exactly as it was
+     - Welcome hero with the PSU campus photo
+     - Flat, bordered cards; status always shown as a colored pill
+     - Journey stepper reads left to right: done / now / next
+
+   Sections
+     1. Tokens
+     2. (Sidebar intentionally not touched)
+     3. Top bar
+     4. Hero & approval banner
+     5. Stat cards
+     6. Journey stepper & progress cards
+     7. Available programs
+     8. My applications
+     9. Documents & forms
+    10. Shared pills / buttons
+    11. Responsive
+    12. Reduced motion
+   ===================================================================== */
+
+/* 1. Tokens ----------------------------------------------------------- */
+body.applicant-portal {
+    --rd-navy: #0b1a30;
+    --rd-navy-2: #12294f;
+    --rd-blue: #1c3d6e;
+    --rd-gold: #f4b934;
+    --rd-gold-deep: #9a6b00;
+    --rd-gold-soft: #fff6dc;
+    --rd-canvas: #f3f5f9;
+    --rd-card: #ffffff;
+    --rd-line: #e3e8f0;
+    --rd-line-2: #cfd7e4;
+    --rd-ink: #0f1b2d;
+    --rd-ink-2: #3b4a60;
+    --rd-muted: #66758b;
+
+    --rd-ok: #15803d;   --rd-ok-bg: #e8f7ee;   --rd-ok-line: #b7e4c7;
+    --rd-wait: #a15c07; --rd-wait-bg: #fff3d6; --rd-wait-line: #f6d98d;
+    --rd-info: #1d4ed8; --rd-info-bg: #e8f0ff; --rd-info-line: #bcd0fb;
+    --rd-bad: #b42318;  --rd-bad-bg: #fdeceb;  --rd-bad-line: #f6c4c0;
+    --rd-idle: #475569; --rd-idle-bg: #eef1f6; --rd-idle-line: #dbe1ea;
+
+    --rd-r: 14px;
+    --rd-r-sm: 10px;
+    --rd-ease: cubic-bezier(.2, .8, .2, 1);
+
+    /* feed the variables older stylesheets already read */
+    --ap-canvas: var(--rd-canvas);
+    --bg-main: var(--rd-canvas);
+    --topbar-h: 64px;
+}
+html body.applicant-portal {
+    background-color: var(--rd-canvas);
+    background-image: none;
+}
+
+/* 3. Top bar ---------------------------------------------------------- */
+body.applicant-portal .topbar {
+    height: 64px;
+    padding: 0 32px;
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--rd-line);
+    box-shadow: none;
+}
+body.applicant-portal .topbar-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--rd-navy);
+}
+body.applicant-portal .notification-bell,
+body.applicant-portal .sidebar-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    box-shadow: none;
+    border: 1px solid var(--rd-line);
+}
+body.applicant-portal .notification-bell:hover { transform: none; background: var(--rd-canvas); box-shadow: none; }
+body.applicant-portal .notification-bell .badge { background: #e5484d; }
+body.applicant-portal .topbar .user {
+    padding: 4px 12px 4px 4px;
+    box-shadow: none;
+}
+body.applicant-portal .topbar .user:hover { transform: none; box-shadow: none; background: var(--rd-canvas); }
+body.applicant-portal .user-avatar {
+    width: 34px;
+    height: 34px;
+    background: var(--rd-navy);
+    color: #fff;
+    box-shadow: none;
+}
+body.applicant-portal .page-body { max-width: 1280px; padding: 28px 32px 56px; }
+
+/* 4. Hero & approval banner ------------------------------------------ */
+body.applicant-portal .home-dashboard { gap: 22px; }
+
+body.applicant-portal .home-dashboard .welcome-header {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 168px;
+    padding: 34px 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--rd-r);
+    color: #fff;
+    background: var(--rd-navy);
+    box-shadow: 0 18px 36px -24px rgba(11, 26, 48, .7);
+}
+/* photo layer (blurred a touch: the campus image is small) */
+body.applicant-portal .home-dashboard .welcome-header::before {
+    content: "";
+    display: block;
+    position: absolute;
+    z-index: -2;
+    inset: -8px;
+    right: -8px;
+    left: 30%;
+    width: auto; height: auto;
+    transform: none;
+    border-radius: 0;
+    background: url("../../img/psu_campus.png") center 45% / cover no-repeat;
+    filter: blur(1.6px) saturate(1.05);
+}
+/* navy wash that carries the text */
+body.applicant-portal .home-dashboard .welcome-header::after {
+    content: "";
+    display: block;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: auto; height: auto;
+    border-radius: 0;
+    background: linear-gradient(90deg, #0b1a30 0%, #0b1a30 34%, rgba(11, 26, 48, .78) 62%, rgba(11, 26, 48, .35) 100%);
+}
+body.applicant-portal .home-dashboard .welcome-header h2 {
+    margin: 0 0 8px;
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    color: #fff;
+}
+body.applicant-portal .home-dashboard .welcome-header h2::after { content: " \1F44B"; }
+body.applicant-portal .home-dashboard .welcome-header p {
+    max-width: 52ch;
+    margin: 0;
+    font-size: .95rem;
+    color: rgba(255, 255, 255, .82);
+}
+
+body.applicant-portal .home-dashboard .approval-banner {
+    padding: 22px 26px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-ok-line);
+    background: var(--rd-ok-bg);
+    box-shadow: none;
+}
+body.applicant-portal .home-dashboard .approval-banner .banner-icon {
+    background: var(--rd-ok);
+    color: #fff;
+}
+body.applicant-portal .home-dashboard .approval-banner h3 { color: var(--rd-navy); }
+
+/* 5. Stat cards ------------------------------------------------------- */
+body.applicant-portal .home-dashboard .stat-grid { gap: 16px; }
+body.applicant-portal .home-dashboard .stat-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "icon label" "value value";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 6px;
+    padding: 18px 20px 20px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    box-shadow: none;
+}
+body.applicant-portal .home-dashboard .stat-card:hover {
+    transform: none;
+    border-color: var(--rd-line-2);
+    box-shadow: 0 10px 24px -18px rgba(11, 26, 48, .35);
+}
+/* label sits beside the icon, number below: label comes second in the HTML */
+body.applicant-portal .home-dashboard .stat-content { display: contents; }
+body.applicant-portal .home-dashboard .stat-icon {
+    grid-area: icon;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: .9rem;
+    box-shadow: none;
+}
+body.applicant-portal .home-dashboard .stat-label {
+    grid-area: label;
+    margin: 0;
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--rd-ink-2);
+}
+body.applicant-portal .home-dashboard .stat-value {
+    grid-area: value;
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--rd-navy);
+}
+body.applicant-portal .home-dashboard .stat-icon.blue  { background: var(--rd-info-bg); color: var(--rd-info); }
+body.applicant-portal .home-dashboard .stat-icon.gold  { background: var(--rd-wait-bg); color: var(--rd-wait); }
+body.applicant-portal .home-dashboard .stat-icon.green { background: var(--rd-ok-bg); color: var(--rd-ok); }
+body.applicant-portal .home-dashboard .stat-icon.red   { background: var(--rd-bad-bg); color: var(--rd-bad); }
+
+/* 6. Journey stepper & progress cards -------------------------------- */
+body.applicant-portal .home-dashboard .progress-card,
+body.applicant-portal .home-dashboard .travel-pass {
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    box-shadow: none;
+    background: var(--rd-card);
+}
+body.applicant-portal .home-dashboard .progress-section > .progress-card::before { display: none; }
+body.applicant-portal .home-dashboard .progress-section > h3::before { background: var(--rd-gold); width: 5px; }
+body.applicant-portal .home-dashboard .progress-section > .progress-card { padding: 24px 26px; }
+
+body.applicant-portal .journey {
+    list-style: none;
+    margin: 6px 0 22px;
+    padding: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+}
+body.applicant-portal .journey-step { text-align: center; font-size: .78rem; }
+body.applicant-portal .journey-step::before {
+    top: 17px;
+    height: 2px;
+    background: var(--rd-line-2);
+}
+body.applicant-portal .journey-dot {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto 8px;
+    border-radius: 50%;
+    border: 2px solid var(--rd-line-2);
+    background: #fff;
+    color: var(--rd-muted);
+    font-size: .8rem;
+}
+body.applicant-portal .journey-text strong { display: block; font-size: .8rem; font-weight: 700; color: var(--rd-ink); }
+body.applicant-portal .journey-text small { display: block; margin-top: 1px; font-size: .72rem; color: var(--rd-muted); }
+body.applicant-portal .journey-step.j-done::before,
+body.applicant-portal .journey-step.j-current::before { background: var(--rd-ok); }
+body.applicant-portal .journey-step.j-done .journey-dot { background: var(--rd-ok); border-color: var(--rd-ok); color: #fff; }
+body.applicant-portal .journey-step.j-current .journey-dot {
+    background: #fff;
+    border-color: var(--rd-info);
+    color: var(--rd-info);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, .14);
+}
+body.applicant-portal .journey-step.j-error .journey-dot { background: var(--rd-bad); border-color: var(--rd-bad); color: #fff; }
+
+/* thin bars */
+body.applicant-portal .home-dashboard .bar { height: 8px; border-radius: 99px; background: var(--rd-idle-bg); }
+body.applicant-portal .home-dashboard .bar > span { border-radius: 99px; }
+
+/* 7. Available programs ---------------------------------------------- */
+body.applicant-portal .content-card.ap-page {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+body.applicant-portal .ap-header { padding-bottom: 6px; margin-bottom: 14px; border-bottom: 0; }
+
+body.applicant-portal .ap-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    margin-bottom: 14px;
+    border: 1px solid var(--rd-line);
+    border-radius: var(--rd-r);
+    background: #fff;
+}
+body.applicant-portal .ap-search { flex: 1 1 260px; min-width: 0; }
+body.applicant-portal .ap-search input {
+    height: 42px;
+    border-radius: var(--rd-r-sm);
+    border: 1px solid var(--rd-line);
+    background: var(--rd-canvas);
+}
+body.applicant-portal .ap-search input:focus { background: #fff; border-color: var(--rd-blue); }
+body.applicant-portal .ap-filter { display: inline-flex; gap: 6px; }
+body.applicant-portal .ap-filter-btn {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--rd-line);
+    background: #fff;
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--rd-ink-2);
+}
+body.applicant-portal .ap-filter-btn:hover { border-color: var(--rd-line-2); }
+body.applicant-portal .ap-filter-btn.is-active {
+    background: var(--rd-navy);
+    border-color: var(--rd-navy);
+    color: #fff;
+}
+
+body.applicant-portal .ap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+}
+body.applicant-portal .ap-card {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 20px;
+    overflow: hidden;
+    border: 1px solid var(--rd-line);
+    border-radius: var(--rd-r);
+    background: #fff;
+    box-shadow: none;
+    transition: border-color .2s var(--rd-ease), box-shadow .2s var(--rd-ease);
+}
+body.applicant-portal .ap-card:hover {
+    transform: none;
+    border-color: var(--rd-line-2);
+    box-shadow: 0 16px 30px -22px rgba(11, 26, 48, .45);
+}
+/* The card header is the picture area: campus photo wash, country and status sit on it */
+body.applicant-portal .ap-card-top {
+    position: relative;
+    isolation: isolate;
+    min-height: 112px;
+    padding: 14px 16px;
+    margin: 0 0 16px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    background:
+        linear-gradient(160deg, rgba(11, 26, 48, .92) 10%, rgba(18, 41, 79, .74) 100%),
+        url("../../img/psu_campus.png") center / cover no-repeat,
+        var(--rd-navy);
+}
+body.applicant-portal .ap-card:nth-child(3n+2) .ap-card-top { background-position: center, 20% 60%, center; }
+body.applicant-portal .ap-card:nth-child(3n) .ap-card-top   { background-position: center, 80% 30%, center; }
+body.applicant-portal .ap-card-top .ap-chip {
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .28);
+    color: #fff;
+    backdrop-filter: blur(4px);
+}
+body.applicant-portal .ap-badge {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: .76rem;
+    font-weight: 700;
+}
+body.applicant-portal .ap-badge-open    { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+body.applicant-portal .ap-badge-success { background: var(--rd-ok); color: #fff; border: 0; }
+body.applicant-portal .ap-badge-full    { background: var(--rd-idle-bg); color: var(--rd-idle); border: 0; }
+
+body.applicant-portal .ap-card > *:not(.ap-card-top) { margin-left: 20px; margin-right: 20px; }
+body.applicant-portal .ap-card-title {
+    margin-top: 0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--rd-navy);
+}
+body.applicant-portal .ap-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+body.applicant-portal .ap-card-tags .ap-chip {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--rd-info-bg);
+    border: 0;
+    color: var(--rd-info);
+    font-size: .74rem;
+    font-weight: 600;
+}
+body.applicant-portal .ap-card-desc { margin-top: 10px; font-size: .88rem; color: var(--rd-muted); }
+body.applicant-portal .ap-facts { margin-top: 14px; display: grid; gap: 8px; }
+body.applicant-portal .ap-fact i { color: var(--rd-blue); }
+body.applicant-portal .ap-fact small { color: var(--rd-muted); }
+body.applicant-portal .ap-card-actions { margin-top: auto; padding-top: 18px; }
+body.applicant-portal .ap-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 11px 16px;
+    border-radius: var(--rd-r-sm);
+    font-weight: 700;
+}
+body.applicant-portal .ap-btn-primary { background: var(--rd-navy); border-color: var(--rd-navy); color: #fff; }
+body.applicant-portal .ap-btn-primary:hover { background: var(--rd-blue); border-color: var(--rd-blue); }
+body.applicant-portal .ap-btn-soft { background: var(--rd-ok-bg); color: var(--rd-ok); border: 1px solid var(--rd-ok-line); }
+body.applicant-portal .ap-card.is-applied .ap-card-top { filter: saturate(.7); }
+
+/* 8. My applications -------------------------------------------------- */
+body.applicant-portal .app-list { display: grid; gap: 14px; }
+body.applicant-portal .app-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 24px;
+    align-items: center;
+    padding: 20px 22px 18px 28px;
+    position: relative;
+    border: 1px solid var(--rd-line);
+    border-radius: var(--rd-r);
+    background: #fff;
+    box-shadow: none;
+    overflow: hidden;
+}
+/* status stripe: always visible, colored by the state of the application */
+body.applicant-portal .app-card::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 5px;
+    opacity: 1;
+    background: var(--rd-wait);
+}
+body.applicant-portal .app-card:has(.badge-approved)::before { background: var(--rd-ok); }
+body.applicant-portal .app-card:has(.badge-rejected)::before { background: var(--rd-bad); }
+body.applicant-portal .app-card:hover {
+    transform: none;
+    border-color: var(--rd-line-2);
+    box-shadow: 0 14px 28px -22px rgba(11, 26, 48, .45);
+}
+body.applicant-portal .app-title { font-size: 1.08rem; font-weight: 800; color: var(--rd-navy); }
+body.applicant-portal .app-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--rd-muted); }
+body.applicant-portal .app-meta span { background: none; padding: 0; border-radius: 0; }
+body.applicant-portal .app-meta i { color: var(--rd-blue); margin-right: 5px; }
+body.applicant-portal .app-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+body.applicant-portal .app-card .wf-stepper {
+    grid-column: 1 / -1;
+    margin: 14px 0 4px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rd-line);
+}
+body.applicant-portal .app-next {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: .84rem;
+    color: var(--rd-muted);
+}
+body.applicant-portal .btn-view {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: var(--rd-r-sm);
+    background: var(--rd-navy);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 0;
+}
+body.applicant-portal .btn-view:hover { background: var(--rd-blue); }
+
+/* Application stepper (list, detail and documents pages): small dots, green = done, blue ring = now */
+body.applicant-portal .wf-stepper { margin: 16px 0 6px; }
+body.applicant-portal .wf-step::before { top: 16px; height: 2px; background: var(--rd-line-2); }
+body.applicant-portal .wf-dot {
+    width: 34px;
+    height: 34px;
+    font-size: .8rem;
+    border: 2px solid var(--rd-line-2);
+    color: var(--rd-muted);
+}
+body.applicant-portal .wf-done::before,
+body.applicant-portal .wf-current::before { background: var(--rd-ok); }
+body.applicant-portal .wf-done .wf-dot { background: var(--rd-ok); border-color: var(--rd-ok); color: #fff; }
+body.applicant-portal .wf-current .wf-dot {
+    background: #fff;
+    border-color: var(--rd-info);
+    color: var(--rd-info);
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, .14);
+}
+body.applicant-portal .wf-error .wf-dot { background: var(--rd-bad); border-color: var(--rd-bad); color: #fff; }
+body.applicant-portal .wf-text strong { font-size: .82rem; color: var(--rd-ink); }
+body.applicant-portal .wf-text small { font-size: .74rem; }
+body.applicant-portal .wf-locked .wf-text strong { color: var(--rd-muted); }
+
+/* 9. Documents & forms ------------------------------------------------ */
+body.applicant-portal .content-card { border-radius: var(--rd-r); box-shadow: none; border: 1px solid var(--rd-line); }
+body.applicant-portal .page-header { align-items: center; }
+body.applicant-portal .page-header-icon { background: var(--rd-navy); color: var(--rd-gold); border-radius: 12px; }
+
+/* Application picker tabs */
+body.applicant-portal .wf-apps { gap: 10px; }
+body.applicant-portal .wf-app-tab { border-radius: var(--rd-r-sm); border: 1px solid var(--rd-line); }
+body.applicant-portal .wf-app-tab.is-active { border-color: var(--rd-navy); box-shadow: inset 0 -3px 0 var(--rd-gold); }
+
+/* Progress summary: the bar becomes the headline, stat tiles become a quiet row */
+body.applicant-portal .requirements-summary {
+    padding: 22px 24px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    background: #fff;
+}
+body.applicant-portal .progress-bar-bg { height: 10px; border-radius: 99px; background: var(--rd-idle-bg); }
+body.applicant-portal .progress-bar-fill { border-radius: 99px; background: linear-gradient(90deg, var(--rd-ok), #34c26b); }
+body.applicant-portal .doc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+body.applicant-portal .doc-stat {
+    padding: 12px 14px;
+    border-radius: var(--rd-r-sm);
+    border: 1px solid var(--rd-idle-line);
+    background: var(--rd-idle-bg);
+}
+body.applicant-portal .doc-stat strong { display: block; font-size: 1.4rem; line-height: 1.1; color: var(--rd-navy); }
+body.applicant-portal .doc-stat span { font-size: .8rem; color: var(--rd-muted); text-transform: none; letter-spacing: 0; }
+body.applicant-portal .doc-stat.ok   { background: var(--rd-ok-bg);   border-color: var(--rd-ok-line); }
+body.applicant-portal .doc-stat.ok strong   { color: var(--rd-ok); }
+body.applicant-portal .doc-stat.wait { background: var(--rd-wait-bg); border-color: var(--rd-wait-line); }
+body.applicant-portal .doc-stat.wait strong { color: var(--rd-wait); }
+body.applicant-portal .doc-stat.bad  { background: var(--rd-bad-bg);  border-color: var(--rd-bad-line); }
+body.applicant-portal .doc-stat.bad strong  { color: var(--rd-bad); }
+
+/* Requirement rows */
+body.applicant-portal .checklist-grid { display: grid; gap: 10px; }
+body.applicant-portal .checklist-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 18px;
+    border-radius: var(--rd-r);
+    border: 1px solid var(--rd-line);
+    background: #fff;
+    box-shadow: none;
+}
+body.applicant-portal .checklist-item:hover { border-color: var(--rd-line-2); box-shadow: none; transform: none; }
+body.applicant-portal .checklist-icon {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border-radius: 10px;
+    background: var(--rd-idle-bg);
+    color: var(--rd-idle);
+}
+body.applicant-portal .checklist-item.state-approved .checklist-icon { background: var(--rd-ok-bg); color: var(--rd-ok); }
+body.applicant-portal .checklist-item.state-rejected .checklist-icon { background: var(--rd-bad-bg); color: var(--rd-bad); }
+body.applicant-portal .checklist-item.state-rejected { border-color: var(--rd-bad-line); }
+body.applicant-portal .checklist-info strong { color: var(--rd-navy); }
+body.applicant-portal .doc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+body.applicant-portal .view-file { font-size: .82rem; font-weight: 600; color: var(--rd-blue); }
+body.applicant-portal .view-file:hover { color: var(--rd-navy); text-decoration: underline; }
+body.applicant-portal .admin-feedback {
+    display: block;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--rd-bad-bg);
+    color: var(--rd-bad);
+}
+body.applicant-portal .upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: var(--rd-r-sm);
+    background: var(--rd-info);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 700;
+    border: 0;
+    cursor: pointer;
+}
+body.applicant-portal .upload-btn:hover { background: #1740b8; }
+
+body.applicant-portal .passport-card,
+body.applicant-portal .missing-box { border-radius: var(--rd-r); border: 1px solid var(--rd-line); box-shadow: none; }
+body.applicant-portal .missing-box { background: var(--rd-wait-bg); border-color: var(--rd-wait-line); }
+body.applicant-portal .missing-box.ok { background: var(--rd-ok-bg); border-color: var(--rd-ok-line); }
+
+/* 10. Shared pills / buttons ----------------------------------------- */
+body.applicant-portal .pill,
+body.applicant-portal .status-badge,
+body.applicant-portal .wf-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--rd-idle-line);
+    background: var(--rd-idle-bg);
+    color: var(--rd-idle);
+    font-size: .76rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-transform: none;
+    letter-spacing: 0;
+}
+body.applicant-portal .pill.green,  body.applicant-portal .wf-chip.approved, body.applicant-portal .badge-approved { background: var(--rd-ok-bg);   border-color: var(--rd-ok-line);   color: var(--rd-ok); }
+body.applicant-portal .pill.gold,   body.applicant-portal .pill.amber, body.applicant-portal .wf-chip.pending, body.applicant-portal .wf-chip.review, body.applicant-portal .badge-pending { background: var(--rd-wait-bg); border-color: var(--rd-wait-line); color: var(--rd-wait); }
+body.applicant-portal .pill.blue,   body.applicant-portal .status-badge.traveling { background: var(--rd-info-bg); border-color: var(--rd-info-line); color: var(--rd-info); }
+body.applicant-portal .pill.navy { background: #e4eaf6; border-color: #c9d5ec; color: var(--rd-navy); }
+body.applicant-portal .pill.red,    body.applicant-portal .wf-chip.rejected, body.applicant-portal .badge-rejected { background: var(--rd-bad-bg);  border-color: var(--rd-bad-line);  color: var(--rd-bad); }
+
+body.applicant-portal .btn-gold,
+body.applicant-portal .wf-btn.wf-btn-gold {
+    background: var(--rd-gold);
+    border-color: var(--rd-gold);
+    color: var(--rd-navy);
+    border-radius: var(--rd-r-sm);
+    font-weight: 700;
+}
+body.applicant-portal .btn-gold:hover,
+body.applicant-portal .wf-btn.wf-btn-gold:hover { background: #ffc94d; border-color: #ffc94d; }
+body.applicant-portal .wf-btn { border-radius: var(--rd-r-sm); }
+body.applicant-portal .progress-link { color: var(--rd-blue); font-weight: 700; }
+body.applicant-portal .progress-link:hover { color: var(--rd-navy); }
+body.applicant-portal .empty-state { border-radius: var(--rd-r); border: 1px dashed var(--rd-line-2); background: #fff; }
+
+/* 11. Responsive ------------------------------------------------------ */
+@media (max-width: 1100px) {
+    body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.applicant-portal .doc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+    body.applicant-portal .page-body { padding: 20px 16px 44px; }
+    body.applicant-portal .topbar { padding: 0 16px; }
+    body.applicant-portal .home-dashboard .welcome-header { padding: 26px 22px; min-height: 140px; }
+    body.applicant-portal .app-card { grid-template-columns: 1fr; }
+    body.applicant-portal .app-status { justify-content: flex-start; }
+    body.applicant-portal .checklist-item { grid-template-columns: auto 1fr; }
+    body.applicant-portal .checklist-action { grid-column: 1 / -1; }
+    body.applicant-portal .journey {
+        grid-auto-flow: row;
+        grid-auto-columns: auto;
+        gap: 14px;
+    }
+    body.applicant-portal .journey-step { display: flex; align-items: center; gap: 12px; text-align: left; }
+    body.applicant-portal .journey-step::before { display: none; }
+    body.applicant-portal .journey-dot { margin: 0; flex-shrink: 0; }
+}
+@media (max-width: 520px) {
+    body.applicant-portal .home-dashboard .stat-grid { grid-template-columns: 1fr; }
+    body.applicant-portal .ap-grid { grid-template-columns: 1fr; }
+    body.applicant-portal .ap-filter { width: 100%; overflow-x: auto; }
+}
+
+/* 12. Reduced motion -------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    body.applicant-portal *,
+    body.applicant-portal *::before,
+    body.applicant-portal *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+    }
+}
+
+/* =====================================================================
+   Clean style: same rules as the admin portal (Dec 22, 2026)
+   One card style (white, 1px #e3e9f3, 16px radius, soft shadow), light icon
+   tiles (#eef3fb / #1d3f93), solid blue buttons with gold icons, colour only
+   on small badges and icon tiles. No photo bands, gold strips, glows or shine.
+   ===================================================================== */
+
+/* Status boxes (approved / info / problem) on Documents, My Applications and
+   Application Details: a white card; the icon tile carries the colour */
+body.applicant-portal .wf-panel,
+body.applicant-portal .wf-panel.wf-info,
+body.applicant-portal .wf-panel.wf-success,
+body.applicant-portal .wf-panel.wf-danger {
+    background: #fff;
+    border: 1px solid #e3e9f3;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(12, 31, 74, .04);
+    padding: 18px 20px;
+}
+body.applicant-portal .wf-panel > i {
+    width: 40px; height: 40px; flex: 0 0 40px; margin-top: 0;
+    display: inline-grid; place-items: center; border-radius: 12px; font-size: 1rem;
+    background: #eef3fb; color: #1d3f93;
+}
+body.applicant-portal .wf-panel.wf-success > i { background: #ecfdf5; color: #047857; }
+body.applicant-portal .wf-panel.wf-danger > i  { background: #fef2f2; color: #b91c1c; }
+body.applicant-portal .wf-panel h4 { color: #0c1f4a; }
+
+/* Buttons: solid blue with a gold icon (gold buttons were a different style) */
+body.applicant-portal .wf-btn,
+body.applicant-portal .wf-btn.wf-btn-gold,
+body.applicant-portal .docs-btn-gold,
+body.applicant-portal .btn-gold {
+    background: #1d3f93; border: 1px solid #1d3f93; color: #fff;
+    border-radius: 10px; box-shadow: none; transform: none;
+}
+body.applicant-portal .wf-btn:hover,
+body.applicant-portal .wf-btn.wf-btn-gold:hover,
+body.applicant-portal .docs-btn-gold:hover,
+body.applicant-portal .btn-gold:hover { background: #2f62c9; border-color: #2f62c9; color: #fff; transform: none; }
+body.applicant-portal .wf-btn i,
+body.applicant-portal .docs-btn-gold i,
+body.applicant-portal .btn-gold i { color: #f6cf6b; }
+body.applicant-portal .wf-btn.wf-btn-ghost { background: #fff; color: #1d3f93; border-color: #c4d2ec; }
+body.applicant-portal .wf-btn.wf-btn-ghost:hover { background: #eef3fb; border-color: #1d3f93; color: #1d3f93; }
+body.applicant-portal .wf-btn.wf-btn-ghost i { color: #1d3f93; }
+
+/* Available Programs: a plain card top instead of the dark campus-photo band */
+body.applicant-portal .ap-card-top,
+body.applicant-portal .ap-card:nth-child(3n+2) .ap-card-top,
+body.applicant-portal .ap-card:nth-child(3n) .ap-card-top {
+    min-height: 0; padding: 16px 20px 0; margin: 0 0 10px;
+    background: none; filter: none; align-items: center;
+}
+body.applicant-portal .ap-card-top .ap-chip {
+    background: #eef3fb; border: 0; color: #1d3f93; backdrop-filter: none;
+}
+body.applicant-portal .ap-badge-success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+body.applicant-portal .ap-card { box-shadow: 0 1px 2px rgba(12, 31, 74, .04); border-radius: 16px; border-color: #e3e9f3; }
+body.applicant-portal .ap-btn-soft { background: #fff; color: #1d3f93; border: 1px solid #c4d2ec; }
+body.applicant-portal .ap-btn-soft:hover { background: #eef3fb; border-color: #1d3f93; }
+
+/* "No document requirements yet" is information, not success */
+body.applicant-portal .missing-box.ok { background: #f8fafd; border-color: #e3e9f3; color: #334155; }
+body.applicant-portal .missing-box.ok strong { color: #0c1f4a; }
+
+body.applicant-portal .ap-btn-primary { background: #1d3f93; border-color: #1d3f93; }
+body.applicant-portal .ap-btn-primary:hover { background: #2f62c9; border-color: #2f62c9; }
+body.applicant-portal .ap-btn-primary i { color: #f6cf6b; }
+
+/* =====================================================================
+   One layout for every applicant page (Dec 23, 2026), same parts as the admin
+   Applications page: the page sits on the background (no big white frame),
+   a header with a gold underline, then each section as its own white card.
+   ===================================================================== */
+html body.applicant-portal :is(.content-card.ap-page, .content-card.pd-page, .apply-page, .content-card.apps-page,
+  .content-card.docs-page, .content-card.mt-page, .content-card.pp-page, .content-card.np-page,
+  .content-card.pf-page, .content-card.ad-page, .home-dashboard, .ib-page) {
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    padding: 0 !important; margin: 0 !important; border-radius: 0 !important; min-height: 0 !important; overflow: visible !important;
+}
+html body.applicant-portal :is(.content-card.ap-page, .content-card.pd-page, .apply-page, .content-card.apps-page,
+  .content-card.docs-page, .content-card.mt-page, .content-card.pp-page, .content-card.np-page,
+  .content-card.pf-page, .content-card.ad-page, .home-dashboard, .ib-page)::before { content: none !important; }
+
+/* Page header */
+html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
+  .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) {
+    background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+    padding: 0 !important; margin: 0 0 20px !important; color: #0c1f4a;
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 20px;
+}
+html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
+  .pp-header, .np-header, .ad-header, .hd-hello, .ib-head)::before,
+html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
+  .pp-header, .np-header, .ad-header, .hd-hello, .ib-head)::after { content: none !important; }
+html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
+  .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) h2 {
+    margin: 0 !important; font-family: var(--font-heading, 'Plus Jakarta Sans', sans-serif); font-size: 1.6rem !important;
+    font-weight: 800 !important; line-height: 1.2 !important; color: #0c1f4a !important; letter-spacing: -.01em;
+    background: none !important; -webkit-text-fill-color: currentColor !important;
+}
+html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
+  .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) h2::after {
+    content: '' !important; display: block; width: 44px; height: 4px; margin-top: 10px; border-radius: 4px;
+    background: linear-gradient(90deg, #f0b429, #b98512);
+}
+html body.applicant-portal .apply-hero h2 em { font-style: normal; color: #1d3f93 !important; }
+html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
+  .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) > div > p,
+html body.applicant-portal :is(.ap-header, .apps-header, .mt-header, .np-header, .ib-head) div > p,
+html body.applicant-portal .apply-hero > .lead {
+    margin: 10px 0 0 !important; max-width: 760px; font-size: .88rem !important; line-height: 1.55 !important; color: #64748b !important;
+}
+/* Title blocks fill the row; badges, counters and buttons stay on the right */
+html body.applicant-portal :is(.ap-header-text, .docs-header > div:first-child, .np-header-left, .mt-head-copy, .apps-head-copy, .ib-head-copy, .hd-hello > div:first-child) { flex: 1 1 320px; min-width: 0; }
+html body.applicant-portal .pp-header > div:last-child { flex: 1 1 320px; }
+html body.applicant-portal .apply-hero > *, html body.applicant-portal .pd-header > *, html body.applicant-portal .ad-header > * { flex-basis: 100%; }
+/* The big icon tiles next to titles are dropped: the top bar already shows the page icon */
+html body.applicant-portal :is(.ma-tile, .mt-tile, .pp-tile, .ib-tile, .np-header-icon) { display: none !important; }
+/* Back links above titles */
+html body.applicant-portal :is(.pd-back, .apply-back, .ad-header .back-link) {
+    display: inline-flex !important; align-items: center; gap: 6px; margin: 0 0 4px !important; padding: 0 !important;
+    background: none !important; border: 0 !important; color: #1d3f93 !important; font-size: .82rem !important; font-weight: 600; text-decoration: none;
+}
+html body.applicant-portal :is(.pd-back, .apply-back, .ad-header .back-link):hover { text-decoration: underline; }
+
+/* Counters on the right of a header: one small white box style */
+html body.applicant-portal :is(.ap-header-stat, .docs-header-stat) {
+    flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 110px;
+    padding: 10px 16px !important; background: #fff !important; border: 1px solid #e3e9f3 !important; border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(12,31,74,.05) !important; color: #0c1f4a !important;
+}
+html body.applicant-portal :is(.ap-header-stat, .docs-header-stat) strong { font-size: 1.4rem !important; color: #0c1f4a !important; line-height: 1.1; }
+html body.applicant-portal :is(.ap-header-stat, .docs-header-stat) span { font-size: .72rem !important; color: #64748b !important; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+html body.applicant-portal .apps-stats { flex: none; display: flex; gap: 10px; }
+html body.applicant-portal .apps-stats .apps-stat { min-width: 86px; padding: 10px 14px !important; background: #fff !important; border: 1px solid #e3e9f3 !important; border-radius: 14px !important; box-shadow: 0 1px 2px rgba(12,31,74,.05) !important; text-align: center; }
+html body.applicant-portal .apps-stats .apps-stat strong { color: #0c1f4a !important; font-size: 1.3rem !important; }
+html body.applicant-portal .apps-stats .apps-stat span { color: #64748b !important; font-size: .7rem !important; text-transform: uppercase; letter-spacing: .05em; }
+
+/* Inner bodies that used the frame's padding */
+html body.applicant-portal :is(.docs-body, .pp-body, .np-body) { padding: 0 !important; background: transparent !important; }
+html body.applicant-portal .np-body { background: #fff !important; border: 1px solid #e3e9f3; border-radius: 16px; padding: 16px !important; }
+
+/* Primary buttons in headers */
+html body.applicant-portal .np-header .btn-mark-all { flex: none; background: #1d3f93 !important; color: #fff !important; border: 0 !important; border-radius: 10px !important; box-shadow: none !important; }
+html body.applicant-portal .np-header .btn-mark-all i { color: #f6cf6b !important; }
+html body.applicant-portal .np-header .btn-mark-all:disabled { opacity: .55; }
+
+/* Profile header: avatar + name stays a card (it carries the completeness meter) */
+html body.applicant-portal .pf-header { margin-bottom: 20px !important; }
+@media (max-width: 640px) {
+    html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header, .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) h2 { font-size: 1.35rem !important; }
+    html body.applicant-portal .apps-stats { width: 100%; }
+    html body.applicant-portal .apps-stats .apps-stat { flex: 1; }
+}
+
+/* Bodies line up with the header now that the frame is gone */
+html body.applicant-portal .ap-page > *:not(.ap-header) { margin-left: 0 !important; margin-right: 0 !important; }
+html body.applicant-portal .ap-page > .ap-toolbar { margin-top: 0 !important; }
+html body.applicant-portal :is(.mt-page .mt-body, .pf-page .pf-body, .ad-page .ad-body, .apply-page .apply-body, .docs-page .docs-body) { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+/* Program details: description and details as one white card with the action bar at its foot */
+html body.applicant-portal .pd-page .pd-body { background: #fff; border: 1px solid #e3e9f3; border-bottom: 0; border-radius: 16px 16px 0 0; padding: 20px 22px 6px !important; }
+html body.applicant-portal .pd-page .pd-actions { border: 1px solid #e3e9f3; border-top: 1px solid #edf1f7; border-radius: 0 0 16px 16px; background: #fff; }
+html body.applicant-portal .pd-page .pd-body:last-child { border-bottom: 1px solid #e3e9f3; border-radius: 16px; }
+/* My Applications on phones: the card stacks, so the info block must not keep its 360px row width as height */
+@media (max-width: 760px) { html body.applicant-portal .apps-page .app-card .app-info { flex: 0 0 auto !important; } }
+
+
+/* ==========================================================
+   3. Top bar, menus and dropdowns
+   ========================================================== */
+/* Styles for user/dashboard.php */
+/* =====================================================
+   1. CORE VARIABLES & RESET (Matched to Auth Pages)
+   ===================================================== */
+:root {
+    /* Same palette as the sign-in pages and asset/css/applicant_portal.css.
+       This block loads after the stylesheets, so older values here overrode them. */
+    --psu-navy: #0c1f4a;
+    --psu-navy-light: #17306b;
+    --psu-blue: #1d3f93;
+    --psu-gold: #f0b429;
+    --psu-gold-light: #f6cf6b;
+    --psu-gold-deep: #b98512;
+
+    --bg-main: #eef2f7;
+    --white: #ffffff;
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --text-light: #94a3b8;
+
+    --border-light: #e2e8f0;
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 20px;
+
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, 0.12), 0 0 0 1px rgba(12, 31, 74, 0.03);
+    --shadow-lg: 0 24px 48px -12px rgba(12, 31, 74, 0.28);
+
+    --font-heading: 'Plus Jakarta Sans', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+    --sidebar-w: 272px;
+    --topbar-h: 72px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+
+body.applicant-portal {
+    font-family: var(--font-body);
+    background-color: var(--bg-main);
+    /* Subtle map pattern to match auth pages */
+    background-image: url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M10 10h80v80H10z" fill="none" stroke="%23cbd5e1" stroke-width="0.5" opacity="0.3"/></svg>');
+    background-size: 800px;
+    background-position: center;
+    color: var(--text-main);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+    display: flex;
+    min-height: 100vh;
+}
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+img { max-width: 100%; display: block; }
+
+h1, h2, h3, h4 { 
+    font-family: var(--font-heading); 
+    color: var(--psu-navy); 
+    margin: 0; 
+    line-height: 1.2; 
+    letter-spacing: -0.02em; 
+}
+p { margin: 0; }
+
+/* Skip link */
+.skip-link {
+    position: absolute; left: -9999px; top: auto;
+    background: var(--psu-gold); color: var(--psu-navy);
+    padding: 10px 16px; border-radius: 0 0 8px 0; z-index: 999; font-weight: 700;
+}
+.skip-link:focus { left: 0; top: 0; }
+
+/* =====================================================
+   2. SIDEBAR
+   ===================================================== */
+.sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-w);
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--psu-navy);
+    /* Subtle grid pattern */
+    background-image: 
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    color: var(--text-light);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 16px 20px;
+    z-index: 40;
+    border-right: 1px solid rgba(255,255,255,0.05);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 999px; }
+
+.brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 24px; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 20px; }
+.brand strong { display: block; font-family: var(--font-heading); font-size: 1.1rem; letter-spacing: .05em; color: var(--psu-gold); }
+.brand b { display: block; font-size: .85rem; font-weight: 700; letter-spacing: .02em; color: var(--white); }
+.brand small { display: block; font-size: .65rem; letter-spacing: .1em; color: rgba(255,255,255,.5); margin-top: 4px; text-transform: uppercase; }
+
+.sidebar-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.nav-section { font-size: .65rem; font-weight: 700; letter-spacing: .12em; color: rgba(255,255,255,.4); margin: 20px 12px 8px; text-transform: uppercase; }
+.nav-section:first-child { margin-top: 0; }
+.nav-link { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--radius-sm); font-size: .88rem; font-weight: 500; color: #cbd5e1; transition: var(--transition); border: 1px solid transparent; }
+.nav-link i { width: 18px; text-align: center; font-size: .95rem; opacity: .8; transition: var(--transition); color: var(--text-light); }
+.nav-link span { flex: 1; }
+.nav-link em { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--psu-gold); color: var(--psu-navy); font-size: .7rem; font-weight: 800; font-style: normal; }
+.nav-link:hover { background: rgba(255,255,255,.06); color: var(--white); }
+.nav-link:hover i { opacity: 1; color: var(--psu-gold); }
+.nav-link.active { background: rgba(255, 255, 255, 0.1); color: var(--white); font-weight: 600; border-color: rgba(255, 255, 255, 0.1); }
+.nav-link.active i { color: var(--psu-gold); opacity: 1; }
+
+/* In-page section sub-items (scroll-spy) */
+html { scroll-behavior: smooth; }
+main.container [id] { scroll-margin-top: calc(var(--topbar-h) + 16px); }
+.nav-subnav { list-style: none; margin: 2px 0 8px 26px; padding: 0 0 0 12px; border-left: 1px solid rgba(255,255,255,.12); display: flex; flex-direction: column; gap: 2px; }
+.nav-subnav[hidden], .nav-subnav li[hidden] { display: none; }
+.nav-sublink { position: relative; display: block; padding: 6px 12px; border-radius: 6px; font-size: .8rem; font-weight: 500; color: #94a3b8; transition: var(--transition); }
+.nav-sublink:hover { color: var(--white); background: rgba(255,255,255,.05); }
+.nav-sublink.is-current { color: var(--psu-gold); background: rgba(240,180,41,.12); font-weight: 600; }
+.nav-sublink.is-current::before { content: ""; position: absolute; left: -13px; top: 50%; width: 2px; height: 60%; transform: translateY(-50%); background: var(--psu-gold); border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* =====================================================
+   3. MAIN CONTENT AREA
+   ===================================================== */
+main.container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: calc(100% - var(--sidebar-w));
+    margin-left: var(--sidebar-w);
+    transition: margin-left 0.3s ease, width 0.3s ease;
+}
+
+.topbar {
+    position: sticky; top: 0; z-index: 30;
+    height: var(--topbar-h);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px;
+    padding: 0 32px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-light);
+    box-shadow: 0 6px 20px -16px rgba(12, 31, 74, .5);
+}
+/* Thin navy-blue-gold line under the top bar, like the sign-in pages */
+.topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+    background: linear-gradient(90deg, var(--psu-navy), var(--psu-blue) 55%, var(--psu-gold));
+    opacity: .85;
+}
+
+.topbar-left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+
+.sidebar-toggle {
+    display: none;
+    width: 40px; height: 40px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-main);
+    color: var(--psu-navy);
+    align-items: center; justify-content: center;
+    transition: background 0.2s;
+}
+.sidebar-toggle:hover { background: var(--border-light); }
+
+.topbar-title {
+    display: flex; align-items: center; gap: 12px; min-width: 0;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    font-size: 1.15rem;
+    color: var(--psu-navy);
+    letter-spacing: -0.01em;
+}
+.topbar-title-icon {
+    width: 36px; height: 36px; flex: 0 0 36px; display: inline-grid; place-items: center;
+    border-radius: 10px; font-size: .9rem;
+    background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue)); color: var(--psu-gold);
+    box-shadow: 0 8px 18px -10px rgba(12, 31, 74, .7);
+}
+.topbar-title-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+/* Notification Bell */
+.notif-wrapper { position: relative; }
+.notification-bell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--white);
+    border: 1px solid var(--border-light);
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    transition: var(--transition);
+}
+.notification-bell:hover, .notif-wrapper.open .notification-bell {
+    background: var(--bg-main);
+    color: var(--psu-navy);
+    border-color: var(--psu-blue);
+}
+.notification-bell.has-unread i { color: var(--psu-navy); }
+.notification-bell .badge {
+    position: absolute;
+    top: -4px; right: -4px;
+    min-width: 20px; height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--white);
+}
+
+/* Notifications Dropdown */
+.notif-dropdown {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 340px;
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--border-light);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: var(--transition);
+    z-index: 100;
+    overflow: hidden;
+}
+.notif-wrapper.open .notif-dropdown {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+.notif-header {
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue));
+    border-bottom: 3px solid var(--psu-gold);
+}
+.notif-header h4 { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; font-weight: 700; color: #fff; }
+.notif-header h4 span { padding: 1px 8px; border-radius: 999px; background: var(--psu-gold); color: var(--psu-navy); font-size: .7rem; font-weight: 800; }
+/* Gold text on white was hard to read; the link now sits on the navy header */
+.notif-header a { font-size: 0.78rem; font-weight: 700; color: var(--psu-gold-light); }
+.notif-header a:hover { text-decoration: underline; }
+
+.notif-list { max-height: 320px; overflow-y: auto; padding: 8px; }
+.notif-item {
+    display: flex; gap: 12px; padding: 12px; border-radius: var(--radius-sm);
+    transition: background 0.2s;
+}
+.notif-item:hover { background: var(--bg-main); }
+.notif-item.unread { background: #f6f9ff; box-shadow: none; }
+.notif-icon {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 0.85rem;
+}
+.notif-icon.blue { background: #eff6ff; color: #2563eb; }
+.notif-icon.green { background: #f0fdf4; color: #16a34a; }
+.notif-icon.gold { background: #fffbeb; color: var(--psu-gold-deep); }
+.notif-icon.red { background: #fef2f2; color: #dc2626; }
+.notif-icon.navy { background: #e8edf6; color: var(--psu-navy); }
+
+.notif-body { flex: 1; min-width: 0; }
+.notif-body strong { display: block; font-size: 0.85rem; font-weight: 600; color: var(--psu-navy); margin-bottom: 2px; }
+.notif-body p { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-body small { display: block; font-size: 0.7rem; color: var(--text-light); margin-top: 4px; }
+.notif-empty { padding: 32px 16px; text-align: center; color: var(--text-light); }
+.notif-empty i { font-size: 1.5rem; margin-bottom: 8px; opacity: 0.5; }
+.notif-empty p { font-size: 0.85rem; }
+
+/* =====================================================
+   4. USER DROPDOWN MENU
+   ===================================================== */
+.user-dropdown-wrapper {
+    position: relative;
+}
+
+.topbar .user {
+    display: flex; 
+    align-items: center; 
+    gap: 12px;
+    padding: 6px 16px 6px 6px;
+    border-radius: 999px;
+    background: var(--white);
+    border: 1px solid var(--border-light);
+    transition: var(--transition);
+    cursor: pointer;
+    font-family: var(--font-body);
+    text-align: left;
+}
+.topbar .user:hover, .user-dropdown-wrapper.open .user { 
+    border-color: var(--psu-blue); 
+    box-shadow: var(--shadow-sm); 
+}
+
+.user-avatar {
+    width: 36px; 
+    height: 36px; 
+    border-radius: 50%;
+    display: grid; 
+    place-items: center;
+    background: linear-gradient(135deg, var(--psu-navy), var(--psu-blue));
+    color: var(--psu-gold);
+    box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--psu-gold);
+    font-family: var(--font-heading);
+    font-weight: 800;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+
+.user-info { 
+    display: flex; 
+    flex-direction: column; 
+    line-height: 1.2; 
+}
+.user-name { 
+    font-family: var(--font-heading); 
+    font-weight: 700; 
+    font-size: 0.85rem; 
+    color: var(--psu-navy); 
+}
+.user-role { 
+    font-size: 0.7rem; 
+    font-weight: 500; 
+    color: var(--text-muted); 
+}
+
+.dropdown-chevron {
+    font-size: 0.75rem;
+    color: var(--text-light);
+    margin-left: 4px;
+    transition: transform 0.2s;
+}
+
+.user-dropdown-wrapper.open .dropdown-chevron {
+    transform: rotate(180deg);
+}
+
+.user-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 240px;
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    border: 1px solid var(--border-light);
+    padding: 8px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: var(--transition);
+    z-index: 100;
+}
+
+.user-dropdown-wrapper.open .user-dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.dropdown-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-light);
+    margin-bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-sm);
+    background: var(--bg-main);
+}
+.dropdown-header strong {
+    font-size: 0.9rem;
+    font-family: var(--font-heading);
+    color: var(--psu-navy);
+}
+.dropdown-header small {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    transition: var(--transition);
+}
+.dropdown-item i {
+    width: 16px;
+    text-align: center;
+    color: var(--text-light);
+    font-size: 0.95rem;
+}
+
+.dropdown-item:hover {
+    background: var(--bg-main);
+    color: var(--psu-navy);
+}
+.dropdown-item:hover i {
+    color: var(--psu-blue);
+}
+
+.dropdown-item.text-danger { color: #dc2626; }
+.dropdown-item.text-danger i { color: #dc2626; }
+.dropdown-item.text-danger:hover { background: #fef2f2; }
+
+.dropdown-divider {
+    height: 1px;
+    background: var(--border-light);
+    margin: 6px 4px;
+}
+
+.page-body {
+    flex: 1;
+    padding: 32px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+/* =====================================================
+   5. GLOBAL PAGE STYLES (Cards, Alerts, etc.)
+   ===================================================== */
+.content-card {
+    background: var(--white);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 32px;
+    width: 100%;
+}
+
+.page-header { margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+.page-header h2 { font-size: 1.5rem; font-weight: 800; color: var(--psu-navy); margin-bottom: 4px; }
+.page-header p { color: var(--text-muted); font-size: 0.95rem; }
+
+/* Dashboard specific */
+.dashboard-wrapper { display: flex; flex-direction: column; gap: 24px; width: 100%; }
+.welcome-header { margin-bottom: 8px; }
+.welcome-header h2 { font-size: 1.75rem; font-weight: 800; color: var(--psu-navy); margin-bottom: 4px; }
+.welcome-header p { color: var(--text-muted); font-size: 0.95rem; }
+
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+
+.stat-card { 
+    background: var(--white); 
+    border: 1px solid var(--border-light); 
+    border-radius: var(--radius); 
+    padding: 20px; 
+    display: flex; 
+    align-items: center; 
+    gap: 16px; 
+    transition: var(--transition); 
+    box-shadow: var(--shadow-sm); 
+}
+.stat-card:hover { 
+    border-color: var(--psu-gold); 
+    box-shadow: var(--shadow-card); 
+    transform: translateY(-2px); 
+}
+
+.stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0; }
+.stat-icon.blue { background: #eff6ff; color: #2563eb; }
+.stat-icon.gold { background: #fefce8; color: var(--psu-gold); }
+.stat-icon.green { background: #f0fdf4; color: #16a34a; }
+.stat-icon.red { background: #fef2f2; color: #dc2626; }
+
+.stat-content { display: flex; flex-direction: column; }
+.stat-value { font-family: var(--font-heading); font-size: 1.5rem; font-weight: 800; color: var(--psu-navy); line-height: 1.1; }
+.stat-label { font-size: 0.8rem; font-weight: 500; color: var(--text-muted); margin-top: 4px; }
+
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.chart-card { 
+    background: var(--white); 
+    border: 1px solid var(--border-light); 
+    border-radius: var(--radius); 
+    padding: 24px; 
+    box-shadow: var(--shadow-sm); 
+    display: flex; 
+    flex-direction: column; 
+}
+.chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.chart-header h3 { font-size: 1rem; font-weight: 700; color: var(--psu-navy); }
+.chart-container { position: relative; flex: 1; min-height: 220px; width: 100%; }
+
+.alert { padding: 16px; border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
+.alert-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.alert-warning { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+
+/* =====================================================
+   6. RESPONSIVE
+   ===================================================== */
+@media (max-width: 1024px) {
+    :root { --sidebar-w: 240px; }
+    .topbar { padding: 0 20px; }
+    .page-body { padding: 24px 20px; }
+    .charts-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 860px) {
+    main.container { width: 100%; margin-left: 0; }
+    .sidebar-toggle { display: inline-flex; }
+    .topbar { padding: 0 16px; }
+    .page-body { padding: 20px 16px; }
+    .topbar-title { font-size: 1rem; }
+    .content-card { padding: 24px; }
+
+    .sidebar { transform: translateX(-100%); box-shadow: var(--shadow-lg); }
+    .sidebar.is-open { transform: translateX(0); }
+    body.sidebar-open::after { content: ""; position: fixed; inset: 0; background: rgba(10,31,68,.5); backdrop-filter: blur(2px); z-index: 35; }
+
+    .notif-dropdown { position: fixed; top: var(--topbar-h); left: 16px; right: 16px; width: auto; }
+    .user-dropdown-menu { position: fixed; top: var(--topbar-h); left: 16px; right: 16px; width: auto; }
+}
+
+@media (max-width: 520px) {
+    .topbar-title-icon { display: none; }
+    .user-info { display: none; }
+    .topbar .user { padding: 6px; }
+    .dropdown-chevron { display: none; }
+    .stat-grid { grid-template-columns: 1fr; }
+    .notification-bell { width: 38px; height: 38px; }
+}
+
+/* =====================================================
+   7. SAME BLUE AS THE PUBLIC WEBSITE AND SIGN-IN PAGES
+      (#2f62c9 → #1d3f93, gold #f0b429). Prefixed with
+      body.applicant-portal so it wins over the older
+      portal stylesheets loaded above.
+   ===================================================== */
+body.applicant-portal { background-color: #eef3fb;
+    background-image: radial-gradient(rgba(29, 63, 147, .08) 1px, transparent 1px); background-size: 22px 22px; }
+
+/* Sidebar: login-panel gradient, dot pattern, gold glow */
+body.applicant-portal .sidebar {
+    background:
+        radial-gradient(320px 260px at 100% 0%, rgba(240, 180, 41, .22), transparent 62%),
+        radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px) 0 0 / 20px 20px,
+        linear-gradient(180deg, #2f62c9 0%, #1d3f93 55%, #17306b 100%);
+    border-right: 0;
+    box-shadow: 6px 0 24px -12px rgba(12, 31, 74, .55);
+}
+body.applicant-portal .sidebar::after {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 3px;
+    background: linear-gradient(180deg, #f0b429, #f6cf6b 40%, transparent);
+    pointer-events: none;
+}
+body.applicant-portal .sidebar .brand { border-bottom-color: rgba(255, 255, 255, .16); }
+body.applicant-portal .sidebar .nav-section { color: rgba(255, 255, 255, .6); }
+body.applicant-portal .sidebar .nav-link { color: rgba(255, 255, 255, .86); border-radius: 12px; }
+body.applicant-portal .sidebar .nav-link i { color: rgba(255, 255, 255, .7); }
+body.applicant-portal .sidebar .nav-link:hover { background: rgba(255, 255, 255, .12); color: #fff; transform: translateX(3px); }
+body.applicant-portal .sidebar .nav-link:hover i { color: #f0b429; }
+body.applicant-portal .sidebar .nav-link.active {
+    background: #fff; color: #1d3f93; font-weight: 700; border-color: transparent;
+    box-shadow: 0 10px 22px -12px rgba(5, 15, 45, .6), inset 4px 0 0 #f0b429;
+}
+body.applicant-portal .sidebar .nav-link.active i { color: #1d3f93; }
+body.applicant-portal .sidebar .nav-sublink { color: rgba(255, 255, 255, .72); }
+body.applicant-portal .sidebar .nav-sublink:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+body.applicant-portal .sidebar .nav-sublink.is-current { color: #f6cf6b; background: rgba(240, 180, 41, .16); }
+body.applicant-portal .sidebar .nav-subnav { border-left-color: rgba(255, 255, 255, .2); }
+
+/* Top bar: icon, gold line and avatar in the same blue */
+body.applicant-portal .topbar::after { height: 3px; opacity: 1; background: linear-gradient(90deg, #1d3f93, #2f62c9 55%, #f0b429); }
+body.applicant-portal .topbar-title-icon,
+body.applicant-portal .user-avatar { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+body.applicant-portal .notification-bell:hover,
+body.applicant-portal .notif-wrapper.open .notification-bell { border-color: #2f62c9; color: #1d3f93; background: #eef3fb; }
+body.applicant-portal .notification-bell.has-unread i { color: #1d3f93; animation: apBell 2.8s ease-in-out infinite; transform-origin: 50% 10%; }
+body.applicant-portal .notification-bell .badge { box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); animation: apBadge 2.2s ease-out infinite; }
+body.applicant-portal .topbar .user:hover,
+body.applicant-portal .user-dropdown-wrapper.open .user { border-color: #2f62c9; }
+body.applicant-portal .notif-header { background: linear-gradient(160deg, #2f62c9, #1d3f93); }
+body.applicant-portal .notif-item:hover,
+body.applicant-portal .dropdown-item:hover,
+body.applicant-portal .dropdown-header { background: #eef3fb; }
+body.applicant-portal .dropdown-item:hover i { color: #2f62c9; }
+body.applicant-portal .content-card { border-color: #d3ddef; border-radius: 18px; }
+body.applicant-portal ::selection { background: #f0b429; color: #0c1f4a; }
+
+/* Top bar: a later stylesheet (responsive.css / applicant_redesign.css) was squeezing it
+   to about 40px. These selectors are stronger and keep it a proper 72px bar. */
+html body.applicant-portal main.container > .topbar {
+    height: var(--topbar-h) !important; min-height: var(--topbar-h) !important;
+    padding-top: 0 !important; padding-bottom: 0 !important; padding-left: 32px !important; padding-right: 32px !important;
+    background: rgba(255, 255, 255, .94) !important;
+    box-shadow: 0 10px 28px -18px rgba(12, 31, 74, .55) !important;
+}
+html body.applicant-portal main.container > .topbar::after { height: 4px !important; bottom: -2px; }
+html body.applicant-portal .topbar .topbar-title { font-size: 1.3rem !important; gap: 14px !important; }
+html body.applicant-portal .topbar .topbar-title-icon {
+    width: 44px !important; height: 44px !important; flex: 0 0 44px !important; border-radius: 12px !important; font-size: 1.05rem !important;
+    box-shadow: 0 10px 20px -10px rgba(29, 63, 147, .8), inset 0 0 0 1px rgba(255, 255, 255, .15) !important;
+}
+html body.applicant-portal .topbar .notification-bell { width: 46px !important; height: 46px !important; font-size: 1.15rem !important; }
+html body.applicant-portal .topbar .user { padding: 6px 18px 6px 6px !important; }
+html body.applicant-portal .topbar .user-avatar { width: 40px !important; height: 40px !important; font-size: 1rem !important; }
+html body.applicant-portal .topbar .user-name { font-size: .92rem !important; }
+html body.applicant-portal .topbar .user-role { font-size: .74rem !important; }
+@media (max-width: 860px) {
+    html body.applicant-portal main.container > .topbar { height: 64px !important; min-height: 64px !important; padding-left: 16px !important; padding-right: 16px !important; }
+    html body.applicant-portal .topbar .topbar-title { font-size: 1.05rem !important; }
+    html body.applicant-portal .topbar .notification-bell { width: 42px !important; height: 42px !important; }
+}
+
+@keyframes apBell  { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(14deg); } 92% { transform: rotate(-12deg); } 95% { transform: rotate(8deg); } 98% { transform: rotate(-4deg); } }
+@keyframes apBadge { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .5); } 80%, 100% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); } }
+@media (prefers-reduced-motion: reduce) {
+    body.applicant-portal .notification-bell.has-unread i,
+    body.applicant-portal .notification-bell .badge { animation: none; }
+    body.applicant-portal .sidebar .nav-link:hover { transform: none; }
+}

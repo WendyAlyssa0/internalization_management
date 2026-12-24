@@ -71,9 +71,9 @@ if (!isset($renderReq, $programForms, $availableForms)) {
         </div>
 
         <?php if ($programForms): ?>
-            <div class="checklist-grid">
+            <ul class="e-list e-card">
                 <?php foreach ($programForms as $req) $renderReq($req); ?>
-            </div>
+            </ul>
             <p class="ft-note">
                 <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                 <span>Other required documents (no template) and your passport are on the

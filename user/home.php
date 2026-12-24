@@ -20,43 +20,6 @@ $docTypePr2 = appDocTypeSql('pr2', $docTypeKey);
  * requirements and notifications. No institution-wide statistics or admin charts.
  */
 
-/* Approved application (if any) */
-$stmt = $pdo->prepare("
-    SELECT
-        a.id,
-        p.program_name,
-        c.country_name AS host_country,
-        p.start_date AS program_start_date,
-        p.end_date AS program_end_date
-    FROM applications a
-    LEFT JOIN programs p ON p.id = a.program_id
-    LEFT JOIN countries c ON c.id = p.country_id
-    WHERE a.applicant_id = ? AND LOWER(TRIM(a.status)) = 'approved'
-    ORDER BY COALESCE(a.reviewed_at, a.updated_at, a.created_at) DESC
-    LIMIT 1
-");
-$stmt->execute([$userId]);
-$approved = $stmt->fetch(PDO::FETCH_ASSOC);
-
-/* Application counts for stats */
-$stmt = $pdo->prepare("
-    SELECT status, COUNT(*) AS application_count
-    FROM applications
-    WHERE applicant_id = ?
-    GROUP BY status
-");
-$stmt->execute([$userId]);
-$statusCounts = [];
-foreach ($stmt->fetchAll(PDO::FETCH_KEY_PAIR) as $st => $n) {   // "Approved" and "approved" count together
-    $key = strtolower(trim((string)$st));
-    $statusCounts[$key] = ($statusCounts[$key] ?? 0) + (int)$n;
-}
-$pendingCount = (int)($statusCounts['pending'] ?? 0) + (int)($statusCounts['submitted'] ?? 0);
-$underReviewCount = (int)($statusCounts['under_review'] ?? 0);
-// Approved includes applications that have moved on to traveling or completed.
-$approvedCount = (int)($statusCounts['approved'] ?? 0) + (int)($statusCounts['traveling'] ?? 0)
-               + (int)($statusCounts['completed'] ?? 0);
-
 /* Unread notifications: counted here, before the layout renders the sidebar badge */
 $unreadCount = 0;
 try {
@@ -205,7 +168,8 @@ try {
                 $rej = array_values(array_filter($files, static fn($f) => strtolower((string)$f['status']) === 'rejected'));
                 $state = !$files ? 'missing' : ($rej ? 'rejected' : (array_filter($files, static fn($f) => strtolower((string)$f['status']) === 'pending') ? 'pending' : 'approved'));
                 if ($state !== 'approved') {
-                    $items[] = ['name' => $def['label'] . ' (post-program)', 'state' => $state, 'remark' => (string)($rej[0]['remark'] ?? ''),
+                    $ended = !empty($pa['end_date']) && strtotime((string)$pa['end_date']) < strtotime('today');
+                    $items[] = ['name' => $def['label'], 'later' => $state === 'missing' && !$ended, 'note' => 'Post-program', 'state' => $state, 'remark' => (string)($rej[0]['remark'] ?? ''),
                                 'link' => '?page=post_program&application=' . $appId . '#pp-' . $key];
                 }
             }
@@ -217,21 +181,6 @@ try {
     }
 } catch (Throwable $e) {
     error_log('home requirements query error: ' . $e->getMessage());
-}
-
-/* Helpers are guarded with function_exists so a page or config file that
-   declares the same name cannot cause a "Cannot redeclare" fatal error.
-   They can later move into a shared config file. */
-
-/** Requirement state -> [label, pill tone, icon] */
-if (!function_exists('reqStateBadge')) {
-    function reqStateBadge(string $state): array {
-        return match ($state) {
-            'missing'  => ['Please upload this',         'red',  'fa-circle-exclamation'],
-            'rejected' => ['Incomplete – please comply', 'red',  'fa-rotate-right'],
-            default    => ['Submitted, for review',      'gold', 'fa-hourglass-half'],
-        };
-    }
 }
 
 /* =====================================================
@@ -250,77 +199,6 @@ try {
     $recentAlerts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     error_log('home notifications query error: ' . $e->getMessage());
-}
-
-/** Notification type -> [pill tone, icon] */
-if (!function_exists('alertTypeStyle')) {
-    function alertTypeStyle(string $type): array {
-        return match ($type) {
-            'approval'     => ['green', 'fa-circle-check'],
-            'rejected'     => ['red',   'fa-circle-xmark'],
-            'document'     => ['gold',  'fa-file-circle-exclamation'],
-            'reminder'     => ['gold',  'fa-bell'],
-            'announcement' => ['blue',  'fa-bullhorn'],
-            default        => ['navy',  'fa-circle-info'],
-        };
-    }
-}
-
-/* Simple status indicators (label, color tone, icon) */
-if (!function_exists('appStatusBadge')) {
-    function appStatusBadge(string $status): array {
-        return match ($status) {
-            'submitted', 'pending' => ['Pending',    'gold',  'fa-clock'],
-            'under_review'         => ['For Review', 'blue',  'fa-magnifying-glass'],
-            'approved'             => ['Approved',   'green', 'fa-circle-check'],
-            'rejected'             => ['Rejected',   'red',   'fa-circle-xmark'],
-            'traveling'            => ['Traveling',  'blue',  'fa-plane-departure'],
-            'completed'            => ['Completed',  'navy',  'fa-flag-checkered'],
-            default                => [ucwords(str_replace('_', ' ', $status ?: 'pending')), 'gray', 'fa-circle-info'],
-        };
-    }
-}
-if (!function_exists('docStatusBadge')) {
-    function docStatusBadge(string $status): array {
-        return match ($status) {
-            'complete'   => ['Documents complete',   'green', 'fa-circle-check'],
-            'incomplete' => ['Documents incomplete', 'red',   'fa-triangle-exclamation'],
-            default      => ['Documents pending',    'gold',  'fa-clock'],
-        };
-    }
-}
-
-/* Mobility progress derived from program dates + status */
-if (!function_exists('mobilityProgress')) {
-function mobilityProgress(array $a): array {
-    $status = (string)($a['status'] ?? '');
-    $today  = new DateTimeImmutable('today');
-    $start  = !empty($a['start_date']) ? new DateTimeImmutable($a['start_date']) : null;
-    $end    = !empty($a['end_date'])   ? new DateTimeImmutable($a['end_date'])   : null;
-
-    if ($status === 'rejected')  return ['label' => 'Not proceeding', 'pct' => 0,   'tone' => 'red',   'note' => 'This application was not approved.'];
-    if (!in_array($status, ['approved', 'traveling', 'completed'], true))
-                                 return ['label' => 'Awaiting approval', 'pct' => 0, 'tone' => 'gold',  'note' => 'Mobility starts once your application is approved.'];
-    if ($status === 'completed')
-                                 return ['label' => 'Completed', 'pct' => 100, 'tone' => 'green', 'note' => 'Your mobility is complete.'];
-    if ($end && $today > $end)   // dates are over, but post-program requirements may still be open
-                                 return ['label' => 'Program ended', 'pct' => 100, 'tone' => 'blue', 'note' => 'The program period has ended. Finish your post-program requirements.'];
-    if (!$start || !$end)        return $status === 'traveling'
-                                     ? ['label' => 'Traveling', 'pct' => 0, 'tone' => 'green', 'note' => 'You are on your mobility. Program dates have not been set yet.']
-                                     : ['label' => 'Approved — dates pending', 'pct' => 0, 'tone' => 'blue', 'note' => 'Program dates have not been set yet.'];
-    if ($today < $start) {
-        $days = (int)$today->diff($start)->days;
-        if ($status === 'traveling') {
-            return ['label' => 'Traveling', 'pct' => 0, 'tone' => 'green', 'note' => "Program starts in {$days} day" . ($days === 1 ? '' : 's') . '.'];
-        }
-        return ['label' => 'Upcoming', 'pct' => 0, 'tone' => 'blue', 'note' => "Departs in {$days} day" . ($days === 1 ? '' : 's') . '.'];
-    }
-    $total = max(1, (int)$start->diff($end)->days);
-    $done  = (int)$start->diff($today)->days;
-    $left  = (int)$today->diff($end)->days;
-    return ['label' => 'Ongoing', 'pct' => (int)min(100, round($done / $total * 100)), 'tone' => 'green',
-            'note' => "{$left} day" . ($left === 1 ? '' : 's') . ' remaining.'];
-}
 }
 
 /* Travel card helpers */
@@ -403,19 +281,19 @@ $profilePct = (int)round((count($profileChecks) - count($profileMissing)) / max(
 /* =====================================================
    YOUR NEXT STEP: the one thing to do now, in plain words
    ===================================================== */
-$firstTodo = null;
+$todoNow = $todoLater = $todoSent = [];   // to do now | for the end of the program | with the office
 foreach ($pendingReqs as $grp) {
     foreach ($grp['items'] as $it) {
-        if (in_array($it['state'], ['missing', 'rejected'], true)) { $firstTodo ??= $it; }
+        $it['program'] = (string)($grp['app']['program_name'] ?? '');
+        if (!in_array($it['state'], ['missing', 'rejected'], true)) $todoSent[] = $it;
+        elseif (!empty($it['later']))                              $todoLater[] = $it;
+        else                                                       $todoNow[] = $it;
     }
 }
-$todoCount = 0;
-foreach ($pendingReqs as $grp) {
-    $todoCount += count(array_filter($grp['items'], static fn($it) => in_array($it['state'], ['missing', 'rejected'], true)));
-}
+usort($todoNow, static fn($x, $y) => ($y['state'] === 'rejected') <=> ($x['state'] === 'rejected'));   // files to fix come first
+$firstTodo = $todoNow[0] ?? null;
+$todoCount = count($todoNow);
 $latestApp    = $progressApps[0] ?? null;
-/* Someone who has not applied yet: show only the next step, quick links and notifications */
-$isNewUser    = !$progressApps && empty($isInbound);
 $latestStatus = $latestApp ? strtolower(trim((string)$latestApp['status'])) : '';
 $activeApp    = null;
 foreach ($progressApps as $pa0) {
@@ -503,10 +381,13 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
         ? ['fa-hourglass-half', 'Your PSU program is being set up', 'The Internationalization Office will assign your program. You will get a notification when it is ready.', 'Notifications', '?page=notifications']
         : ['fa-globe', 'Choose a program to apply for', 'Browse the exchange and mobility programs open to you, then send your application in a few steps.', 'Browse programs', '?page=available_programs'];
 } elseif ($firstTodo) {
+    $isTravelTodo = str_contains($firstTodo['link'], 'page=travel_information');
     $nextStep = ['fa-file-arrow-up',
-        $todoCount === 1 ? '1 requirement needs your attention' : $todoCount . ' requirements need your attention',
-        ($firstTodo['state'] === 'rejected' ? 'The office asked you to fix: ' : 'Next to upload: ') . $firstTodo['name'] . '.',
-        $firstTodo['state'] === 'rejected' ? 'Fix it now' : 'Upload now', $firstTodo['link']];
+        $firstTodo['state'] === 'rejected' ? 'Fix: ' . $firstTodo['name'] : ($isTravelTodo ? 'Add your travel details' : 'Upload: ' . $firstTodo['name']),
+        $firstTodo['state'] === 'rejected'
+            ? (trim($firstTodo['remark']) !== '' ? 'The office says: ' . $firstTodo['remark'] : 'The office asked for a corrected copy.')
+            : ($isTravelTodo ? 'Your flight and travel document.' : 'For ' . ($firstTodo['program'] ?: 'your program') . '.'),
+        $firstTodo['state'] === 'rejected' ? 'Fix it now' : ($isTravelTodo ? 'Add details' : 'Upload now'), $firstTodo['link']];
 } elseif ($activeApp && !$travelInfo && strtolower(trim((string)$activeApp['status'])) === 'approved') {
     $nextStep = ['fa-plane-departure', 'Add your travel details', 'Your application is approved. Add your flight and upload your travel document so the office can prepare your trip.', 'Add travel details', '?page=travel_information'];
 } elseif ($activeApp && strtolower(trim((string)$activeApp['status'])) === 'traveling') {
@@ -520,75 +401,112 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
 } else {
     $nextStep = ['fa-circle-check', 'You are all set', 'Everything is up to date. Check back here for updates on your application and travel.', 'My applications', '?page=my_applications'];
 }
+/* =====================================================
+   THE TICKET: where the applicant is going and the six steps
+   ===================================================== */
+$tripApp = $activeApp ?? ($latestApp && $latestStatus !== 'rejected' ? $latestApp : null);
+$tripStatus  = $tripApp ? strtolower(trim((string)$tripApp['status'])) : '';
+$tripPlace   = $tripApp ? (trim((string)($tripApp['country_name'] ?? '')) ?: 'your host country') : '';
+$tripPassed  = $tripApp && wfPassedApproval($tripStatus);
+$steps = [];   // [label, state (done | now | error | ''), icon]
+if ($tripPassed) {
+    $short = ['Approved', 'Documents', 'Travel', 'Ongoing', 'Return', 'Completed'];
+    foreach (journeyStages($tripApp) as $si => [, , , $sState, $sIcon]) {
+        $steps[] = [$short[$si] ?? '', ['done' => 'done', 'current' => 'now', 'error' => 'error'][$sState] ?? '', $sIcon];
+    }
+} else {
+    $trackIcons = ['fa-user', 'fa-pen-to-square', 'fa-magnifying-glass', 'fa-folder-open', 'fa-plane-departure', 'fa-earth-asia'];
+    foreach ($trackSteps as $si => $sLabel) {
+        $steps[] = [$sLabel, $si < $trackAt ? 'done' : ($si === $trackAt ? 'now' : ''), $trackIcons[$si]];
+    }
+}
+$stepNo = 0;
+foreach ($steps as $si => $st0) { if (in_array($st0[1], ['now', 'error'], true)) { $stepNo = $si + 1; break; } }
+
+/* One sentence under the greeting */
+$things = $todoCount === 0 ? '' : ($todoCount === 1 ? ' You have one thing to do.' : " You have {$todoCount} things to do.");
+$helloText = match (true) {
+    !$tripApp && $latestStatus === 'rejected' => 'Your last application was not approved. You can choose another program.',
+    !$tripApp                    => 'Choose a program and start your application.',
+    $tripStatus === 'approved'   => 'Your trip to ' . $tripPlace . ' is approved.' . $things,
+    $tripStatus === 'traveling'  => 'You are on your program in ' . $tripPlace . '.' . $things,
+    $tripStatus === 'completed'  => 'You finished your program in ' . $tripPlace . '. Congratulations!',
+    default                      => 'Your application for ' . $tripPlace . ' is being reviewed.',
+};
+
+/* Facts under the ticket: [icon, label, value] */
+$facts = [];
+if ($tripApp) {
+    $fs = !empty($tripApp['start_date']) ? strtotime((string)$tripApp['start_date']) : false;
+    $fe = !empty($tripApp['end_date']) ? strtotime((string)$tripApp['end_date']) : false;
+    $ft = strtotime('today');
+    $dayText = static fn(int $sec): string => ($n = (int)round($sec / 86400)) . ' day' . ($n === 1 ? '' : 's');
+    if ($fs && $fe) $facts[] = ['fa-calendar', 'Program dates', hdDate($tripApp['start_date']) . ' to ' . hdDate($tripApp['end_date'])];
+    if ($tripPassed && $tripStatus !== 'completed' && $fs && $fe) {
+        $facts[] = $ft < $fs ? ['fa-hourglass-half', 'Starts in', $dayText($fs - $ft)]
+                 : ($ft <= $fe ? ['fa-hourglass-half', 'Time left', $dayText($fe - $ft)] : ['fa-hourglass-half', 'Program', 'Ended']);
+    } else {
+        $facts[] = ['fa-paper-plane', 'Applied', hdDate($tripApp['created_at'] ?? '')];
+    }
+    $rt = (int)($tripApp['req_total'] ?? 0); $ra = (int)($tripApp['req_approved'] ?? 0); $rd = min($rt, (int)($tripApp['req_done'] ?? 0));
+    $facts[] = ['fa-circle-check', 'Documents', $rt === 0 ? 'None needed' : ($ra >= $rt ? 'All approved' : "{$rd} of {$rt} sent")];
+}
+$todoRow = static function (array $it, bool $later): void {
+    $fix = $it['state'] === 'rejected'; ?>
+    <li class="<?= $fix ? 'is-fix' : ($later ? '' : 'is-now') ?>">
+        <span class="e-ico" aria-hidden="true"><i class="fa-solid <?= $fix ? 'fa-rotate-right' : ($later ? 'fa-flag-checkered' : 'fa-arrow-up-from-bracket') ?>"></i></span>
+        <div>
+            <b><?= h($it['name']) ?></b>
+            <small<?= $fix ? ' class="e-why"' : '' ?>><?= $fix ? 'The office says: ' . h(trim($it['remark']) !== '' ? $it['remark'] : 'incomplete, please upload a corrected copy.') : ($later ? 'You can send it early' : h($it['program'])) ?></small>
+        </div>
+        <a class="e-btn <?= $later ? 'is-line' : '' ?>" href="<?= h($it['link']) ?>" aria-label="<?= h(($fix ? 'Fix ' : ($later ? 'Open ' : 'Upload ')) . $it['name']) ?>"><?= $fix ? 'Fix it' : ($later ? 'Open' : 'Upload') ?></a>
+    </li>
+<?php };
 ?>
 
 <link rel="stylesheet" href="../asset/css/user/home.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/home.css') ?>">
 
-
-<div class="home-dashboard">
-
-    <?php /* Welcome photo banner removed (another stylesheet turned .welcome-header into a dark photo banner). */ ?>
-    <div class="hd-hello">
-        <div>
-            <h2><?= h($greeting) ?>, <?= h($user['first_name'] ?? 'there') ?>!</h2>
-            <p>Here is what is happening with your applications today.</p>
-        </div>
-        <span class="hd-date"><i class="fa-regular fa-calendar"></i> <?= h(date('l, M j')) ?></span>
+<div class="home-e">
+    <div class="ho-hello">
+        <h2><?= h($greeting) ?>, <?= h($user['first_name'] ?? 'there') ?>!</h2>
+        <p><?= h($helloText) ?></p>
     </div>
 
-    <section class="hd-next" aria-labelledby="next-title">
-        <span class="hd-next-icon" aria-hidden="true"><i class="fa-solid <?= h($nextStep[0]) ?>"></i></span>
-        <div class="hd-next-body">
-            <small>Your next step</small>
-            <h3 id="next-title"><?= h($nextStep[1]) ?></h3>
-            <p><?= h($nextStep[2]) ?></p>
-            <?php if (empty($isInbound) && !$progressApps): /* once applied, the progress section below shows the steps */ ?>
-            <ol class="hd-track" aria-label="Your progress">
-                <?php foreach ($trackSteps as $ti => $tLabel):
-                    $tState = $ti < $trackAt ? 'done' : ($ti === $trackAt ? 'now' : 'todo'); ?>
-                    <li class="is-<?= $tState ?>"<?= $tState === 'now' ? ' aria-current="step"' : '' ?>>
-                        <span class="hd-track-dot" aria-hidden="true"><?= $tState === 'done' ? '<i class="fa-solid fa-check"></i>' : ($ti + 1) ?></span>
-                        <span class="hd-track-label"><?= h($tLabel) ?><span class="sr-only"><?= $tState === 'done' ? ' (done)' : ($tState === 'now' ? ' (current step)' : '') ?></span></span>
-                    </li>
+    <!-- The ticket -->
+    <section class="tk" aria-labelledby="next-title">
+        <div class="tk-main">
+            <div class="tk-route">
+                <div><small>From</small><b>PSU</b><span>Philippines</span></div>
+                <div class="tk-line" aria-hidden="true"><i class="fa-solid fa-plane"></i></div>
+                <div class="tk-to"><small>To</small><b><?= h($tripApp ? $tripPlace : 'Where next?') ?></b><span><?= h($tripApp ? ($tripApp['program_name'] ?? 'Your program') : 'Choose a program') ?></span></div>
+            </div>
+            <ol class="tk-steps" aria-label="Your progress">
+                <?php foreach ($steps as [$sLabel, $sState, $sIcon]): ?>
+                <li class="<?= $sState !== '' ? 'is-' . h($sState) : '' ?>"<?= $sState === 'now' ? ' aria-current="step"' : '' ?>>
+                    <span aria-hidden="true"><?php if ($sState !== ''): ?><i class="fa-solid <?= $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-exclamation' : h($sIcon)) ?>"></i><?php endif; ?></span>
+                    <b><?= h($sLabel) ?></b><?php if ($sState === 'done'): ?><span class="sr-only"> (done)</span><?php endif; ?>
+                </li>
                 <?php endforeach; ?>
             </ol>
-            <?php endif; ?>
         </div>
-        <a class="hd-next-btn" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?> <i class="fa-solid fa-arrow-right"></i></a>
+        <div class="tk-stub">
+            <small><?= $stepNo ? 'Step ' . $stepNo . ' of ' . count($steps) : 'Next' ?></small>
+            <h3 id="next-title"><?= h($nextStep[1]) ?></h3>
+            <p><?= h($nextStep[2]) ?></p>
+            <a class="e-btn is-dark" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?></a>
+        </div>
     </section>
 
-
-    <?php if ($openPrograms): ?>
-    <section class="progress-card hd-open" aria-labelledby="open-title">
-        <div class="progress-head">
-            <div>
-                <div class="progress-title" id="open-title"><i class="fa-solid fa-calendar-check"></i> Programs you can apply for</div>
-                <div class="progress-sub">Open now and matched to your campus, program and participant type.</div>
-            </div>
-            <a class="progress-link" href="?page=available_programs"><?= $openCount > 3 ? 'See all ' . (int)$openCount . ' &rarr;' : 'All programs &rarr;' ?></a>
-        </div>
-        <ul class="hd-open-list">
-            <?php foreach ($openPrograms as $op):
-                $hasDue = $op['apply_end'] !== '';
-                $dLeft  = $hasDue ? (int)floor((strtotime($op['apply_end']) - strtotime(date('Y-m-d'))) / 86400) : null;
-                $dText  = !$hasDue ? '' : ($dLeft <= 0 ? 'Last day today' : ($dLeft === 1 ? '1 day left' : $dLeft . ' days left')); ?>
-                <li>
-                    <span class="hd-open-info">
-                        <b><?= h($op['program_name']) ?></b>
-                        <small><?= !empty($op['country_name']) ? h($op['country_name']) . ' · ' : '' ?>Starts <?= h(hdDate($op['start_date'])) ?><?= $op['slots_left'] !== null ? ' · ' . (int)$op['slots_left'] . ' slot' . ($op['slots_left'] === 1 ? '' : 's') . ' left' : '' ?></small>
-                    </span>
-                    <?php if ($hasDue): ?>
-                        <span class="hd-open-due<?= $dLeft <= 7 ? ' is-urgent' : '' ?>"><i class="fa-regular fa-clock"></i> Apply by <?= h(hdDate($op['apply_end'], 'M j')) ?> · <?= h($dText) ?></span>
-                    <?php else: ?>
-                        <span class="hd-open-due"><i class="fa-solid fa-door-open"></i> Open now</span>
-                    <?php endif; ?>
-                    <a class="hd-open-btn" href="?page=program_detail&id=<?= (int)$op['id'] ?>" aria-label="View <?= h($op['program_name']) ?>">View</a>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    </section>
+    <?php if ($facts): ?>
+    <div class="ho-facts">
+        <?php foreach ($facts as [$fIcon, $fLabel, $fValue]): ?>
+        <div><i class="fa-regular <?= h($fIcon) ?>" aria-hidden="true"></i><p><small><?= h($fLabel) ?></small><b><?= h($fValue) ?></b></p></div>
+        <?php endforeach; ?>
+    </div>
     <?php endif; ?>
-    <!-- The approval shows in "Your next step" and in My Application & Mobility Progress below -->
+    <?php if (count($progressApps) > 1): ?>
+        <p class="ho-more">You have <?= count($progressApps) ?> applications. <a href="?page=my_applications">See all of them</a></p>
+    <?php endif; ?>
 
     <?php if ($travelInfo):
         $tFrom   = trim((string)($travelInfo['departure_airport'] ?? ''));
@@ -599,237 +517,87 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
         $tPlace  = implode(', ', array_filter([trim((string)($travelInfo['destination_city'] ?? '')), trim((string)($travelInfo['destination_country'] ?? ''))]));
         $tHost   = trim((string)($travelInfo['host_institution'] ?? ''));
         $tFacts  = array_filter([
-            'Flight'            => trim((string)($travelInfo['flight_number'] ?? '')),
-            'Airline'           => trim((string)($travelInfo['airline'] ?? '')),
+            'Leaves'            => trim($tFrom . ($tDep !== '' ? ($tFrom !== '' ? ', ' : '') . $tDep : '')) ?: 'Date to be announced',
+            'Arrives'           => trim($tTo . ($tArr !== '' ? ($tTo !== '' ? ', ' : '') . $tArr : '')) ?: 'Date to be announced',
+            'Flight'            => trim(implode(', ', array_filter([trim((string)($travelInfo['flight_number'] ?? '')), trim((string)($travelInfo['airline'] ?? ''))]))),
             'Booking reference' => trim((string)($travelInfo['booking_reference'] ?? '')),
-            'Destination'       => trim($tPlace . ($tHost !== '' ? ($tPlace !== '' ? ' · ' : '') . $tHost : '')),
-            'Return flight'     => trim($tRet . (!empty($travelInfo['return_flight_number']) ? ' · ' . $travelInfo['return_flight_number'] : ''), ' ·'),
+            'Destination'       => implode(', ', array_filter([$tHost, $tPlace])),
+            'Return flight'     => implode(', ', array_filter([$tRet, trim((string)($travelInfo['return_flight_number'] ?? ''))])),
         ], static fn($v) => $v !== '');
     ?>
-    <section class="travel-pass" id="travel-info" aria-labelledby="travel-pass-title">
-        <div class="tp-head">
-            <h3 id="travel-pass-title"><i class="fa-solid fa-plane-departure"></i> My Flight</h3>
-            <?php if ($travelCountText !== ''): ?><span class="pill <?= h($travelCountTone) ?>"><?= h($travelCountText) ?></span><?php endif; ?>
-        </div>
-        <div class="tp-route">
-            <div><small>From</small><b><?= h($tFrom !== '' ? $tFrom : '—') ?></b><span><?= h($tDep !== '' ? $tDep : 'Date to be announced') ?></span></div>
-            <div class="tp-plane" aria-hidden="true"><i class="fa-solid fa-plane"></i></div>
-            <div class="to"><small>To</small><b><?= h($tTo !== '' ? $tTo : '—') ?></b><span><?= h($tArr !== '' ? $tArr : 'Date to be announced') ?></span></div>
-        </div>
-        <?php if ($tFacts): ?>
-        <div class="tp-facts">
-            <?php foreach ($tFacts as $label => $value): ?>
-                <div class="tp-fact"><small><?= h($label) ?></small><strong><?= h($value) ?></strong></div>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-        <div class="tp-foot">
-            <?php if (!empty($travelInfo['remarks'])): ?>
-                <p><i class="fa-solid fa-circle-info"></i><?= h($travelInfo['remarks']) ?></p>
-            <?php else: ?>
-                <p><i class="fa-solid fa-circle-info"></i>Keep these details up to date under Mobility &amp; travel. The Internationalization Office reviews them.</p>
-            <?php endif; ?>
-            <a class="progress-link" href="?page=travel_information">Mobility &amp; travel &rarr;</a>
-        </div>
+    <section class="e-card ho-flight" id="travel-info" aria-labelledby="flight-title">
+        <div class="e-head"><h3 id="flight-title">Your flight<?php if ($travelCountText !== ''): ?> <span class="e-tag"><?= h($travelCountText) ?></span><?php endif; ?></h3><a href="?page=travel_information">Change details</a></div>
+        <dl><?php foreach ($tFacts as $label => $value): ?><div><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl>
+        <?php if (!empty($travelInfo['remarks'])): ?><p class="ho-remark"><?= h($travelInfo['remarks']) ?></p><?php endif; ?>
     </section>
     <?php endif; ?>
 
-    <?php if (!$isNewUser): ?>
-    <!-- Stat Cards -->
-    <div class="stat-grid" id="stats">
-        <a class="stat-card blue" href="?page=my_applications">
-            <div class="stat-icon blue" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></div>
-            <div class="stat-content">
-                <span class="stat-value"><?= array_sum($statusCounts) ?></span>
-                <span class="stat-label">Applications</span>
-            </div>
-            <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
-        </a>
-        <a class="stat-card gold" href="?page=my_applications">
-            <div class="stat-icon gold" aria-hidden="true"><i class="fa-solid fa-hourglass-half"></i></div>
-            <div class="stat-content">
-                <span class="stat-value"><?= $pendingCount + $underReviewCount ?></span>
-                <span class="stat-label">Waiting for review</span>
-            </div>
-            <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
-        </a>
-        <a class="stat-card green" href="?page=my_applications">
-            <div class="stat-icon green" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></div>
-            <div class="stat-content">
-                <span class="stat-value"><?= $approvedCount ?></span>
-                <span class="stat-label">Approved</span>
-            </div>
-            <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
-        </a>
-        <a class="stat-card red" href="?page=notifications">
-            <div class="stat-icon red" aria-hidden="true"><i class="fa-regular fa-bell"></i></div>
-            <div class="stat-content">
-                <span class="stat-value"><?= $unreadCount ?? 0 ?></span>
-                <span class="stat-label">New notifications</span>
-            </div>
-            <i class="fa-solid fa-chevron-right stat-go" aria-hidden="true"></i>
-        </a>
-    </div>
-    <?php endif; ?>
-
-    <!-- Action needed: pending requirements + important notifications (own data only) -->
-    <div class="action-grid<?= $isNewUser ? ' is-single' : '' ?>" id="action-needed">
-        <?php if (!$isNewUser): ?>
-        <section class="progress-card" aria-labelledby="reqs-title">
-            <div class="progress-head">
-                <div class="progress-title" id="reqs-title"><i class="fa-solid fa-list-check"></i> Pending Requirements</div>
-                <a class="progress-link" href="?page=documents">My documents &rarr;</a>
-            </div>
-            <?php if (!$pendingReqs): ?>
-                <p class="action-empty">
-                    <?php if (array_filter($progressApps, static fn($a) => wfDocumentsUnlocked($a['status'] ?? ''))): ?>
-                        <i class="fa-solid fa-circle-check" style="color:#16a34a"></i> Nothing pending. All your requirements are submitted and approved.
-                    <?php else: ?>
-                        No requirements due yet. Document upload opens once an application is approved.
-                    <?php endif; ?>
-                </p>
-            <?php endif; ?>
-            <?php if ($pendingReqs): ?><div class="hd-scroll"><!-- long list: scrolls inside the card --><?php endif; ?>
-            <?php foreach ($pendingReqs as $appId => $group): ?>
-                <div class="req-group">
-                    <div class="req-group-head">
-                        <span><?= h($group['app']['program_name'] ?? 'Program') ?></span>
-                        <a class="progress-link" href="?page=my_application_detail&id=<?= (int)$appId ?>">Details &rarr;</a>
-                    </div>
-                    <ul class="action-list">
-                        <?php foreach ($group['items'] as $item): [$rLabel, $rTone, $rIcon] = reqStateBadge($item['state']); ?>
-                            <li class="req-item req-<?= h($item['state']) ?>">
-                                <span class="req-main">
-                                    <a class="action-name" href="<?= h($item['link']) ?>"><?= h($item['name']) ?></a>
-                                    <span class="pill <?= h($rTone) ?>"><i class="fa-solid <?= h($rIcon) ?>"></i><?= h($rLabel) ?></span>
-                                </span>
-                                <?php if ($item['state'] === 'rejected'): ?>
-                                    <span class="req-feedback"><i class="fa-solid fa-comment-dots"></i> <strong>Admin feedback:</strong> <?= h(trim($item['remark']) !== '' ? $item['remark'] : 'Incomplete – please comply. Upload a corrected copy.') ?></span>
-                                <?php elseif ($item['state'] === 'missing'): ?>
-                                    <span class="req-feedback todo"><i class="fa-solid fa-arrow-up-from-bracket"></i> Please upload this. <a href="<?= h($item['link']) ?>">Go &rarr;</a></span>
-                                <?php endif; ?>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endforeach; ?>
-            <?php if ($pendingReqs): ?></div><?php endif; ?>
-        </section>
-        <?php endif; ?>
-
-        <section class="progress-card" aria-labelledby="alerts-title">
-            <div class="progress-head">
-                <div class="progress-title" id="alerts-title"><i class="fa-regular fa-bell"></i> Important Notifications</div>
-                <a class="progress-link" href="?page=notifications">View all &rarr;</a>
-            </div>
-            <?php if (!$recentAlerts): ?>
-                <p class="action-empty"><i class="fa-solid fa-circle-check" style="color:#16a34a"></i> You're all caught up. No unread notifications.</p>
-            <?php else: ?>
-                <ul class="action-list alerts hd-scroll">
-                    <?php foreach ($recentAlerts as $alert): [$aTone, $aIcon] = alertTypeStyle((string)$alert['type']); ?>
-                        <li>
-                            <span class="alert-icon pill <?= h($aTone) ?>"><i class="fa-solid <?= h($aIcon) ?>"></i></span>
-                            <span class="alert-body">
-                                <strong><?= h($alert['title']) ?></strong>
-                                <span><?= h(mb_strimwidth((string)$alert['message'], 0, 140, '…')) ?></span>
-                                <small><time datetime="<?= h(hdDate($alert['created_at'], 'c')) ?>"><?= h(hdAgo($alert['created_at'])) ?></time></small>
-                            </span>
-                        </li>
+    <div class="ho-two" id="action-needed">
+        <div class="ho-col">
+        <?php if ($openPrograms): ?>
+            <section class="e-card" aria-labelledby="open-title">
+                <div class="e-head"><h3 id="open-title">Programs you can apply for</h3><a href="?page=available_programs"><?= $openCount > 3 ? 'See all ' . (int)$openCount : 'See programs' ?></a></div>
+                <ul class="e-list ho-open">
+                    <?php foreach ($openPrograms as $op):
+                        $hasDue = $op['apply_end'] !== '';
+                        $dLeft  = $hasDue ? (int)floor((strtotime($op['apply_end']) - strtotime(date('Y-m-d'))) / 86400) : null;
+                        $dText  = !$hasDue ? 'Open now' : ($dLeft <= 0 ? 'Last day to apply' : ($dLeft === 1 ? '1 day left to apply' : $dLeft . ' days left to apply')); ?>
+                    <li>
+                        <?php if ($hasDue): ?><span class="ho-date" aria-hidden="true"><b><?= h(hdDate($op['apply_end'], 'j')) ?></b><?= h(hdDate($op['apply_end'], 'M')) ?></span>
+                        <?php else: ?><span class="ho-date" aria-hidden="true"><i class="fa-solid fa-door-open"></i></span><?php endif; ?>
+                        <div><b><?= h($op['program_name']) ?><?= !empty($op['country_name']) ? ', ' . h($op['country_name']) : '' ?></b>
+                            <small><?= h($dText) ?>. Starts <?= h(hdDate($op['start_date'])) ?>.<?= $op['slots_left'] !== null ? ' ' . (int)$op['slots_left'] . ' slot' . ($op['slots_left'] === 1 ? '' : 's') . ' left.' : '' ?></small></div>
+                        <a class="e-btn is-line" href="?page=program_detail&id=<?= (int)$op['id'] ?>" aria-label="View <?= h($op['program_name']) ?>">View</a>
+                    </li>
                     <?php endforeach; ?>
                 </ul>
-                <?php if ($unreadCount > count($recentAlerts)): ?>
-                    <p class="action-more"><?= $unreadCount - count($recentAlerts) ?> more unread in <a class="progress-link" href="?page=notifications">Notifications</a>.</p>
-                <?php endif; ?>
-            <?php endif; ?>
-        </section>
-    </div>
-
-    <?php if (!$isNewUser): ?>
-    <!-- My Progress: application + mobility (own data only) -->
-    <section class="progress-section" id="my-progress">
-        <h3><i class="fa-solid fa-route" aria-hidden="true"></i> My Application &amp; Mobility Progress</h3>
-
-        <?php if (!$progressApps): ?>
-            <div class="progress-empty">
-                <?php if (!empty($isInbound)): ?>
-                    <!-- Inbound participants do not pre-register; the office assigns their PSU program -->
-                    Your PSU program has not been assigned yet. The Internationalization Office will add it for you.
-                <?php else: ?>
-                    You haven't applied to a program yet.
-                    <a class="progress-link" href="?page=available_programs">Browse programs</a>
-                <?php endif; ?>
-            </div>
+            </section>
         <?php endif; ?>
 
-        <?php if (count($progressApps) > 1): ?><div class="hd-scroll hd-scroll-apps"><!-- more than one application --><?php endif; ?>
-        <?php foreach ($progressApps as $pa):
-            $status  = strtolower(trim((string)$pa['status']));
-            $pa['status'] = $status;
-            $mob     = mobilityProgress($pa);
-            $reqTot  = (int)$pa['req_total'];
-            $reqDone = min((int)$pa['req_done'], $reqTot);
-            $docPct  = $reqTot > 0 ? (int)round($reqDone / $reqTot * 100) : 0;
-            [$stLabel, $stTone, $stIcon] = appStatusBadge($status);
-            [$jLabel, $jTone] = journeyStatusLabel($pa);
-            [$dcLabel, $dcTone, $dcIcon] = docStatusBadge((string)($pa['documents_status'] ?? 'pending'));
-        ?>
-        <div class="progress-card">
-            <div class="progress-head">
-                <div>
-                    <div class="progress-title"><?= h($pa['program_name'] ?? 'Program unavailable') ?></div>
-                    <div class="progress-sub">
-                        <?php if (!empty($pa['country_name'])): ?><?= h($pa['country_name']) ?> &bull; <?php endif; ?>
-                        Applied <?= h(hdDate($pa['created_at'])) ?>
-                    </div>
-                    <div class="badge-row">
-                        <span class="pill <?= h($stTone) ?>"><i class="fa-solid <?= h($stIcon) ?>"></i><?= h($stLabel) ?></span>
-                        <?php if ($jLabel !== $stLabel): ?><span class="pill <?= h($jTone) ?>"><i class="fa-solid fa-route"></i><?= h($jLabel) ?></span><?php endif; ?>
-                        <span class="pill <?= h($dcTone) ?>"><i class="fa-solid <?= h($dcIcon) ?>"></i><?= h($dcLabel) ?></span>
-                    </div>
-                </div>
-                <a class="progress-link" href="?page=my_application_detail&id=<?= (int)$pa['id'] ?>">View details &rarr;</a>
-            </div>
+        <?php if (count($todoNow) > 1): /* a single item is already on the ticket */ ?>
+            <section class="e-card" aria-labelledby="todo-title">
+                <div class="e-head"><h3 id="todo-title">To do now</h3><span><?= count($todoNow) ?> left</span></div>
+                <ul class="e-list hd-scroll"><?php foreach ($todoNow as $it) $todoRow($it, false); ?></ul>
+            </section>
+        <?php endif; ?>
+        <?php if ($todoLater): ?>
+            <section class="e-card" aria-labelledby="later-title">
+                <div class="e-head"><h3 id="later-title">For the end of your program</h3><span><?= count($todoLater) ?> item<?= count($todoLater) === 1 ? '' : 's' ?></span></div>
+                <ul class="e-list hd-scroll"><?php foreach ($todoLater as $it) $todoRow($it, true); ?></ul>
+            </section>
+        <?php endif; ?>
+        <?php if ($todoSent): ?>
+            <section class="e-card" aria-labelledby="sent-title">
+                <div class="e-head"><h3 id="sent-title">The office is checking</h3><span><?= count($todoSent) ?> item<?= count($todoSent) === 1 ? '' : 's' ?></span></div>
+                <ul class="e-list hd-scroll">
+                    <?php foreach ($todoSent as $it): ?>
+                    <li><span class="e-ico" aria-hidden="true"><i class="fa-regular fa-hourglass-half"></i></span><div><b><?= h($it['name']) ?></b><small>Sent. We will notify you.</small></div><a class="e-btn is-line" href="<?= h($it['link']) ?>" aria-label="Open <?= h($it['name']) ?>">Open</a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
+        <?php if (!$openPrograms && count($todoNow) < 2 && !$todoLater && !$todoSent): ?>
+            <section class="e-card ho-clear"><span class="e-ico" aria-hidden="true"><i class="fa-solid fa-check"></i></span><div><b><?= $todoNow ? 'Only one thing to do' : 'Nothing else to do' ?></b><p><?= $todoNow ? 'It is on the yellow part of your ticket.' : 'New tasks and deadlines will show here.' ?></p></div></section>
+        <?php endif; ?>
+        </div>
 
-            <!-- Whole journey: documents -> travel -> ongoing -> travel completed -> program completed -->
-            <?= journeyRender($pa) ?>
-
-            <!-- Document progress (the checklist opens once the application is approved) -->
-            <?php if ($reqTot > 0 && wfPassedApproval($status)): ?>
-                <div class="bar gold" aria-hidden="true"><span style="width: <?= $docPct ?>%"></span></div>
-                <div class="bar-label"><span>Required documents uploaded</span><span><?= $reqDone ?> / <?= $reqTot ?></span></div>
+        <div class="ho-col">
+        <section class="e-card" aria-labelledby="alerts-title">
+            <div class="e-head"><h3 id="alerts-title">Updates</h3><a href="?page=notifications"><?= $unreadCount > 0 ? 'See all ' . (int)$unreadCount . ' new' : 'See all' ?></a></div>
+            <?php if (!$recentAlerts): ?>
+                <p class="e-none">You are all caught up. No new updates.</p>
+            <?php else: ?>
+                <ul class="ho-news">
+                    <?php foreach ($recentAlerts as $alert): ?>
+                    <li><b><?= h($alert['title']) ?></b><time datetime="<?= h(hdDate($alert['created_at'], 'c')) ?>"><?= h(hdAgo($alert['created_at'])) ?></time><span><?= h(mb_strimwidth((string)$alert['message'], 0, 110, '…')) ?></span></li>
+                    <?php endforeach; ?>
+                </ul>
             <?php endif; ?>
-
-            <!-- Mobility progress -->
-            <div class="mobility-block">
-                <div class="progress-head">
-                    <div class="progress-title">Mobility</div>
-                    <span class="pill <?= h($mob['tone']) ?>"><?= h($mob['label']) ?></span>
-                </div>
-                <div class="bar <?= $mob['tone'] === 'green' ? 'green' : '' ?>" aria-hidden="true"><span style="width: <?= (int)$mob['pct'] ?>%"></span></div>
-                <div class="bar-label"><span><?= h($mob['note']) ?></span><span><?= (int)$mob['pct'] ?>%</span></div>
-                <div class="progress-meta">
-                    <?php if (!empty($pa['start_date']) && !empty($pa['end_date'])): ?>
-                        <span><i class="fa-regular fa-calendar"></i> <strong><?= h(hdDate($pa['start_date'])) ?></strong> – <strong><?= h(hdDate($pa['end_date'])) ?></strong></span>
-                    <?php endif; ?>
-                </div>
-            </div>
+        </section>
+        <section class="e-card ho-help">
+            <i class="fa-regular fa-life-ring" aria-hidden="true"></i>
+            <div><b>Need help?</b><p><a href="../public/website.php#faq" target="_blank" rel="noopener">Read the FAQs</a> or <a href="../public/website.php#contact" target="_blank" rel="noopener">contact the office</a>.</p></div>
+        </section>
         </div>
-        <?php endforeach; ?>
-        <?php if (count($progressApps) > 1): ?></div><?php endif; ?>
-
-    </section>
-    <?php endif; ?>
-
-    <section class="hd-help" aria-labelledby="help-title">
-        <span class="hd-help-icon" aria-hidden="true"><i class="fa-regular fa-life-ring"></i></span>
-        <div>
-            <h3 id="help-title">Need help?</h3>
-            <p>Questions about programs, requirements or travel? Read the FAQs or contact the Internationalization Office.</p>
-        </div>
-        <div class="hd-help-actions">
-            <a href="../public/website.php#faq" target="_blank" rel="noopener"><i class="fa-regular fa-circle-question"></i> FAQs</a>
-            <a href="../public/website.php#contact" target="_blank" rel="noopener"><i class="fa-regular fa-envelope"></i> Contact the office</a>
-        </div>
-    </section>
-
+    </div>
 </div>

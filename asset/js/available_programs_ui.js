@@ -144,7 +144,7 @@
     });
 
     /* ---------- Card durations, search & filter ---------- */
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.ap-card'));
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#apGrid > article'));
     if (!cards.length) return;
 
     cards.forEach(function (card) {
@@ -177,7 +177,7 @@
     buttons.forEach(function (b) {
         b.addEventListener('click', function () {
             mode = b.dataset.filter;
-            buttons.forEach(function (x) { x.classList.toggle('is-active', x === b); });
+            buttons.forEach(function (x) { x.classList.toggle('is-active', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
             apply();
         });
     });

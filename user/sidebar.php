@@ -1,39 +1,12 @@
 <?php
 $currentPage = $page ?? 'home';
 
-/* In-page sections shown as sub-items under the active menu entry.
-   asset/js/user_scrollspy.js highlights the one in view and hides any
-   item whose target id is not present on the page. */
-$sectionsDocs  = [['required-documents', 'Checklist'], ['passport', 'Passport']];
-$sectionsForms = [['program-forms', 'Program forms'], ['other-forms', 'Other forms']];
-$pageSections = [
-    'documents'             => $sectionsDocs,
-    'forms_requirements'    => $sectionsForms,
-    'program_detail'        => [['program-description', 'Description'], ['program-requirements', 'Requirements']],
-    'my_application_detail' => [['application-details', 'Details'], ['application-requirements', 'Requirements']],
-    'travel_information'    => [['mobility-progress', 'Progress'], ['mobility-info', 'Mobility Info'], ['travel-info', 'Travel'], ['passport', 'Passport'], ['travel-documents', 'Documents']],
-    'home'                  => [['travel-info', 'My flight'], ['action-needed', 'Needs attention'], ['my-progress', 'My progress']],
-];
-
 /* aria-current: "page" on the exact page, "true" when a related sub-page is open. */
 $ariaCurrent = static function (array $group) use ($currentPage): string {
     if (!in_array($currentPage, $group, true)) {
         return '';
     }
     return $currentPage === $group[0] ? ' aria-current="page"' : ' aria-current="true"';
-};
-
-$renderSubnav = static function (array $group) use ($currentPage, $pageSections): void {
-    if (!in_array($currentPage, $group, true) || empty($pageSections[$currentPage])) {
-        return;
-    }
-    echo '<ul class="nav-subnav" aria-label="On this page">';
-    foreach ($pageSections[$currentPage] as [$id, $label]) {
-        $safeId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
-        echo '<li><a class="nav-sublink" href="#' . $safeId . '" data-target="' . $safeId . '">'
-           . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</a></li>';
-    }
-    echo '</ul>';
 };
 
 $gHome      = ['home'];
@@ -132,11 +105,6 @@ $lockedLink = static function (string $icon, string $label): void {
        . '<span class="sr-only"> (opens after your application is approved)</span></span>';
 };
 ?>
-<link rel="stylesheet" href="../asset/css/sidebar_theme.css">
-<?php /* Sidebar look, loaded after sidebar_theme.css and scoped to #mainSidebar so it wins.
-         Colours follow the public website and sign-in pages: blue #2f62c9 blending to
-         PSU blue #1d3f93, gold #f0b429, glass icon tiles.
-         These rules can move into sidebar_theme.css later to avoid a flash of unstyled content. */ ?>
 <link rel="stylesheet" href="../asset/css/user/sidebar.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/sidebar.css') ?>">
 <aside class="sidebar" id="mainSidebar" aria-label="Applicant navigation">
     <a class="brand" href="?page=home">
@@ -148,14 +116,11 @@ $lockedLink = static function (string $icon, string $label): void {
     </a>
 
     <nav class="sidebar-nav" aria-label="Main">
-        <div class="nav-section">Main</div>
         <a href="?page=home" class="nav-link <?= $currentPage === 'home' ? 'active' : '' ?>"<?= $ariaCurrent($gHome) ?>>
             <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Home</span>
         </a>
-        <?php $renderSubnav($gHome); ?>
         <?php if ($sbIsInbound): ?>
         <!-- Inbound participant: no pre-registration; the office assigned the PSU program -->
-        <div class="nav-section">My PSU stay</div>
         <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
@@ -163,23 +128,18 @@ $lockedLink = static function (string $icon, string $label): void {
         <a href="?page=available_programs" class="nav-link <?= in_array($currentPage, $gPrograms, true) ? 'active' : '' ?>"<?= $ariaCurrent($gPrograms) ?>>
             <i class="fa-solid fa-globe" aria-hidden="true"></i> <span>Available programs</span>
         </a>
-        <?php $renderSubnav($gPrograms); ?>
 
-        <div class="nav-section">My application</div>
         <a href="?page=my_applications" class="nav-link <?= in_array($currentPage, $gApps, true) ? 'active' : '' ?>"<?= $ariaCurrent($gApps) ?>>
             <i class="fa-regular fa-file-lines" aria-hidden="true"></i> <span>My applications</span>
         </a>
-        <?php $renderSubnav($gApps); ?>
         <a href="?page=documents" class="nav-link <?= in_array($currentPage, $gDocs, true) ? 'active' : '' ?>"<?= $ariaCurrent($gDocs) ?>>
             <i class="fa-solid fa-folder-open" aria-hidden="true"></i> <span>Documents</span>
         </a>
-        <?php $renderSubnav($gDocs); ?>
         <a href="?page=forms_requirements" class="nav-link <?= in_array($currentPage, $gForms, true) ? 'active' : '' ?>"<?= $ariaCurrent($gForms) ?>>
             <i class="fa-solid fa-file-signature" aria-hidden="true"></i> <span>Forms &amp; templates</span>
         </a>
-        <?php $renderSubnav($gForms); ?>
 
-        <div class="nav-section">My mobility</div>
+        <hr class="nav-line">
         <?php if ($hasApprovedApplication): ?>
         <a href="?page=travel_information" class="nav-link <?= $currentPage === 'travel_information' ? 'active' : '' ?>"<?= $ariaCurrent($gTravel) ?>>
             <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
@@ -187,24 +147,19 @@ $lockedLink = static function (string $icon, string $label): void {
                 <em class="nav-countdown" title="Your flight departs <?= htmlspecialchars($sbFlightText, ENT_QUOTES, 'UTF-8') ?>" aria-label="Flight <?= htmlspecialchars($sbFlightText, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($sbFlightLabel, ENT_QUOTES, 'UTF-8') ?></em>
             <?php endif; ?>
         </a>
-        <?php $renderSubnav($gTravel); ?>
         <a href="?page=post_program" class="nav-link <?= $currentPage === 'post_program' ? 'active' : '' ?>"<?= $ariaCurrent(['post_program']) ?>>
             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>Post-program</span>
         </a>
-        <?php else: ?>
+        <?php else: /* before approval: one locked line; Post-program appears after approval */ ?>
         <?php $lockedLink('fa-solid fa-plane-departure', 'Mobility & travel'); ?>
-        <?php $lockedLink('fa-solid fa-flag-checkered', 'Post-program'); ?>
-        <p class="nav-locked-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> These open once your application is approved.</p>
         <?php endif; ?>
         <?php endif; ?>
 
-        <div class="nav-section">Updates</div>
+        <hr class="nav-line">
         <a href="?page=notifications" class="nav-link <?= $currentPage === 'notifications' ? 'active' : '' ?>"<?= $ariaCurrent(['notifications']) ?>>
             <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>Notifications</span>
             <?php if (!empty($unreadCount)): ?><em aria-label="<?= (int)$unreadCount ?> unread"><?= (int)$unreadCount ?></em><?php endif; ?>
         </a>
-
-        <div class="nav-section">Account</div>
         <a href="?page=profile" class="nav-link <?= $currentPage === 'profile' ? 'active' : '' ?>"<?= $ariaCurrent(['profile']) ?>>
             <i class="fa-regular fa-user" aria-hidden="true"></i> <span>My profile</span>
         </a>

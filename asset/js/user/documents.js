@@ -16,7 +16,7 @@ function submitUpload(input) {
     }
 
     // Do NOT overwrite btn.innerHTML: the <input type="file"> lives inside the label.
-    const btn   = form.querySelector('.upload-btn');
+    const btn   = form.querySelector('.e-file');
     const icon  = btn.querySelector('.upload-icon');
     const label = btn.querySelector('.upload-label');
     if (icon)  icon.className = 'fa-solid fa-spinner fa-spin upload-icon';

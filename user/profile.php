@@ -377,26 +377,26 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
         <div class="profile-avatar-large" aria-hidden="true"><?= h($initials) ?></div>
         <div class="pf-who">
             <h2 id="profile-title"><?= h($fullName ?: 'My Account') ?></h2>
-            <div class="pf-chips">
-                <span class="pf-chip"><i class="fa-solid fa-envelope" aria-hidden="true"></i> <?= h($user['email'] ?? 'No email') ?></span>
-                <span class="pf-chip"><i class="fa-solid fa-user-tag" aria-hidden="true"></i> <?= $isInbound ? 'Inbound participant' : h($accountTypes[$participantType] ?? $participantType) ?></span>
-                <?php if ($isInbound && $inboundRec && !empty($inboundRec['home_institution'])): ?><span class="pf-chip"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> <?= h($inboundRec['home_institution']) ?></span><?php endif; ?>
-                <?php if (!$isInbound && $campusName !== ''): ?><span class="pf-chip"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> <?= h($campusName) ?></span><?php endif; ?>
-            </div>
+            <p><?= h(implode(', ', array_filter([
+                $isInbound ? 'Inbound participant' : ($accountTypes[$participantType] ?? $participantType),
+                $isInbound ? ($inboundRec['home_institution'] ?? '') : $campusName,
+            ]))) ?></p>
         </div>
         <div class="pf-complete<?= $completeMissing ? '' : ' is-done' ?>">
-            <strong><span>Profile complete</span><b><?= $completePct ?>%</b></strong>
-            <div class="bar" role="progressbar" aria-label="Profile completeness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $completePct ?>"><span style="width: <?= $completePct ?>%"></span></div>
-            <small><?php if ($isInbound): ?><?= $completeMissing ? 'Add your ' . h(strtolower(implode(', ', $completeMissing))) . ' so the office can reach you.' : 'Your contact details are complete.' ?><?php else: ?><?= $completeMissing ? 'Still needed to apply: ' . h(implode(', ', $completeMissing)) . '.' : 'Everything the Apply form needs is filled in.' ?><?php endif; ?></small>
+            <b><?= $completePct ?>%</b>
+            <div>
+                <div class="bar" role="progressbar" aria-label="Profile completeness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $completePct ?>"><span style="width: <?= $completePct ?>%"></span></div>
+                <small><?php if ($isInbound): ?><?= $completeMissing ? 'Add your ' . h(strtolower(implode(', ', $completeMissing))) . ' so the office can reach you.' : 'Your contact details are complete.' ?><?php else: ?><?= $completeMissing ? 'Still needed to apply: ' . h(implode(', ', $completeMissing)) . '.' : 'Your profile is complete. You can apply to programs.' ?><?php endif; ?></small>
+            </div>
         </div>
     </div>
 
     <!-- Tabs -->
     <nav class="profile-tabs" aria-label="Profile sections">
-        <a href="?page=profile&tab=profile" class="profile-tab <?= $activeTab === 'profile' ? 'active' : '' ?>" <?= $activeTab === 'profile' ? 'aria-current="page"' : '' ?>><i class="fa-regular fa-id-card" aria-hidden="true"></i> Personal Info</a>
-        <a href="?page=profile&tab=security" class="profile-tab <?= $activeTab === 'security' ? 'active' : '' ?>" <?= $activeTab === 'security' ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Security</a>
+        <a href="?page=profile&tab=profile" class="profile-tab <?= $activeTab === 'profile' ? 'active' : '' ?>" <?= $activeTab === 'profile' ? 'aria-current="page"' : '' ?>><i class="fa-regular fa-id-card" aria-hidden="true"></i> Personal details</a>
+        <a href="?page=profile&tab=security" class="profile-tab <?= $activeTab === 'security' ? 'active' : '' ?>" <?= $activeTab === 'security' ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Password</a>
         <a href="?page=profile&tab=notifications" class="profile-tab <?= $activeTab === 'notifications' ? 'active' : '' ?>" <?= $activeTab === 'notifications' ? 'aria-current="page"' : '' ?>><i class="fa-regular fa-bell" aria-hidden="true"></i> Notifications<?php if ($unreadProfile): ?> <span class="pf-tab-count"><?= $unreadProfile ?></span><?php endif; ?></a>
-        <?php if (!$isInbound): ?><a href="?page=profile&tab=danger" class="profile-tab danger-tab <?= $activeTab === 'danger' ? 'active' : '' ?>" <?= $activeTab === 'danger' ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Danger Zone</a><?php endif; ?>
+        <?php if (!$isInbound): ?><a href="?page=profile&tab=danger" class="profile-tab danger-tab <?= $activeTab === 'danger' ? 'active' : '' ?>" <?= $activeTab === 'danger' ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-user-slash" aria-hidden="true"></i> Close account</a><?php endif; ?>
     </nav>
 
     <div class="pf-body">
@@ -499,8 +499,8 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
         </div>
 
         <div class="pf-savebar">
-            <small>Change your password on the Security tab.</small>
-            <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Changes</button>
+            <small>Change your password under Password.</small>
+            <button type="submit" class="btn-save">Save changes</button>
         </div>
     </form>
     <?php endif; ?>
@@ -520,8 +520,8 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
         <input type="hidden" name="action" value="update_profile">
 
         <div class="pf-card">
-            <h3><i class="fa-regular fa-id-card" aria-hidden="true"></i> Personal information</h3>
-            <p class="pf-sub">Your name and contact details. These also fill in your applications.</p>
+            <h3>Personal details</h3>
+            <p class="pf-sub">We use these to fill in your application forms.</p>
             <div class="profile-form-grid">
                 <div class="profile-form-group">
                     <label for="pf_first">First Name <?= $req ?></label>
@@ -579,7 +579,7 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
 
         <!-- Participant details: classification, campus first, then program/office and classification-specific fields -->
         <div class="pf-card">
-            <h3><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Participant details</h3>
+            <h3>School details</h3>
             <p class="pf-sub">Your PSU campus and role. Programs are listed for the campus you choose.</p>
             <div class="profile-form-grid">
                 <div class="profile-form-group">
@@ -660,7 +660,7 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
 
         <div class="pf-savebar">
             <small><span style="color:#dc2626">*</span> Required to apply for programs.</small>
-            <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Changes</button>
+            <button type="submit" class="btn-save">Save changes</button>
         </div>
     </form>
     <?php if (!$isNonTeaching): ?>
@@ -678,7 +678,7 @@ $unreadProfile = count(array_filter($profileNotifications, static fn($n) => empt
          SECURITY (PASSWORD)
          ========================================== -->
     <?php if ($activeTab === 'security'): ?>
-    <div class="pf-card" style="max-width: 620px;">
+    <div class="pf-card">
         <h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Change password</h3>
         <p class="pf-sub">Use at least 8 characters. A longer password with letters, numbers and symbols is stronger.</p>
         <form method="post" id="pwForm">

@@ -448,6 +448,7 @@ if ($setupError !== '') {
             <?php endif; ?>
 
             <form method="POST" action="register.php" id="registerForm" novalidate<?= $reg_verify !== null ? ' hidden' : '' ?>>
+                <p class="req-note"><span class="req">*</span> means you must fill it in.</p>
 
                 <!-- STEP 1: PERSONAL INFO -->
                 <div class="form-step <?= ($reg_step === 1) ? 'active' : '' ?>" id="step-1">
@@ -455,14 +456,14 @@ if ($setupError !== '') {
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">First name</label>
+                            <label class="form-label">First name <span class="req" aria-hidden="true">*</span></label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                 <input class="form-input" type="text" name="first_name" placeholder="e.g. Juan" autocomplete="given-name" required value="<?= e($reg_first_name) ?>">
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Last name</label>
+                            <label class="form-label">Last name <span class="req" aria-hidden="true">*</span></label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                 <input class="form-input" type="text" name="last_name" placeholder="e.g. Dela Cruz" autocomplete="family-name" required value="<?= e($reg_last_name) ?>">
@@ -472,7 +473,7 @@ if ($setupError !== '') {
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">Sex</label>
+                            <label class="form-label">Sex <span class="req" aria-hidden="true">*</span></label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="4"/><path d="M12 14v7M8 18h8M19 5l-3 3M17 3l2 2"/></svg>
                                 <select class="form-input" name="sex" required>
@@ -484,7 +485,7 @@ if ($setupError !== '') {
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Date of birth</label>
+                            <label class="form-label">Date of birth <span class="req" aria-hidden="true">*</span></label>
                             <div class="input-wrap">
                                 <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                                 <input class="form-input" type="date" name="date_of_birth" id="date_of_birth" required value="<?= e($reg_dob) ?>" max="<?= date('Y-m-d') ?>">
@@ -504,7 +505,7 @@ if ($setupError !== '') {
                     <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg></div><div><h3>Your role at PSU</h3><p>Step 2 of 4. This helps us show the programs open to you.</p></div></div>
 
                     <div class="form-group">
-                        <label class="form-label">I am a</label>
+                        <label class="form-label">I am a <span class="req" aria-hidden="true">*</span></label>
                         <div class="radio-group">
                             <?php foreach ($accountTypes as $typeValue => $typeLabel): ?>
                                 <label class="radio-pill"><input type="radio" name="account_type" value="<?= e($typeValue) ?>" <?= $reg_account_type === $typeValue ? 'checked' : '' ?> onclick="toggleAccountType(this.value)" required><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $typeIcons[$typeValue] ?? '' ?></svg><?= e($typeLabel) ?></span></label>
@@ -515,7 +516,7 @@ if ($setupError !== '') {
 
                     <!-- Student number / employee number: one account per number -->
                     <div class="form-group">
-                        <label class="form-label" id="idLabel">Student number</label>
+                        <label class="form-label" id="idLabel">Student number <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h4"/></svg>
                             <input class="form-input" type="text" name="id_number" id="id_number" maxlength="30" required
@@ -529,7 +530,7 @@ if ($setupError !== '') {
                     <!-- Campus comes first; it decides which programs are listed. -->
                     <div class="form-row">
                         <div class="form-group">
-                            <label class="form-label">PSU campus</label>
+                            <label class="form-label">PSU campus <span class="req" aria-hidden="true">*</span></label>
                             <select class="form-input no-ic" name="campus_id" id="campus_id" required onchange="filterPrograms()">
                                 <option value="">Choose your campus</option>
                                 <?php foreach ($campuses as $campusId => $campusName): ?>
@@ -539,7 +540,7 @@ if ($setupError !== '') {
                         </div>
                         <!-- STUDENT / TEACHING: program offered on the selected campus -->
                         <div class="form-group" id="program-field">
-                            <label class="form-label" id="programLabel">Program</label>
+                            <label class="form-label" id="programLabel">Program <span class="req" aria-hidden="true">*</span></label>
                             <select class="form-input no-ic" name="program" id="program" disabled>
                                 <option value="">Select a campus first</option>
                             </select>
@@ -567,7 +568,7 @@ if ($setupError !== '') {
                         <div class="form-row">
                             <!-- STUDENT -->
                             <div class="form-group" id="year-field">
-                                <label class="form-label">Year level</label>
+                                <label class="form-label">Year level <span class="req" aria-hidden="true">*</span></label>
                                 <select class="form-input no-ic" name="year_level" id="student_year">
                                     <option value="">Choose one</option>
                                     <?php foreach ($yearLevels as $level): ?>
@@ -577,7 +578,7 @@ if ($setupError !== '') {
                             </div>
                             <!-- TEACHING -->
                             <div class="form-group" id="rank-field">
-                                <label class="form-label">Academic rank</label>
+                                <label class="form-label">Academic rank <span class="req" aria-hidden="true">*</span></label>
                                 <select class="form-input no-ic" name="faculty_rank" id="faculty_rank">
                                     <option value="">Choose one</option>
                                     <?php foreach ($facultyRanks as $rank): ?>
@@ -586,7 +587,7 @@ if ($setupError !== '') {
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Term <span class="opt">(Optional)</span></label>
+                                <label class="form-label">Term <span class="opt">(optional)</span></label>
                                 <input class="form-input no-ic" type="text" name="term" placeholder="1st Sem 2026" value="<?= e($reg_term) ?>">
                             </div>
                         </div>
@@ -616,7 +617,7 @@ if ($setupError !== '') {
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Personal email</label>
+                        <label class="form-label" id="personalLabel">Personal email <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="alternate_email" id="personal_email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@gmail.com" maxlength="150" value="<?= e($reg_alt_email) ?>">
@@ -636,7 +637,7 @@ if ($setupError !== '') {
                     <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><h3>Your password</h3><p>Step 4 of 4. Last step!</p></div></div>
 
                     <div class="form-group">
-                        <label class="form-label">Password</label>
+                        <label class="form-label">Password <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input class="form-input" type="password" name="password" id="pw" placeholder="Create a password" required minlength="8" autocomplete="new-password" style="padding-right:46px;">
@@ -650,7 +651,7 @@ if ($setupError !== '') {
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Type the password again</label>
+                        <label class="form-label">Type the password again <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input class="form-input" type="password" name="confirm_password" id="pw2" placeholder="Same password" required autocomplete="new-password" style="padding-right:46px;">
@@ -663,7 +664,7 @@ if ($setupError !== '') {
 
                     <label class="checkbox-group">
                         <input type="checkbox" name="agree_terms" required>
-                        <span>I agree to the <a href="#">Terms and Conditions</a> and <a href="#">Privacy Policy</a>.</span>
+                        <span>I agree to the <a href="#">Terms and Conditions</a> and <a href="#">Privacy Policy</a>. <span class="req" aria-hidden="true">*</span></span>
                     </label>
 
                     <div class="form-actions">

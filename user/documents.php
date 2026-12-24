@@ -255,14 +255,11 @@ if ($selectedApp && !$isRejectedApp) {
     }
 }
 $programHasRequirements = count($requirements) > 0;
-$withApplication = array_values(array_filter($requirements, static fn($r) => !empty($r['submit_with_application'])));
-$afterApproval   = array_values(array_filter($requirements, static fn($r) => empty($r['submit_with_application'])));
 
 $summary         = checklistSummary($requirements);
 $totalReqs       = $summary['total'];
 $uploadedReqs    = $summary['done'];
 $progressPercent = $totalReqs > 0 ? (int)round(($uploadedReqs / $totalReqs) * 100) : 0;
-$stepperDocs     = $selectedApp ? ['done' => $uploadedReqs, 'total' => $totalReqs] : null;
 $docsUnlocked    = wfPassedApproval($applicationStatus);
 
 /* Passport */
@@ -407,112 +404,69 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     $state     = $req['state'];
     $isUploaded = $state !== 'missing';
     $itemDone  = in_array($state, ['pending', 'approved'], true);
-    [$chipKey, $chipLabel, $chipIcon] = checklistStatus($req, $applicationStatus);
     $canUp     = checklistCanUpload($req, $applicationStatus);
     $withApp   = !empty($req['submit_with_application']);
     /* Sir Kim: templates are visible as soon as the applicant has applied, so they can
        prepare the forms early. Uploading after-approval documents still waits for approval. */
     $templateOpen = $applicationStatus !== 'rejected';
     ?>
-    <div class="checklist-item <?= $itemDone ? 'completed' : '' ?> state-<?= h($state) ?>" id="req-<?= (int)$req['id'] ?>">
-        <div class="checklist-icon">
-            <i class="fa-solid <?= $state === 'approved' ? 'fa-check-double' : ($itemDone ? 'fa-check' : ($state === 'rejected' ? 'fa-rotate' : 'fa-file-arrow-up')) ?>"></i>
-        </div>
-        <div class="checklist-info">
-            <strong><?= h($req['requirement_name']) ?></strong>
-            <small><?= !empty($req['is_required']) ? 'Required' : 'Optional' ?> · <?= ($req['source'] ?? '') === 'travel' ? '<i class="fa-solid fa-plane-departure"></i> Travel requirement, before departure' : ($withApp ? 'Submitted with the application' : 'Submitted after approval') ?></small>
-            <?php if (trim((string)($req['description'] ?? '')) !== ''): ?>
-                <small><?= h($req['description']) ?></small>
-            <?php endif; ?>
-            <?php if (!empty($req['form_name'])): ?>
-                <small><i class="fa-regular fa-file-lines"></i> Form: <?= h($req['form_name']) ?></small>
-            <?php endif; ?>
-            <span><span class="wf-chip <?= h($chipKey) ?>"><i class="fa-solid <?= h($chipIcon) ?>"></i> <?= h($chipLabel) ?></span></span>
+    <li class="<?= $state === 'rejected' ? 'is-fix' : ($state === 'approved' ? 'is-ok' : ($state === 'missing' && $canUp ? 'is-now' : '')) ?>" id="req-<?= (int)$req['id'] ?>">
+        <span class="e-ico" aria-hidden="true"><i class="fa-solid <?= match (true) { $state === 'approved' => 'fa-check', $state === 'rejected' => 'fa-rotate-right', $itemDone => 'fa-hourglass-half', $canUp => 'fa-arrow-up-from-bracket', default => 'fa-lock' } ?>"></i></span>
+        <div>
+            <b><?= h($req['requirement_name']) ?><?php if (empty($req['is_required'])): ?> <em>optional</em><?php endif; ?></b>
             <?php if ($state === 'rejected'): ?>
-                <small class="admin-feedback" role="note"><i class="fa-solid fa-comment-dots"></i> <strong>Feedback from the office:</strong> <?= h(trim((string)($req['remark'] ?? '')) !== '' ? $req['remark'] : 'Incomplete – please comply. Upload a corrected copy.') ?></small>
+                <small class="e-why" role="note">The office says: <?= h(trim((string)($req['remark'] ?? '')) !== '' ? $req['remark'] : 'incomplete, please upload a corrected copy.') ?></small>
+            <?php elseif ($state === 'approved'): ?>
+                <small>Approved<?= !empty($req['uploaded_at']) ? '. Sent ' . h(date('M j, Y', strtotime((string)$req['uploaded_at']))) : '' ?></small>
+            <?php elseif ($itemDone): ?>
+                <small>Sent <?= !empty($req['uploaded_at']) ? h(date('M j, Y', strtotime((string)$req['uploaded_at']))) : '' ?>. The office is checking it.</small>
+            <?php elseif (!$canUp): ?>
+                <small><?= !$withApp && !wfPassedApproval($applicationStatus) ? 'You can upload this after your application is approved.' : 'Uploads are closed.' ?></small>
+            <?php else: ?>
+                <small><?= !empty($req['template_file']) ? 'Download the template, sign it, then upload it as a PDF.' : 'Upload your own document as a PDF.' ?></small>
             <?php endif; ?>
-
-            <div class="doc-links">
-                <?php if (!empty($req['template_file']) && $templateOpen): ?>
-                    <a href="dashboard.php?page=<?= h($page) ?>&download_type=template&id=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" class="view-file">
-                        <i class="fa-solid fa-download"></i> Download template
-                    </a>
-                <?php endif; ?>
-                <?php if ($isUploaded): ?>
-                    <a href="dashboard.php?page=<?= h($page) ?>&download_type=user_doc&req=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" class="view-file" target="_blank" rel="noopener">
-                        <i class="fa-solid fa-eye"></i> View uploaded file
-                    </a>
-                <?php endif; ?>
-            </div>
-            <?php if (!empty($req['template_file']) && $templateOpen && !$isUploaded): ?>
-                <?php if ($canUp): ?>
-                    <small class="hint-step"><i class="fa-solid fa-circle-info"></i> Download the template, complete and sign it, then upload the completed copy as a PDF.</small>
-                <?php else: ?>
-                    <small class="hint-step"><i class="fa-solid fa-circle-info"></i> You can download and prepare this template now. Uploading opens once your application is approved.</small>
-                <?php endif; ?>
-            <?php elseif (empty($req['template_file']) && !$isUploaded): ?>
-                <small class="hint-step"><i class="fa-solid fa-circle-info"></i> No template for this one. <?= $canUp ? 'Upload your own document as a PDF.' : 'Prepare your own document; uploading opens once your application is approved.' ?></small>
-            <?php endif; ?>
-            <?php if ($isUploaded && !empty($req['uploaded_at'])): ?>
-                <small class="uploaded-date">Uploaded <?= h(date('M d, Y g:i A', strtotime((string)$req['uploaded_at']))) ?></small>
-            <?php endif; ?>
+            <?php if (!$itemDone && trim((string)($req['description'] ?? '')) !== ''): ?><small><?= h($req['description']) ?></small><?php endif; ?>
+            <?php if (!$itemDone && ($req['source'] ?? '') === 'travel'): ?><small>Travel requirement. Send it before you leave.</small><?php endif; ?>
         </div>
-
-        <div class="checklist-action">
+        <div class="e-acts">
+            <?php if (!empty($req['template_file']) && $templateOpen && !$itemDone): ?>
+                <a class="e-link" href="dashboard.php?page=<?= h($page) ?>&download_type=template&id=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>"><i class="fa-solid fa-download" aria-hidden="true"></i> Template</a>
+            <?php endif; ?>
+            <?php if ($isUploaded): ?>
+                <a class="<?= $state === 'rejected' ? 'e-link' : 'e-btn is-line' ?>" href="dashboard.php?page=<?= h($page) ?>&download_type=user_doc&req=<?= (int)$req['id'] ?>&application=<?= $selectedAppId ?>" target="_blank" rel="noopener">View file</a>
+            <?php endif; ?>
             <?php if ($canUp): ?>
                 <form method="POST" action="?page=<?= h($page) ?>&application=<?= $selectedAppId ?>#req-<?= (int)$req['id'] ?>" enctype="multipart/form-data" class="upload-form">
                     <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                     <input type="hidden" name="application_id" value="<?= $selectedAppId ?>">
                     <input type="hidden" name="requirement_id" value="<?= (int)$req['id'] ?>">
-                    <label class="upload-btn">
-                        <i class="fa-solid fa-upload upload-icon"></i>
-                        <span class="upload-label"><?= $isUploaded ? 'Replace PDF' : 'Upload PDF' ?></span>
-                        <input type="file" name="document" accept="application/pdf,.pdf" onchange="submitUpload(this)" required>
+                    <label class="e-btn e-file <?= $itemDone ? 'is-line' : '' ?>">
+                        <span class="upload-label"><?= $state === 'rejected' ? 'Upload again' : ($isUploaded ? 'Replace' : 'Upload') ?></span>
+                        <input type="file" name="document" accept="application/pdf,.pdf" onchange="submitUpload(this)" aria-label="<?= h(($isUploaded ? 'Replace ' : 'Upload ') . $req['requirement_name']) ?> (PDF)" required>
                     </label>
                 </form>
-            <?php elseif ($state === 'approved'): ?>
-                <span class="wf-chip approved"><i class="fa-solid fa-lock"></i> Locked: verified</span>
-            <?php elseif (!$withApp && !wfPassedApproval($applicationStatus)): ?>
-                <span class="wf-lock-note"><i class="fa-solid fa-lock"></i> Opens after approval</span>
-            <?php else: ?>
-                <span class="wf-lock-note"><i class="fa-solid fa-lock"></i> Uploads closed</span>
             <?php endif; ?>
         </div>
-    </div>
+    </li>
     <?php
 };
 ?>
-<!-- Shared workflow theme (asset/css/workflow_ui.css) first; the rules below add the checklist groups, missing list and passport section. -->
-<link rel="stylesheet" href="../asset/css/workflow_ui.css">
+<?php /* Shared workflow parts first, then everything for this page */ ?>
+<link rel="stylesheet" href="../asset/css/workflow_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/workflow_ui.css') ?>">
 <link rel="stylesheet" href="../asset/css/user/documents.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/documents.css') ?>">
 
-<link rel="stylesheet" href="../asset/css/approval_stepper.css">
-<?php /* Look for this page, matching the sign-in page, sidebar and dashboard:
-         navy #0c1f4a to PSU blue #1d3f93, gold #f0b429.
-         Scoped under .docs-page and loaded after the base styles above, so it only changes this page. */ ?>
-<link rel="stylesheet" href="../asset/css/user/documents_theme.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/documents_theme.css') ?>">
-
-<?php /* Clean look, same as the home page: white header, one card style, soft icon tiles, no animation.
-         Loaded after the page styles above, scoped to .docs-page. */ ?>
-<link rel="stylesheet" href="../asset/css/user/documents_clean.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/documents_clean.css') ?>">
-
 <div class="content-card docs-page">
+    <?php if ($isFormsView): ?>
     <div class="docs-header">
         <div>
-            <?php if ($isFormsView): ?>
                 <h2>Forms &amp; Templates</h2>
                 <p>Forms and templates required for your program. Download, complete and sign them, then upload the signed PDF copy.</p>
-            <?php else: ?>
-                <h2>Requirements &amp; Documents</h2>
-                <p>Your document checklist for each application, based on the program and your participant type (<?= h($typeLabel) ?>). PDF files only.</p>
-            <?php endif; ?>
         </div>
         <?php if ($isFormsView && $formsSummary['total'] > 0): ?>
             <div class="docs-header-stat"><strong><?= (int)$formsSummary['approved'] ?><small> / <?= (int)$formsSummary['total'] ?></small></strong><span>Forms verified</span></div>
-        <?php elseif (!$isFormsView && $selectedApp && !$isRejectedApp && $totalReqs > 0): ?>
-            <div class="docs-header-stat"><strong><?= (int)$uploadedReqs ?><small> / <?= (int)$totalReqs ?></small></strong><span>Required submitted</span></div>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 
     <div class="docs-body">
 
@@ -549,7 +503,6 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
     <?php else: ?>
 
         <?php if (count($myApps) > 1): ?>
-            <div class="wf-label">Documents for</div>
             <nav class="wf-apps" aria-label="Choose application">
                 <?php foreach ($myApps as $ma): ?>
                     <a class="wf-app-tab <?= (int)$ma['id'] === $selectedAppId ? 'is-active' : '' ?>"
@@ -565,28 +518,44 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
             </nav>
         <?php endif; ?>
 
-        <?= wfRenderStepper($applicationStatus, $stepperDocs) ?>
-
-        <?php [$bTone, $bIcon, $bHead, $bBody] = wfBanner($applicationStatus); ?>
-        <div class="wf-panel wf-<?= h($bTone) ?>" role="status">
-            <i class="fa-solid <?= h($bIcon) ?>" aria-hidden="true"></i>
-            <div>
-                <h4><?= h($bHead) ?></h4>
-                <p><?= h($bBody) ?></p>
-                <div class="wf-actions">
-                    <a class="wf-btn wf-btn-ghost" href="?page=my_application_detail&id=<?= $selectedAppId ?>"><i class="fa-regular fa-file-lines"></i> View application</a>
-                    <?php if ($isRejectedApp): ?>
-                        <a class="wf-btn wf-btn-gold" href="?page=available_programs"><i class="fa-solid fa-globe"></i> Browse other programs</a>
-                    <?php endif; ?>
-                </div>
+        <?php
+        /* Three groups: to fix or upload, waiting for approval, already sent */
+        $docTodo = $docLocked = $docSent = [];
+        foreach ($requirements as $r) {
+            if (in_array($r['state'], ['pending', 'approved'], true)) $docSent[] = $r;
+            elseif (checklistCanUpload($r, $applicationStatus))       $docTodo[] = $r;
+            else                                                      $docLocked[] = $r;
+        }
+        usort($docTodo, static fn($x, $y) => [$y['state'] === 'rejected', !empty($y['is_required'])] <=> [$x['state'] === 'rejected', !empty($x['is_required'])]);
+        $heroPlace = trim((string)($selectedApp['program_name'] ?? 'Your program'));
+        $heroHead = match (true) {
+            $isRejectedApp            => 'This application was not approved',
+            $totalReqs === 0          => 'No documents needed yet',
+            $summary['approved'] >= $totalReqs => 'All documents are approved',
+            !$docsUnlocked && !$docTodo => 'You can upload after approval',
+            default                   => $uploadedReqs . ' of ' . $totalReqs . ' documents sent',
+        };
+        ?>
+        <section class="dc-hero" id="required-documents" aria-label="Document progress">
+            <?php if ($totalReqs > 0 && !$isRejectedApp): ?>
+            <div class="dc-ring" role="progressbar" aria-label="Required documents sent" aria-valuemin="0" aria-valuemax="<?= $totalReqs ?>" aria-valuenow="<?= $uploadedReqs ?>">
+                <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/><?php if ($uploadedReqs): ?><circle class="on" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="<?= $progressPercent ?> 100"/><?php endif; ?></svg>
+                <b><?= $uploadedReqs ?> of <?= $totalReqs ?></b>
             </div>
-        </div>
+            <?php endif; ?>
+            <div>
+                <h2><?= h($heroHead) ?></h2>
+                <p><?= h($heroPlace) ?>, for <?= h(strtolower($typeLabel)) ?> applicants. <?= !$isRejectedApp && $totalReqs > 0 && !$docsUnlocked ? 'You can prepare the templates now.' : ($docTodo ? 'PDF files only, up to 5 MB each.' : '') ?></p>
+            </div>
+            <a class="e-btn is-dark" href="?page=my_application_detail&id=<?= $selectedAppId ?>">View application</a>
+        </section>
 
         <?php if ($isRejectedApp): ?>
-            <div class="empty-state" id="required-documents">
+            <div class="empty-state">
                 <div class="empty-icon"><i class="fa-solid fa-ban"></i></div>
                 <h4>No documents needed</h4>
-                <p>This application was not approved, so there is nothing to upload for it.</p>
+                <p>There is nothing to upload for this application. You can apply to another program.</p>
+                <a class="e-btn" href="?page=available_programs">See programs</a>
             </div>
         <?php else: ?>
 
@@ -595,98 +564,28 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                     <span>Your checklist could not be loaded right now. Please refresh the page. If this keeps happening, contact the Internationalization Office.</span></div>
             <?php endif; ?>
 
+            <?php if (!$programHasRequirements && !$checklistError): ?>
+                <section class="e-card"><p class="e-none"><?= h($selectedApp['program_name'] ?? 'This program') ?> has no documents set for <?= h(strtolower($typeLabel)) ?> applicants yet. Please check back later or contact the office.</p></section>
+            <?php endif; ?>
+            <?php foreach ([
+                ['Fix or upload these', $docTodo, 'left'],
+                [$docsUnlocked ? 'Not sent, uploads are closed' : 'After your application is approved', $docLocked, count($docLocked) === 1 ? 'file' : 'files'],
+                ['Already sent', $docSent, count($docSent) === 1 ? 'file' : 'files'],
+            ] as [$gHead, $gItems, $gUnit]): if (!$gItems) continue; ?>
+                <section class="e-card dc-group">
+                    <div class="e-head"><h3><?= h($gHead) ?></h3><span><?= count($gItems) ?> <?= $gUnit ?></span></div>
+                    <ul class="e-list"><?php foreach ($gItems as $req) $renderReq($req); ?></ul>
+                </section>
+            <?php endforeach; ?>
             <?php if ($programForms): ?>
-                <div class="ft-link">
-                    <span><i class="fa-solid fa-file-signature"></i>
-                        <?= count($programForms) ?> form<?= count($programForms) === 1 ? '' : 's' ?> with a template for this program<?= $formsSummary['attention'] ? ' · <strong>' . (int)$formsSummary['attention'] . ' need attention</strong>' : '' ?>.</span>
-                    <a href="?page=forms_requirements&application=<?= $selectedAppId ?>">Open Forms &amp; Templates <i class="fa-solid fa-arrow-right"></i></a>
-                </div>
-            <?php endif; ?>
-
-            <!-- Summary: progress, status counts and missing requirements -->
-            <div class="requirements-summary" id="required-documents">
-                <div class="progress-header">
-                    <div class="progress-title">
-                        Checklist: <?= h($selectedApp['program_name'] ?? 'Your program') ?>
-                        <small>Requirements for <?= h($typeLabel) ?> applicants · Application #<?= $selectedAppId ?></small>
-                    </div>
-                    <?php if ($programHasRequirements): ?><div class="progress-text"><?= $uploadedReqs ?> of <?= $totalReqs ?> required submitted</div><?php endif; ?>
-                </div>
-                <?php if ($programHasRequirements): ?>
-                <div class="progress-bar-bg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $progressPercent ?>">
-                    <div class="progress-bar-fill" style="width: <?= $progressPercent ?>%;"></div>
-                </div>
-                <div class="doc-stats">
-                    <div class="doc-stat ok"><strong><?= (int)$summary['approved'] ?></strong><span>Verified</span></div>
-                    <div class="doc-stat wait"><strong><?= (int)$summary['pending'] ?></strong><span>Awaiting review</span></div>
-                    <div class="doc-stat"><strong><?= count($summary['missing']) ?></strong><span>Not uploaded</span></div>
-                    <div class="doc-stat bad"><strong><?= count($summary['rejected']) ?></strong><span>Rejected</span></div>
-                </div>
-                <?php endif; ?>
-
-                <?php
-                $missingItems = [];
-                foreach ($requirements as $r) {
-                    if (empty($r['is_required']) || !in_array($r['state'], ['missing', 'rejected'], true)) continue;
-                    $missingItems[] = [
-                        'name' => $r['requirement_name'],
-                        'note' => $r['state'] === 'rejected' ? 'incomplete – please comply' . (trim((string)($r['remark'] ?? '')) !== '' ? ': ' . $r['remark'] : '')
-                                : (checklistCanUpload($r, $applicationStatus) ? 'please upload this' : 'opens after approval'),
-                    ];
-                }
-                $passportMissing = in_array($passportKey, ['none', 'no_copy', 'rejected'], true);
-                ?>
-                <?php if (!$programHasRequirements): ?>
-                    <div class="missing-box ok"><strong>No document requirements yet</strong>
-                        <?= h($selectedApp['program_name'] ?? 'This program') ?> has no documents set for <?= h($typeLabel) ?> applicants. Please check back later or contact the program coordinator.</div>
-                <?php elseif ($missingItems || $passportMissing): ?>
-                    <div class="missing-box" role="status">
-                        <strong><i class="fa-solid fa-triangle-exclamation"></i> Missing requirements</strong>
-                        <ul>
-                            <?php foreach ($missingItems as $mi): ?>
-                                <li><?= h($mi['name']) ?> <small>(<?= h($mi['note']) ?>)</small></li>
-                            <?php endforeach; ?>
-                            <?php if ($passportMissing): ?>
-                                <li><a href="#passport">Passport</a> <small>(<?= h(strtolower($passportLabel)) ?>)</small></li>
-                            <?php endif; ?>
-                        </ul>
-                    </div>
-                <?php elseif ($summary['pending'] > 0): ?>
-                    <div class="missing-box ok"><strong><i class="fa-solid fa-circle-check"></i> Nothing missing</strong>All required documents are submitted. <?= (int)$summary['pending'] ?> still awaiting review by the office.</div>
-                <?php else: ?>
-                    <div class="missing-box ok"><strong><i class="fa-solid fa-circle-check"></i> All required documents verified</strong>The office has verified every required document for this application.</div>
-                <?php endif; ?>
-            </div>
-
-            <?php if ($withApplication): ?>
-                <section class="doc-group">
-                    <h3><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submitted with the application</h3>
-                    <p>Initial materials (for example a letter of intent). You can replace a file while your application is being reviewed or if it was rejected.</p>
-                    <div class="checklist-grid">
-                        <?php foreach ($withApplication as $req) $renderReq($req); ?>
-                    </div>
-                </section>
-            <?php endif; ?>
-
-            <?php if ($afterApproval): ?>
-                <section class="doc-group">
-                    <h3><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Required documents<?= $docsUnlocked ? '' : ' (after approval)' ?></h3>
-                    <p>
-                        <?= $docsUnlocked
-                            ? 'Download a template where one is provided, complete and sign it, then upload the completed copy. PDF only, up to 5 MB each. Each file is saved against this application only.'
-                            : 'Uploads open as soon as the administrator approves your application. You can already download the templates and prepare them now.' ?>
-                    </p>
-                    <div class="checklist-grid">
-                        <?php foreach ($afterApproval as $req) $renderReq($req); ?>
-                    </div>
-                </section>
+                <p class="dc-forms"><a href="?page=forms_requirements&application=<?= $selectedAppId ?>">See all forms and templates for this program</a></p>
             <?php endif; ?>
 
             <!-- Passport -->
             <section class="doc-group" id="passport">
                 <div class="passport-card">
                     <div class="passport-head">
-                        <h3><i class="fa-solid fa-passport"></i> Passport</h3>
+                        <h3>Passport</h3>
                         <span class="wf-chip <?= h($passportKey) ?>"><i class="fa-solid <?= match ($passportKey) { 'approved' => 'fa-circle-check', 'rejected' => 'fa-circle-xmark', 'review', 'pending' => 'fa-clock', default => 'fa-circle' } ?>"></i> <?= h($passportLabel) ?></span>
                     </div>
 

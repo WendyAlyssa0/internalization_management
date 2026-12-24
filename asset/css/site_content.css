@@ -59,3 +59,20 @@
 .sc-save:hover { filter: brightness(1.1); }
 
 @media (max-width: 760px) { .sc-fields { grid-template-columns: minmax(0, 1fr); } .sc-save { width: 100%; justify-content: center; } }
+
+/* ---- UI upgrade: paste at the bottom of site_content.css ---- */
+.sc-page [hidden] { display: none !important; }
+.sc-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.sc-tools .sc-search { flex: 1 1 260px; width: auto; }
+.sc-tool { padding: 8px 14px; border-radius: 10px; border: 1px solid #dbe3ef; background: #fff; color: #0c1f4a; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sc-tool:hover { border-color: #1d3f93; }
+.sc-none { flex-basis: 100%; margin: 0; font-size: 13px; color: #64748b; }
+.sc-toggle { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.sc-toggle::before { content: ''; width: 7px; height: 7px; border: solid #1d3f93; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.sc-card.is-closed .sc-toggle::before { transform: rotate(-45deg); }
+.sc-card.is-closed .sc-fields { display: none; }
+.sc-card.is-closed .sc-card-head { margin-bottom: 0; }
+.sc-card.has-changes { border-color: #f0b429; }
+.sc-field.is-changed .sc-input, .sc-field.is-changed .sc-textarea { border-color: #f0b429; background: #fffbeb; }
+.sc-state { margin-left: auto; font-size: 12.5px; font-weight: 600; color: #b45309; }
+.sc-toggle:focus-visible, .sc-tool:focus-visible, .sc-save:focus-visible, .sc-reset:focus-visible { outline: 3px solid rgba(29,63,147,.35); outline-offset: 2px; }

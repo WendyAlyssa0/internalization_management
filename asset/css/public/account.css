@@ -27,6 +27,9 @@
 .account .form-row{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:0}
 .account .form-label{display:block;margin-bottom:7px;font-size:.95rem;font-weight:600;color:var(--navy)}
 .account .form-label .opt{font-weight:400;color:var(--muted)}
+/* Red asterisk: this must be filled in */
+.account .req{color:#c62828;font-weight:700}
+.account .req-note{margin:0 0 14px;font-size:.9rem;color:var(--muted)}
 .account .form-input{height:50px;border:1.5px solid #c5cddb;border-radius:12px;background-color:#fff;box-shadow:none;font-size:1rem;color:var(--navy)}
 .account .form-input::placeholder{color:#737c90}
 .account .form-input:hover{border-color:#94a1ba}
