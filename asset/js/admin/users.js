@@ -81,14 +81,7 @@
     var toast        = document.getElementById('toast');
     var toastMessage = document.getElementById('toastMessage');
     var toastTimer   = null;
-    function showToast(message, isError) {
-        toastMessage.textContent = message;
-        toast.classList.toggle('toast--error',   !!isError);
-        toast.classList.toggle('toast--success', !isError);
-        toast.classList.add('toast--show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toast.classList.remove('toast--show'); }, 3200);
-    }
+    function showToast(message, isError) { return AdminWin.say(isError ? 'error' : 'success', message); }   // admin_windows.js
 
     /* ---------- Modal helpers ---------- */
     var lastFocused = null;
@@ -328,11 +321,10 @@
     document.querySelectorAll('.delete-user-form').forEach(function (form) {
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            deleteTargetForm = form;
             var btn = form.querySelector('button[type="submit"]');
-            deleteTargetName.textContent = (btn ? (btn.dataset.name || 'this account') : 'this account')
-                + (btn && btn.dataset.inbound === '1' ? ' (inbound portal account; their inbound record is kept)' : '');
-            openModal(deleteModal);
+            AdminWin.ask('Delete the account of ' + ((btn && btn.dataset.name) || 'this person') + '?', {
+                text: 'You cannot get it back.' + (btn && btn.dataset.inbound === '1' ? ' Their inbound record is kept.' : '')
+            }).then(function (yes) { if (yes) form.submit(); });
         });
     });
 

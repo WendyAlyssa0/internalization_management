@@ -118,10 +118,9 @@ $reg_suffix      = '';
 $reg_sex         = '';
 $reg_dob         = '';
 
-// Either account is enough: the institutional email when the applicant has one,
-// otherwise the personal email becomes the login.
-$reg_email       = '';   // PSU institutional email (optional when a personal email is given)
-$reg_alt_email   = '';   // personal email (optional when an institutional email is given)
+// Panel: the PSU email is the main email and the login. The personal email is optional.
+$reg_email       = '';   // PSU institutional email (required)
+$reg_alt_email   = '';   // personal email (optional)
 
 $reg_account_type   = 'Student';
 $reg_campus_id      = 0;
@@ -249,15 +248,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
         $failAt('Please select your academic rank.', 2);
     }
 
-    /* ---------- Step 3: one account is required, the other is optional ---------- */
-    if ($reg_email === '' && $reg_alt_email === '') {
-        $failAt('Enter your PSU institutional email or your personal email. One of them is enough.', 3);
-    }
-    if ($reg_email !== '') {
+    /* ---------- Step 3: the PSU email is required, the personal email is optional ---------- */
+    if ($reg_email === '') {
+        $failAt('Enter your PSU email. It ends in @' . PSU_EMAIL_DOMAIN . '.', 3);
+    } else {
         if (!filter_var($reg_email, FILTER_VALIDATE_EMAIL) || mb_strlen($reg_email) > 150) {
             $failAt('Invalid institutional email address.', 3);
         } elseif (!is_psu_institutional_email($reg_email)) {
-            $failAt('The institutional email must end in @' . PSU_EMAIL_DOMAIN . '. Put any other address under Personal Email.', 3);
+            $failAt('Your PSU email must end in @' . PSU_EMAIL_DOMAIN . '. Put any other address under Personal email.', 3);
         }
     }
     if ($reg_alt_email !== '') {
@@ -267,9 +265,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $setupError === '' && $registration
             $failAt('Your personal email must be different from your institutional email.', 3);
         }
     }
-    // The login is the institutional email when given, otherwise the personal email.
-    $loginEmail    = $reg_email !== '' ? $reg_email : $reg_alt_email;
-    $personalEmail = $reg_email !== '' && $reg_alt_email !== '' ? $reg_alt_email : null;
+    // The login is always the PSU email.
+    $loginEmail    = $reg_email;
+    $personalEmail = $reg_alt_email !== '' ? $reg_alt_email : null;
 
     /* ---------- Step 4 ---------- */
     if ($password === '' || $confirm === '') {
@@ -610,29 +608,29 @@ if ($setupError !== '') {
                     </div>
                 </div>
 
-                <!-- STEP 3: ACCOUNT (one email is required, the other optional) -->
+                <!-- STEP 3: ACCOUNT (the PSU email is required, the personal email is optional) -->
                 <div class="form-step <?= ($reg_step === 3) ? 'active' : '' ?>" id="step-3">
                     <div class="step-title" tabindex="-1"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg></div><div><h3>Your email</h3><p>Step 3 of 4. You will use it to log in.</p></div></div>
 
                     <div class="account-note" role="note">
-                        <strong>One email is enough.</strong> No PSU email yet? Just enter your personal email.
+                        <strong>Use your PSU email.</strong> No PSU email yet? Ask your campus Internationalization Coordinator.
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">PSU email <span class="opt">(if you have one)</span></label>
+                        <label class="form-label" for="institutional_email">PSU email <span class="req" aria-hidden="true">*</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
-                            <input class="form-input" type="email" name="email" id="institutional_email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@<?= e(PSU_EMAIL_DOMAIN) ?>" maxlength="150" value="<?= e($reg_email) ?>">
+                            <input class="form-input" type="email" name="email" id="institutional_email" required autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@<?= e(PSU_EMAIL_DOMAIN) ?>" maxlength="150" value="<?= e($reg_email) ?>">
                         </div>
+                        <div class="type-hint" id="loginHint" aria-live="polite"></div>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" id="personalLabel">Personal email <span class="req" aria-hidden="true">*</span></label>
+                        <label class="form-label" for="personal_email">Personal email <span class="opt">(optional)</span></label>
                         <div class="input-wrap">
                             <svg class="lead-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                             <input class="form-input" type="email" name="alternate_email" id="personal_email" autocapitalize="off" spellcheck="false" placeholder="juan.delacruz@gmail.com" maxlength="150" value="<?= e($reg_alt_email) ?>">
                         </div>
-                        <div class="type-hint" id="loginHint" aria-live="polite"></div>
                         <div class="dup-note" id="emailDup" role="alert" hidden></div>
                     </div>
 

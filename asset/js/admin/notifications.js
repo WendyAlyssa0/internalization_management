@@ -23,17 +23,7 @@
         try { return JSON.parse(text); } catch { throw new Error('Server did not return JSON'); }
     }
 
-    function toast(type, message) {
-        document.querySelectorAll('.nt-toast').forEach(t => t.remove());
-        const t = document.createElement('div');
-        t.className = 'nt-toast ' + type;
-        t.setAttribute('role', 'status');
-        t.innerHTML = `<i class="fa-solid fa-${type === 'success' ? 'circle-check' : 'circle-exclamation'}"></i><span></span>`;
-        t.querySelector('span').textContent = message;
-        document.body.appendChild(t);
-        requestAnimationFrame(() => t.classList.add('show'));
-        setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 250); }, 3000);
-    }
+    function toast(type, message) { return AdminWin.say(type, message); }   // admin_windows.js
 
     /* ---------- show / hide by tab + search ---------- */
     function apply() {
@@ -131,8 +121,8 @@
                 if (res.success) { setRead(row); apply(); }
                 else toast('error', res.message || 'Could not mark the notification as read.');
             } else {
-                if (!confirm('Delete this notification?')) return;
-                const res = await post('delete_notification.php', { id: row.dataset.id, csrf_token: CSRF });
+                if (!await AdminWin.ask('Delete this notification?')) return;
+                const res = await post('bulk_action.php', { ids: [row.dataset.id], action: 'delete', csrf_token: CSRF });
                 if (res.success) { row.remove(); refresh(); toast('success', 'Notification deleted.'); }
                 else toast('error', res.message || 'Could not delete the notification.');
             }
@@ -155,13 +145,13 @@
     }
     $('ntBulkRead').addEventListener('click', () =>
         bulk('read', selected(), n => `${n} notification${n === 1 ? '' : 's'} marked as read.`));
-    $('ntBulkDelete').addEventListener('click', () => {
+    $('ntBulkDelete').addEventListener('click', async () => {
         const sel = selected();
-        if (!sel.length || !confirm(`Delete ${sel.length} selected notification${sel.length === 1 ? '' : 's'}?`)) return;
+        if (!sel.length || !await AdminWin.ask(`Delete ${sel.length} selected notification${sel.length === 1 ? '' : 's'}?`)) return;
         bulk('delete', sel, n => `${n} notification${n === 1 ? '' : 's'} deleted.`);
     });
-    $('ntClearAll').addEventListener('click', () => {
-        if (!rows().length || !confirm('Delete all notifications? This cannot be undone.')) return;
+    $('ntClearAll').addEventListener('click', async () => {
+        if (!rows().length || !await AdminWin.ask('Delete all notifications? You cannot get them back.')) return;
         bulk('delete', rows(), () => 'All notifications cleared.');
     });
     $('ntMarkAll').addEventListener('click', async () => {

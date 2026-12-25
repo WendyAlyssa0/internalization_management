@@ -6,12 +6,13 @@ const lineNodes = document.querySelectorAll('#stepper .line');
 const STEP_TEXT = {
     1: 'Write your name as it appears on your PSU ID.',
     2: 'Your role helps us show the programs open to you.',
-    3: 'You will use your email to log in.',
+    3: 'You will use your PSU email to log in.',
     4: 'Last step! Create your password.'
 };
 
 function updateStepper(step) {
-    if (!document.querySelector('.alert-success')) document.getElementById('stepText').textContent = STEP_TEXT[step] || '';
+    const line = document.getElementById('stepText');
+    if (line && !document.querySelector('.alert-success')) line.textContent = STEP_TEXT[step] || '';
     stepNodes.forEach(node => {
         const s = Number(node.dataset.s);
         node.classList.toggle('active', s === step);
@@ -25,7 +26,12 @@ function updateStepper(step) {
 
 function validateStep(n) {
     // Shows a message under every field that needs attention (account.js)
-    return window.accountCheck(document.getElementById('step-' + n));
+    const box = document.getElementById('step-' + n);
+    if (window.accountCheck) return window.accountCheck(box);
+    // account.js did not load: use the browser's own messages, so Next still works
+    const bad = Array.from(box.querySelectorAll('input, select')).find(f => !f.disabled && f.offsetParent !== null && !f.checkValidity());
+    if (bad) bad.reportValidity();
+    return !bad;
 }
 
 function nextStep(step, validateFrom = null) {
@@ -130,7 +136,8 @@ function showField(id, visible, requiredInputId = null) {
 }
 
 function setLabel(id, text, required) {
-    document.getElementById(id).innerHTML = text + (required ? ' <span class="req" aria-hidden="true">*</span>' : ' <span class="opt">(optional)</span>');
+    const label = document.getElementById(id);
+    if (label) label.innerHTML = text + (required ? ' <span class="req" aria-hidden="true">*</span>' : ' <span class="opt">(optional)</span>');
 }
 
 function toggleAccountType(type) {
@@ -197,18 +204,15 @@ moreFields.addEventListener('click', () => {
     idInput.addEventListener('blur', check);
 })();
 
-// One account is required: the PSU email or a personal email. The PSU email must be on the PSU domain.
+// The PSU email is required and is the login. The personal email is optional.
 function checkEmails() {
     const inst = document.getElementById('institutional_email');
     const pers = document.getElementById('personal_email');
-    const v = inst.value.trim().toLowerCase(), p = pers.value.trim();
-    inst.setCustomValidity(v && !v.endsWith(EMAIL_DOMAIN)
-        ? 'The institutional email must end in ' + EMAIL_DOMAIN + '. Put any other address under Personal Email.' : '');
-    pers.setCustomValidity(!v && !p ? 'Enter your PSU email or a personal email. One of them is enough.'
-        : (v && p && v === p.toLowerCase() ? 'Your personal email must be different from your institutional email.' : ''));
-    setLabel('personalLabel', 'Personal email', !v);   // one email is enough: optional once a PSU email is typed
-    document.getElementById('loginHint').textContent = v ? 'You will log in with ' + inst.value.trim() + '.'
-        : (p ? 'You will log in with ' + p + '.' : '');
+    const v = inst.value.trim().toLowerCase(), p = pers.value.trim().toLowerCase();
+    inst.setCustomValidity(!v ? 'Enter your PSU email. It ends in ' + EMAIL_DOMAIN + '.'
+        : (!v.endsWith(EMAIL_DOMAIN) ? 'Your PSU email must end in ' + EMAIL_DOMAIN + '. Put any other address under Personal email.' : ''));
+    pers.setCustomValidity(p && v === p ? 'Your personal email must be different from your PSU email.' : '');
+    document.getElementById('loginHint').textContent = v && v.endsWith(EMAIL_DOMAIN) ? 'You will log in with ' + v + '.' : '';
 }
 document.getElementById('institutional_email').addEventListener('input', checkEmails);
 document.getElementById('personal_email').addEventListener('input', checkEmails);
@@ -270,7 +274,7 @@ document.getElementById('id_number').addEventListener('change', async function (
     if (!/^[A-Z0-9][A-Z0-9-]{3,29}$/.test(this.value)) { document.getElementById('idDup').hidden = true; return; }
     markDup(this, 'idDup', await dupCheck({ field: 'id', value: this.value }));
 });
-// Step 3: either email
+// Step 3: is the email used already?
 ['institutional_email', 'personal_email'].forEach(id => {
     document.getElementById(id).addEventListener('change', async function () {
         const v = this.value.trim();

@@ -101,6 +101,20 @@
         });
     });
 
+    /* The search and the filters stand inside the card of their table, as on Applications */
+    if (tools) {
+        var next = Array.prototype.find.call(page.querySelectorAll('.a-box, .tv-card, .an-card, .table-card'), function (x) { return tools.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING; });
+        var card = next && (next.closest('.table-card, .an-card, .tv-card') || next);
+        if (card && !card.contains(tools)) {
+            var inside = el('div', 'a-inside');
+            var tabs = tools.parentNode.querySelector(':scope > nav, :scope > .tv-tabs, :scope > [class*="tabs"]');
+            inside.appendChild(tools);
+            if (tabs && !tabs.contains(card) && (tabs.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)) inside.appendChild(tabs);
+            if (bar && bar.isConnected && bar.matches('.a-panel') && !tools.contains(bar)) inside.appendChild(bar);
+            card.prepend(inside);
+        }
+    }
+
     /* ---------- 3. The window with the hidden columns ---------- */
     function build() {
         win = el('div', 'a-win');

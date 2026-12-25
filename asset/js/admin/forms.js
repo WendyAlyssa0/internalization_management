@@ -106,8 +106,8 @@ document.getElementById('addForm').addEventListener('submit', function (e) {
 
 /* ── DELETE (AJAX) ── */
 document.querySelectorAll('.delete-btn').forEach(btn => {
-    btn.addEventListener('click', function () {
-        if (!confirm('Delete this form? This action cannot be undone.')) return;
+    btn.addEventListener('click', async function () {
+        if (!await AdminWin.ask('Delete this form? You cannot get it back.')) return;
 
         const id  = this.dataset.id;
         const row = this.closest('tr');
@@ -164,26 +164,7 @@ document.getElementById('formsBody').addEventListener('click', function (event) 
 });
 
 /* ── Toast ── */
-function showToast(type, message) {
-    const existing = document.querySelector('.toast');
-    if (existing) existing.remove();
-
-    const toast = document.createElement('div');
-    toast.className = `toast toast--${type}`;
-    toast.innerHTML = `
-        <i class="fa fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
-        <span></span>
-    `;
-    toast.querySelector('span').textContent = message;
-
-    document.body.appendChild(toast);
-    requestAnimationFrame(() => toast.classList.add('toast--show'));
-
-    setTimeout(() => {
-        toast.classList.remove('toast--show');
-        setTimeout(() => toast.remove(), 300);
-    }, 3000);
-}
+function showToast(type, message) { return AdminWin.say(type, message); }   // admin_windows.js
 
 /* Live search (current page only) */
 document.getElementById('searchInput')?.addEventListener('input', function () {

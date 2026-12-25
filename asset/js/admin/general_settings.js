@@ -66,8 +66,8 @@
     }
 
     /* Discard: put every field back to how the page loaded */
-    discard.addEventListener('click', function () {
-        if (!confirm('Discard all unsaved changes?')) return;
+    discard.addEventListener('click', async function () {
+        if (!await AdminWin.ask('Discard all unsaved changes?')) return;
         fields.forEach(function (el) {
             var v = start.get(el);
             if (el.type === 'checkbox') el.checked = v === 'true'; else el.value = v;

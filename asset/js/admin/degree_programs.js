@@ -9,16 +9,7 @@
     var status       = '';
 
     /* ---------- Toast (a message saved before a reload shows after it) ---------- */
-    function showToast(type, message) {
-        var old = document.querySelector('.toast'); if (old) old.remove();
-        var t = document.createElement('div');
-        t.className = 'toast toast--' + type;
-        t.innerHTML = '<i class="fa fa-' + (type === 'success' ? 'check-circle' : 'exclamation-circle') + '"></i><span></span>';
-        t.querySelector('span').textContent = message;
-        document.body.appendChild(t);
-        requestAnimationFrame(function () { t.classList.add('toast--show'); });
-        setTimeout(function () { t.classList.remove('toast--show'); setTimeout(function () { t.remove(); }, 300); }, 3200);
-    }
+    function showToast(type, message) { return AdminWin.say(type, message); }   // admin_windows.js
     function reloadWith(message) {
         try { sessionStorage.setItem('degreeProgramsToast', message); } catch (e) {}
         location.reload();
@@ -166,18 +157,10 @@
         if (!tog) return;
         var active = tog.dataset.active === '1', n = parseInt(tog.dataset.applicants || '0', 10);
         pendingId = tog.dataset.id;
-        document.getElementById('dpc-title').textContent = active ? 'Deactivate Degree Program' : 'Reactivate Degree Program';
-        document.getElementById('dpc-message').textContent = active
-            ? 'Deactivate ' + tog.dataset.label + '? New applicants will no longer see it.' + (n ? ' The ' + n + ' applicant' + (n === 1 ? '' : 's') + ' who already chose it keep it.' : '')
-            : 'Reactivate ' + tog.dataset.label + '? Applicants of that campus can choose it again.';
-        document.getElementById('dpc-icon').innerHTML = active
-            ? '<i class="fa fa-ban" style="color:#b91c1c;font-size:2.2rem;"></i>'
-            : '<i class="fa fa-check-circle" style="color:#15803d;font-size:2.2rem;"></i>';
-        var btn = document.getElementById('dpc-btn');
-        btn.textContent = active ? 'Yes, Deactivate' : 'Yes, Reactivate';
-        btn.className = 'btn-submit ' + (active ? 'is-danger' : 'is-success');
-        btn.disabled = false;
-        openModal(confirmModal);
+        AdminWin.ask((active ? 'Deactivate ' : 'Reactivate ') + tog.dataset.label + '?', {
+            danger: active, icon: active ? 'fa-ban' : 'fa-check',
+            text: active ? 'New applicants will not see it.' + (n ? ' The ' + n + ' applicant' + (n === 1 ? '' : 's') + ' who already chose it keep it.' : '') : 'Applicants of that campus can choose it again.'
+        }).then(function (yes) { if (yes) document.getElementById('dpc-btn').click(); });
     });
     document.getElementById('dpc-btn').addEventListener('click', function () {
         if (!pendingId) return;

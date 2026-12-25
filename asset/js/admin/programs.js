@@ -198,6 +198,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('pw-in').scrollTop = 0;
         document.getElementById('pw-delete').dataset.id = row.dataset.id;
         document.getElementById('pw-copy').dataset.id = row.dataset.id;
+        const mayChange = !!row.querySelector('.edit-btn');      // an office program: a coordinator only looks
+        ['pw-delete', 'pw-copy', 'pw-edit'].forEach(id => { document.getElementById(id).hidden = !mayChange; });
         win.classList.add('open');
         document.body.style.overflow = 'hidden';
         win.querySelector('.u-x').focus();
@@ -206,16 +208,18 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWin(true); });
     win.addEventListener('keydown', e => {          // the Tab key stays inside the window
         if (e.key !== 'Tab') return;
-        const items = win.querySelectorAll('button');
+        const items = win.querySelectorAll('button:not([hidden])');
         const first = items[0], last = items[items.length - 1];
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
     document.getElementById('pw-edit').addEventListener('click', () => { closeWin(false); openRow.querySelector('.edit-btn').click(); });
 
-    document.querySelector('.progs').addEventListener('click', function (e) {
+    document.querySelector('.progs').addEventListener('click', async function (e) {
         const openBtn = e.target.closest('.open-btn');
         if (openBtn) { openWin(openBtn.closest('tr')); return; }
+        const row = e.target.closest('.ap-table tbody tr');           // press anywhere on a row to open it
+        if (row && !e.target.closest('a, button') && !String(window.getSelection())) { openWin(row); return; }
         const editBtn      = e.target.closest('.edit-btn');
         const deleteBtn    = e.target.closest('.delete-btn');
         const duplicateBtn = e.target.closest('.duplicate-btn');
@@ -276,7 +280,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (duplicateBtn) {
-            if (!confirm('Create a new batch from this program? Its dates will be reset to today; set the real dates afterwards.')) return;
+            if (!await AdminWin.ask('Create a new batch from this program? Its dates will be today. Set the real dates after.')) return;
 
             const formData = new FormData();
             formData.append('action', 'duplicate');
@@ -293,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (deleteBtn) {
-            if (!confirm('Delete this program? This cannot be undone.')) return;
+            if (!await AdminWin.ask('Delete this program? You cannot get it back.')) return;
 
             const formData = new FormData();
             formData.append('action', 'delete');
@@ -363,10 +367,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             })
             .then(data => {
-                showToast(data.success ? 'success' : 'error', data.message);
-                if (data.warning) {
-                    setTimeout(() => showToast('error', data.warning), 500);
-                }
+                showToast(data.success ? 'success' : 'error', data.message + (data.warning ? '\n' + data.warning : ''));
                 if (data.success) {
                     closeModal(modalId);
                     setTimeout(() => location.reload(), 900);
@@ -383,21 +384,5 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* 7. TOAST */
-    function showToast(type, message) {
-        const existing = document.querySelector('.toast');
-        if (existing) existing.remove();
-
-        const toast = document.createElement('div');
-        toast.className = 'toast toast--' + type;
-        toast.setAttribute('role', 'status');
-        toast.innerHTML = '<i class="fa fa-' + (type === 'success' ? 'check-circle' : 'exclamation-circle') + '"></i><span></span>';
-        toast.querySelector('span').textContent = message;
-
-        document.body.appendChild(toast);
-        requestAnimationFrame(() => toast.classList.add('toast--show'));
-        setTimeout(() => {
-            toast.classList.remove('toast--show');
-            setTimeout(() => toast.remove(), 300);
-        }, 3500);
-    }
+    function showToast(type, message) { return AdminWin.say(type, message); }   // admin_windows.js
 });

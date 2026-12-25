@@ -27,10 +27,17 @@ $csrfToken = $_SESSION['csrf_token'];
 
 $pdo = db();
 
+
 if (!function_exists('h')) {
     function h($value): string {
         return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
     }
+}
+
+/* ?open=12 : the review page of one application */
+if ((int)($_GET['open'] ?? 0) > 0) {
+    require __DIR__ . '/application_review.php';
+    return;
 }
 
 /* =========================
@@ -49,7 +56,7 @@ $degreeProgram = trim($_GET['degree_program'] ?? '');
 $applicantType = trim($_GET['applicant_type'] ?? '');
 $program       = trim($_GET['program'] ?? '');
 $view          = (string)($_GET['view'] ?? 'all');
-if (!in_array($view, ['all', 'new', 'review', 'approved'], true)) {
+if (!in_array($view, ['all', 'new', 'review', 'approved', 'traveling', 'completed', 'rejected'], true)) {
     $view = 'all';
 }
 /* "Order" in the filters: new, old, name, program (also accepts the older ?sort=...&order=...) */
@@ -120,7 +127,9 @@ if ($program !== '') {
 }
 
 /* How many are in each tab, with the same search and filters */
-$tabCounts = ['all' => 0, 'new' => 0, 'review' => 0, 'approved' => 0];
+$tabCounts = array_fill_keys(['all', 'new', 'review', 'approved', 'traveling', 'completed', 'rejected'], 0);
+/* the words saved in the database for each tab */
+$viewStatus = ['new' => ['submitted', 'pending', ''], 'review' => ['under_review'], 'approved' => ['approved'], 'traveling' => ['traveling'], 'completed' => ['completed'], 'rejected' => ['rejected', 'declined']];
 $tabStmt = $pdo->prepare("
     SELECT LOWER(TRIM(COALESCE(a.status, ''))) AS st, COUNT(*) AS n
     FROM applications a
@@ -132,34 +141,11 @@ $tabStmt = $pdo->prepare("
 $tabStmt->execute($params);
 foreach ($tabStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
     $tabCounts['all'] += (int)$row['n'];
-    if (in_array($row['st'], ['submitted', 'pending', ''], true)) $tabCounts['new'] += (int)$row['n'];
-    elseif ($row['st'] === 'under_review') $tabCounts['review'] += (int)$row['n'];
-    elseif (in_array($row['st'], ['approved', 'traveling', 'completed'], true)) $tabCounts['approved'] += (int)$row['n'];
+    foreach ($viewStatus as $key => $words) if (in_array($row['st'], $words, true)) $tabCounts[$key] += (int)$row['n'];
 }
 
-if ($view === 'new') {
-    $where .= " AND LOWER(TRIM(COALESCE(a.status, ''))) IN ('submitted', 'pending', '')";
-} elseif ($view === 'review') {
-    $where .= " AND LOWER(TRIM(a.status)) = 'under_review'";
-} elseif ($view === 'approved') {
-    $where .= " AND LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')";
-}
-
-/* ?open=12 (the Dashboard sends it): go to the page of the list that has this application;
-   applications.js then opens it. */
-$openId = (int)($_GET['open'] ?? 0);
-if ($openId > 0 && $sortColumn === 'a.created_at' && $order === 'DESC') {
-    $before = $pdo->prepare("
-        SELECT COUNT(*)
-        FROM applications a
-        LEFT JOIN users u ON a.applicant_id = u.id
-        LEFT JOIN programs p ON a.program_id = p.id
-        INNER JOIN applications t ON t.id = ?
-        $where AND (a.created_at > t.created_at OR (a.created_at = t.created_at AND a.id > t.id))
-    ");
-    $before->execute(array_merge([$openId], $params));
-    $page   = intdiv((int)$before->fetchColumn(), $limit) + 1;
-    $offset = ($page - 1) * $limit;
+if (isset($viewStatus[$view])) {
+    $where .= " AND LOWER(TRIM(COALESCE(a.status, ''))) IN ('" . implode("', '", $viewStatus[$view]) . "')";
 }
 
 /* =========================
@@ -224,6 +210,7 @@ $sql = "
 SELECT
     a.id,
     a.applicant_id,
+    a.program_id,
     a.mobility_type,
     a.institution,
     a.documents_status,
@@ -254,89 +241,70 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-require_once __DIR__ . '/application_files.php';   // the files that must be opened before approving
-
-/* The files sent with each listed application, and the passport details */
-if ($applications) {
-    foreach ($applications as &$appRow) $appRow['check'] = applicationFiles($pdo, (int)$appRow['id']);
-    unset($appRow);
-
-    /* Passport availability of each listed applicant (one record per person) */
-    $passportByUser = [];
-    try {
-        $userIds = array_values(array_unique(array_map(static fn($a) => (int)$a['applicant_id'], $applications)));
-        $inU = implode(',', array_fill(0, count($userIds), '?'));
-        $ppStmt = $pdo->prepare("SELECT user_id, availability, expiry_date, expected_release_date, file_path, status FROM applicant_passports WHERE user_id IN ($inU)");
-        $ppStmt->execute($userIds);
-        foreach ($ppStmt->fetchAll(PDO::FETCH_ASSOC) as $pp) {
-            if ($pp['availability'] === 'available') {
-                $label = 'Available' . ($pp['expiry_date'] ? ', expires ' . date('M d, Y', strtotime((string)$pp['expiry_date'])) : '')
-                       . (empty($pp['file_path']) ? ' (no copy uploaded)' : ' (copy ' . $pp['status'] . ')');
-            } else {
-                $label = 'Pending' . ($pp['expected_release_date'] ? ', expected ' . date('M d, Y', strtotime((string)$pp['expected_release_date'])) : '');
-            }
-            $passportByUser[(int)$pp['user_id']] = $label;
-        }
-    } catch (PDOException $e) {
-        // applicant_passports not created yet (database/migrations/migration_add_applicant_passports.sql)
+/* What came with each listed application */
+require_once __DIR__ . '/application_files.php';
+foreach ($applications as &$appRow) {
+    $stLabel = adminAppStatus($appRow['status'])[0];
+    $appRow['waiting'] = in_array($stLabel, ['New', 'In review'], true);
+    if ($appRow['waiting']) {                                   // how many of its files did you open?
+        $marks = array_map(static fn($f) => $f['state'] === 'seen', array_filter(applicationFiles($pdo, (int)$appRow['id'])['files'], static fn($f) => !in_array($f['state'], ['none', 'gone'], true)));
+        $text  = $marks ? count(array_filter($marks)) . ' of ' . count($marks) . ' opened' : 'None asked';
+    } elseif (in_array($stLabel, ['Not approved', 'Cancelled'], true)) {
+        $marks = [];
+        $text  = 'Closed';
+    } else {                                                    // after approval: how many are sent
+        $sum   = checklistSummary(applicationChecklist($pdo, (int)$appRow['applicant_id'], (int)$appRow['id'], (int)$appRow['program_id'], (string)$appRow['applicant_type'], false));
+        $marks = $sum['total'] ? array_map(static fn($i) => $i < $sum['done'], range(0, $sum['total'] - 1)) : [];
+        $text  = !$sum['total'] ? 'None asked' : ($sum['done'] >= $sum['total'] ? 'Complete' : $sum['done'] . ' of ' . $sum['total'] . ' sent');
     }
-    foreach ($applications as &$appRow) {
-        $appRow['passport'] = $passportByUser[(int)$appRow['applicant_id']] ?? 'Not provided yet';
-    }
-    unset($appRow);
+    $appRow['marks'] = array_values($marks);
+    $appRow['marks_text'] = $text;
 }
-
-/* Who approved or did not approve each listed application (from the Audit Trail) */
-if ($applications) {
-    $decidedBy = [];
-    try {
-        $texts = [];
-        foreach ($applications as $a) foreach (['approved', 'rejected'] as $s) $texts['Application #' . (int)$a['id'] . ' changed to ' . $s] = (int)$a['id'];
-        $log = $pdo->prepare("SELECT t.description, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS name
-                              FROM audit_trail t LEFT JOIN users u ON u.id = t.user_id
-                              WHERE t.action = 'update_application_status' AND t.description IN (" . implode(',', array_fill(0, count($texts), '?')) . ") ORDER BY t.id");
-        $log->execute(array_keys($texts));
-        foreach ($log->fetchAll(PDO::FETCH_ASSOC) as $row) $decidedBy[$texts[$row['description']] ?? 0] = $row['name'];
-    } catch (Throwable $e) {
-        error_log('applications decided by: ' . $e->getMessage());
-    }
-    foreach ($applications as &$appRow) $appRow['reviewed_by'] = $decidedBy[(int)$appRow['id']] ?? '';
-    unset($appRow);
-}
-
-/* The label of the documents: [text, colour class] */
-function appDocsLabel(string $status, string $documents): array {
-    if (in_array($status, ['New', 'In review'], true)) return ['Opens after approval', ''];
-    if (in_array($status, ['Not approved', 'Cancelled'], true)) return ['Closed', ''];
-    $key = strtolower(str_replace(' ', '_', trim($documents)));
-    if (in_array($key, ['complete', 'completed', 'verified', 'approved'], true)) return ['Complete', 'is-ok'];
-    if (in_array($key, ['incomplete', 'missing', 'rejected'], true)) return ['Incomplete', 'is-bad'];
-    return [$key === '' ? 'Pending' : ucfirst(str_replace('_', ' ', $key)), 'is-wait'];
-}
+unset($appRow);
 
 $canDecide = canDecideApplications();
-$toReview  = $tabCounts['new'] + $tabCounts['review'];
+$queue     = applicationQueue($pdo, $scopedCampusId);           // waiting, the oldest first
+$slow      = count(array_filter($queue, static fn($q) => (int)$q['days'] > APPLICATION_SLOW_DAYS));
+$nextFiles = $queue ? array_filter(applicationFiles($pdo, (int)$queue[0]['id'])['files'], static fn($f) => !in_array($f['state'], ['none', 'gone'], true)) : [];
+$nextSeen  = count(array_filter($nextFiles, static fn($f) => $f['state'] === 'seen'));
 $filterCount = count(array_filter([$campusId > 0 && !$scopedCampusId, $degreeProgram !== '', $applicantType !== '', $program !== '', $by !== 'new']));
-$byDate = $sortColumn === 'a.created_at';
-$linkQ  = $_GET;
+$linkQ = $_GET;
 unset($linkQ['p'], $linkQ['open'], $linkQ['sort'], $linkQ['order']);
+
+$tabs = [   // key => [name, icon, colour class of the status]
+    'all' => ['All', '', ''], 'new' => ['New', 'fa-star', 's-new'], 'review' => ['In review', 'fa-magnifying-glass', 's-rev'], 'approved' => ['Approved', 'fa-check', 's-ok'],
+    'traveling' => ['Traveling', 'fa-plane', 's-go'], 'completed' => ['Completed', 'fa-graduation-cap', 's-done'], 'rejected' => ['Not approved', 'fa-xmark', 's-bad'],
+];
+$rowColour = ['New' => 's-new', 'In review' => 's-rev', 'Approved' => 's-ok', 'Traveling' => 's-go', 'Completed' => 's-done', 'Not approved' => 's-bad'];
+
+$nextCard = '';
+if ($queue && $canDecide) {
+    $n = $queue[0];
+    $total = count($nextFiles);
+    $nextCard = '<a class="ap-next" href="?page=applications&amp;open=' . (int)$n['id'] . '">'
+        . ($total ? '<span class="ap-ring" style="--p:' . (int)round($nextSeen / $total * 100) . '%"><span class="u-sr">Documents opened: </span>' . $nextSeen . '/' . $total . '</span>' : '')
+        . '<span class="ap-next-who"><small>Next in line</small><b>' . h($n['name']) . '</b><small>' . h($n['program'] ?: 'No program') . '</small></span>'
+        . '<span class="ap-go"><span>' . ($nextSeen ? 'Continue' : 'Review') . '</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></a>';
+}
+$bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow === 1 ? '1 has' : $slow . ' have') . ' waited more than ' . APPLICATION_SLOW_DAYS . ' days.' : 'The oldest one is first in line.');
 ?>
 
 <link rel="stylesheet" href="../asset/css/admin/applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/applications.css') ?>">
 
 <div class="tp mk apps">
-    <?= adminHead($toReview > 0 ? [$toReview . ' to', 'review'] : ['Review', 'applications'], $canDecide ? 'Click a name, open the documents, then approve or not approve.' : 'Click a name to see the details and documents.') ?>
+    <?= adminHead($queue ? [count($queue) . ' to', 'review'] : ['Nothing to', 'review'], $bannerText, $nextCard) ?>
 
-    <div class="k-split">
-        <div class="k-card">
+    <div class="k-card ap-list">
+        <nav class="ap-tabs" aria-label="Status">
+            <?php foreach ($tabs as $tabKey => [$tabLabel, $tabIcon, $tabColour]): ?>
+            <a class="<?= trim($tabColour . ($view === $tabKey ? ' is-on' : '')) ?>"<?= $view === $tabKey ? ' aria-current="page"' : '' ?> href="?<?= h(http_build_query(array_merge($linkQ, ['view' => $tabKey]))) ?>"><b><?php if ($tabIcon): ?><i class="fa-solid <?= $tabIcon ?>" aria-hidden="true"></i><?php endif; ?><?= $tabCounts[$tabKey] ?></b><span><?= $tabLabel ?></span></a>
+            <?php endforeach; ?>
+        </nav>
+        <div class="ap-bar" aria-hidden="true"><?php foreach ($tabs as $tabKey => [, , $tabColour]) if ($tabColour && $tabCounts[$tabKey]) echo '<i class="' . $tabColour . '" style="flex:' . $tabCounts[$tabKey] . '"></i>'; ?></div>
+
             <form method="GET" id="filterForm">
                 <input type="hidden" name="page" value="applications">
                 <input type="hidden" name="view" value="<?= h($view) ?>">
-                <nav class="k-tabs" aria-label="Status">
-                    <?php foreach (['all' => 'All', 'new' => 'New', 'review' => 'In review', 'approved' => 'Approved'] as $tabKey => $tabLabel): ?>
-                    <a href="?<?= h(http_build_query(array_merge($linkQ, ['view' => $tabKey]))) ?>"<?= $view === $tabKey ? ' class="is-on" aria-current="page"' : '' ?>><?= $tabLabel ?> <span><?= $tabCounts[$tabKey] ?></span></a>
-                    <?php endforeach; ?>
-                </nav>
                 <div class="k-tools">
                     <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                         <input type="search" id="searchInput" name="search" placeholder="Search a name or program" value="<?= h($search) ?>"></label>
@@ -382,25 +350,31 @@ unset($linkQ['p'], $linkQ['open'], $linkQ['sort'], $linkQ['order']);
                 <h3>No applications found</h3>
                 <p class="u-s"><?= ($search !== '' || $filterCount > 0) ? 'Try another word or clear the filters.' : 'Nothing is in this list right now.' ?></p></div>
             <?php else: ?>
-            <div id="tableBody">
-            <?php foreach ($applications as $a):
-                $who = trim((string)($a['applicant_name'] ?? '')) ?: 'Unknown';
-                [$stLabel, $stClass] = adminAppStatus($a['status']);
-                [$docLabel, $docClass] = appDocsLabel($stLabel, (string)($a['documents_status'] ?? ''));
-                /* what the details show and which buttons they have (applications.js) */
-                $a['status_label'] = $stLabel;  $a['status_class'] = $stClass;
-                $a['docs_label']   = $docLabel; $a['docs_class']   = $docClass;
-                $a['initials']     = adminInitials($who);
-                $a['can_decide']   = in_array($stLabel, ['New', 'In review'], true) && $canDecide;
-                $a['docs_open']    = in_array($stLabel, ['Approved', 'Traveling', 'Completed'], true);
-                $appJson = json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{}'; ?>
-                <button type="button" class="k-row view-btn" data-id="<?= (int)$a['id'] ?>" data-app="<?= htmlspecialchars($appJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-                    <span class="u-ava" aria-hidden="true"><?= h($a['initials']) ?></span>
-                    <div><b><?= h($who) ?></b><small><?= h($a['program'] ?: 'No program') ?></small></div>
-                    <span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span>
-                </button>
-            <?php endforeach; ?>
-            </div>
+            <table class="ap-table">
+                <thead><tr><th>Applicant</th><th class="is-wide">Trip</th><th class="is-wide">Documents</th><th>Status</th><th class="is-wide">Applied</th><th class="is-wide"><span class="u-sr">Actions</span></th></tr></thead>
+                <tbody id="tableBody">
+                <?php foreach ($applications as $a):
+                    $who = trim((string)($a['applicant_name'] ?? '')) ?: 'Unknown';
+                    [$stLabel, $stClass] = adminAppStatus($a['status']);
+                    $days = applicationDays($a['created_at']);
+                    $late = $a['waiting'] && $days > APPLICATION_SLOW_DAYS;
+                    $place = $a['country'] ?: 'Not set';
+                    $trip = strtolower((string)$a['mobility_type']) === 'inbound' ? [$place, 'PSU'] : ['PSU', $place];
+                    $open = '?page=applications&open=' . (int)$a['id']; ?>
+                    <tr class="<?= $rowColour[$stLabel] ?? 's-off' ?>">
+                        <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><a class="ap-name" href="<?= h($open) ?>"><?= h($who) ?></a><small><?= h(implode(', ', array_filter([ucfirst((string)$a['applicant_type']), trim(preg_replace('/\s+campus$/i', '', (string)$a['campus']))]))) ?></small></span></span></td>
+                        <td class="is-wide"><b><?= h($a['program'] ?: 'No program') ?></b><small class="ap-trip"><?= h($trip[0]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span class="u-sr">to</span> <?= h($trip[1]) ?></small></td>
+                        <td class="is-wide"><span class="ap-docs"><?php if ($a['marks'] && count($a['marks']) <= 6): ?><span class="ap-marks" aria-hidden="true"><?php foreach ($a['marks'] as $m) echo $m ? '<i class="is-y"></i>' : '<i></i>'; ?></span><?php endif; ?><small><?= h($a['marks_text']) ?></small></span></td>
+                        <td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td>
+                        <td class="is-wide"><b><?= h(date('M j', strtotime((string)$a['created_at']))) ?><?= date('Y', strtotime((string)$a['created_at'])) !== date('Y') ? h(date(', Y', strtotime((string)$a['created_at']))) : '' ?></b><?php if ($a['waiting']): ?><small<?= $late ? ' class="is-late"' : '' ?>><?php if ($late): ?><i class="fa-solid fa-clock" aria-hidden="true"></i> <?php endif; ?><?= $days === 0 ? 'Today' : adminCount($days, 'day') . ' waiting' ?></small><?php endif; ?></td>
+                        <td class="is-wide"><span class="u-acts">
+                            <a class="k-act" href="<?= h($open) ?>" title="<?= $a['waiting'] && $canDecide ? 'Review application' : 'View application' ?>" aria-label="<?= $a['waiting'] && $canDecide ? 'Review' : 'View' ?> the application of <?= h($who) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
+                            <?php if (in_array($stLabel, ['Approved', 'Traveling', 'Completed'], true)): ?><a class="k-act" href="?page=documents&amp;application_id=<?= (int)$a['id'] ?>" title="Documents" aria-label="Documents of <?= h($who) ?>"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></a><?php endif; ?>
+                        </span></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
             <div class="u-foot">
                 <span><?= $offset + 1 ?> to <?= $offset + count($applications) ?> of <?= $totalApplications ?></span>
                 <?php if ($totalPages > 1): ?>
@@ -414,53 +388,7 @@ unset($linkQ['p'], $linkQ['open'], $linkQ['sort'], $linkQ['order']);
                 <?php endif; ?>
             </div>
             <?php endif; ?>
-        </div>
-
-        <!-- One application: beside the list on a computer, a full page on a phone -->
-        <div class="u-win" id="appModal" role="dialog" aria-modal="true" aria-labelledby="m-name">
-            <div class="u-win-box">
-                <div class="u-win-top"><span class="u-who"><span class="u-ava" id="m-ava" aria-hidden="true"></span><span><h3 id="m-name">No application chosen</h3><p id="m-email">Click a name in the list.</p></span></span>
-                    <span id="m-status"></span><button type="button" class="u-x" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-                <div class="u-win-in" id="m-body" hidden>
-                    <ol class="k-steps" id="m-steps" aria-label="Progress"><li>Applied</li><li>Review</li><li>Documents</li><li>Travel</li><li>Done</li></ol>
-                    <dl class="k-facts">
-                        <div><dt>Program</dt><dd id="m-program"></dd></div>
-                        <div><dt>Going to</dt><dd id="m-country"></dd></div>
-                        <div><dt>Applicant type</dt><dd id="m-type"></dd></div>
-                        <div><dt>Campus</dt><dd id="m-campus"></dd></div>
-                        <div><dt>Degree program</dt><dd id="m-department"></dd></div>
-                        <div><dt>Term</dt><dd id="m-semester"></dd></div>
-                        <div><dt>Applied</dt><dd id="m-created"></dd></div>
-                        <div><dt>Reviewed</dt><dd id="m-reviewed"></dd></div>
-                        <div class="is-wide"><dt>Statement of purpose</dt><dd id="m-reason" class="is-long"></dd></div>
-                    </dl>
-                    <div class="k-files" id="m-materials"></div>
-                </div>
-                <div class="u-win-end">
-                    <p class="k-lock" id="m-lock" role="status" hidden></p>
-                    <a class="u-btn" id="m-docs-link" href="#" hidden>Check documents</a>
-                    <button type="button" class="u-btn is-red" id="m-reject" hidden>Not approve</button>
-                    <button type="button" class="u-btn is-ok" id="m-approve" hidden>Approve</button>
-                    <button type="button" class="u-btn is-line" id="m-close" data-close>Close</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Are you sure? -->
-    <div class="u-win" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
-        <div class="u-win-box is-small">
-            <div class="u-win-top"><h3 id="confirm-title"></h3><button type="button" class="u-x" data-cancel aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-            <div class="u-win-in"><p id="confirm-message"></p></div>
-            <div class="u-win-end">
-                <button type="button" class="u-btn is-line" data-cancel>Go back</button>
-                <button type="button" class="u-btn" id="confirm-btn"></button>
-            </div>
-        </div>
     </div>
 </div>
 
-<script>
-window.APPLICATIONS_DATA = { csrfToken: <?= json_encode($csrfToken) ?>, open: <?= $openId ?> };
-</script>
 <script src="../asset/js/admin/applications.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/applications.js') ?>"></script>

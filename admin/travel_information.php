@@ -789,7 +789,7 @@ $tiUrl = static function (array $changes): string {
                             <?php endif; ?>
                             <?php if ($arrKey !== ''): ?>
                                 <span class="tv-arr is-<?= h($arrKey) ?>"<?= $arrKey === 'arrived' ? ' title="' . h('Confirmed ' . $d['arrivedAt'] . ($d['arrivalNote'] !== '' ? ' — ' . $d['arrivalNote'] : '')) . '"' : ' title="The arrival date has passed. Follow up, or mark the arrival."' ?>><?= h($arrLabel) ?></span>
-                                <?php if ($arrKey === 'arrived'): ?><button type="button" class="tv-undo" onclick='tvArrive(<?= $json ?>, false)'>Undo arrival</button><?php endif; ?>
+                                <?php if ($arrKey === 'arrived'): ?><button type="button" class="tv-icon back" title="Undo arrival" aria-label="Undo arrival" onclick='tvArrive(<?= $json ?>, false)'><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><?php endif; ?>
                             <?php endif; ?>
                             <?php if (!empty($t['itinerary_path'])): ?>
                                 <a class="tv-doc" href="file.php?path=<?= rawurlencode((string)$t['itinerary_path']) ?>" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> Travel document</a>

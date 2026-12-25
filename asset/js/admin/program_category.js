@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Open Modal for EDIT
-    document.getElementById('tableBody').addEventListener('click', (e) => {
+    document.getElementById('tableBody').addEventListener('click', async (e) => {
         const editBtn = e.target.closest('.edit-btn');
         const deleteBtn = e.target.closest('.delete-btn');
 
@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (deleteBtn) {
             const id = deleteBtn.dataset.id;
             const name = deleteBtn.dataset.name;
-            if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+            if (!await AdminWin.ask(`Delete "${name}"? You cannot get it back.`)) return;
 
             const formData = new FormData();
             formData.append('action', 'delete');
@@ -57,11 +57,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 .then(data => {
                     if (data.ok) {
                         deleteBtn.closest('tr').remove();
+                        AdminWin.say('success', `${name} is deleted.`);
                     } else {
-                        alert(data.error);
+                        AdminWin.error(data.error);
                     }
                 })
-                .catch(() => alert('Server error.'));
+                .catch(() => AdminWin.error('Server error.'));
         }
     });
 
@@ -83,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Submit Form via AJAX
     form.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!categoryName.value.trim()) return alert('Category name is required.');
+        if (!categoryName.value.trim()) return AdminWin.error('Category name is required.');
 
         const formData = new FormData(form);
         formData.append('csrf_token', csrfToken); // Add CSRF token to payload
@@ -96,15 +97,16 @@ document.addEventListener('DOMContentLoaded', () => {
             .then(res => res.json())
             .then(data => {
                 if (data.ok) {
+                    AdminWin.say('success', data.message || 'The program category is saved.');
                     location.reload();
                 } else {
-                    alert(data.error || 'An error occurred.');
+                    AdminWin.error(data.error || 'An error occurred.');
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = originalText;
                 }
             })
             .catch(() => {
-                alert('Server error.');
+                AdminWin.error('Server error.');
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = originalText;
             });

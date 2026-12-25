@@ -64,7 +64,7 @@ function confirmAction(action, id, source = 'document', href = null) {
     const c = ACTION_CONFIG[action];
     if (!c) return;
     if ((action === 'approve' || action === 'reject') && !isViewed(source + ':' + id)) {
-        alert('Open and check the document first, then approve it or mark it incomplete.');
+        AdminWin.error('Open and check the document first, then approve it or mark it incomplete.');
         return;
     }
 
@@ -73,6 +73,13 @@ function confirmAction(action, id, source = 'document', href = null) {
     pendingSource = source;
     pendingHref   = href;
     isSubmitting  = false;
+
+    /* Approve and Delete: the same question window as the other pages. Mark incomplete has its own, with the note. */
+    if (action === 'approve' || action === 'delete') {
+        AdminWin.ask(c.heading, { text: action === 'approve' ? 'The applicant gets a notice.' : 'The file is removed. You cannot get it back.', icon: action === 'approve' ? 'fa-check' : 'fa-trash', yes: c.btnLabel })
+            .then(yes => { if (yes) executeAction(); });
+        return;
+    }
 
     document.getElementById('confirm-title').textContent   = c.title;
     document.getElementById('confirm-heading').textContent = c.heading;
@@ -161,16 +168,17 @@ function executeAction() {
     })
     .then(data => {
         if (data.success) {
+            AdminWin.say('success', { approve: 'The document is approved.', reject: 'The document is marked incomplete. The applicant can see your note.', delete: 'The document is deleted.' }[pendingAction] || data.message);
             location.reload();
         } else {
-            alert(data.message || 'Action failed');
+            AdminWin.error(data.message || 'Action failed');
             btn.disabled = false;
             labelEl.textContent = originalLabel;
             isSubmitting = false;
         }
     })
     .catch(err => {
-        alert(err.message || 'Server error.');
+        AdminWin.error(err.message || 'Server error.');
         btn.disabled = false;
         labelEl.textContent = originalLabel;
         isSubmitting = false;

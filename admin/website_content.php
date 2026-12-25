@@ -248,7 +248,7 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
     </details>
 
     <?php if ($wcFlash): ?>
-        <div class="wc-card" role="status" style="border-left:4px solid <?= $wcFlash['type'] === 'success' ? '#16a34a' : '#b91c1c' ?>;padding:14px 18px;">
+        <div class="wc-card" role="status" data-flash="<?= $wcFlash['type'] === 'success' ? 'success' : 'error' ?>" style="border-left:4px solid <?= $wcFlash['type'] === 'success' ? '#16a34a' : '#b91c1c' ?>;padding:14px 18px;">
             <strong style="color:<?= $wcFlash['type'] === 'success' ? '#15803d' : '#b91c1c' ?>;"><?= $wcFlash['type'] === 'success' ? 'Done.' : 'Please check:' ?></strong>
             <?= h($wcFlash['message']) ?>
         </div>
@@ -338,7 +338,7 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
                             </div>
                             <div class="wc-row">
                                 <button class="wc-btn sm" type="submit" name="wc_action" value="photo_update">Save</button>
-                                <button class="wc-btn danger sm" type="submit" name="wc_action" value="photo_delete" onclick="return confirm('Delete this photo?')">Delete</button>
+                                <button class="wc-btn danger sm" type="submit" name="wc_action" value="photo_delete" data-ask="Delete this photo?">Delete</button>
                             </div>
                         </form>
                     </div>
@@ -378,11 +378,11 @@ foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $
                         <td><span class="wc-year"><?= h($m['year_label']) ?></span></td>
                         <td><strong class="wc-ms-title"><?= h($m['title']) ?></strong><?php if (!empty($m['description'])): ?><small><?= h($m['description']) ?></small><?php endif; ?></td>
                         <td class="wc-actions">
-                            <a class="wc-btn ghost sm" href="?page=website_content&tab=history&edit=<?= (int)$m['id'] ?>#milestone-form">Edit</a>
-                            <form method="post" onsubmit="return confirm('Remove this milestone?')">
+                            <a class="action-btn" href="?page=website_content&tab=history&edit=<?= (int)$m['id'] ?>#milestone-form" title="Edit" aria-label="Edit <?= h($m['title']) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                            <form method="post" data-ask="Remove this milestone?">
                                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
                                 <input type="hidden" name="id" value="<?= (int)$m['id'] ?>">
-                                <button class="wc-btn danger sm" type="submit" name="wc_action" value="milestone_delete">Remove</button>
+                                <button class="action-btn delete-btn" type="submit" name="wc_action" value="milestone_delete" title="Remove" aria-label="Remove <?= h($m['title']) ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                             </form>
                         </td>
                     </tr>

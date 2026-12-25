@@ -515,18 +515,29 @@ if ($search !== '') {
     $params = array_fill_keys([':q1', ':q2', ':q3'], '%' . addcslashes($search, '%_\\') . '%');
 }
 
-/* Tabs: how many of each direction (empty = outbound) */
+/* Status cells on top of the table: how many programs in each status */
+$views = [   // key => [name, icon, colour class]
+    'all' => ['All', '', ''], 'active' => ['Active', 'fa-check', 's-ok'], 'upcoming' => ['Upcoming', 'fa-calendar', 's-rev'],
+    'completed' => ['Completed', 'fa-graduation-cap', 's-done'], 'suspended' => ['Suspended', 'fa-pause', 's-bad'],
+];
+$view = isset($views[$_GET['view'] ?? '']) ? (string)$_GET['view'] : 'all';
+
+/* Outbound or inbound (empty = outbound) */
 $direction = in_array($_GET['dir'] ?? '', ['outbound', 'inbound'], true) ? $_GET['dir'] : 'all';
 $dirSql    = "CASE WHEN LOWER(TRIM(p.mobility_direction)) = 'inbound' THEN 'inbound' ELSE 'outbound' END";
-$tabCounts = ['all' => 0, 'outbound' => 0, 'inbound' => 0];
-$countStmt = $pdo->prepare("SELECT $dirSql AS dir, COUNT(*) AS n $from $where GROUP BY dir");
+$statusSql = "LOWER(TRIM(COALESCE(p.status, '')))";
+$tabCounts = ['all' => 0, 'outbound' => 0, 'inbound' => 0];   // in the chosen status
+$viewCounts = array_fill_keys(array_keys($views), 0);          // in the chosen direction
+$countStmt = $pdo->prepare("SELECT $dirSql AS dir, $statusSql AS st, COUNT(*) AS n $from $where GROUP BY dir, st");
 $countStmt->execute($params);
 foreach ($countStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $tabCounts[$row['dir']] = (int)$row['n'];
-    $tabCounts['all'] += (int)$row['n'];
+    $n = (int)$row['n'];
+    if ($view === 'all' || $view === $row['st']) { $tabCounts[$row['dir']] += $n; $tabCounts['all'] += $n; }
+    if ($direction === 'all' || $direction === $row['dir']) { $viewCounts['all'] += $n; if (isset($viewCounts[$row['st']])) $viewCounts[$row['st']] += $n; }
 }
 if ($direction !== 'all') $where .= " AND $dirSql = '$direction'";
-$totalPrograms = $tabCounts[$direction];
+if ($view !== 'all') $where .= " AND $statusSql = '$view'";
+$totalPrograms = $viewCounts[$view];
 $totalPages = max(1, (int)ceil($totalPrograms / $limit));
 if ($page > $totalPages) {
     $page = $totalPages;
@@ -559,43 +570,51 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <link rel="stylesheet" href="../asset/css/programs.css">
+<?php /* the table looks the same as on Applications, so both use applications.css */ ?>
+<link rel="stylesheet" href="../asset/css/admin/applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/applications.css') ?>">
 <link rel="stylesheet" href="../asset/css/admin/programs.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/programs.css') ?>">
 
-<?php $linkQ = $_GET; unset($linkQ['p'], $linkQ['delete'], $linkQ['partner_id']); ?>
-<div class="tp progs">
-    <?= tripBanner([
-        'small' => true,
-        'tag'   => $search !== '' ? $tabCounts['all'] . ' found' : $tabCounts['all'] . ($tabCounts['all'] === 1 ? ' program' : ' programs'),
-        'title' => ['Mobility', 'programs'],
-        'text'  => 'These show on the public website and in the applicant portal.',
-    ]) ?>
+<?php
+$linkQ = $_GET;
+unset($linkQ['p'], $linkQ['delete'], $linkQ['partner_id']);
+$to = static fn(array $change): string => '?' . h(http_build_query(array_merge($linkQ, $change)));
+?>
+<div class="tp mk progs">
+    <?= adminHead(['Mobility', 'programs'], 'These show on the public website and in the applicant portal.',
+        '<button type="button" class="u-btn is-white" id="btnAddProgram"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add program</span></button>') ?>
 
-    <div class="a-tools">
-        <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input type="search" id="searchInput" value="<?= h($search) ?>" placeholder="Search program, partner or country"></label>
-        <nav class="a-tabs" aria-label="Direction">
-            <?php foreach (['all' => 'All', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
-            <a href="?<?= h(http_build_query(array_merge($linkQ, ['dir' => $key]))) ?>"<?= $direction === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
+    <div class="k-card ap-list">
+        <nav class="ap-tabs" aria-label="Status">
+            <?php foreach ($views as $key => [$label, $icon, $colour]): ?>
+            <a class="<?= trim($colour . ($view === $key ? ' is-on' : '')) ?>"<?= $view === $key ? ' aria-current="page"' : '' ?> href="<?= $to(['view' => $key]) ?>"><b><?php if ($icon): ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><?php endif; ?><?= $viewCounts[$key] ?></b><span><?= $label ?></span></a>
             <?php endforeach; ?>
         </nav>
-        <button type="button" class="u-btn" id="btnAddProgram"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add program</button>
-    </div>
+        <div class="ap-bar" aria-hidden="true"><?php foreach ($views as $key => [, , $colour]) if ($colour && $viewCounts[$key]) echo '<i class="' . $colour . '" style="flex:' . $viewCounts[$key] . '"></i>'; ?></div>
 
-    <div class="u-card u-table">
+        <div class="k-tools">
+            <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" id="searchInput" value="<?= h($search) ?>" placeholder="Search a program, partner or country"></label>
+            <nav class="a-tabs" aria-label="Direction">
+                <?php foreach (['all' => 'All', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
+                <a href="<?= $to(['dir' => $key]) ?>"<?= $direction === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
+                <?php endforeach; ?>
+            </nav>
+        </div>
+
         <?php if (!$programs): ?>
         <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
-            <h3><?= $search !== '' ? 'No programs found' : 'No programs yet' ?></h3>
+            <h3>No programs here</h3>
             <p class="u-s"><?= $search !== '' ? 'Try another word.' : 'Press "Add program" to make one.' ?></p></div>
         <?php else: ?>
-        <table>
-            <thead><tr><th>Program</th><th>Status</th><th>Country</th><th>Slots</th><th><span class="u-sr">Open</span></th></tr></thead>
+        <table class="ap-table">
+            <thead><tr><th>Program</th><th class="is-wide">Trip</th><th class="is-wide">Slots</th><th>Status</th><th class="is-wide"><span class="u-sr">Actions</span></th></tr></thead>
             <tbody id="tableBody">
             <?php foreach ($programs as $p):
                 $slotsTotal  = (int)($p['slots'] ?? 0);
                 $slotsFilled = (int)($p['filled_slots'] ?? 0);
                 $appClosed   = (int)($p['applications_closed'] ?? 0) === 1;
                 $status      = trim((string)($p['status'] ?? '')) ?: 'Not set';
-                $statusClass = ['active' => 'is-ok', 'suspended' => 'is-bad'][strtolower($status)] ?? '';
+                $statusClass = ['active' => 'is-ok', 'suspended' => 'is-stop', 'upcoming' => 'is-soon', 'completed' => 'is-done'][strtolower($status)] ?? 'is-off';
 
                 $types = programJsonList($p['program_types'] ?? null) ?: array_filter([(string)($p['program_type'] ?? '')]);
                 $for   = programJsonList($p['eligible_participant_types'] ?? null)
@@ -609,18 +628,18 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 $country = $countryMap[(int)$p['country_id']] ?? 'Not set';
                 $partner = $p['institution_name'] ?? 'No partner';
                 $range   = static fn($from, $to): string => ($from || $to) ? programDate($from) . ' to ' . programDate($to) : 'Not set'; ?>
-                <tr data-id="<?= (int)$p['id'] ?>">
-                    <td><button type="button" class="p-name open-btn" title="View details"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></td>
+                <tr data-id="<?= (int)$p['id'] ?>" class="<?= $views[strtolower($status)][2] ?? 's-off' ?>">
+                    <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><i class="fa-solid <?= strtolower((string)$p['mobility_direction']) === 'inbound' ? 'fa-plane-arrival' : 'fa-plane-departure' ?>"></i></span><span><button type="button" class="ap-name open-btn"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></span></span></td>
+                    <td class="is-wide"><b class="ap-trip"><?php $inbound = strtolower((string)$p['mobility_direction']) === 'inbound'; ?><?= h($inbound ? $country : 'PSU') ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span class="u-sr">to</span> <?= h($inbound ? 'PSU' : $country) ?></b><small><?= h($partner) ?></small></td>
+                    <td class="is-wide"><?php if ($slotsTotal > 0): ?><span class="p-slots" style="--p:<?= min(100, (int)round($slotsFilled / $slotsTotal * 100)) ?>%"><b><?= $slotsFilled ?> of <?= $slotsTotal ?></b><i aria-hidden="true"></i></span><?php else: ?><small>Not set</small><?php endif; ?></td>
                     <td><span class="u-tag <?= $statusClass ?>"><?= h($status) ?></span><?php if ($appClosed && strtolower($status) === 'active'): ?><small class="p-closed">Applications closed</small><?php endif; ?></td>
-                    <td data-l="Country"><span><b><?= h($country) ?></b><small><?= h($partner) ?></small></span></td>
-                    <td data-l="Slots"><?php if ($slotsTotal > 0): ?><span class="p-slots" style="--p:<?= min(100, (int)round($slotsFilled / $slotsTotal * 100)) ?>%"><b><?= $slotsFilled ?> of <?= $slotsTotal ?></b><i aria-hidden="true"></i></span><?php else: ?>Not set<?php endif; ?></td>
-                    <td>
+                    <td class="is-wide">
                         <span class="u-acts">
-                            <button type="button" class="u-btn is-small p-view open-btn">View details</button>
+                            <button type="button" class="k-act open-btn" title="View details" aria-label="View <?= h($p['program_name']) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
                             <?php if (!empty($p['can_change'])): ?>
-                            <button type="button" class="p-act edit-btn" title="Edit" aria-label="Edit <?= h($p['program_name']) ?>" data-program='<?= htmlspecialchars(json_encode($p, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>'><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                            <button type="button" class="p-act delete-btn" title="Delete" aria-label="Delete <?= h($p['program_name']) ?>" data-id="<?= (int)$p['id'] ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-                            <?php else: ?><small class="p-office" title="This program is for several campuses. Only the Internationalization Office can change it."><i class="fa-solid fa-lock" aria-hidden="true"></i> Office program</small><?php endif; ?>
+                            <button type="button" class="k-act edit-btn" title="Edit" aria-label="Edit <?= h($p['program_name']) ?>" data-program='<?= htmlspecialchars(json_encode($p, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>'><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                            <button type="button" class="k-act delete-btn" title="Delete" aria-label="Delete <?= h($p['program_name']) ?>" data-id="<?= (int)$p['id'] ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                            <?php else: ?><span class="k-act is-lock" title="Office program. Only the Internationalization Office can change it." aria-label="Office program" role="img"><i class="fa-solid fa-lock" aria-hidden="true"></i></span><?php endif; ?>
                         </span>
                         <!-- What the window shows (programs.js) -->
                         <template>
@@ -633,7 +652,7 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                                 'Partner'           => $partner,
                                 'Program dates'     => $range($p['start_date'] ?? null, $p['end_date'] ?? null),
                                 'Application dates' => $range($p['application_start_date'] ?? null, $p['application_end_date'] ?? null),
-                                'Slots'             => $slotsTotal > 0 ? $slotsFilled . ' of ' . $slotsTotal . ($slotsFilled >= $slotsTotal ? ' (full)' : ' taken') : 'Not set. Press Edit to add it.',
+                                'Slots'             => $slotsTotal > 0 ? $slotsFilled . ' of ' . $slotsTotal . ($slotsFilled >= $slotsTotal ? ' (full)' : ' taken') : 'Not set. Press the pencil to add it.',
                                 'Applications'      => (string)(int)($p['application_count'] ?? 0),
                             ]) ?>
                             <?php foreach ([['Campuses', $campuses], ['Degree programs', $degrees]] as [$label, $list]): ?>
@@ -651,7 +670,7 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <span><?= $offset + 1 ?> to <?= $offset + count($programs) ?> of <?= $totalPrograms ?></span>
             <?php if ($totalPages > 1): ?>
             <nav class="u-pages" aria-label="Pages">
-                <?php if ($page > 1): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
+                <?php if ($page > 1): ?><a href="<?= $to(['p' => $page - 1]) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
                 <?php for ($i = max(1, min($page - 1, $totalPages - 2)); $i <= min($totalPages, max($page + 1, 3)); $i++): ?>
                 <a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $i]))) ?>"<?= $i === $page ? ' class="is-on" aria-current="page"' : '' ?> aria-label="Page <?= $i ?>"><?= $i ?></a>
                 <?php endfor; ?>
@@ -668,9 +687,9 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <div class="u-win-top"><h3 id="pw-name"></h3><button type="button" class="u-x" data-win-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
             <div class="u-win-in" id="pw-in"></div>
             <div class="u-win-end">
-                <button type="button" class="u-btn is-red delete-btn" id="pw-delete">Delete</button>
-                <button type="button" class="u-btn is-line duplicate-btn" id="pw-copy" title="Makes a copy with new dates">New batch</button>
-                <button type="button" class="u-btn" id="pw-edit">Edit</button>
+                <button type="button" class="k-act delete-btn" id="pw-delete" title="Delete" aria-label="Delete this program"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                <button type="button" class="k-act duplicate-btn" id="pw-copy" title="New batch (a copy with new dates)" aria-label="New batch: a copy with new dates"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+                <button type="button" class="k-act" id="pw-edit" title="Edit" aria-label="Edit this program"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
             </div>
         </div>
     </div>

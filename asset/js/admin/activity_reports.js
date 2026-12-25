@@ -83,16 +83,7 @@
     });
 
     /* Toast */
-    function showToast(type, message) {
-        var old = document.querySelector('.toast'); if (old) old.remove();
-        var t = document.createElement('div');
-        t.className = 'toast toast--' + type;
-        t.innerHTML = '<i class="fa fa-' + (type === 'success' ? 'check-circle' : 'exclamation-circle') + '"></i><span></span>';
-        t.querySelector('span').textContent = message;
-        document.body.appendChild(t);
-        requestAnimationFrame(function () { t.classList.add('toast--show'); });
-        setTimeout(function () { t.classList.remove('toast--show'); setTimeout(function () { t.remove(); }, 300); }, 3000);
-    }
+    function showToast(type, message) { return AdminWin.say(type, message); }   // admin_windows.js
 
     if (openKey) openDetail(openKey);
     if (savedMsg) showToast('success', savedMsg);

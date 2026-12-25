@@ -474,7 +474,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
     <?= adminBanner(adminCount(count($participants ?? []), 'participant'), ['Inbound', 'participants'], 'People coming to PSU. The office adds them here.') ?>
 
     <?php if ($notice !== '' && !(is_array($newAccount) && !empty($newAccount['password']))): ?>
-        <div class="ib-saved" id="ibSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= inboundEscape($notice) ?></div>
+        <div class="ib-saved" id="ibSaved" role="status" data-flash="success"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= inboundEscape($notice) ?></div>
     <?php endif; ?>
 
     <?php if (is_array($newAccount) && !empty($newAccount['password'])): ?>
@@ -588,19 +588,19 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
                             <span class="ib-stay <?= inboundEscape($stayKey) ?>"<?= $isArrived ? ' title="Arrival confirmed ' . inboundEscape(date('M d, Y g:i A', strtotime((string)$participant['arrived_at']))) . '"' : '' ?>><?= inboundEscape($stayLabel) ?></span>
                             <?php if ($stayKey === 'due' || $stayKey === 'upcoming'): ?>
                                 <form method="post" action="inbound_students.php" class="ib-arrive-form"
-                                      onsubmit="return confirm('Record that <?= inboundEscape(addslashes($fullname)) ?> has arrived at PSU?')">
+                                      data-ask="Record that <?= inboundEscape($fullname) ?> has arrived at PSU?">
                                     <input type="hidden" name="csrf_token" value="<?= inboundEscape($csrf) ?>">
                                     <input type="hidden" name="action" value="arrived">
                                     <input type="hidden" name="id" value="<?= (int)$participant['id'] ?>">
-                                    <button type="submit" class="ib-arrive"><i class="fa-solid fa-check"></i> Mark arrived</button>
+                                    <button type="submit" class="action-btn activate-btn" title="Mark arrived" aria-label="Mark arrived"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
                                 </form>
                             <?php elseif ($stayKey === 'arrived'): ?>
                                 <form method="post" action="inbound_students.php" class="ib-arrive-form"
-                                      onsubmit="return confirm('Remove the recorded arrival for <?= inboundEscape(addslashes($fullname)) ?>?')">
+                                      data-ask="Remove the recorded arrival for <?= inboundEscape($fullname) ?>?">
                                     <input type="hidden" name="csrf_token" value="<?= inboundEscape($csrf) ?>">
                                     <input type="hidden" name="action" value="not_arrived">
                                     <input type="hidden" name="id" value="<?= (int)$participant['id'] ?>">
-                                    <button type="submit" class="ib-undo">Undo</button>
+                                    <button type="submit" class="action-btn" title="Undo arrival" aria-label="Undo arrival"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
                                 </form>
                             <?php endif; ?>
                         </td>
@@ -643,7 +643,7 @@ $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-
                                     <i class="fa fa-pen"></i>
                                 </button>
                                 <form method="post" action="inbound_students.php" style="display:inline;"
-                                      onsubmit="return confirm('Remove the inbound record for <?= inboundEscape(addslashes($fullname)) ?>? Their portal account (if any) is kept.')">
+                                      data-ask="Remove the inbound record for <?= inboundEscape($fullname) ?>? Their portal account (if any) is kept.">
                                     <input type="hidden" name="csrf_token" value="<?= inboundEscape($csrf) ?>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="id" value="<?= (int)$participant['id'] ?>">

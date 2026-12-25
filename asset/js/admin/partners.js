@@ -208,8 +208,8 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         const accept = (file) => {
-            if (!LOGO_TYPES.includes(file.type)) { alert('The logo must be a PNG, JPG or WEBP image.'); return false; }
-            if (file.size > LOGO_MAX) { alert('The logo must be no larger than ' + (LOGO_MAX / 1048576) + ' MB.'); return false; }
+            if (!LOGO_TYPES.includes(file.type)) { AdminWin.error('The logo must be a PNG, JPG or WEBP image.'); return false; }
+            if (file.size > LOGO_MAX) { AdminWin.error('The logo must be no larger than ' + (LOGO_MAX / 1048576) + ' MB.'); return false; }
             return true;
         };
 
@@ -373,20 +373,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (nextPage === 'programs') {
                         window.location.href = 'dashboard.php?page=programs&partner_id=' + encodeURIComponent(data.id);
                     } else {
+                        AdminWin.say('success', data.message || 'The partner is saved.');
                         location.reload();
                     }
                 } else {
-                    alert(data.message || 'Error saving partner.');
+                    AdminWin.error(data.message || 'Error saving partner.');
                     restore();
                 }
             })
-            .catch(() => { alert('Server error. The response was not valid JSON — check the server log.'); restore(); });
+            .catch(() => { AdminWin.error('Server error. The response was not valid JSON — check the server log.'); restore(); });
     };
     document.getElementById('addForm').addEventListener('submit', handleFormSubmit);
     document.getElementById('editForm').addEventListener('submit', handleFormSubmit);
 
     // Table actions
-    document.getElementById('tableBody').addEventListener('click', (e) => {
+    document.getElementById('tableBody').addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-act]');
         if (!btn) return;
         const tr = btn.closest('tr');
@@ -510,9 +511,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (act === 'deactivate' || act === 'activate') {
             const name = data.institution_name || 'this partner';
             const question = act === 'deactivate'
-                ? `Deactivate ${name}? The record and its history are kept, and you can reactivate it at any time.`
-                : `Reactivate ${name}?`;
-            if (!confirm(question)) return;
+                ? `Hide ${name} from the website? The record stays here. You can show it again at any time.`
+                : `Show ${name} on the website?`;
+            if (!await AdminWin.ask(question, { danger: false, icon: act === 'deactivate' ? 'fa-eye-slash' : 'fa-eye', yes: act === 'deactivate' ? 'Yes, hide it' : 'Yes, show it' })) return;
             const formData = new FormData();
             formData.append('action', act);
             formData.append('id', tr.dataset.id);
@@ -521,10 +522,10 @@ document.addEventListener('DOMContentLoaded', () => {
             fetch('', { method: 'POST', body: formData })
                 .then(res => res.json())
                 .then(res => {
-                    if (res.success) location.reload();
-                    else { alert(res.message || 'Unable to update partner status.'); btn.disabled = false; }
+                    if (res.success) { AdminWin.say('success', name + (act === 'deactivate' ? ' is hidden from the website now.' : ' shows on the website now.'), act === 'deactivate' ? 'Hidden' : 'On the website'); location.reload(); }
+                    else { AdminWin.error(res.message || 'Unable to update partner status.'); btn.disabled = false; }
                 })
-                .catch(() => { alert('Server error.'); btn.disabled = false; });
+                .catch(() => { AdminWin.error('Server error.'); btn.disabled = false; });
         }
     });
 });

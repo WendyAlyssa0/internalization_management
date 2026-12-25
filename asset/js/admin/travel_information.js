@@ -33,15 +33,7 @@
     });
 
     let toastTimer;
-    const toast = (msg, isError) => {
-        const t = $('tvToast');
-        t.querySelector('span').textContent = msg;
-        t.querySelector('i').className = 'fa-solid ' + (isError ? 'fa-circle-exclamation' : 'fa-circle-check');
-        t.classList.toggle('is-error', !!isError);
-        t.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
-    };
+    const toast = (msg, isError) => { return AdminWin.say(isError ? 'error' : 'success', msg); }   // admin_windows.js;
     const post = async fd => {
         fd.append('csrf_token', CSRF);
         try {
@@ -226,10 +218,16 @@
     window.tvReview = async (id, decision) => {
         let remark = '';
         if (decision === 'incomplete') {
-            const r = prompt('Feedback for the participant (what to fix or upload):', 'Incomplete – please comply.');
-            if (r === null) return;
-            remark = r.trim();
-        } else if (!confirm('Approve these travel requirements?')) {
+            const note = document.createElement('textarea');
+            note.className = 'aw-note';
+            note.maxLength = 500;
+            note.placeholder = 'What should they fix or send?';
+            note.setAttribute('aria-label', 'Note for the participant');
+            const yes = await AdminWin.open({ kind: 'ask', icon: 'fa-rotate-left', title: 'Send back to the participant?', small: 'They will see your note.', body: note, focus: note,
+                buttons: [{ text: 'Go back', value: false, line: true }, { text: 'Send back', value: true }] });
+            if (yes !== true) return;
+            remark = note.value.trim() || 'Incomplete, please check your travel requirements.';
+        } else if (!await AdminWin.ask('Approve these travel requirements?')) {
             return;
         }
         const fd = new FormData();

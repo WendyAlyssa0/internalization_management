@@ -324,10 +324,7 @@ $weekClass   = ['waiting' => 'status-pending', 'ok' => 'status-approved', 'done'
                     </td>
                     <td class="actions-cell">
                         <div class="actions">
-                            <button type="button" class="action-btn view-btn" data-open="<?= h($key) ?>" title="View details" aria-label="View post-program of <?= h($name) ?>"><i class="fa fa-eye" aria-hidden="true"></i></button>
-                            <?php if ($todo): ?>
-                                <button type="button" class="review-link" data-open="<?= h($key) ?>" aria-label="Review post-program of <?= h($name) ?>"><i class="fa-solid fa-clipboard-check"></i> Review</button>
-                            <?php endif; ?>
+                            <button type="button" class="action-btn view-btn" data-open="<?= h($key) ?>" title="<?= $todo ? 'Review reports' : 'View details' ?>" aria-label="<?= $todo ? 'Review' : 'View' ?> post-program of <?= h($name) ?>"><i class="fa fa-eye" aria-hidden="true"></i></button>
                         </div>
                     </td>
                 </tr>

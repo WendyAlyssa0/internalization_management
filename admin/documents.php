@@ -579,9 +579,7 @@ unset($keepParams['type'], $keepParams['p']);
                         </td>
                         <td><span class="status-badge status-<?= h($appStatus) ?>"><?= h(adminAppStatus($review['status'])[0]) ?></span></td>
                         <td class="actions-cell">
-                            <a class="review-link" href="?page=documents&application_id=<?= (int)$review['id'] ?>" aria-label="Review documents of <?= h($who) ?>">
-                                <i class="fa-solid fa-clipboard-check"></i> Review
-                            </a>
+                            <a class="action-btn" title="Review documents" href="?page=documents&application_id=<?= (int)$review['id'] ?>" aria-label="Review documents of <?= h($who) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
                         </td>
                     </tr>
                 <?php endforeach; ?>

@@ -275,16 +275,16 @@ if (!function_exists('adminAppStatus')) {
     {
         $key = strtolower(str_replace(' ', '_', trim((string)$status)));
         return [
-            ''             => ['New', 'is-wait'],
-            'submitted'    => ['New', 'is-wait'],
-            'pending'      => ['New', 'is-wait'],
-            'under_review' => ['In review', ''],
+            ''             => ['New', 'is-new'],
+            'submitted'    => ['New', 'is-new'],
+            'pending'      => ['New', 'is-new'],
+            'under_review' => ['In review', 'is-rev'],
             'approved'     => ['Approved', 'is-ok'],
-            'traveling'    => ['Traveling', 'is-ok'],
-            'completed'    => ['Completed', 'is-ok'],
+            'traveling'    => ['Traveling', 'is-go'],
+            'completed'    => ['Completed', 'is-done'],
             'rejected'     => ['Not approved', 'is-bad'],
             'declined'     => ['Not approved', 'is-bad'],
-            'cancelled'    => ['Cancelled', 'is-bad'],
+            'cancelled'    => ['Cancelled', 'is-cancel'],
         ][$key] ?? [ucfirst(str_replace('_', ' ', $key)), ''];
     }
 }

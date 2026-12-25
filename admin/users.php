@@ -587,14 +587,14 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
 <div class="content apps-page">
 
     <?php if (isset($_SESSION['error'])): ?>
-        <div class="error-box" role="alert">
+        <div class="error-box" role="alert" data-flash="error">
             <i class="fa-solid fa-circle-exclamation"></i> <?= h($_SESSION['error']) ?>
         </div>
         <?php unset($_SESSION['error']); ?>
     <?php endif; ?>
 
     <?php if (isset($_SESSION['flash'])): ?>
-        <div class="um-saved" id="umSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= h($_SESSION['flash']) ?></div>
+        <div class="um-saved" id="umSaved" role="status" data-flash="success"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= h($_SESSION['flash']) ?></div>
         <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
 

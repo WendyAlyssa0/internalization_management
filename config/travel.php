@@ -38,7 +38,7 @@ if (!function_exists('travelReviewReady')) {
         };
     }
 
-    /** Validates a travel document upload (PDF, JPG or PNG up to 5 MB). Returns [error|null, extension]. */
+    /** Validates a travel document upload. Panel: PDF only, up to 5 MB. Returns [error|null, extension]. */
     function travelValidateUpload(int $error, string $tmp, int $size): array {
         if ($error === UPLOAD_ERR_NO_FILE) return ['Please attach your travel document.', ''];
         if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) return ['The file is larger than 5 MB.', ''];
@@ -52,10 +52,7 @@ if (!function_exists('travelReviewReady')) {
             if ($fh) fclose($fh);
             return $head === '%PDF-' ? [null, 'pdf'] : ['The file is not a valid PDF.', ''];
         }
-        if (in_array($mime, ['image/jpeg', 'image/png'], true) && @getimagesize($tmp)) {
-            return [null, $mime === 'image/png' ? 'png' : 'jpg'];
-        }
-        return ['Only PDF, JPG or PNG files are accepted.', ''];
+        return ['Only PDF files are accepted. Please save or scan the document as a PDF.', ''];
     }
 
     /** Moves a validated upload into uploads/travel/ (private). Returns the relative path; throws on failure. */

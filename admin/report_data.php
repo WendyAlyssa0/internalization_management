@@ -189,7 +189,7 @@ function reportPrograms(PDO $pdo, array $f): array
 /* The state of an agreement: [text, colour class of .u-tag] */
 function reportAgreement($expiry): array
 {
-    if (!$expiry || !strtotime((string)$expiry)) return ['No end date', 'is-wait'];
+    if (!$expiry || !strtotime((string)$expiry)) return ['No end date', 'is-off'];
     if ($expiry < date('Y-m-d')) return ['Ended', 'is-bad'];
     if ($expiry <= date('Y-m-d', strtotime('+6 months'))) return ['Ends soon', 'is-wait'];
     return ['Valid', 'is-ok'];

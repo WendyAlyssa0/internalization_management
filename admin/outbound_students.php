@@ -45,9 +45,9 @@ function outboundInitials(string $name): string
 function outboundStatusClass(string $status): string
 {
     $status = strtolower($status);
-    if (in_array($status, ['approved', 'traveling', 'completed'], true)) return 'status-active';
-    if (in_array($status, ['rejected', 'cancelled', 'canceled', 'declined', 'withdrawn'], true)) return 'status-inactive';
-    return 'status-pending';
+    if (in_array($status, ['approved', 'traveling', 'completed', 'under_review'], true)) return 'status-' . $status;
+    if (in_array($status, ['rejected', 'cancelled', 'canceled', 'declined', 'withdrawn'], true)) return 'status-rejected';
+    return 'status-submitted';   // New
 }
 
 /** True when $table has $column (the page also works on older databases). */
@@ -243,7 +243,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
     <?= adminBanner(adminCount($counts['total'] ?? 0, 'application'), ['Outbound', 'participants'], 'PSU people going abroad, and who has arrived.') ?>
 
     <?php if ($notice !== ''): ?>
-        <div class="ob-saved" id="obSaved" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= outboundEscape($notice) ?></div>
+        <div class="ob-saved" id="obSaved" role="status" data-flash="success"><i class="fa-solid fa-check" aria-hidden="true"></i> <?= outboundEscape($notice) ?></div>
     <?php endif; ?>
 
     <div class="review-hint" role="note" aria-label="Outbound summary">
@@ -362,19 +362,19 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
                                 <span class="ob-travel <?= outboundEscape($tKey) ?>"<?= $tKey === 'arrived' ? ' title="Arrival confirmed ' . outboundEscape(date('M d, Y g:i A', strtotime((string)$application['arrived_at']))) . '"' : '' ?>><?= outboundEscape($tLabel) ?></span>
                                 <?php if ($tKey === 'waiting'): ?>
                                     <form method="post" action="outbound_students.php" class="ob-arrive-form"
-                                          onsubmit="return confirm('Record that <?= outboundEscape(addslashes($applicantName)) ?> has arrived at the host institution?')">
+                                          data-ask="Record that <?= outboundEscape($applicantName) ?> has arrived at the host institution?">
                                         <input type="hidden" name="csrf_token" value="<?= outboundEscape($csrf) ?>">
                                         <input type="hidden" name="action" value="arrived">
                                         <input type="hidden" name="app_id" value="<?= $appId ?>">
-                                        <button type="submit" class="ob-arrive"><i class="fa-solid fa-check"></i> Mark arrived</button>
+                                        <button type="submit" class="action-btn activate-btn" title="Mark arrived" aria-label="Mark arrived"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
                                     </form>
                                 <?php elseif ($tKey === 'arrived'): ?>
                                     <form method="post" action="outbound_students.php" class="ob-arrive-form"
-                                          onsubmit="return confirm('Remove the recorded arrival for <?= outboundEscape(addslashes($applicantName)) ?>?')">
+                                          data-ask="Remove the recorded arrival for <?= outboundEscape($applicantName) ?>?">
                                         <input type="hidden" name="csrf_token" value="<?= outboundEscape($csrf) ?>">
                                         <input type="hidden" name="action" value="not_arrived">
                                         <input type="hidden" name="app_id" value="<?= $appId ?>">
-                                        <button type="submit" class="ob-undo">Undo</button>
+                                        <button type="submit" class="action-btn" title="Undo arrival" aria-label="Undo arrival"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
                                     </form>
                                 <?php endif; ?>
                             <?php endif; ?>

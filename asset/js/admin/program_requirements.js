@@ -299,8 +299,8 @@
 
     /* ---------- Remove an assigned requirement ---------- */
     document.querySelectorAll('.remove-req-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            if (!confirm('Remove "' + btn.dataset.label + '"?\n\nApplicants will no longer be asked for it. Its template file is deleted too.')) return;
+        btn.addEventListener('click', async function () {
+            if (!await AdminWin.ask('Remove "' + btn.dataset.label + '"?\nApplicants will no longer be asked for it. Its template file is deleted too.')) return;
             var fd = new FormData();
             fd.append('action', 'remove');
             fd.append('csrf_token', window.PROGRAM_REQUIREMENTS_DATA.csrfToken);
@@ -322,22 +322,7 @@
     });
 
     /* ---------- Toast ---------- */
-    window.showToast = function (type, message) {
-        var existing = document.querySelector('.toast');
-        if (existing) existing.remove();
-
-        var toast = document.createElement('div');
-        toast.className = 'toast toast--' + type;
-        toast.innerHTML = '<i class="fa fa-' + (type === 'success' ? 'check-circle' : 'exclamation-circle') + '"></i><span></span>';
-        toast.querySelector('span').textContent = message;
-        document.body.appendChild(toast);
-
-        requestAnimationFrame(function () { toast.classList.add('toast--show'); });
-        setTimeout(function () {
-            toast.classList.remove('toast--show');
-            setTimeout(function () { toast.remove(); }, 300);
-        }, 3000);
-    };
+    window.showToast = function (type, message) { return AdminWin.say(type, message); }   // admin_windows.js;
 
     render();
 })();

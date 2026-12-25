@@ -18,14 +18,7 @@
 
   /* ── toast ── */
   let toastTimer;
-  function showToast(msg, type = "success") {
-    toastMsg.textContent = msg;
-    toast.className = "toast toast--" + type + " toast--show";
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.className = "toast";
-    }, 3000);
-  }
+  function showToast(msg, type = "success") { return AdminWin.say(type, msg); }   // admin_windows.js
 
   /* ── modal helpers ── */
   function openModal(el) {
@@ -118,7 +111,11 @@
     const delBtn = e.target.closest(".delete-btn");
     if (delBtn) {
       deleteId = delBtn.dataset.id;
-      openModal(deleteModal);
+      AdminWin.ask("Delete this agreement type?", {
+        text: "You cannot get it back. A type that a partner uses cannot be deleted.",
+      }).then((yes) => {
+        if (yes) $("deleteConfirm").click();
+      });
     }
   });
 

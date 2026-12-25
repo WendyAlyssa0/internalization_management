@@ -106,8 +106,8 @@
 
     /* Hide the sign-in details card once they are copied */
     var dismiss = document.getElementById('ibDismiss');
-    if (dismiss) dismiss.addEventListener('click', function () {
-        if (confirm('Hide the sign-in details? The temporary password cannot be shown again.')) document.getElementById('ibAccountBox').remove();
+    if (dismiss) dismiss.addEventListener('click', async function () {
+        if (await AdminWin.ask('Hide the sign-in details? The temporary password cannot be shown again.')) document.getElementById('ibAccountBox').remove();
     });
 
     var modal         = document.getElementById('participantModal');
@@ -165,9 +165,13 @@
     /* Warn before unlinking a portal account; one click only */
     form.addEventListener('submit', function (e) {
         var email = form.elements.email ? form.elements.email.value.trim().toLowerCase() : '';
-        if (linkedEmail && email === '' &&
-            !confirm('You cleared the email. The participant will be unlinked from their portal account and cannot submit post-program reports. Continue?')) {
+        if (linkedEmail && email === '' && !form.dataset.unlink) {
             e.preventDefault();
+            AdminWin.ask('Continue without an email? The participant loses the link to their portal account and cannot send post-program reports.', { danger: true, yes: 'Yes, continue', icon: 'fa-link-slash' }).then(function (yes) {
+                if (!yes) return;
+                form.dataset.unlink = '1';
+                form.requestSubmit();
+            });
             return;
         }
         setTimeout(function () { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…'; }, 0);
@@ -178,7 +182,7 @@
         if (!btn) return;
         var data;
         try { data = JSON.parse(btn.getAttribute('data-participant') || '{}'); }
-        catch (err) { alert('This participant record could not be opened.'); return; }
+        catch (err) { AdminWin.error('This participant record could not be opened.'); return; }
         window.editInboundParticipant(data);
     });
 

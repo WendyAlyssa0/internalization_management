@@ -79,13 +79,25 @@ function handleApplicationAction(string $action): void
 
         $newStatus = $action === 'approve' ? 'approved' : 'rejected';
 
+        /* "Not approve" needs a reason. It is saved in applications.notes and the applicant sees it. */
+        $why = null;
+        if ($action === 'reject') {
+            $why  = trim((string)($_POST['reason'] ?? ''));
+            $note = mb_substr(trim(str_replace("\r", '', (string)($_POST['note'] ?? ''))), 0, 500);
+            if (!in_array($why, APPLICATION_REASONS, true)) applicationActionReply(false, 'Choose a reason first.', 422);
+            if ($why === 'Other reason') {
+                if ($note === '') applicationActionReply(false, 'Write the reason in the note.', 422);
+                $why = $note;
+            } elseif ($note !== '') $why .= "\n" . $note;
+        }
+
         /* The WHERE guard makes this atomic: two admins clicking at once cannot both succeed. */
         $upd = $pdo->prepare("
             UPDATE applications
-            SET status = ?, reviewed_at = NOW()
+            SET status = ?, reviewed_at = NOW(), notes = COALESCE(?, notes)
             WHERE id = ? AND LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending')
         ");
-        $upd->execute([$newStatus, $id]);
+        $upd->execute([$newStatus, $why, $id]);
 
         if ($upd->rowCount() === 0) {
             $current = ucwords(str_replace('_', ' ', (string)$app['status']));
@@ -93,7 +105,15 @@ function handleApplicationAction(string $action): void
         }
 
         adminLog($pdo, 'update_application_status', 'Application #' . $id . ' changed to ' . $newStatus);   // shows as "Reviewed by"
-        applicationActionReply(true, $action === 'approve' ? 'Application approved.' : 'Application rejected.');
+        if ($why !== null) {   // put the reason in the message that the database just made for the applicant
+            try {
+                $pdo->prepare("UPDATE notifications SET message = CONCAT(message, ' Reason: ', ?) WHERE type = 'rejected' AND link = ? AND user_id = (SELECT applicant_id FROM applications WHERE id = ?) ORDER BY id DESC LIMIT 1")
+                    ->execute([str_replace("\n", '. ', $why), '?page=my_application_detail&id=' . $id, $id]);
+            } catch (Throwable $e) {
+                error_log('reject reason in the notification: ' . $e->getMessage());   // the applicant still sees it on the application page
+            }
+        }
+        applicationActionReply(true, $action === 'approve' ? 'Application approved.' : 'Application not approved.');
     } catch (PDOException $e) {
         error_log("application {$action}: " . $e->getMessage());
         $msg = $action === 'delete'

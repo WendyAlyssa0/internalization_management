@@ -278,7 +278,7 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
     </details>
 
     <?php if ($flash): ?>
-        <div class="or-flash is-<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
+        <div class="or-flash is-<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status" data-flash="<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>">
             <i class="fa-solid <?= ($flash['type'] ?? '') === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation' ?>"></i>
             <div>
                 <?= h($flash['message'] ?? '') ?>

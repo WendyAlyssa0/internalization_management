@@ -406,9 +406,7 @@ try {
                             </td>
                             <td>
                                 <?php if (!empty($f['file_path'])): ?>
-                                    <a href="dashboard.php?page=forms&amp;download_id=<?= (int)$f['id'] ?>" class="link-btn" aria-label="Download <?= h($fname) ?>">
-                                        <i class="fa-solid fa-file-arrow-down"></i> Download
-                                    </a>
+                                    <a href="dashboard.php?page=forms&amp;download_id=<?= (int)$f['id'] ?>" class="action-btn" title="Download" aria-label="Download <?= h($fname) ?>"><i class="fa-solid fa-download" aria-hidden="true"></i></a>
                                 <?php elseif ($isOnline): ?>
                                     <span class="muted">No file (filled online)</span>
                                 <?php else: ?>

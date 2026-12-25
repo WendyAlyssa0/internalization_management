@@ -18,6 +18,30 @@ require_once __DIR__ . '/role_helpers.php';
 
 if (!function_exists('applicationFiles')) {
 
+    /** Waiting longer than this many days shows in red */
+    define('APPLICATION_SLOW_DAYS', 10);
+
+    /** The reasons for "Not approve". The applicant sees the reason and the note. */
+    define('APPLICATION_REASONS', ['Documents are not complete', 'Does not meet the requirements', 'No more slots', 'Other reason']);
+
+    /** How many days ago */
+    function applicationDays($created): int
+    {
+        $t = strtotime((string)$created);
+        return $t ? max(0, (int)floor((strtotime('today') - strtotime(date('Y-m-d', $t))) / 86400)) : 0;
+    }
+
+    /** The applications that wait for a decision, the oldest first. $campusId > 0: only that campus. */
+    function applicationQueue(PDO $pdo, int $campusId = 0): array
+    {
+        $st = $pdo->prepare("SELECT a.id, a.created_at, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS name, p.program_name AS program
+                             FROM applications a LEFT JOIN users u ON u.id = a.applicant_id LEFT JOIN programs p ON p.id = a.program_id
+                             WHERE LOWER(TRIM(COALESCE(a.status, ''))) IN ('submitted', 'pending', 'under_review', '')" . ($campusId > 0 ? ' AND u.campus_id = ?' : '') . "
+                             ORDER BY a.created_at, a.id");
+        $st->execute($campusId > 0 ? [$campusId] : []);
+        return array_map(static fn($r) => $r + ['days' => applicationDays($r['created_at'])], $st->fetchAll(PDO::FETCH_ASSOC));
+    }
+
     /** The path of an applicant's file, or null when it is not a safe path inside uploads/ */
     function applicationFilePath($stored): ?string
     {
@@ -96,6 +120,7 @@ if (!function_exists('applicationFiles')) {
             if (isset($count[$state])) $count[$state]++;
             $out[] = [
                 'name'  => $name,
+                'type'  => strtolower(pathinfo((string)$path, PATHINFO_EXTENSION)),
                 'state' => $state,
                 'note'  => ['seen' => 'Opened', 'open' => 'Not opened yet', 'missing' => 'Not sent yet', 'lost' => 'File is missing', 'gone' => 'File is missing (not required)', 'none' => 'Optional, not sent'][$state],
                 'href'  => in_array($state, ['seen', 'open'], true) ? 'file.php?path=' . rawurlencode($path) : null,

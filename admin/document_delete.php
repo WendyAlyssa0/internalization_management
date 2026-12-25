@@ -46,12 +46,20 @@ $pdo = db();
 adminCampusStop($pdo, $table, $id);   // only the campus of the coordinator
 
 /* FETCH FILE PATH */
-$row = $pdo->prepare("SELECT file_path FROM $table WHERE id = ?");
+$row = $pdo->prepare("SELECT file_path, status FROM $table WHERE id = ?");
 $row->execute([$id]);
-$file = $row->fetchColumn();
+$found = $row->fetch(PDO::FETCH_ASSOC);
+$file  = $found ? (string)$found['file_path'] : false;
 
 if ($file === false) {
     echo json_encode(['success' => false, 'message' => 'Document not found']);
+    exit;
+}
+
+/* Panel: an approved document can no longer be deleted (the page hides the button; this stops a direct request) */
+if (in_array(strtolower(trim((string)$found['status'])), ['approved', 'verified'], true)) {
+    http_response_code(409);
+    echo json_encode(['success' => false, 'message' => 'This document is approved, so it cannot be deleted.']);
     exit;
 }
 

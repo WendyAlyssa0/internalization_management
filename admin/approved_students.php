@@ -254,8 +254,8 @@ ksort($typeNames);
                     [$travelKey, $travelLabel] = $travelState($row);
                     $planeIcon   = $mobilityKey === 'inbound' ? 'fa-plane-arrival' : 'fa-plane-departure';
                     $term        = trim(($row['semester'] ?? '') . ' ' . ($row['school_year'] ?? ''));
-                    $travelCls   = ['waiting' => 'status-none', 'traveling' => 'status-submitted', 'arrived' => 'status-approved', 'completed' => 'status-done', 'cancelled' => 'status-rejected'][$travelKey];
-                    $statusCls   = $statusKey === 'completed' ? 'status-done' : ($statusKey === 'traveling' ? 'status-submitted' : 'status-approved');
+                    $travelCls   = ['waiting' => 'status-none', 'traveling' => 'status-traveling', 'arrived' => 'status-approved', 'completed' => 'status-done', 'cancelled' => 'status-rejected'][$travelKey];
+                    $statusCls   = $statusKey === 'completed' ? 'status-done' : ($statusKey === 'traveling' ? 'status-traveling' : 'status-approved');
                 ?>
                 <tr data-search="<?= h(mb_strtolower(($row['student_name'] ?? '') . ' ' . ($row['program_name'] ?? '') . ' ' . ($row['country_name'] ?? '') . ' ' . ($row['institution_name'] ?? ''))) ?>"
                     data-mobility="<?= h($mobilityKey) ?>" data-country="<?= h($countryKey) ?>" data-type="<?= h($typeKey) ?>"

@@ -183,6 +183,8 @@ $adminPageMeta = [
     <link rel="stylesheet" href="../asset/css/admin/admin_theme.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_theme.css') ?>">
     <link rel="stylesheet" href="../asset/css/admin/admin_parts.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_parts.css') ?>">
     <link rel="stylesheet" href="../asset/css/admin/admin_cards.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_cards.css') ?>">
+    <link rel="stylesheet" href="../asset/css/admin/admin_windows.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_windows.css') ?>">
+    <script src="../asset/js/admin/admin_windows.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/admin_windows.js') ?>"></script>
 </head>
 <body class="admin-portal">
 
@@ -266,7 +268,7 @@ if ($appearsIn): ?>
    FLASH MESSAGES
 ========================= */
 if (!empty($_SESSION['flash'])): ?>
-    <div class="alert info">
+    <div class="alert info" data-flash="success">
         <?= htmlspecialchars((string)$_SESSION['flash'], ENT_QUOTES, 'UTF-8') ?>
     </div>
     <?php unset($_SESSION['flash']);

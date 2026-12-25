@@ -410,15 +410,7 @@ const endpoint = window.location.pathname + '?page=countries_addresses';
   });
 
   /* ---------- UI HELPERS ---------- */
-  function showToast(message, type = "success") {
-    toastMessage.textContent = message;
-    toast.classList.remove("toast--success", "toast--error");
-    toast.classList.add(type === "error" ? "toast--error" : "toast--success");
-    toast.querySelector("i").className = type === "error" ? "fa-solid fa-circle-exclamation" : "fa-solid fa-circle-check";
-    toast.classList.add("toast--show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("toast--show"), 3200);
-  }
+  function showToast(message, type = "success") { return AdminWin.say(type, message); }   // admin_windows.js
 
   const openModal = () => modal.classList.add("open");
   const closeModal = () => modal.classList.remove("open");
@@ -474,7 +466,9 @@ const endpoint = window.location.pathname + '?page=countries_addresses';
 
     if (deleteBtn) {
       deleteId = deleteBtn.dataset.id;
-      openDeleteModal();
+      AdminWin.ask("Delete this address?", { text: "You cannot get it back." }).then((yes) => {
+        if (yes) document.getElementById("deleteConfirm").click();
+      });
       return;
     }
 

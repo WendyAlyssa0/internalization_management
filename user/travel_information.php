@@ -557,9 +557,9 @@ $shortWhen = static fn($d, $t): string => trim(($fmtDate($d, 'M j') ?? '') . ($d
                         <div class="u-up">
                             <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>
                             <span><strong>Travel document <?= $hasDoc ? '' : '<i class="u-req">*</i>' ?></strong>
-                                <span data-name><?= $hasDoc ? 'We have your file. Choose one only to replace it.' : 'E-ticket, itinerary or travel authority. PDF, JPG or PNG, up to 5 MB.' ?></span></span>
+                                <span data-name><?= $hasDoc ? 'We have your file. Choose one only to replace it.' : 'E-ticket, itinerary or travel authority. PDF only, up to 5 MB.' ?></span></span>
                             <span class="u-btn is-line" aria-hidden="true">Choose file</span>
-                            <input type="file" name="travel_document" aria-label="Travel document: PDF, JPG or PNG, up to 5 MB" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"<?= $hasDoc ? ' data-has="1"' : ' required' ?>>
+                            <input type="file" name="travel_document" aria-label="Travel document: PDF only, up to 5 MB" accept="application/pdf,.pdf"<?= $hasDoc ? ' data-has="1"' : ' required' ?>>
                         </div>
                         <div class="u-end">
                             <span class="u-s"><i class="u-req">*</i> Required</span>

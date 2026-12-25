@@ -159,7 +159,6 @@ function settingBool(array $settings, string $key, bool $default = false): bool 
 $flash = $_SESSION['settings_flash'] ?? null;
 unset($_SESSION['settings_flash']);
 $justSaved = is_array($flash) && ($flash['type'] ?? '') === 'success';
-if ($justSaved) $flash = null;
 ?>
 
 <link rel="stylesheet" href="../asset/css/general_settings.css">
@@ -197,9 +196,9 @@ $toggle = static function (string $name, string $label, string $desc, bool $chec
 
     <?= adminBanner('Whole system', ['General', 'settings'], 'Change something, then press Save.') ?>
 
-    <?php if ($flash && ($flash['type'] ?? '') !== 'success'): ?>
+    <?php if ($flash): ?>
         <?php $ftype = in_array($flash['type'] ?? '', ['success', 'error'], true) ? $flash['type'] : 'info'; ?>
-        <div class="flash flash--<?= h($ftype) ?>" role="<?= $ftype === 'error' ? 'alert' : 'status' ?>">
+        <div class="flash flash--<?= h($ftype) ?>" role="<?= $ftype === 'error' ? 'alert' : 'status' ?>" data-flash="<?= $ftype === 'error' ? 'error' : 'success' ?>">
             <i class="fa-solid <?= $ftype === 'success' ? 'fa-circle-check' : ($ftype === 'error' ? 'fa-triangle-exclamation' : 'fa-circle-info') ?>"></i>
             <?= h($flash['message'] ?? '') ?>
         </div>

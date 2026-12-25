@@ -220,7 +220,7 @@ if ($programCategoryCol) {
                     </td>
                     <td style="white-space:nowrap"><?= !empty($s['reviewed_at']) ? h(date('M d, Y', strtotime($s['reviewed_at']))) : '—' ?></td>
                     <td class="actions-cell">
-                        <button type="button" class="a-open view-btn" data-student="<?= htmlspecialchars($sJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="View details" aria-label="View details of <?= h($s['student_name']) ?>">Open</button>
+                        <button type="button" class="action-btn view-btn" data-student="<?= htmlspecialchars($sJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="View details" aria-label="View details of <?= h($s['student_name']) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
                     </td>
                 </tr>
                 <?php endforeach; ?>

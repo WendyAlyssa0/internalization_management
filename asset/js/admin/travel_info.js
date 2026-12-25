@@ -9,7 +9,7 @@ function updateTravel(id, status)
     .then(res => res.json())
     .then(data => {
         if (data.success) location.reload();
-        else alert(data.message || 'Failed');
+        else AdminWin.error(data.message || 'Failed');
     })
-    .catch(() => alert('Network error'));
+    .catch(() => AdminWin.error('Network error'));
 }

@@ -91,8 +91,8 @@ $overview = [
 $byStatus = array_count_values(array_column($people, 'status'));
 $journey = [
     ['New', 'fa-file-lines', $byStatus['submitted'] ?? 0, 'new'], ['In review', 'fa-magnifying-glass', $byStatus['under_review'] ?? 0, 'review'],
-    ['Approved', 'fa-circle-check', $byStatus['approved'] ?? 0, 'approved'], ['Traveling', 'fa-plane', $byStatus['traveling'] ?? 0, 'approved'],
-    ['Completed', 'fa-graduation-cap', $byStatus['completed'] ?? 0, 'approved'],
+    ['Approved', 'fa-circle-check', $byStatus['approved'] ?? 0, 'approved'], ['Traveling', 'fa-plane', $byStatus['traveling'] ?? 0, 'traveling'],
+    ['Completed', 'fa-graduation-cap', $byStatus['completed'] ?? 0, 'completed'],
 ];
 
 $recentApplications = $pdo->query("

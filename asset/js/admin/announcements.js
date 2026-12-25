@@ -10,15 +10,7 @@
   const localToday = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 
-  function showToast(message, type) {
-    const t = $('toast');
-    $('toastMessage').textContent = message;
-    t.className = 'an-toast' + (type === 'error' ? ' error' : '');
-    t.querySelector('i').className = 'fa-solid ' + (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check');
-    requestAnimationFrame(() => t.classList.add('show'));
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
-  }
+  function showToast(message, type) { return AdminWin.say(type, message); }   // admin_windows.js
 
   /* ---------- filter + search ---------- */
   const rows = () => [...document.querySelectorAll('#announcementTable tr')];

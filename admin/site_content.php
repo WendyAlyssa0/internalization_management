@@ -193,7 +193,7 @@ $audiences = adminAudiences();
     </details>
 
     <?php if ($flash): ?>
-        <div class="sc-flash is-<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status">
+        <div class="sc-flash is-<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>" role="status" data-flash="<?= ($flash['type'] ?? '') === 'success' ? 'success' : 'error' ?>">
             <i class="fa-solid <?= ($flash['type'] ?? '') === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation' ?>"></i>
             <div><?= h($flash['message'] ?? '') ?>
                 <?php if (!empty($flash['list'])): ?><ul><?php foreach ($flash['list'] as $err): ?><li><?= h($err) ?></li><?php endforeach; ?></ul><?php endif; ?>

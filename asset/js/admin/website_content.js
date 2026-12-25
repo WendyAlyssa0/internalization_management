@@ -37,7 +37,7 @@
             else if (f.size > 5 * 1024 * 1024) bad.push(f.name + ' is larger than 5 MB');
         }
         if (bad.length) {
-            alert(bad.join('\n'));
+            AdminWin.error(bad.join('\n'));
             input.value = '';
             note.textContent = '';
             preview([]);
