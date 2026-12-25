@@ -410,7 +410,7 @@ html body.applicant-portal #mainContent .pg-bar{display:flex;align-items:center;
 html body.applicant-portal #mainContent .pg-bar .e-seg{margin-left:auto}
 html body.applicant-portal #mainContent .pg-search{position:relative;flex:1;max-width:460px}
 html body.applicant-portal #mainContent .pg-search i{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#566079}
-html body.applicant-portal #mainContent .pg-search input{width:100%;height:48px;margin:0;padding:0 16px 0 44px;border:1px solid #b9c4d9;border-radius:12px;background:#fff;color:#14254f;font:400 1rem var(--font-body,Inter,sans-serif)}
+html body.applicant-portal #mainContent .pg-search input{width:100%;height:48px;margin:0;padding:0 16px 0 44px;border:1px solid #b9c4d9;border-radius:12px;background:#fff;color:#14254f;font:400 1rem var(--font-body,'PSU Font',sans-serif)}
 html body.applicant-portal #mainContent .ap-count{margin:0 2px 12px;font-size:.92rem;color:#566079}
 html body.applicant-portal #mainContent .pg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 html body.applicant-portal #mainContent .pcard{display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce1ea;border-radius:16px;background:#fff}

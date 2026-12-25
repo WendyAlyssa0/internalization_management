@@ -40,8 +40,8 @@ $search        = trim($_GET['search'] ?? '');
 $campusId      = (int)($_GET['campus'] ?? 0);
 
 /* S1: a campus coordinator only sees their own campus.
-   ASSUMES the campus is stored in $_SESSION['campus_id'] - change the key if yours differs. */
-$scopedCampusId = (!isSuperAdmin() && !empty($_SESSION['campus_id'])) ? (int)$_SESSION['campus_id'] : 0;
+   See "CAMPUS LIMIT" in role_helpers.php. */
+$scopedCampusId = adminCampusId();
 if ($scopedCampusId > 0) {
     $campusId = $scopedCampusId;
 }
@@ -52,6 +52,11 @@ $view          = (string)($_GET['view'] ?? 'all');
 if (!in_array($view, ['all', 'new', 'review', 'approved'], true)) {
     $view = 'all';
 }
+/* "Order" in the filters: new, old, name, program (also accepts the older ?sort=...&order=...) */
+$orders = ['new' => ['created_at', 'DESC', 'Newest first'], 'old' => ['created_at', 'ASC', 'Oldest first'], 'name' => ['applicant', 'ASC', 'Name A to Z'], 'program' => ['program', 'ASC', 'Program A to Z']];
+$by = (string)($_GET['by'] ?? 'new');
+if (!isset($orders[$by])) $by = 'new';
+if (isset($_GET['by']) || !isset($_GET['sort'])) [$_GET['sort'], $_GET['order']] = $orders[$by];
 $sort          = $_GET['sort'] ?? 'created_at';
 $order         = strtoupper($_GET['order'] ?? 'DESC') === 'ASC' ? 'ASC' : 'DESC';
 
@@ -249,31 +254,11 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-/* Initial application materials (e.g. letter of intent) submitted with each listed application */
+require_once __DIR__ . '/application_files.php';   // the files that must be opened before approving
+
+/* The files sent with each listed application, and the passport details */
 if ($applications) {
-    $ids = array_map(static fn($a) => (int)$a['id'], $applications);
-    $in  = implode(',', array_fill(0, count($ids), '?'));
-    $matStmt = $pdo->prepare("
-        SELECT ud.application_id, r.requirement_name, ud.file_path, ud.status
-        FROM user_documents ud
-        INNER JOIN program_requirements pr ON pr.id = ud.requirement_id
-        INNER JOIN requirements r ON r.id = pr.requirement_id
-        WHERE ud.application_id IN ($in) AND " . prCol('pr', 'submit_with_application', '0') . " = 1
-        ORDER BY r.requirement_name
-    ");
-    $matStmt->execute($ids);
-    $materialsByApp = [];
-    foreach ($matStmt->fetchAll(PDO::FETCH_ASSOC) as $m) {
-        $path = str_replace('\\', '/', (string)$m['file_path']);
-        $materialsByApp[(int)$m['application_id']][] = [
-            'name'   => (string)$m['requirement_name'],
-            'status' => (string)($m['status'] ?? 'pending'),
-            'href'   => (str_starts_with($path, 'uploads/user_docs/') && !str_contains($path, '..')) ? 'file.php?path=' . rawurlencode($path) : null,
-        ];
-    }
-    foreach ($applications as &$appRow) {
-        $appRow['materials'] = $materialsByApp[(int)$appRow['id']] ?? [];
-    }
+    foreach ($applications as &$appRow) $appRow['check'] = applicationFiles($pdo, (int)$appRow['id']);
     unset($appRow);
 
     /* Passport availability of each listed applicant (one record per person) */
@@ -301,15 +286,22 @@ if ($applications) {
     unset($appRow);
 }
 
-/* The link on a column name: sorts the table */
-function appSortHead(string $label, string $col, string $sort, string $order): string {
-    $on   = $sort === $col;
-    $next = ($on && $order === 'ASC') ? 'DESC' : 'ASC';
-    $q    = $_GET;
-    unset($q['p'], $q['open']);
-    $url  = http_build_query(array_merge($q, ['sort' => $col, 'order' => $next]));
-    return '<th' . ($on ? ' aria-sort="' . ($order === 'ASC' ? 'ascending' : 'descending') . '"' : '') . '><a href="?' . h($url) . '">' . h($label)
-         . ' <i class="fa-solid ' . ($on ? ($order === 'ASC' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort') . '" aria-hidden="true"></i></a></th>';
+/* Who approved or did not approve each listed application (from the Audit Trail) */
+if ($applications) {
+    $decidedBy = [];
+    try {
+        $texts = [];
+        foreach ($applications as $a) foreach (['approved', 'rejected'] as $s) $texts['Application #' . (int)$a['id'] . ' changed to ' . $s] = (int)$a['id'];
+        $log = $pdo->prepare("SELECT t.description, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS name
+                              FROM audit_trail t LEFT JOIN users u ON u.id = t.user_id
+                              WHERE t.action = 'update_application_status' AND t.description IN (" . implode(',', array_fill(0, count($texts), '?')) . ") ORDER BY t.id");
+        $log->execute(array_keys($texts));
+        foreach ($log->fetchAll(PDO::FETCH_ASSOC) as $row) $decidedBy[$texts[$row['description']] ?? 0] = $row['name'];
+    } catch (Throwable $e) {
+        error_log('applications decided by: ' . $e->getMessage());
+    }
+    foreach ($applications as &$appRow) $appRow['reviewed_by'] = $decidedBy[(int)$appRow['id']] ?? '';
+    unset($appRow);
 }
 
 /* The label of the documents: [text, colour class] */
@@ -322,42 +314,36 @@ function appDocsLabel(string $status, string $documents): array {
     return [$key === '' ? 'Pending' : ucfirst(str_replace('_', ' ', $key)), 'is-wait'];
 }
 
-$canDecide = isApprover() || isSuperAdmin();
+$canDecide = canDecideApplications();
 $toReview  = $tabCounts['new'] + $tabCounts['review'];
-$filterCount = count(array_filter([$campusId > 0 && !$scopedCampusId, $degreeProgram !== '', $applicantType !== '', $program !== '', $order === 'ASC' && $sort === 'created_at']));
+$filterCount = count(array_filter([$campusId > 0 && !$scopedCampusId, $degreeProgram !== '', $applicantType !== '', $program !== '', $by !== 'new']));
 $byDate = $sortColumn === 'a.created_at';
 $linkQ  = $_GET;
-unset($linkQ['p'], $linkQ['open']);
+unset($linkQ['p'], $linkQ['open'], $linkQ['sort'], $linkQ['order']);
 ?>
 
 <link rel="stylesheet" href="../asset/css/admin/applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/applications.css') ?>">
 
-<div class="tp apps">
-    <?= tripBanner([
-        'small' => true,
-        'tag'   => ($search !== '' || $filterCount > 0) ? $tabCounts['all'] . ' found' : ($toReview > 0 ? $toReview . ' to review' : 'All reviewed'),
-        'title' => ['Review', 'applications'],
-        'text'  => $canDecide ? 'Open one, check it, then approve or not approve.' : 'Open one to see the details and documents.',
-    ]) ?>
+<div class="tp mk apps">
+    <?= adminHead($toReview > 0 ? [$toReview . ' to', 'review'] : ['Review', 'applications'], $canDecide ? 'Click a name, open the documents, then approve or not approve.' : 'Click a name to see the details and documents.') ?>
 
-    <form method="GET" id="filterForm">
-        <input type="hidden" name="page" value="applications">
-        <input type="hidden" name="view" value="<?= h($view) ?>">
-        <input type="hidden" name="sort" value="<?= h($sort) ?>">
-
-        <div class="a-tools">
-            <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" id="searchInput" name="search" placeholder="Search name, email or program" value="<?= h($search) ?>"></label>
-            <nav class="a-tabs" aria-label="Status">
-                <?php foreach (['all' => 'All', 'new' => 'New', 'review' => 'In review', 'approved' => 'Approved'] as $tabKey => $tabLabel): ?>
-                <a href="?<?= h(http_build_query(array_merge($linkQ, ['view' => $tabKey]))) ?>"<?= $view === $tabKey ? ' class="is-on" aria-current="page"' : '' ?>><?= $tabLabel ?> <span><?= $tabCounts[$tabKey] ?></span></a>
-                <?php endforeach; ?>
-            </nav>
-            <button type="button" class="u-btn is-line" data-filters="appFilters" aria-expanded="false"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters<?php if ($filterCount > 0): ?> <span class="a-dot"><?= $filterCount ?></span><?php endif; ?></button>
-        </div>
-
-        <div class="u-card a-filters" id="appFilters"<?= $filterCount > 0 ? ' data-open' : '' ?>>
-            <label class="u-bx"><span>Campus</span><select name="campus" id="campusFilter">
+    <div class="k-split">
+        <div class="k-card">
+            <form method="GET" id="filterForm">
+                <input type="hidden" name="page" value="applications">
+                <input type="hidden" name="view" value="<?= h($view) ?>">
+                <nav class="k-tabs" aria-label="Status">
+                    <?php foreach (['all' => 'All', 'new' => 'New', 'review' => 'In review', 'approved' => 'Approved'] as $tabKey => $tabLabel): ?>
+                    <a href="?<?= h(http_build_query(array_merge($linkQ, ['view' => $tabKey]))) ?>"<?= $view === $tabKey ? ' class="is-on" aria-current="page"' : '' ?>><?= $tabLabel ?> <span><?= $tabCounts[$tabKey] ?></span></a>
+                    <?php endforeach; ?>
+                </nav>
+                <div class="k-tools">
+                    <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="search" id="searchInput" name="search" placeholder="Search a name or program" value="<?= h($search) ?>"></label>
+                    <button type="button" class="u-btn is-line" data-filters="appFilters" aria-expanded="false" aria-label="Filters"><i class="fa-solid fa-sliders" aria-hidden="true"></i> <span class="k-word">Filters</span><?php if ($filterCount > 0): ?> <span class="a-dot"><?= $filterCount ?></span><?php endif; ?></button>
+                </div>
+                <div class="u-card a-filters" id="appFilters"<?= $filterCount > 0 ? ' data-open' : '' ?>>
+                    <label class="u-bx"><span>Campus</span><select name="campus" id="campusFilter">
                 <?php if (!$scopedCampusId): ?><option value="0">All campuses</option><?php endif; ?>
                 <?php foreach ($campuses as $campus): ?>
                 <option value="<?= (int)$campus['id'] ?>" <?= $campusId === (int)$campus['id'] ? 'selected' : '' ?>><?= h($campus['campus_name']) ?></option>
@@ -381,104 +367,82 @@ unset($linkQ['p'], $linkQ['open']);
                 <option value="<?= h($programName) ?>" <?= $program === $programName ? 'selected' : '' ?>><?= h($programName) ?></option>
                 <?php endforeach; ?>
             </select></label>
-            <label class="u-bx"><span>Order</span><select name="order">
-                <option value="DESC"><?= $byDate ? 'Newest first' : 'Z to A' ?></option>
-                <option value="ASC" <?= $order === 'ASC' ? 'selected' : '' ?>><?= $byDate ? 'Oldest first' : 'A to Z' ?></option>
-            </select></label>
-            <div class="u-acts">
-                <a class="u-btn is-line" href="?page=applications">Clear</a>
-                <button type="submit" class="u-btn">Show</button>
-            </div>
-        </div>
-    </form>
+                    <label class="u-bx"><span>Order</span><select name="by">
+                        <?php foreach ($orders as $key => [, , $orderText]): ?><option value="<?= $key ?>"<?= $by === $key ? ' selected' : '' ?>><?= $orderText ?></option><?php endforeach; ?>
+                    </select></label>
+                    <div class="u-acts">
+                        <a class="u-btn is-line" href="?page=applications">Clear</a>
+                        <button type="submit" class="u-btn">Show</button>
+                    </div>
+                </div>
+            </form>
 
-    <div class="u-card u-table">
-        <?php if (!$applications): ?>
-        <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></span>
-            <h3>No applications found</h3>
-            <p class="u-s"><?= ($search !== '' || $filterCount > 0) ? 'Try another word or clear the filters.' : 'Nothing is in this list right now.' ?></p></div>
-        <?php else: ?>
-        <table>
-            <thead><tr>
-                <?= appSortHead('Applicant', 'applicant', $sort, $order) ?>
-                <?= appSortHead('Status', 'status', $sort, $order) ?>
-                <?= appSortHead('Program', 'program', $sort, $order) ?>
-                <th>Documents</th>
-                <th><span class="u-sr">Open</span></th>
-            </tr></thead>
-            <tbody id="tableBody">
+            <?php if (!$applications): ?>
+            <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></span>
+                <h3>No applications found</h3>
+                <p class="u-s"><?= ($search !== '' || $filterCount > 0) ? 'Try another word or clear the filters.' : 'Nothing is in this list right now.' ?></p></div>
+            <?php else: ?>
+            <div id="tableBody">
             <?php foreach ($applications as $a):
                 $who = trim((string)($a['applicant_name'] ?? '')) ?: 'Unknown';
                 [$stLabel, $stClass] = adminAppStatus($a['status']);
                 [$docLabel, $docClass] = appDocsLabel($stLabel, (string)($a['documents_status'] ?? ''));
-                $pending = in_array($stLabel, ['New', 'In review'], true);
-                /* what the window shows and which buttons it has (applications.js) */
+                /* what the details show and which buttons they have (applications.js) */
                 $a['status_label'] = $stLabel;  $a['status_class'] = $stClass;
                 $a['docs_label']   = $docLabel; $a['docs_class']   = $docClass;
-                $a['can_decide']   = $pending && $canDecide;
+                $a['initials']     = adminInitials($who);
+                $a['can_decide']   = in_array($stLabel, ['New', 'In review'], true) && $canDecide;
                 $a['docs_open']    = in_array($stLabel, ['Approved', 'Traveling', 'Completed'], true);
-                $appJson = json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{}';
-                $review = $a['can_decide']; ?>
-                <tr>
-                    <td><span class="u-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><b><?= h($who) ?></b><small><?= h($a['applicant_email']) ?></small></span></span></td>
-                    <td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td>
-                    <td data-l="Program"><span><b><?= h($a['program'] ?: 'No program') ?></b><small><?= h(($a['country'] ? $a['country'] . '. ' : '') . (!empty($a['created_at']) ? 'Applied ' . date('M j, Y', strtotime((string)$a['created_at'])) : '')) ?></small></span></td>
-                    <td data-l="Documents"><?php if ($a['docs_open']): ?><a class="u-tag <?= h($docClass) ?>" href="?page=documents&amp;application_id=<?= (int)$a['id'] ?>" title="Check the documents of <?= h($who) ?>"><?= h($docLabel) ?></a><?php else: ?><span class="u-tag <?= h($docClass) ?>"><?= h($docLabel) ?></span><?php endif; ?></td>
-                    <td><span class="u-acts"><button type="button" class="u-btn is-small view-btn<?= $review ? '' : ' is-line' ?>" data-id="<?= (int)$a['id'] ?>" data-app="<?= htmlspecialchars($appJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" aria-label="<?= $review ? 'Review' : 'Open' ?> the application of <?= h($who) ?>"><?= $review ? 'Review' : 'Open' ?></button></span></td>
-                </tr>
+                $appJson = json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{}'; ?>
+                <button type="button" class="k-row view-btn" data-id="<?= (int)$a['id'] ?>" data-app="<?= htmlspecialchars($appJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                    <span class="u-ava" aria-hidden="true"><?= h($a['initials']) ?></span>
+                    <div><b><?= h($who) ?></b><small><?= h($a['program'] ?: 'No program') ?></small></div>
+                    <span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span>
+                </button>
             <?php endforeach; ?>
-            </tbody>
-        </table>
-        <div class="u-foot">
-            <span><?= $offset + 1 ?> to <?= $offset + count($applications) ?> of <?= $totalApplications ?></span>
-            <?php if ($totalPages > 1): ?>
-            <nav class="u-pages" aria-label="Pages">
-                <?php if ($page > 1): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
-                <?php for ($i = max(1, min($page - 1, $totalPages - 2)); $i <= min($totalPages, max($page + 1, 3)); $i++): ?>
-                <a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $i]))) ?>"<?= $i === $page ? ' class="is-on" aria-current="page"' : '' ?> aria-label="Page <?= $i ?>"><?= $i ?></a>
-                <?php endfor; ?>
-                <?php if ($page < $totalPages): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
-            </nav>
+            </div>
+            <div class="u-foot">
+                <span><?= $offset + 1 ?> to <?= $offset + count($applications) ?> of <?= $totalApplications ?></span>
+                <?php if ($totalPages > 1): ?>
+                <nav class="u-pages" aria-label="Pages">
+                    <?php if ($page > 1): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page - 1]))) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
+                    <?php for ($i = max(1, min($page - 1, $totalPages - 2)); $i <= min($totalPages, max($page + 1, 3)); $i++): ?>
+                    <a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $i]))) ?>"<?= $i === $page ? ' class="is-on" aria-current="page"' : '' ?> aria-label="Page <?= $i ?>"><?= $i ?></a>
+                    <?php endfor; ?>
+                    <?php if ($page < $totalPages): ?><a href="?<?= h(http_build_query(array_merge($linkQ, ['p' => $page + 1]))) ?>" aria-label="Next page"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+                </nav>
+                <?php endif; ?>
+            </div>
             <?php endif; ?>
         </div>
-        <?php endif; ?>
-    </div>
 
-    <!-- One application -->
-    <div class="u-win" id="appModal" role="dialog" aria-modal="true" aria-labelledby="m-name">
-        <div class="u-win-box">
-            <div class="u-win-top"><div><h3 id="m-name"></h3><p id="m-email"></p></div><button type="button" class="u-x" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-            <div class="u-win-in">
-                <h4>Application</h4>
-                <dl class="u-rows">
-                    <div><dt>Status</dt><dd id="m-status"></dd></div>
-                    <div><dt>Program</dt><dd id="m-program"></dd></div>
-                    <div><dt>Country</dt><dd id="m-country"></dd></div>
-                    <div><dt>Institution</dt><dd id="m-institution"></dd></div>
-                    <div><dt>Mobility type</dt><dd id="m-mobility"></dd></div>
-                    <div><dt>Applied</dt><dd id="m-created"></dd></div>
-                    <div><dt>Reviewed</dt><dd id="m-reviewed"></dd></div>
-                </dl>
-                <h4>Applicant</h4>
-                <dl class="u-rows">
-                    <div><dt>Degree program</dt><dd id="m-department"></dd></div>
-                    <div><dt>Term</dt><dd id="m-semester"></dd></div>
-                    <div><dt>School year</dt><dd id="m-school-year"></dd></div>
-                    <div><dt>Passport</dt><dd id="m-passport"></dd></div>
-                </dl>
-                <h4>Statement of purpose</h4>
-                <p id="m-reason" class="a-reason"></p>
-                <h4>Documents</h4>
-                <dl class="u-rows">
-                    <div><dt>Requirements</dt><dd id="m-docs-status"></dd></div>
-                    <div><dt>Sent with the application</dt><dd id="m-materials"></dd></div>
-                </dl>
-            </div>
-            <div class="u-win-end">
-                <a class="u-btn" id="m-docs-link" href="#" hidden>Check documents</a>
-                <button type="button" class="u-btn is-red" id="m-reject" hidden>Not approve</button>
-                <button type="button" class="u-btn is-ok" id="m-approve" hidden>Approve</button>
-                <button type="button" class="u-btn is-line" id="m-close" data-close>Close</button>
+        <!-- One application: beside the list on a computer, a full page on a phone -->
+        <div class="u-win" id="appModal" role="dialog" aria-modal="true" aria-labelledby="m-name">
+            <div class="u-win-box">
+                <div class="u-win-top"><span class="u-who"><span class="u-ava" id="m-ava" aria-hidden="true"></span><span><h3 id="m-name">No application chosen</h3><p id="m-email">Click a name in the list.</p></span></span>
+                    <span id="m-status"></span><button type="button" class="u-x" data-close aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+                <div class="u-win-in" id="m-body" hidden>
+                    <ol class="k-steps" id="m-steps" aria-label="Progress"><li>Applied</li><li>Review</li><li>Documents</li><li>Travel</li><li>Done</li></ol>
+                    <dl class="k-facts">
+                        <div><dt>Program</dt><dd id="m-program"></dd></div>
+                        <div><dt>Going to</dt><dd id="m-country"></dd></div>
+                        <div><dt>Applicant type</dt><dd id="m-type"></dd></div>
+                        <div><dt>Campus</dt><dd id="m-campus"></dd></div>
+                        <div><dt>Degree program</dt><dd id="m-department"></dd></div>
+                        <div><dt>Term</dt><dd id="m-semester"></dd></div>
+                        <div><dt>Applied</dt><dd id="m-created"></dd></div>
+                        <div><dt>Reviewed</dt><dd id="m-reviewed"></dd></div>
+                        <div class="is-wide"><dt>Statement of purpose</dt><dd id="m-reason" class="is-long"></dd></div>
+                    </dl>
+                    <div class="k-files" id="m-materials"></div>
+                </div>
+                <div class="u-win-end">
+                    <p class="k-lock" id="m-lock" role="status" hidden></p>
+                    <a class="u-btn" id="m-docs-link" href="#" hidden>Check documents</a>
+                    <button type="button" class="u-btn is-red" id="m-reject" hidden>Not approve</button>
+                    <button type="button" class="u-btn is-ok" id="m-approve" hidden>Approve</button>
+                    <button type="button" class="u-btn is-line" id="m-close" data-close>Close</button>
+                </div>
             </div>
         </div>
     </div>

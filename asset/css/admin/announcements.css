@@ -5,7 +5,7 @@
 
 /* ---- Header (matches Partners) ---- */
 .an-page .pp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 20px}
-.an-page .pp-head-title{font-family:var(--font,'Oswald',sans-serif);font-size:26px;font-weight:600;line-height:1.15;color:var(--ink,#0c1f4a);margin:0}
+.an-page .pp-head-title{font-family:var(--font,'PSU Font',sans-serif);font-size:26px;font-weight:600;line-height:1.15;color:var(--ink,#0c1f4a);margin:0}
 .an-page .pp-head-title::after{content:'';display:block;width:44px;height:4px;border-radius:4px;margin-top:10px;background:linear-gradient(90deg,var(--gold,#f0b429),var(--gold-deep,#b98512))}
 .an-page .pp-head-sub{margin:12px 0 0;font-size:13.5px;line-height:1.5;color:var(--text-soft,#64748b)}
 
@@ -99,7 +99,7 @@
 .an-mbody{padding:20px 22px;overflow-y:auto;display:grid;gap:16px}
 .an-field label{display:block;font-size:12.5px;font-weight:600;color:#17306b;margin-bottom:6px}
 .an-field label small{font-weight:400;color:#94a3b8}
-.an-input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #dbe3ef;border-radius:10px;background:#f8fafd;font:14px/1.5 'Inter',system-ui,sans-serif;color:#0f172a;transition:border-color .15s,box-shadow .15s,background .15s}
+.an-input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #dbe3ef;border-radius:10px;background:#f8fafd;font:14px/1.5 'PSU Font',system-ui,sans-serif;color:#0f172a;transition:border-color .15s,box-shadow .15s,background .15s}
 .an-input:focus{outline:none;border-color:#1d3f93;background:#fff;box-shadow:0 0 0 3px rgba(29,63,147,.14)}
 textarea.an-input{min-height:150px;resize:vertical;line-height:1.6}
 .an-input.is-bad{border-color:#dc2626;background:#fef8f8}

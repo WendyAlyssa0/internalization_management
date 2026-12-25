@@ -3,7 +3,7 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
 }
 
 /* BODY */
@@ -104,7 +104,7 @@ body {
     border: 1px solid #e2e8f0;
     border-radius: 8px;
     font-size: 14px;
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     color: #0b2343;
     background: #f8fafc;
     outline: none;
@@ -165,7 +165,7 @@ body {
     color: #fff;
     font-size: 15px;
     font-weight: 600;
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;

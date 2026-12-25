@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -224,7 +224,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password — PSU Internationalization</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/user_forgot_pass.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_forgot_pass.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">

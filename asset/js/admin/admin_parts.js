@@ -146,3 +146,21 @@
         if (back) back.focus();
     }
 })();
+
+/* 4. The "Add ..." button of a list page stands in the blue banner, the same on every page */
+(function () {
+    var banner = document.querySelector('.container .u-ban.is-small');
+    var tools = document.querySelector('.container :is(.a-tools, .apps-toolbar, .toolbar)');
+    if (!banner || !tools) return;
+    var plus = tools.querySelector('.fa-plus');
+    var button = plus && plus.closest('button, a');
+    if (!button || button.type === 'submit') return;
+    var words = document.createElement('span');
+    words.textContent = button.textContent.trim();
+    plus.className = 'fa-solid fa-plus';
+    button.replaceChildren(plus, words);
+    button.className = 'u-btn is-white k-add';
+    banner.classList.add('has-add');
+    banner.appendChild(button);
+    if (!Array.prototype.some.call(tools.children, function (x) { return x.offsetParent; })) tools.hidden = true;
+})();

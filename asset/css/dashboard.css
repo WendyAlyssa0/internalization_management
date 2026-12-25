@@ -52,7 +52,7 @@
     --glow-blue-soft: 0 0 0 3px rgba(var(--blue-rgb), 0.14);
 
     /* ---- Type ---- */
-    --font: 'Oswald', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+    --font: 'PSU Font', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

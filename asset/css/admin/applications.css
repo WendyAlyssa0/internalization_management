@@ -1,9 +1,8 @@
-/* Only for Applications (admin/applications.php). The shared parts are in user/trip.css and admin/admin_theme.css. */
-html body:is(.admin-portal,#a#a) .tp.apps .a-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
-html body:is(.admin-portal,#a#a) .tp.apps .a-filters .u-acts{align-items:center}
-html body:is(.admin-portal,#a#a) .tp.apps .a-reason{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#14254f}
-html body:is(.admin-portal,#a#a) .tp.apps #m-materials div + div{margin-top:4px}
-
-/* Tablet and phone */
-@media (max-width:860px){html body:is(.admin-portal,#a#a) .tp.apps .a-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Only for Applications (admin/applications.php). The page itself uses admin/admin_cards.css. */
+html body:is(.admin-portal,#a#a) .tp.apps .a-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body:is(.admin-portal,#a#a) .tp.apps .a-filters .u-acts{align-items:end}
+html body:is(.admin-portal,#a#a) .tp.apps .u-win-top .u-ava{background:#fff}
+html body:is(.admin-portal,#a#a) .tp.apps .u-win-top .u-who{flex:1}
+html body:is(.admin-portal,#a#a) .tp.apps .u-win-top #m-ava:empty{display:none}
+html body:is(.admin-portal,#a#a) .tp.apps .u-win-top p{overflow-wrap:anywhere}
 @media (max-width:640px){html body:is(.admin-portal,#a#a) .tp.apps .a-filters{grid-template-columns:minmax(0,1fr)}html body:is(.admin-portal,#a#a) .tp.apps .a-filters .u-acts > *{flex:1}}

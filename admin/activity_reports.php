@@ -64,7 +64,7 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ar_action'] ?? '
             $st = $pdo->prepare("SELECT * FROM activity_monitoring WHERE id = ?");
             $st->execute([$rid]);
             $rep = $st->fetch(PDO::FETCH_ASSOC);
-            if (!$rep) throw new RuntimeException('not found');
+            if (!$rep || !adminCampusOwns($pdo, 'activity_monitoring', $rid)) throw new RuntimeException('not found');
             $first = trim((string)$rep['supervisor_feedback']) === '';
             $pdo->prepare("UPDATE activity_monitoring SET supervisor_feedback = ?, status = ?, feedback_at = NOW(), feedback_by = ? WHERE id = ?")
                 ->execute([$text, $stat, $staffId, $rid]);
@@ -95,9 +95,9 @@ if ($ready) {
             FROM applications a
             JOIN users u ON u.id = a.applicant_id
             LEFT JOIN programs p ON p.id = a.program_id
-            WHERE LOWER(TRIM(a.status)) IN ('traveling', 'completed')
+            WHERE (LOWER(TRIM(a.status)) IN ('traveling', 'completed')
                OR (LOWER(TRIM(a.status)) = 'approved' AND p.start_date IS NOT NULL AND p.start_date <= CURDATE())
-               OR EXISTS ($withReports)
+               OR EXISTS ($withReports))" . adminCampusSql('a.applicant_id') . "
         ")->fetchAll(PDO::FETCH_ASSOC);
         foreach ($apps as $a) {
             $a['inbound'] = false;
@@ -112,9 +112,9 @@ if ($ready) {
             FROM inbound_participants i
             JOIN users u ON u.id = i.user_id
             LEFT JOIN programs p ON p.id = i.program_id
-            WHERE (i.arrival_date IS NOT NULL AND i.arrival_date <= CURDATE())
+            WHERE ((i.arrival_date IS NOT NULL AND i.arrival_date <= CURDATE())
                OR i.arrived_at IS NOT NULL
-               OR EXISTS (SELECT 1 FROM activity_monitoring x WHERE x.inbound_id = i.id)
+               OR EXISTS (SELECT 1 FROM activity_monitoring x WHERE x.inbound_id = i.id))" . adminInboundSql('i') . "
         ")->fetchAll(PDO::FETCH_ASSOC);
         foreach ($inb as $a) {
             $a['inbound'] = true;

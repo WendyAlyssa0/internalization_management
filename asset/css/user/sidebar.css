@@ -51,8 +51,8 @@
     --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, .12), 0 0 0 1px rgba(12, 31, 74, .03);
     --shadow-lg: 0 24px 48px -12px rgba(12, 31, 74, .28);
 
-    --font-heading: 'Inter', system-ui, sans-serif;
-    --font-body: 'Inter', system-ui, sans-serif;
+    --font-heading: 'PSU Font', system-ui, sans-serif;
+    --font-body: 'PSU Font', system-ui, sans-serif;
     --transition: all .25s cubic-bezier(.4, 0, .2, 1);
 
     --sidebar-w: 272px;
@@ -651,7 +651,7 @@ main.container {
   box-shadow:0 0 0 3px rgba(255,255,255,.14),0 0 0 4px var(--sb-gold),0 10px 22px -10px rgba(0,0,0,.6);transition:transform .25s}
 #mainSidebar .brand:hover .brand-logo{transform:rotate(-6deg) scale(1.04)}
 #mainSidebar .brand-text{min-width:0}
-#mainSidebar .brand-text b{display:block;color:#fff;font:800 1rem/1.2 var(--font-heading,'Inter',sans-serif);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainSidebar .brand-text b{display:block;color:#fff;font:800 1rem/1.2 var(--font-heading,'PSU Font',sans-serif);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mainSidebar .brand-text small{display:block;margin-top:4px;color:var(--sb-gold);font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 
 /* ---------- Section labels: gold, with a fading rule ---------- */
@@ -681,7 +681,7 @@ main.container {
 
 /* Badges: unread count and flight countdown */
 #mainSidebar .nav-link em{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 8px;border-radius:999px;
-  background:var(--sb-gold);color:var(--sb-navy);font:800 .7rem var(--font-heading,'Inter',sans-serif);font-style:normal;white-space:nowrap;
+  background:var(--sb-gold);color:var(--sb-navy);font:800 .7rem var(--font-heading,'PSU Font',sans-serif);font-style:normal;white-space:nowrap;
   box-shadow:0 4px 12px -4px rgba(240,180,41,.7)}
 #mainSidebar .nav-link em.nav-countdown{background:rgba(240,180,41,.16);color:var(--sb-gold-light);box-shadow:inset 0 0 0 1px rgba(240,180,41,.45)}
 

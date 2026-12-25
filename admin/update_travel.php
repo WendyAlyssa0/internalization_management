@@ -63,6 +63,7 @@ if (!in_array(strtolower($status), $allowedStatuses, true)) {
 try {
     $pdo = db();
 
+    adminCampusStop($pdo, 'travel_information', (int)$id);
     // Check if record exists (Note: using 'travel_information' as per your schema)
     $checkStmt = $pdo->prepare("SELECT travel_status FROM travel_information WHERE id = ?");
     $checkStmt->execute([$id]);

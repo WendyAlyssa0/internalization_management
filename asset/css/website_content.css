@@ -36,7 +36,7 @@
     flex-direction: column;
     gap: 22px;
     color: var(--ink);
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family: 'PSU Font', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 .wc-wrap *, .wc-wrap *::before, .wc-wrap *::after { box-sizing: border-box; }
 

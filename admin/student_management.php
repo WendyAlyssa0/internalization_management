@@ -59,7 +59,7 @@ $offset = ($page - 1) * $limit;
 /* =========================
    WHERE (APPROVED ONLY)
 ========================= */
-$where  = "WHERE a.status = 'approved'";
+$where  = "WHERE a.status = 'approved'" . adminCampusSql('a.applicant_id');
 $params = [];
 
 if ($search !== '') {

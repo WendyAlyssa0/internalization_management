@@ -23,7 +23,7 @@ $page = (string)($_GET['page'] ?? 'home');
    VALID PAGES (whitelist)
 ========================= */
 $validPages = [
-    'home',
+    'home', 'reports',
 
     // Master Data
     'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs',
@@ -139,6 +139,7 @@ $roleLabels = [
     'super admin' => 'Super Admin',
     'administrator' => 'Administrator',
     'coordinator' => 'Coordinator',
+    'campus coordinator' => 'Campus Coordinator',
     'ovplia staff' => 'OVPLIA Staff',
     'approver'    => 'Approver',
 ];
@@ -146,7 +147,7 @@ $roleLabel = $roleLabels[$role] ?? ucwords($role);
 
 /* Top bar: the current page's name and icon */
 $adminPageMeta = [
-    'home' => ['Dashboard', 'fa-house'],
+    'home' => ['Dashboard', 'fa-house'], 'reports' => ['Reports', 'fa-chart-column'],
     'countries' => ['Countries', 'fa-earth-asia'], 'countries_addresses' => ['Countries & Addresses', 'fa-location-dot'],
     'partners' => ['Partner Institutions', 'fa-handshake'], 'agreement_types' => ['Agreement Types', 'fa-file-contract'],
     'program_category' => ['Program Categories', 'fa-tags'], 'degree_programs' => ['Degree Programs', 'fa-graduation-cap'],
@@ -172,7 +173,7 @@ $adminPageMeta = [
     <link rel="stylesheet" href="../asset/css/sidebar_theme.css">
     <link rel="stylesheet" href="../asset/css/report.css">
     <link rel="stylesheet" href="../asset/css/admin_fonts.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
     <link rel="stylesheet" href="../asset/css/responsive.css">
@@ -181,6 +182,7 @@ $adminPageMeta = [
     <link rel="stylesheet" href="../asset/css/user/trip.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/trip.css') ?>">
     <link rel="stylesheet" href="../asset/css/admin/admin_theme.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_theme.css') ?>">
     <link rel="stylesheet" href="../asset/css/admin/admin_parts.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_parts.css') ?>">
+    <link rel="stylesheet" href="../asset/css/admin/admin_cards.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_cards.css') ?>">
 </head>
 <body class="admin-portal">
 
@@ -194,6 +196,9 @@ $adminPageMeta = [
         <span class="topbar-page">
             <span class="topbar-page-icon" aria-hidden="true"><i class="fa-solid <?= htmlspecialchars($adminPageIcon, ENT_QUOTES, 'UTF-8') ?>"></i></span>
             <span class="topbar-page-text">
+                <?php $group = ''; foreach ($menuOrder ?? [] as $groupName => [, $groupPages]) if (in_array($page, $groupPages, true)) $group = $groupName;
+                if ($group === '') $group = in_array($page, ['home', 'reports'], true) ? 'Overview' : '';
+                if ($group !== '' && $group !== $adminPageTitle): ?><span class="topbar-group"><?= htmlspecialchars($group, ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
                 <span class="topbar-title"><?= htmlspecialchars($adminPageTitle, ENT_QUOTES, 'UTF-8') ?></span>
             </span>
         </span>
@@ -280,6 +285,7 @@ if ($superOnly !== ''): ?>
 <?php else:
 switch ($page) {
     case 'home':                 require __DIR__ . '/reports.php'; break;
+    case 'reports':              require __DIR__ . '/report_center.php'; break;
     case 'countries_addresses':  require __DIR__ . '/countries_addresses.php'; break;
     case 'partners':             require __DIR__ . '/partners.php'; break;
     case 'agreement_types':      require __DIR__ . '/agreement_types.php'; break;

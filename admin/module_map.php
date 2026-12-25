@@ -27,7 +27,8 @@ if (!function_exists('adminAudiences')) {
     function adminPageAppearsIn(): array
     {
         return [
-            'home' => [['admin', 'Dashboard overview and reports for staff']],
+            'home' => [['admin', 'Dashboard for staff: work waiting and totals']],
+            'reports' => [['admin', 'Files for reports: PDF and Excel']],
 
             // Program & Location
             'programs' => [

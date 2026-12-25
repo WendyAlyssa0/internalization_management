@@ -38,7 +38,7 @@
    BODY
 ===================== */
 body{
-    font-family:'Oswald',sans-serif;
+    font-family:'PSU Font',sans-serif;
     background:linear-gradient(
         180deg,
         #f8fbff,
@@ -179,7 +179,7 @@ form{
     border-radius:12px;
     background:#fff;
     font-size:14px;
-    font-family:'Oswald',sans-serif;
+    font-family:'PSU Font',sans-serif;
     color:#0f172a;
     outline:none;
     transition:.25s ease;
@@ -270,7 +270,7 @@ form{
     );
 
     color:#fff;
-    font-family:'Oswald',sans-serif;
+    font-family:'PSU Font',sans-serif;
     font-size:14px;
     transition:.25s ease;
 }

@@ -765,7 +765,7 @@ html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header
   .pp-header, .np-header, .ad-header, .hd-hello, .ib-head)::after { content: none !important; }
 html body.applicant-portal :is(.ap-header, .pd-header, .apply-hero, .apps-header, .docs-header, .mt-header,
   .pp-header, .np-header, .ad-header, .hd-hello, .ib-head) h2 {
-    margin: 0 !important; font-family: var(--font-heading, 'Inter', sans-serif); font-size: 1.6rem !important;
+    margin: 0 !important; font-family: var(--font-heading, 'PSU Font', sans-serif); font-size: 1.6rem !important;
     font-weight: 800 !important; line-height: 1.2 !important; color: #0c1f4a !important; letter-spacing: -.01em;
     background: none !important; -webkit-text-fill-color: currentColor !important;
 }

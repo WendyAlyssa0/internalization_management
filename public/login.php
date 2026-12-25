@@ -188,7 +188,7 @@ if ($user && password_verify($password, $user['password_hash'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Staff login · PSU Internationalization</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <!-- Same files as the applicant login (user_login.php), so both always look the same -->
     <link rel="stylesheet" href="../asset/css/public/user_login.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_login.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">

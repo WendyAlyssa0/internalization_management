@@ -33,7 +33,7 @@ html body.applicant-portal #mainContent .np-page .unread .notif-status-dot{displ
 html body.applicant-portal #mainContent .np-page .np-pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px;padding:14px 0 0;border-top:1px solid #e8ebf2;color:#566079}
 html body.applicant-portal #mainContent .np-page .np-pager[hidden]{display:none}
 html body.applicant-portal #mainContent .np-pager-pages{display:flex;gap:6px}
-html body.applicant-portal #mainContent .np-pager-pages button{min-width:42px;height:42px;border:1px solid #b9c4d9;border-radius:10px;background:#fff;color:#2f529f;font:600 .95rem var(--font-body,Inter,sans-serif);cursor:pointer}
+html body.applicant-portal #mainContent .np-pager-pages button{min-width:42px;height:42px;border:1px solid #b9c4d9;border-radius:10px;background:#fff;color:#2f529f;font:600 .95rem var(--font-body,'PSU Font',sans-serif);cursor:pointer}
 html body.applicant-portal #mainContent .np-pager-pages button:disabled{opacity:.45;cursor:default}
 html body.applicant-portal #mainContent .np-pager-pages > span{align-self:center}
 html body.applicant-portal #mainContent .np-page .notif-empty{padding:34px 16px;text-align:center;color:#566079}

@@ -6,6 +6,7 @@ require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal
 session_start();
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/role_helpers.php';   // campus limit (adminCampusStop)
 $pdo = db();
 
 header('Content-Type: application/json; charset=utf-8');
@@ -130,6 +131,11 @@ function validate_fields(array $f): array
    ROUTER
 ========================= */
 $action = $_POST['action'] ?? ($_GET['action'] ?? '');
+
+/* A Campus Coordinator works only with the reports of their campus */
+foreach ([['activity_monitoring', $_POST['id'] ?? ($_GET['id'] ?? 0)], ['users', $_POST['student_id'] ?? 0]] as [$campusKind, $campusRow]) {
+    if ((int)$campusRow > 0) adminCampusStop($pdo, $campusKind, (int)$campusRow);
+}
 
 try {
     switch ($action) {

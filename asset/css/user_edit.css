@@ -25,7 +25,7 @@
 }
 
 body {
-    font-family:'Oswald',sans-serif;    
+    font-family:'PSU Font',sans-serif;    
     background-color: var(--bg-main);
     color: var(--text-dark);
     min-height: 100vh;

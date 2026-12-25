@@ -64,6 +64,24 @@ if (!in_array($status, $allowedStatuses, true)) {
 try {
     $pdo = db();
     
+    adminCampusStop($pdo, 'applications', (int)$id);
+    if (in_array($status, ['approved', 'rejected'], true) && !canDecideApplications()) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Only an approving official or a Super Admin can approve or reject.']);
+        exit;
+    }
+    /* See the documents first, then approve (application_files.php) */
+    if (in_array($status, ['approved', 'traveling', 'completed'], true)) {
+        require_once __DIR__ . '/application_files.php';
+        $before = $pdo->prepare('SELECT LOWER(TRIM(status)) FROM applications WHERE id = ?');
+        $before->execute([$id]);
+        $check = in_array($before->fetchColumn(), ['approved', 'traveling', 'completed'], true) ? ['left' => 0] : applicationFiles($pdo, (int)$id);
+        if ($check['left'] > 0) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'You cannot approve yet. ' . $check['why']]);
+            exit;
+        }
+    }
     // UPDATE THIS TABLE NAME if needed (e.g., 'travel_information')
     $stmt = $pdo->prepare("UPDATE applications SET status = ? WHERE id = ?");
     $stmt->execute([$status, $id]);

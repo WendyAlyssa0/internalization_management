@@ -131,7 +131,7 @@
         ctx.beginPath(); ctx.arc(h[0], h[1], size * (3 + pulse * 11), 0, 7); ctx.stroke();
         dot(h[0], h[1], size * 2.9, '#ffe6bf');
         if (phone) return;                                     // no room for names
-        ctx.font = '700 ' + Math.round(Math.max(14, R / 14)) + 'px Inter, "Segoe UI", Arial, sans-serif';
+        ctx.font = '700 ' + Math.round(Math.max(14, R / 14)) + 'px "PSU Font", "Segoe UI", Arial, sans-serif';
         ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(47,82,159,.75)'; ctx.fillStyle = '#fff'; ctx.lineJoin = 'round';
         const west = !goal || goal[0] < HOME[0];               // names stand on the outer side of the line
         const write = (text, p, right) => {

@@ -43,6 +43,7 @@ if ($id <= 0 || $table === '') {
 }
 
 $pdo = db();
+adminCampusStop($pdo, $table, $id);   // only the campus of the coordinator
 
 /* EXISTENCE */
 $check = $pdo->prepare("SELECT status FROM $table WHERE id = ?");
@@ -68,6 +69,7 @@ try {
     require_once __DIR__ . '/../config/notify.php';
     notifyDocumentReview($pdo, $source, $id, 'rejected', $remark);
 
+    adminLog($pdo, 'reject_document', 'Document #' . $id . ' (' . $source . ') marked incomplete');
     echo json_encode(['success' => true, 'message' => 'Document rejected']);
 } catch (Throwable $e) {
     error_log('document_reject: ' . $e->getMessage());

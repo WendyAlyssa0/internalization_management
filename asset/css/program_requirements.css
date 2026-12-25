@@ -34,7 +34,7 @@
     --shadow-md:  0 4px 6px -1px rgba(0,0,0,.1);
     --shadow-modal: 0 25px 50px -12px rgba(0,0,0,.25);
     --transition: 0.2s ease;
-    --font-sans:  'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-sans:  'PSU Font', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

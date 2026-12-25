@@ -8,6 +8,7 @@ require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/roles.php';
 require_once __DIR__ . '/role_helpers.php';
+require_once __DIR__ . '/application_files.php';
 
 function applicationActionReply(bool $success, string $message, int $httpCode = 200): void
 {
@@ -61,16 +62,19 @@ function handleApplicationAction(string $action): void
         applicationActionReply(false, 'Application not found.', 404);
     }
 
-    /* S1: a campus coordinator may only act on their own campus.
-       ASSUMES $_SESSION['campus_id'] - same key as applications.php. */
-    if (!isSuperAdmin() && !empty($_SESSION['campus_id']) && (int)$app['campus_id'] !== (int)$_SESSION['campus_id']) {
-        applicationActionReply(false, 'This application belongs to another campus.', 403);
-    }
+    adminCampusStop($pdo, 'applications', $id);   // a campus coordinator: only their own campus
 
     try {
         if ($action === 'delete') {
             $pdo->prepare("DELETE FROM applications WHERE id = ?")->execute([$id]);
+            adminLog($pdo, 'delete_application', 'Application #' . $id . ' deleted');
             applicationActionReply(true, 'Application deleted.');
+        }
+
+        /* See the documents first, then approve (application_files.php) */
+        if ($action === 'approve') {
+            $check = applicationFiles($pdo, $id);
+            if ($check['left'] > 0) applicationActionReply(false, 'You cannot approve yet. ' . $check['why'], 409);
         }
 
         $newStatus = $action === 'approve' ? 'approved' : 'rejected';
@@ -88,6 +92,7 @@ function handleApplicationAction(string $action): void
             applicationActionReply(false, "This application is already {$current} and can no longer be changed.", 409);
         }
 
+        adminLog($pdo, 'update_application_status', 'Application #' . $id . ' changed to ' . $newStatus);   // shows as "Reviewed by"
         applicationActionReply(true, $action === 'approve' ? 'Application approved.' : 'Application rejected.');
     } catch (PDOException $e) {
         error_log("application {$action}: " . $e->getMessage());

@@ -393,26 +393,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 /* =========================================================
    FETCH DATA
 ========================================================= */
-$limit  = 6;
+$limit  = 8;
 $page   = isset($_GET['p']) ? max(1, (int)$_GET['p']) : 1;
 $offset = ($page - 1) * $limit;
 
-/* server-side search (works across all pages) */
-$q = trim((string)($_GET['q'] ?? ''));
-$where = '';
+/* Tabs, search (school, country, contact) and country. They work across all pages. */
+$views = [
+    'site'   => ['On the website', "LOWER(COALESCE(p.status, 'active')) = 'active'"],
+    'hidden' => ['Hidden', "LOWER(COALESCE(p.status, 'active')) <> 'active'"],
+    'nodate' => ['Needs end date', 'p.expiry_date IS NULL'],
+];
+$view = isset($views[$_GET['view'] ?? '']) ? (string)$_GET['view'] : 'site';
+$q    = trim((string)($_GET['q'] ?? ''));
+$countryPick = trim((string)($_GET['country'] ?? ''));
+
+$found = 'WHERE 1 = 1';
 $searchParams = [];
 if ($q !== '') {
     $like = '%' . addcslashes($q, '%_\\') . '%';
-    $where = "WHERE (p.institution_name LIKE :q1
+    $found .= " AND (p.institution_name LIKE :q1
               OR c.country_name LIKE :q2
               OR CONCAT_WS(' ', p.contact_first_name, p.contact_middle_name, p.contact_last_name) LIKE :q3)";
     $searchParams = [':q1' => $like, ':q2' => $like, ':q3' => $like];
 }
+$partnerFrom = 'FROM partners p LEFT JOIN countries c ON c.id = p.country_id';
+$tabCounts = [];
+foreach ($views as $key => [, $rule]) {
+    $st = $pdo->prepare("SELECT COUNT(*) $partnerFrom $found AND $rule");
+    $st->execute($searchParams);
+    $tabCounts[$key] = (int)$st->fetchColumn();
+}
+/* a search that finds partners only in another tab opens that tab */
+if ($q !== '' && !isset($_GET['view']) && $tabCounts['site'] === 0 && $tabCounts['hidden'] > 0) $view = 'hidden';
+$where = $found . ' AND ' . $views[$view][1];
 
-$countStmt = $pdo->prepare("SELECT COUNT(*) FROM partners p LEFT JOIN countries c ON c.id = p.country_id $where");
+/* Countries of this tab, the most partners first */
+$st = $pdo->prepare("SELECT c.country_name, COUNT(*) AS n $partnerFrom $where AND c.country_name IS NOT NULL GROUP BY c.country_name ORDER BY n DESC, c.country_name");
+$st->execute($searchParams);
+$countryCounts = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+if ($countryPick !== '') {
+    $where .= ' AND c.country_name = :country';
+    $searchParams[':country'] = $countryPick;
+}
+
+$countStmt = $pdo->prepare("SELECT COUNT(*) $partnerFrom $where");
 $countStmt->execute($searchParams);
 $totalPartners = (int)$countStmt->fetchColumn();
 $totalPages = max(1, (int)ceil($totalPartners / $limit));
+[$allPartners, $allCountries, $allShown] = array_map('intval', $pdo->query("SELECT COUNT(*), COUNT(DISTINCT country_id), SUM(LOWER(COALESCE(status, 'active')) = 'active') FROM partners")->fetch(PDO::FETCH_NUM));
 if ($page > $totalPages) { $page = $totalPages; $offset = ($page - 1) * $limit; }
 
 /* country choices for the searchable field: world list + anything already in the DB (read-only) */
@@ -661,122 +689,78 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countr
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="../asset/css/admin/partners.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/partners.css') ?>">
 
-<div class="content partners-page apps-page">
-    <?= adminBanner(adminCount($totalPartners ?? 0, 'partner'), ['Partner', 'institutions'], 'Schools abroad with an agreement with PSU.') ?>
+<?php
+require_once __DIR__ . '/report_data.php';   // reportAgreement(): Valid, Ends soon, Ended, No end date
+$linkQ = array_filter(['page' => 'partners', 'view' => $view, 'q' => $q, 'country' => $countryPick], static fn($v) => $v !== '');
+$to = static fn(array $change): string => '?' . h(http_build_query(array_filter(array_merge($linkQ, $change), static fn($v) => $v !== '')));
+?>
+<div class="tp mk parts">
+    <?= adminHead(['Partner', 'institutions'], adminCount($allPartners, 'partner') . ' in ' . adminCount($allCountries, 'country', 'countries') . '. ' . $allShown . ' ' . ($allShown === 1 ? 'shows' : 'show') . ' on the website.',
+        '<button type="button" class="u-btn is-white" id="btnAddPartner"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add partner</span></button>') ?>
 
-    <div class="toolbar">
-        <form class="search-wrap" method="get" action="">
-            <?php foreach ($_GET as $k => $v): if (in_array($k, ['p', 'q'], true) || !is_scalar($v)) continue; ?>
-                <input type="hidden" name="<?= h($k) ?>" value="<?= h($v) ?>">
+    <div class="k-card u-table">
+        <nav class="k-tabs" aria-label="Partners">
+            <?php foreach ($views as $key => [$label]): ?>
+            <a href="<?= $to(['view' => $key, 'country' => '']) ?>"<?= $view === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
             <?php endforeach; ?>
-            <i class="fa fa-search"></i>
-            <input type="text" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search by institution / country / contact person">
+        </nav>
+        <form class="k-tools parts-find" method="get">
+            <input type="hidden" name="page" value="partners">
+            <input type="hidden" name="view" value="<?= h($view) ?>">
+            <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search a school, country or contact"></label>
+            <button type="submit" class="u-btn is-line">Search</button>
         </form>
-        <button type="button" class="create-btn" id="btnAddPartner">
-            <i class="fa fa-plus"></i> Add partner
-        </button>
-    </div>
+        <?php if ($countryCounts): ?>
+        <nav class="k-chips" aria-label="Country">
+            <a href="<?= $to(['country' => '']) ?>"<?= $countryPick === '' ? ' class="is-on" aria-current="true"' : '' ?>>All countries</a>
+            <?php foreach ($countryCounts as $name => $n): ?>
+            <a href="<?= $to(['country' => $name]) ?>"<?= $countryPick === $name ? ' class="is-on" aria-current="true"' : '' ?>><?= h($name) ?> <?= $n ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <?php endif; ?>
 
-    <div class="table-card">
+        <?php if (!$partners): ?>
+        <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-solid fa-building-columns"></i></span><h3>No partners here</h3>
+            <p class="u-s"><?= $q !== '' ? 'Try another word.' : 'Press Add partner to add one.' ?></p></div>
+        <div id="tableBody" hidden></div>
+        <?php else: ?>
         <table>
-            <thead>
-                <tr>
-                    <th>Institution</th>
-                    <th>Contact Person</th>
-                    <th>Agreement</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
+            <thead><tr><th>Partner</th><th>Status</th><th>Agreement</th><th><span class="u-sr">Actions</span></th></tr></thead>
             <tbody id="tableBody">
-            <?php if (!empty($partners)): ?>
-                <?php foreach ($partners as $partner):
-                    $contactName = formatContactName($partner['contact_first_name'], $partner['contact_middle_name'], $partner['contact_last_name']);
-                    $status = strtolower($partner['status'] ?? 'Active');
-                    $expClass = expiryClass($partner['expiry_date'] ?? null);
-                    $jsonData = htmlspecialchars(json_encode($partner, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                ?>
+            <?php foreach ($partners as $partner):
+                $name  = (string)$partner['institution_name'];
+                $shown = strtolower((string)($partner['status'] ?? 'Active')) !== 'inactive';
+                $logo  = (string)($partner['logo_path'] ?? '');
+                [$state, $stateClass] = reportAgreement($partner['expiry_date'] ?? null);
+                $jsonData = htmlspecialchars(json_encode($partner, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
                 <tr data-id="<?= (int)$partner['id'] ?>" data-partner="<?= $jsonData ?>">
-                    <td>
-                        <div class="program-name">
-                            <?php $logo = (string)($partner['logo_path'] ?? ''); ?>
-                            <div class="partner-logo<?= partnerLogoValid($logo) ? ' has-img' : '' ?>">
-                                <span class="partner-logo-initials"><?= h(partnerInitials((string)$partner['institution_name'])) ?></span>
-                                <?php if (partnerLogoValid($logo)): ?>
-                                    <img src="file.php?path=<?= h(rawurlencode($logo)) ?>" alt="<?= h($partner['institution_name']) ?> logo"
-                                         loading="lazy" onerror="this.parentNode.classList.remove('has-img'); this.remove();">
-                                <?php endif; ?>
-                            </div>
-                            <div class="program-info">
-                                <strong class="pp-inst-name" title="<?= h($partner['institution_name']) ?>"><?= h($partner['institution_name']) ?></strong>
-                                <div class="pp-sub"><i class="fa fa-globe"></i> <?= h($partner['country_name'] ?? 'N/A') ?></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td>
-                        <div class="contact-cell">
-                            <strong><?= h($contactName) ?></strong>
-                            <?php if (!empty($partner['contact_email'])): ?>
-                                <div style="font-size:0.75rem; color:#64748b;"><?= h($partner['contact_email']) ?></div>
-                            <?php endif; ?>
-                        </div>
-                    </td>
-                    <td>
-                        <div><?= h($partner['agreement_name'] ?: 'N/A') ?></div>
-                        <div class="pp-sub">Expires:
-                            <span class="expiry-cell <?= $expClass ?>">
-                                <?= !empty($partner['expiry_date']) ? date('M d, Y', strtotime($partner['expiry_date'])) : 'N/A' ?>
-                            </span>
-                        </div>
-                    </td>
-                    <td><span class="status-badge status-<?= h($status) ?>"><?= h(ucfirst($status)) ?></span></td>
-                    <td class="actions-cell">
-                        <?php $iname = h($partner['institution_name']); ?>
-                        <div class="actions">
-                            <button type="button" class="action-btn view-btn a-view" data-act="view"
-                                    title="View details" aria-label="View details of <?= $iname ?>">View details</button>
-                            <button type="button" class="action-btn edit-btn" data-act="edit"
-                                    title="Edit" aria-label="Edit <?= $iname ?>"><i class="fa fa-pen"></i></button>
-                            <?php if ($status === 'inactive'): ?>
-                                <button type="button" class="action-btn activate-btn" data-act="activate"
-                                        title="Reactivate" aria-label="Reactivate <?= $iname ?>"><i class="fa fa-rotate-left"></i></button>
-                            <?php else: ?>
-                                <button type="button" class="action-btn deactivate-btn" data-act="deactivate"
-                                        title="Deactivate" aria-label="Deactivate <?= $iname ?>"><i class="fa fa-ban"></i></button>
-                            <?php endif; ?>
-                        </div>
-                    </td>
+                    <td><span class="u-who"><span class="k-logo" aria-hidden="true"><?= h(partnerInitials($name)) ?><?php if (partnerLogoValid($logo)): ?><img src="file.php?path=<?= h(rawurlencode($logo)) ?>" alt="" loading="lazy" onerror="this.remove()"><?php endif; ?></span>
+                        <span><button type="button" class="k-name" data-act="view" title="View details"><?= h($name) ?></button><small><?= h($partner['country_name'] ?? 'No country') ?></small></span></span></td>
+                    <td><span class="u-tag <?= $stateClass ?>"><?= $state ?></span></td>
+                    <td data-l="Agreement"><span><b><?= h($partner['agreement_name'] ?: 'Not set') ?></b><small><?= !empty($partner['expiry_date']) ? 'Until ' . h(date('M j, Y', strtotime((string)$partner['expiry_date']))) : 'Press the pencil to add the date' ?></small></span></td>
+                    <td><span class="u-acts">
+                        <button type="button" class="k-act" data-act="edit" title="Edit" aria-label="Edit <?= h($name) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                        <?php if ($shown): ?><button type="button" class="k-act" data-act="deactivate" title="Hide from the website" aria-label="Hide <?= h($name) ?> from the website"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></button>
+                        <?php else: ?><button type="button" class="k-act" data-act="activate" title="Show on the website" aria-label="Show <?= h($name) ?> on the website"><i class="fa-solid fa-eye" aria-hidden="true"></i></button><?php endif; ?>
+                    </span></td>
                 </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr><td colspan="5" style="text-align:center; padding:40px;">
-                    <?= $q !== '' ? 'No partner institutions match your search.' : 'No partner institutions found. Click "Add Partner" to register one.' ?>
-                </td></tr>
-            <?php endif; ?>
+            <?php endforeach; ?>
             </tbody>
         </table>
-
-        <div class="pagination">
-            <span>Showing <?= count($partners) ?> of <?= $totalPartners ?> partners</span>
-            <div class="pages">
-                <?php $baseQ = array_merge($_GET, []); unset($baseQ['p']); ?>
-                <?php if ($page > 1): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page - 1]))) ?>"><i class="fa fa-angle-left"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-left"></i></button>
-                <?php endif; ?>
-
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                    <a href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $i]))) ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+        <div class="u-foot">
+            <span><?= $offset + 1 ?> to <?= $offset + count($partners) ?> of <?= $totalPartners ?></span>
+            <?php if ($totalPages > 1): ?>
+            <nav class="u-pages" aria-label="Pages">
+                <?php if ($page > 1): ?><a href="<?= $to(['p' => $page - 1]) ?>" aria-label="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a><?php endif; ?>
+                <?php for ($i = max(1, min($page - 1, $totalPages - 2)); $i <= min($totalPages, max($page + 1, 3)); $i++): ?>
+                <a href="<?= $to(['p' => $i]) ?>"<?= $i === $page ? ' class="is-on" aria-current="page"' : '' ?> aria-label="Page <?= $i ?>"><?= $i ?></a>
                 <?php endfor; ?>
-
-                <?php if ($page < $totalPages): ?>
-                    <a class="page-arrow" href="?<?= h(http_build_query(array_merge($baseQ, ['p' => $page + 1]))) ?>"><i class="fa fa-angle-right"></i></a>
-                <?php else: ?>
-                    <button class="page-arrow" disabled><i class="fa fa-angle-right"></i></button>
-                <?php endif; ?>
-            </div>
+                <?php if ($page < $totalPages): ?><a href="<?= $to(['p' => $page + 1]) ?>" aria-label="Next page"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+            </nav>
+            <?php endif; ?>
         </div>
+        <?php endif; ?>
     </div>
 </div>
 

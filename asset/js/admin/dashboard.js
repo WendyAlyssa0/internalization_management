@@ -45,3 +45,33 @@
         button.addEventListener('click', function () { show(panel.hidden); });
     });
 })();
+
+/* A choice that opens the page again as soon as it changes (campus on the Dashboard, boxes on Reports) */
+document.querySelectorAll('select[data-send]').forEach(function (box) {
+    box.addEventListener('change', function () { box.form.submit(); });
+});
+
+/* Dashboard: click a number of the Overview to see what is behind it. Arrow keys work too. */
+(function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.k-fig [role=tab]'));
+    function open(tab) {
+        tabs.forEach(function (t) {
+            var on = t === tab;
+            t.setAttribute('aria-selected', String(on));
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+    }
+    tabs.forEach(function (tab, i) {
+        if (tab.getAttribute('aria-selected') !== 'true') tab.tabIndex = -1;
+        tab.addEventListener('click', function () { open(tab); });
+        tab.addEventListener('keydown', function (e) {
+            var step = e.key === 'ArrowRight' ? 1 : (e.key === 'ArrowLeft' ? -1 : 0);
+            if (!step) return;
+            e.preventDefault();
+            var next = tabs[(i + step + tabs.length) % tabs.length];
+            open(next);
+            next.focus();
+        });
+    });
+})();

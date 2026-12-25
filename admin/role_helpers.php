@@ -94,6 +94,14 @@ if (!function_exists('canManageAccount')) {
     }
 }
 
+/* Reports page and its files */
+if (!function_exists('canDownloadReports')) {
+    function canDownloadReports(): bool
+    {
+        return canManageActivities() || isAdmin();
+    }
+}
+
 /* Settings page */
 if (!function_exists('canManageSettings')) {
     function canManageSettings(): bool
@@ -110,7 +118,9 @@ if (!function_exists('canViewAuditTrail')) {
     }
 }
 
-/* Final approve / reject of an application (approving officials too) */
+/* Final approve / reject of an application (approving officials too).
+   To let a Campus Coordinator decide for their own campus too, use:
+   return isApprover() || isSuperAdmin() || adminCurrentRole() === 'campus coordinator'; */
 if (!function_exists('canDecideApplications')) {
     function canDecideApplications(): bool
     {
@@ -156,6 +166,109 @@ if (!function_exists('adminRoleGuide')) {
     }
 }
 
+/* =====================================================================
+   CAMPUS LIMIT
+   A Campus Coordinator works only with their own campus. The campus is read from the
+   database by staff_guard.php every time a page opens, so a change on the User Accounts
+   page works at once. All other staff see every campus.
+   Every list and every save uses these functions.
+===================================================================== */
+
+/* The campus this user is limited to; 0 = all campuses */
+if (!function_exists('adminCampusId')) {
+    function adminCampusId(): int
+    {
+        return adminCurrentRole() === 'campus coordinator' ? (int)($_SESSION['campus_id'] ?? 0) : 0;
+    }
+
+    /* SQL: only the people of this campus. $userColumn = the column with the user's id */
+    function adminCampusSql(string $userColumn, int $campusId = -1): string
+    {
+        $campusId = $campusId < 0 ? adminCampusId() : $campusId;
+        return $campusId > 0 ? " AND $userColumn IN (SELECT id FROM users WHERE campus_id = $campusId)" : '';
+    }
+
+    /* The campus numbers of a program as plain text: [8, "10"] -> ,8,10, */
+    function adminProgramCampusText(string $alias = 'p'): string
+    {
+        return "CONCAT(',', REPLACE(REPLACE(REPLACE(REPLACE(COALESCE($alias.eligible_campuses, ''), '[', ''), ']', ''), '\"', ''), ' ', ''), ',')";
+    }
+
+    /* SQL: programs open to this campus (a program with no campus chosen is open to all) */
+    function adminProgramSql(string $alias = 'p', int $campusId = -1): string
+    {
+        $campusId = $campusId < 0 ? adminCampusId() : $campusId;
+        $text = adminProgramCampusText($alias);
+        return $campusId > 0 ? " AND ($text = ',,' OR $text LIKE '%,$campusId,%')" : '';
+    }
+
+    /* SQL: inbound participants of this campus: their program is only for this campus or includes it,
+       or this coordinator added them. (An inbound participant has no campus of their own.) */
+    function adminInboundSql(string $alias = 'i', int $campusId = -1): string
+    {
+        $own = $campusId < 0;
+        $campusId = $own ? adminCampusId() : $campusId;
+        if ($campusId <= 0) return '';
+        $me = $own ? " OR $alias.created_by = " . (int)($_SESSION['user_id'] ?? 0) : '';
+        return " AND ($alias.program_id IN (SELECT ip.id FROM programs ip WHERE " . adminProgramCampusText('ip') . " LIKE '%,$campusId,%')$me)";
+    }
+
+    /* May this user work on one record? $kind = the table (or 'program' to change a program) */
+    function adminCampusOwns(PDO $pdo, string $kind, int $id): bool
+    {
+        $campusId = adminCampusId();
+        if ($campusId <= 0) return true;
+        $people = adminCampusSql('x.user_id');
+        $sql = [
+            'users'                    => 'SELECT 1 FROM users x WHERE x.id = ?' . adminCampusSql('x.id'),
+            'applications'             => 'SELECT 1 FROM applications x WHERE x.id = ?' . adminCampusSql('x.applicant_id'),
+            'travel_information'       => 'SELECT 1 FROM travel_information x WHERE x.id = ?' . $people,
+            'user_documents'           => 'SELECT 1 FROM user_documents x WHERE x.id = ?' . $people,
+            'documents'                => 'SELECT 1 FROM documents x WHERE x.id = ?' . $people,
+            'applicant_passports'      => 'SELECT 1 FROM applicant_passports x WHERE x.id = ?' . $people,
+            'post_program_submissions' => 'SELECT 1 FROM post_program_submissions x WHERE x.id = ? AND ((1 = 1' . $people . ')'
+                                        . ' OR x.inbound_id IN (SELECT i.id FROM inbound_participants i WHERE 1 = 1' . adminInboundSql() . '))',
+            'activity_monitoring'      => 'SELECT 1 FROM activity_monitoring x WHERE x.id = ? AND (x.student_id IN (SELECT id FROM users WHERE campus_id = ' . $campusId . ')'
+                                        . ' OR x.student_id IN (SELECT i.user_id FROM inbound_participants i WHERE i.user_id IS NOT NULL' . adminInboundSql() . '))',
+            'inbound_participants'     => 'SELECT 1 FROM inbound_participants i WHERE i.id = ?' . adminInboundSql(),
+            /* a program for several campuses belongs to the office; the coordinator changes only their campus's own */
+            'program'                  => 'SELECT 1 FROM programs x WHERE x.id = ? AND ' . adminProgramCampusText('x') . " = ',$campusId,'",
+        ][$kind] ?? '';
+        if ($sql === '') return false;
+        try {
+            $st = $pdo->prepare($sql);
+            $st->execute([$id]);
+            return (bool)$st->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('campus check ' . $kind . ': ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /* Stops a save request about another campus. The answer has every key the page scripts look for. */
+    function adminCampusStop(PDO $pdo, string $kind, int $id): void
+    {
+        if (adminCampusOwns($pdo, $kind, $id)) return;
+        while (ob_get_level() > 0) ob_end_clean();
+        http_response_code(403);
+        header('Content-Type: application/json');
+        $text = $kind === 'program' ? 'You can change only the programs of your own campus.' : 'This record belongs to another campus.';
+        echo json_encode(['success' => false, 'ok' => false, 'message' => $text, 'error' => $text]);
+        exit;
+    }
+
+    /* Writes "who did what" to the Audit Trail. A problem here never stops the work. */
+    function adminLog(PDO $pdo, string $action, string $description): void
+    {
+        try {
+            $pdo->prepare('INSERT INTO audit_trail (user_id, action, description, created_at) VALUES (?, ?, ?, NOW())')
+                ->execute([(int)($_SESSION['user_id'] ?? 0), $action, $description]);
+        } catch (Throwable $e) {
+            error_log('audit: ' . $e->getMessage());
+        }
+    }
+}
+
 /* The label of an application status in the admin tables: [text, colour class of .u-tag] */
 if (!function_exists('adminAppStatus')) {
     function adminAppStatus($status): array
@@ -192,6 +305,13 @@ if (!function_exists('adminBanner')) {
     function adminBanner(string $tag, array $title, string $text): string
     {
         return '<div class="tp a-top">' . tripBanner(['small' => true, 'tag' => $tag, 'title' => $title, 'text' => $text]) . '</div>';
+    }
+    /* The banner of the new pages. $side = a button or a box on the right, $below = the row under the text (both are HTML) */
+    function adminHead(array $title, string $text, string $side = '', string $below = ''): string
+    {
+        return '<header class="u-ban k-ban' . ($side !== '' ? ' has-side' : '') . '"><canvas id="globeBg" data-place="trip" aria-hidden="true"></canvas><div class="u-ban-in">'
+             . '<div class="k-head"><div><h2>' . tripE($title[0]) . ' <em>' . tripE($title[1] ?? '') . '</em>' . tripE($title[2] ?? '') . '</h2><p>' . tripE($text) . '</p></div>' . $side . '</div>'
+             . $below . '</div></header>';
     }
     /* 1 program, 2 programs */
     function adminCount($n, string $one, string $many = ''): string

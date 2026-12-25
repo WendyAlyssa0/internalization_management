@@ -58,7 +58,7 @@
     --shadow-lg:  0 10px 15px -3px rgba(12,31,74,.12), 0 4px 6px -2px rgba(12,31,74,.06);
 
     --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    --font-sans:    'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-sans:    'PSU Font', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-heading: 'Fraunces', Georgia, serif;
 }
 

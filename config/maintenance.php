@@ -93,7 +93,7 @@ if (!function_exists('maintenance_on')) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>Under maintenance · PSU Internationalization</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="stylesheet" href="../asset/css/shared/maintenance.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/maintenance.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">
 </head>

@@ -12,7 +12,7 @@ html{scroll-behavior:smooth}
   --shadow-xl:0 20px 40px -10px rgba(0,0,0,.08);
   --shadow-search:0 12px 35px rgba(11,26,48,.08);
   /* Hierarchy: headings bold (700/800), details and subtitles regular (400/500) */
-  --font-heading:'Inter',sans-serif;--font-body:'Inter',sans-serif;
+  --font-heading:'PSU Font',sans-serif;--font-body:'PSU Font',sans-serif;
   --transition:all .25s cubic-bezier(.4,0,.2,1);
 }
 body{font-family:var(--font-body);font-weight:400;background:var(--bg-main);color:var(--text-main);min-height:100vh;-webkit-font-smoothing:antialiased;line-height:1.5}

@@ -33,220 +33,193 @@ if (!function_exists('h')) {
 }
 
 /* ===================================================
-   S34: FETCH DASHBOARD METRICS
+   THE DASHBOARD
+   1. banner: campus and the work waiting   2. Overview   3. Mobility journey   4. Recent applications, Coming up
+   The numbers come from admin/report_data.php, the same as the Reports page.
 =================================================== */
+require_once __DIR__ . '/report_data.php';
 
-// 1. Mobility counts
-if (!function_exists('getMobilityCount')) {
-    /* Applications that passed approval (approved, traveling, completed). The direction comes from
-       the application's mobility_type, or from the program's mobility_direction when that is empty,
-       and an application with neither is outbound (PSU people applying to go abroad).
-       A query problem shows 0 instead of stopping the whole page. */
-    function getMobilityCount(PDO $pdo, string $accountType, string $direction): int {
-        $queries = [
-            "SELECT COUNT(*) FROM applications a
-             INNER JOIN users u ON a.applicant_id = u.id
-             LEFT JOIN programs p ON p.id = a.program_id
-             WHERE LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
-               AND LOWER(TRIM(u.account_type)) = ?
-               AND LOWER(TRIM(COALESCE(NULLIF(TRIM(a.mobility_type), ''), NULLIF(TRIM(p.mobility_direction), ''), 'outbound'))) = ?",
-            /* older database without programs.mobility_direction */
-            "SELECT COUNT(*) FROM applications a
-             INNER JOIN users u ON a.applicant_id = u.id
-             WHERE LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
-               AND LOWER(TRIM(u.account_type)) = ?
-               AND LOWER(TRIM(COALESCE(NULLIF(TRIM(a.mobility_type), ''), 'outbound'))) = ?",
-        ];
-        foreach ($queries as $sql) {
-            try {
-                $stmt = $pdo->prepare($sql);
-                $stmt->execute([strtolower($accountType), strtolower($direction)]);
-                return (int)$stmt->fetchColumn();
-            } catch (PDOException $e) {
-                error_log('reports: mobility count: ' . $e->getMessage());
-            }
-        }
-        return 0;
-    }
-}
+$filters   = reportFilters(['campus' => $_GET['campus'] ?? 0]);
+$campusId  = $filters['campus'];
+$ownCampus = adminCampusId() > 0;             // a Campus Coordinator: the campus is locked
+$campuses  = reportCampuses($pdo);
+$campusQ   = (!$ownCampus && $campusId) ? '&campus=' . $campusId : '';   // keeps the campus on the Applications page
+$campusText = $campusId ? ($campuses[$campusId] ?? 'My campus') : 'All campuses';
 
-if (!function_exists('getInboundParticipantCounts')) {
-    /* Inbound participants are recorded by the office on the Inbound Participants page
-       (inbound_participants), not through applications, so they are counted from there.
-       Returns [type => ['total' => n, 'here' => n at PSU today]]. */
-    function getInboundParticipantCounts(PDO $pdo): array {
-        $out = ['student' => ['total' => 0, 'here' => 0], 'faculty' => ['total' => 0, 'here' => 0], 'non-teaching' => ['total' => 0, 'here' => 0]];
-        try {
-            $rows = $pdo->query("
-                SELECT LOWER(TRIM(participant_type)) AS t, COUNT(*) AS total,
-                       SUM(arrival_date IS NOT NULL AND arrival_date <= CURDATE()
-                           AND (departure_date IS NULL OR departure_date >= CURDATE())) AS here
-                FROM inbound_participants
-                GROUP BY t
-            ")->fetchAll(PDO::FETCH_ASSOC);
-            foreach ($rows as $r) {
-                $t = str_replace([' ', '_'], '-', (string)$r['t']);
-                if ($t === 'nonteaching') $t = 'non-teaching';
-                if (!isset($out[$t])) $t = 'student';   // unknown type: count with students
-                $out[$t]['total'] += (int)$r['total'];
-                $out[$t]['here']  += (int)$r['here'];
-            }
-        } catch (Throwable $e) {
-            error_log('reports: inbound participants count: ' . $e->getMessage());   // table not installed yet
-        }
-        return $out;
-    }
-}
+$people   = reportPeople($pdo, $filters);
+$moving   = reportMoving($people);
+$programs = array_values(array_filter(reportPrograms($pdo, $filters), static fn($p) => $p['open']));
+$partners = reportPartners($pdo);
 
-$inboundRecords   = getInboundParticipantCounts($pdo);
-$outboundStudents = getMobilityCount($pdo, 'student', 'outbound');
-$outboundFaculty  = getMobilityCount($pdo, 'faculty', 'outbound');
-/* Inbound = recorded inbound participants + any approved inbound applications */
-$inboundStudents  = $inboundRecords['student']['total'] + getMobilityCount($pdo, 'student', 'inbound');
-$inboundFaculty   = $inboundRecords['faculty']['total'] + getMobilityCount($pdo, 'faculty', 'inbound');
-$inboundStaff     = $inboundRecords['non-teaching']['total'];
-
-// 2. Recent applications
-$recentApplications = $pdo->query("
-    SELECT a.id, a.created_at, a.status, a.mobility_type,
-           CONCAT(u.first_name, ' ', u.last_name) AS applicant_name,
-           p.program_name
-    FROM applications a
-    LEFT JOIN users u ON a.applicant_id = u.id
-    LEFT JOIN programs p ON a.program_id = p.id
-    ORDER BY a.created_at DESC
-    LIMIT 5
-")->fetchAll(PDO::FETCH_ASSOC);
-
-$canDownloadReports = (canManageActivities() || isAdmin());
-
-/* Needs your attention: work waiting for staff. Each count is its own query, so a missing
-   table (older database) shows 0 instead of stopping the page. */
+/* ---------- Work waiting ---------- */
 $countOf = static function (string $sql) use ($pdo): int {
     try { return (int)$pdo->query($sql)->fetchColumn(); } catch (Throwable $e) { return 0; }
 };
+$of = static fn(string $column): string => adminCampusSql($column, $campusId);
 $attention = [
-    ['Applications', 'fa-file-circle-question', '?page=applications',
-        $countOf("SELECT COUNT(*) FROM applications WHERE LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending', '')"),
-        'Waiting for approval'],
-    ['Documents', 'fa-folder-open', '?page=documents',
-        $countOf("SELECT COUNT(*) FROM user_documents WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')")
-        + $countOf("SELECT COUNT(*) FROM applicant_passports WHERE file_path IS NOT NULL AND file_path <> '' AND LOWER(TRIM(status)) IN ('pending', 'submitted', '')"),
-        'Waiting for a check'],
-    ['Weekly reports', 'fa-comment-dots', '?page=activity_reports&view=reply',
-        $countOf("SELECT COUNT(*) FROM activity_monitoring WHERE supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = ''"),
-        'Waiting for a reply'],
-    ['Final reports', 'fa-flag-checkered', '?page=activity_reports&view=review',
-        $countOf("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')"),
-        'Waiting for approval'],
+    ['Applications', '?page=applications' . $campusQ, 'Waiting for approval',
+        $countOf("SELECT COUNT(*) FROM applications WHERE LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending', '')" . $of('applicant_id'))],
+    ['Documents', '?page=documents', 'Waiting for a check',
+        $countOf("SELECT COUNT(*) FROM user_documents WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . $of('user_id'))
+        + $countOf("SELECT COUNT(*) FROM applicant_passports WHERE file_path IS NOT NULL AND file_path <> '' AND LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . $of('user_id'))],
+    ['Weekly reports', '?page=activity_reports&view=reply', 'Waiting for a reply',
+        $countOf("SELECT COUNT(*) FROM activity_monitoring WHERE (supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = '')" . $of('student_id'))],
+    ['Final reports', '?page=activity_reports&view=review', 'Waiting for approval',
+        $countOf("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . $of('user_id'))],
 ];
-$attentionTotal = array_sum(array_column($attention, 3));
+if (!canManageActivities() && !isAdmin()) $attention = array_slice($attention, 0, 2);   // approving officials do not have the Post-program page
+$waiting = array_sum(array_column($attention, 3));
+
+/* ---------- Overview: number, name, [[title, counts], [title, counts]], page ---------- */
+$onePerPerson = static function (array $rows): array { $out = []; foreach ($rows as $r) $out[$r['person']] ??= $r; return array_values($out); };
+$applicants   = $onePerPerson($people);
+$outbound     = array_values(array_filter($moving, static fn($r) => $r['dir'] === 'Outbound'));
+$inbound      = array_values(array_filter($moving, static fn($r) => $r['dir'] === 'Inbound'));
+$forWhom      = [];
+foreach ($programs as $p) foreach ($p['for'] as $g) $forWhom[$g] = ($forWhom[$g] ?? 0) + 1;
+arsort($forWhom);
+$first = $campusId ? ['program', 'by program'] : ['campus', 'by campus'];   // one campus: a campus list has only one line
+$overview = [
+    'partners'   => [count($partners), 'Partner institutions', [['Partners by country', reportCountBy($partners, 'country')], ['Partners by agreement', reportCountBy($partners, 'agreement')]], 'partners', canManagePartners()],
+    'programs'   => [count($programs), 'Open programs', [['Programs by country', reportCountBy($programs, 'country')], ['Programs by group', $forWhom]], 'programs', canManagePrograms()],
+    'applicants' => [count($applicants), 'Applicants', [['Applicants ' . $first[1], reportCountBy($applicants, $first[0])], ['Applicants by group', reportCountBy($applicants, 'group')]], 'applications', true],
+    'outbound'   => [count($outbound), 'Outbound', [['Outbound ' . $first[1], reportCountBy($outbound, $first[0])], ['Outbound by group', reportCountBy($outbound, 'group')]], 'outbound_students', canManageActivities() || isAdmin()],
+    'inbound'    => [count($inbound), 'Inbound', [['Inbound by home country', reportCountBy($inbound, 'country')], ['Inbound by group', reportCountBy($inbound, 'group')]], 'inbound_students', canManageActivities() || isAdmin()],
+];
+
+/* ---------- Mobility journey ---------- */
+$byStatus = array_count_values(array_column($people, 'status'));
+$journey = [
+    ['New', 'fa-file-lines', $byStatus['submitted'] ?? 0, 'new'], ['In review', 'fa-magnifying-glass', $byStatus['under_review'] ?? 0, 'review'],
+    ['Approved', 'fa-circle-check', $byStatus['approved'] ?? 0, 'approved'], ['Traveling', 'fa-plane', $byStatus['traveling'] ?? 0, 'approved'],
+    ['Completed', 'fa-graduation-cap', $byStatus['completed'] ?? 0, 'approved'],
+];
+
+$recentApplications = $pdo->query("
+    SELECT a.id, a.status, CONCAT(u.first_name, ' ', u.last_name) AS applicant_name, p.program_name
+    FROM applications a
+    LEFT JOIN users u ON a.applicant_id = u.id
+    LEFT JOIN programs p ON a.program_id = p.id
+    WHERE 1 = 1" . $of('a.applicant_id') . "
+    ORDER BY a.created_at DESC, a.id DESC
+    LIMIT 5
+")->fetchAll(PDO::FETCH_ASSOC);
+
+/* ---------- Coming up: the next dates, the nearest first ---------- */
+$coming = [];
+$place = static fn($city, $country) => trim(implode(', ', array_filter([$city, $country])));
+foreach (reportRows($pdo, "
+    SELECT t.departure_date, t.return_date, t.flight_number, t.destination_city, t.destination_country, u.first_name
+    FROM travel_information t JOIN users u ON u.id = t.user_id
+    WHERE (t.departure_date >= CURDATE() OR t.return_date >= CURDATE()) AND LOWER(COALESCE(t.travel_status, '')) <> 'rejected'" . $of('t.user_id') . "
+    ORDER BY t.departure_date LIMIT 20") as $t) {
+    $to = $place($t['destination_city'], $t['destination_country']);
+    if ($t['departure_date'] >= date('Y-m-d')) $coming[] = [$t['departure_date'], $t['first_name'] . ' leaves', implode(', ', array_filter([$to !== '' ? 'To ' . $to : '', $t['flight_number']])) ?: 'Outbound', 'travel_information'];
+    if ($t['return_date'] && $t['return_date'] >= date('Y-m-d')) $coming[] = [$t['return_date'], $t['first_name'] . ' comes home', $to !== '' ? 'From ' . $to : 'Outbound', 'travel_information'];
+}
+foreach ($programs as $p) if ($p['last'] && $p['last'] >= date('Y-m-d')) $coming[] = [$p['last'], 'Applications close', $p['name'], 'programs'];
+foreach ($partners as $p) if ($p['expiry_date'] && $p['expiry_date'] >= date('Y-m-d') && strtolower((string)$p['status']) === 'active') $coming[] = [$p['expiry_date'], 'Agreement ends', $p['institution_name'], 'partners'];
+foreach ($inbound as $r) {
+    $who = strtok($r['name'], ' ');
+    if ($r['start'] && $r['start'] >= date('Y-m-d')) $coming[] = [$r['start'], $who . ' arrives at PSU', $r['program'], 'inbound_students'];
+    if ($r['end'] && $r['end'] >= date('Y-m-d')) $coming[] = [$r['end'], $who . ' finishes', $r['program'], 'inbound_students'];
+}
+usort($coming, static fn($a, $b) => strcmp((string)$a[0], (string)$b[0]));
+$coming = array_slice($coming, 0, 5);
 
 $hour = (int)date('G');
 $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 
-/* People in mobility: [group, how many, at PSU today, page] */
-$people = [
-    ['Students going abroad', $outboundStudents, 0, 'outbound_students'],
-    ['Faculty going abroad', $outboundFaculty, 0, 'outbound_students'],
-    ['Students coming to PSU', $inboundStudents, $inboundRecords['student']['here'], 'inbound_students'],
-    ['Faculty coming to PSU', $inboundFaculty, $inboundRecords['faculty']['here'], 'inbound_students'],
-];
-if ($inboundStaff > 0) $people[] = ['Staff coming to PSU', $inboundStaff, $inboundRecords['non-teaching']['here'], 'inbound_students'];
+/* Lines with a bar; the longest is 100% */
+$bars = static function (string $title, array $counts): string {
+    $html = '<div><h4>' . h($title) . '</h4>';
+    if (!$counts) return $html . '<p class="k-none">Nothing yet</p></div>';
+    $max  = max($counts);
+    $rest = array_slice($counts, 5, null, true);
+    foreach (array_slice($counts, 0, 5, true) as $name => $n) {
+        $name = preg_replace('/ Campus$/', '', (string)$name);
+        $html .= '<p><span>' . h($name) . '</span><s style="width:' . max(3, (int)round($n / $max * 100)) . '%"></s><b>' . number_format($n) . '</b></p>';
+    }
+    if ($rest) $html .= '<p class="k-rest"><span>' . count($rest) . ' more</span><s style="width:' . max(3, (int)round(min($max, array_sum($rest)) / $max * 100)) . '%"></s><b>' . number_format(array_sum($rest)) . '</b></p>';
+    return $html . '</div>';
+};
 
-/* Reports to download: [name, what is inside, icon, type for report_download.php, file] */
-$downloads = [
-    ['Evaluation', 'Yearly performance and mobility', 'fa-chart-column', 'evaluation', 'PDF'],
-    ['Narrative', 'Weekly reports and your replies', 'fa-file-lines', 'narrative', 'PDF'],
-    ['Photos', 'Pictures of programs and events', 'fa-images', 'pictures', 'ZIP'],
-];
+/* The campus box in the banner */
+ob_start();
+if ($ownCampus): ?>
+<span class="k-campus" title="Your account works with this campus only"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= h($campusText) ?> <i class="fa-solid fa-lock" aria-hidden="true"></i></span>
+<?php else: ?>
+<form method="GET" class="k-campus"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+    <input type="hidden" name="page" value="home">
+    <select name="campus" aria-label="Campus" data-send>
+        <option value="0">All campuses</option>
+        <?php foreach ($campuses as $id => $name): ?><option value="<?= (int)$id ?>"<?= $campusId === (int)$id ? ' selected' : '' ?>><?= h($name) ?></option><?php endforeach; ?>
+    </select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></form>
+<?php endif;
+$campusBox = (string)ob_get_clean();
+
+/* The work waiting, inside the banner */
+$todo = '<div class="k-todo">';
+foreach ($attention as [$label, $href, $hint, $n]) {
+    $todo .= '<a href="' . h($href) . '"' . ($n > 0 ? '' : ' class="is-done"') . '><b>' . number_format($n) . '</b><span>' . h($label) . '</span><small>' . ($n > 0 ? h($hint) : 'All done')
+           . '</small><i class="fa-solid ' . ($n > 0 ? 'fa-chevron-right' : 'fa-check') . '" aria-hidden="true"></i></a>';
+}
+$todo .= '</div>';
+$opened = 'applicants';
 ?>
 
-<link rel="stylesheet" href="../asset/css/admin/reports.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/reports.css') ?>">
+<div class="tp mk dash">
+    <?= adminHead([$greeting . ',', trim((string)($_SESSION['first_name'] ?? '')) ?: 'Administrator', '!'],
+        $waiting === 0 ? 'All caught up. Nothing is waiting for you.' : number_format($waiting) . ($waiting === 1 ? ' thing is' : ' things are') . ' waiting ' . ($ownCampus ? 'in your campus.' : 'for you today.'),
+        $campusBox, $todo) ?>
 
-<div class="tp dash">
-    <?= tripBanner([
-        'tag'   => date('l, M j, Y'),
-        'title' => [$greeting . ',', trim((string)($_SESSION['first_name'] ?? '')) ?: 'Administrator', '!'],
-        'text'  => $attentionTotal === 0 ? 'All caught up. Nothing is waiting for you.'
-                 : number_format($attentionTotal) . ($attentionTotal === 1 ? ' thing is' : ' things are') . ' waiting for you today.',
-    ]) ?>
+    <section class="k-card" aria-labelledby="dashOver">
+        <div class="k-ch"><h3 id="dashOver">Overview</h3><small>Click a number to see what is behind it</small></div>
+        <div class="k-fig" role="tablist" aria-label="Overview">
+            <?php foreach ($overview as $key => [$n, $label]): ?>
+            <button type="button" role="tab" id="tab-<?= $key ?>" aria-controls="over-<?= $key ?>" aria-selected="<?= $key === $opened ? 'true' : 'false' ?>"><b><?= number_format($n) ?></b><span><?= h($label) ?></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+            <?php endforeach; ?>
+        </div>
+        <?php foreach ($overview as $key => [$n, $label, [$left, $right], $to, $mayOpen]): ?>
+        <div class="k-bars" role="tabpanel" id="over-<?= $key ?>" aria-labelledby="tab-<?= $key ?>"<?= $key === $opened ? '' : ' hidden' ?>>
+            <?= $bars(...$left) ?>
+            <?= $bars(...$right) ?>
+            <?php if ($mayOpen): ?><a class="k-link" href="?page=<?= h($to) ?>">Open <?= h(strtolower($label)) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+    </section>
 
-    <section aria-labelledby="dashWork">
-        <div class="u-title"><h3 id="dashWork">Needs <em>your attention</em></h3></div>
-        <div class="d-work">
-            <?php foreach ($attention as [$label, $icon, $href, $n, $hint]): ?>
-            <article class="u-card u-mini<?= $n > 0 ? '' : ' is-done' ?>">
-                <span class="u-ico" aria-hidden="true"><i class="fa-solid <?= h($icon) ?>"></i></span>
-                <b class="d-num"><?= number_format($n) ?></b>
-                <h3><?= h($label) ?></h3>
-                <p class="u-s"><?= h($hint) ?></p>
-                <a class="u-btn is-full<?= $n > 0 ? '' : ' is-off' ?>" href="<?= h($href) ?>" aria-label="<?= h(($n > 0 ? 'Open ' : 'All done: ') . strtolower($label)) ?>"><?= $n > 0 ? 'Open' : 'All done' ?></a>
-            </article>
+    <section class="k-card" aria-labelledby="dashWay">
+        <div class="k-ch"><h3 id="dashWay">Mobility journey</h3><small><?= h($campusText) ?></small></div>
+        <div class="k-way">
+            <?php foreach ($journey as $i => [$label, $icon, $n, $view]): ?>
+            <a href="?page=applications&amp;view=<?= $view . h($campusQ) ?>"<?= $i < 2 && $n > 0 ? ' class="is-new"' : '' ?>><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><b><?= number_format($n) ?></b><span><?= $label ?></span></a>
             <?php endforeach; ?>
         </div>
     </section>
 
-    <section aria-labelledby="dashRecent">
-        <div class="u-title"><h3 id="dashRecent">Recent <em>applications</em></h3><a href="?page=applications">See all</a></div>
-        <div class="u-card u-table">
-            <?php if (!$recentApplications): ?>
-            <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-regular fa-file-lines"></i></span><h3>No applications yet</h3><p class="u-s">New applications show here.</p></div>
-            <?php else: ?>
-            <table>
-                <thead><tr><th>Applicant</th><th>Status</th><th>Program</th><th>Applied</th><th><span class="u-sr">Open</span></th></tr></thead>
-                <tbody>
-                <?php foreach ($recentApplications as $app):
-                    $name = trim((string)($app['applicant_name'] ?? '')) ?: 'Unknown';
-                    [$stLabel, $stClass] = adminAppStatus($app['status']);
-                    $toReview = in_array($stLabel, ['New', 'In review'], true); ?>
-                    <tr>
-                        <td><span class="u-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($name)) ?></span><span><b><?= h($name) ?></b><small><?= strtolower((string)$app['mobility_type']) === 'inbound' ? 'Coming to PSU' : 'Going abroad' ?></small></span></span></td>
-                        <td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td>
-                        <td data-l="Program"><b><?= h($app['program_name'] ?: 'No program') ?></b></td>
-                        <td data-l="Applied" class="is-line1"><?= !empty($app['created_at']) ? h(date('M j, Y', strtotime((string)$app['created_at']))) : 'No date' ?></td>
-                        <td><span class="u-acts"><a class="u-btn is-small<?= $toReview ? '' : ' is-line' ?>" href="?page=applications&amp;open=<?= (int)$app['id'] ?>" aria-label="<?= ($toReview ? 'Review' : 'Open') ?> the application of <?= h($name) ?>"><?= $toReview ? 'Review' : 'Open' ?></a></span></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
-        </div>
-    </section>
-
-    <div class="d-two">
-        <section aria-labelledby="dashPeople">
-            <div class="u-title"><h3 id="dashPeople">People <em>in mobility</em></h3></div>
-            <div class="u-card u-table is-two">
-                <table>
-                    <thead><tr><th>Group</th><th class="is-num">People</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($people as [$group, $n, $here, $to]): ?>
-                        <tr><td><a href="?page=<?= h($to) ?>"><?= h($group) ?></a><?php if ($here > 0): ?><small><?= (int)$here ?> at PSU now</small><?php endif; ?></td><td class="is-num"><b><?= number_format($n) ?></b></td></tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+    <div class="k-two">
+        <section class="k-card" aria-labelledby="dashRecent">
+            <div class="k-ch"><h3 id="dashRecent">Recent applications</h3><a href="?page=applications">See all</a></div>
+            <?php if (!$recentApplications): ?><p class="k-none">No applications yet. New ones show here.</p><?php endif; ?>
+            <?php foreach ($recentApplications as $app):
+                $name = trim((string)($app['applicant_name'] ?? '')) ?: 'Unknown';
+                [$stLabel, $stClass] = adminAppStatus($app['status']);
+                $toReview = in_array($stLabel, ['New', 'In review'], true) && canDecideApplications(); ?>
+            <div class="k-row"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($name)) ?></span>
+                <div><b><?= h($name) ?></b><small><?= h($app['program_name'] ?: 'No program') ?></small></div>
+                <span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span>
+                <a class="u-btn is-small<?= $toReview ? '' : ' is-line' ?>" href="?page=applications&amp;open=<?= (int)$app['id'] ?>" aria-label="<?= $toReview ? 'Review' : 'Open' ?> the application of <?= h($name) ?>"><?= $toReview ? 'Review' : 'Open' ?></a></div>
+            <?php endforeach; ?>
         </section>
 
-        <?php if ($canDownloadReports): ?>
-        <section aria-labelledby="dashFiles">
-            <div class="u-title"><h3 id="dashFiles">Reports <em>to download</em></h3></div>
-            <div class="u-card u-table is-two">
-                <table>
-                    <thead><tr><th>Report</th><th class="is-num">File</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($downloads as [$title, $inside, $icon, $type, $file]): ?>
-                        <tr>
-                            <td><span class="u-who"><span class="u-ico" aria-hidden="true"><i class="fa-solid <?= h($icon) ?>"></i></span><span><b><?= h($title) ?></b><small><?= h($inside) ?></small></span></span></td>
-                            <td><span class="u-acts"><a class="u-btn is-small is-line" href="report_download.php?type=<?= h($type) ?>" aria-label="Download <?= h($title) ?> as <?= h($file) ?>"><i class="fa-solid fa-download" aria-hidden="true"></i> <?= h($file) ?></a></span></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+        <section class="k-card" aria-labelledby="dashNext">
+            <div class="k-ch"><h3 id="dashNext">Coming up</h3></div>
+            <?php if (!$coming): ?><p class="k-none">No dates yet. Flights, deadlines and agreements that end show here.</p><?php endif; ?>
+            <?php foreach ($coming as [$day, $what, $detail, $to]): $time = strtotime((string)$day); ?>
+            <a class="k-row" href="?page=<?= h($to) ?>"><span class="k-day"><?= date('M', $time) ?><b><?= date('j', $time) ?></b><?= date('Y', $time) !== date('Y') ? date('Y', $time) : '' ?></span>
+                <div><b><?= h($what) ?></b><small><?= h($detail) ?></small></div></a>
+            <?php endforeach; ?>
         </section>
-        <?php endif; ?>
     </div>
 </div>
-

@@ -1,11 +1,11 @@
 /* Terms of Service and Privacy Policy (public/legal.php). Same colours as the website and login page. */
 *{box-sizing:border-box}
-body{margin:0;background:#f3f5f9;color:#3a4256;font:400 1rem/1.65 'Inter',system-ui,sans-serif}
+body{margin:0;background:#f3f5f9;color:#3a4256;font:400 1rem/1.65 'PSU Font',system-ui,sans-serif}
 a{color:#2f529f}
 a:focus-visible{outline:3px solid #e9c45c;outline-offset:3px;border-radius:6px}
-h1,h2{font-family:'Inter',system-ui,sans-serif;color:#14254f;line-height:1.25}
+h1,h2{font-family:'PSU Font',system-ui,sans-serif;color:#14254f;line-height:1.25}
 .top{padding:16px 20px 76px;border-bottom:4px solid #e9c45c;background:radial-gradient(ellipse 45% 90% at 14% 45%,#4870b8,transparent),radial-gradient(ellipse 40% 90% at 86% 50%,#6078ac,transparent),#2f529f;color:#fff;text-align:center}
-.brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:10px;color:#fff;font:700 1.02rem 'Inter',sans-serif;text-decoration:none}
+.brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:10px;color:#fff;font:700 1.02rem 'PSU Font',sans-serif;text-decoration:none}
 .brand img{width:36px;height:36px;padding:3px;border-radius:50%;background:#fff}
 .top h1{margin:0 0 3px;color:#fff;font-size:1.5rem;letter-spacing:-.02em}
 .top p{max-width:60ch;margin:0 auto;font-size:.92rem;line-height:1.5}

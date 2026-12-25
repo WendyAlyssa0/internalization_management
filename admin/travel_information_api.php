@@ -11,6 +11,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/role_helpers.php';   // campus limit (adminCampusStop)
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -79,6 +80,7 @@ if ($action === 'delete') {
     try {
         $pdo = db();
 
+        adminCampusStop($pdo, 'travel_information', (int)$id);
         /* Existence check */
         $exists = $pdo->prepare("SELECT user_id FROM travel_information WHERE id = ? LIMIT 1");
         $exists->execute([$id]);
@@ -197,6 +199,8 @@ if ($errors) {
 ========================= */
 try {
     $pdo = db();
+    adminCampusStop($pdo, 'users', (int)$userId);
+    if ($id > 0) adminCampusStop($pdo, 'travel_information', (int)$id);
 
     $userStmt = $pdo->prepare("
         SELECT CONCAT(first_name, ' ', last_name) AS full_name

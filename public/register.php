@@ -377,7 +377,7 @@ if ($setupError !== '') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create Account — PSU Internationalization</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="icon" type="image/png" href="../asset/img/psu_logo.png">
     <link rel="stylesheet" href="../asset/css/public/register.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/register.css') ?>">
     <link rel="stylesheet" href="../asset/css/responsive.css">

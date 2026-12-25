@@ -59,12 +59,13 @@ $offset = ($page - 1) * $limit;
    Approve / Mark incomplete buttons, so anyone who can review can see what
    they review. */
 $isAdminRole = in_array($role, ['admin', 'super admin', 'ad', 'sa'], true)
-    || isApprover() || isAdmin() || isSuperAdmin();
+    || isApprover() || isAdmin() || isSuperAdmin()
+    || canManageActivities();   // campus coordinators and OVPLIA staff see the list too; only reviewers get the approve buttons
 $like = '%' . addcslashes($search, '%_\\') . '%';
 
 /* S1: a campus coordinator only sees uploads from their own campus.
    ASSUMES $_SESSION['campus_id'] (same key as applications.php). */
-$scopedCampusId = ($isAdminRole && !isSuperAdmin() && !empty($_SESSION['campus_id'])) ? (int)$_SESSION['campus_id'] : 0;
+$scopedCampusId = adminCampusId();
 
 /* =========================================================
    SCHEMA CHECKS

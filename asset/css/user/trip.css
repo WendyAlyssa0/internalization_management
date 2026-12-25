@@ -47,7 +47,7 @@
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-ban.is-small h2{margin-top:6px;font-size:1.42rem}
 
 /* ---------- Buttons, labels, cards ---------- */
-:is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 20px;border:1px solid #2f529f;border-radius:99px;background:#2f529f;color:#fff;font:700 .92rem/1.25 var(--font-body,Inter,sans-serif);text-align:center;text-decoration:none;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+:is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 20px;border:1px solid #2f529f;border-radius:99px;background:#2f529f;color:#fff;font:700 .92rem/1.25 var(--font-body,'PSU Font',sans-serif);text-align:center;text-decoration:none;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-btn:hover{border-color:#14254f;background:#14254f;color:#fff}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-btn.is-line{border-color:#b9c5de;background:#fff;color:#2f529f}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-btn.is-line:hover{border-color:#2f529f;background:#edf1f8;color:#2f529f}
@@ -142,7 +142,7 @@
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx:focus-within{border-color:#2f529f;box-shadow:0 0 0 3px rgba(47,82,159,.16)}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx > span{display:block;font-size:.79rem;font-weight:700;line-height:1.35;color:#2f529f}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx > span small{font-size:inherit;font-weight:500;color:#566079}
-:is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx :is(input,select,textarea){display:block;width:100%;min-width:0;height:26px;margin:0;padding:0;border:0;border-radius:0;outline:0 !important;background-color:transparent;box-shadow:none;font:500 .95rem/1.4 var(--font-body,Inter,sans-serif);color:#14254f}
+:is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx :is(input,select,textarea){display:block;width:100%;min-width:0;height:26px;margin:0;padding:0;border:0;border-radius:0;outline:0 !important;background-color:transparent;box-shadow:none;font:500 .95rem/1.4 var(--font-body,'PSU Font',sans-serif);color:#14254f}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx select{padding-right:18px}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx textarea{height:auto;min-height:52px;resize:vertical}
 :is(html body.applicant-portal #mainContent,html body.admin-portal) .tp .u-bx ::placeholder{color:#6a7389;opacity:1}

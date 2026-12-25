@@ -12,7 +12,7 @@ body.applicant-portal .sidebar-header {
 
 body.applicant-portal .sidebar-menu {
     padding: 20px 12px 24px;
-    font-family: Inter, system-ui, sans-serif;
+    font-family: 'PSU Font', system-ui, sans-serif;
 }
 
 body.applicant-portal .sidebar-group-label {
@@ -32,7 +32,7 @@ body.applicant-portal .sidebar-menu > li > a {
     margin: 2px 0;
     padding: 10px 12px;
     color: rgba(255, 255, 255, 0.82);
-    font-family: Inter, system-ui, sans-serif;
+    font-family: 'PSU Font', system-ui, sans-serif;
 }
 
 body.applicant-portal .sidebar-menu > li > a i {

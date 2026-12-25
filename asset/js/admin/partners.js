@@ -387,7 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Table actions
     document.getElementById('tableBody').addEventListener('click', (e) => {
-        const btn = e.target.closest('.action-btn[data-act]');
+        const btn = e.target.closest('[data-act]');
         if (!btn) return;
         const tr = btn.closest('tr');
         const act = btn.dataset.act;

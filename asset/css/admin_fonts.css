@@ -1,10 +1,10 @@
 /* Shared typography for every routed admin page. */
 :root {
-    --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    --font-display: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    --font-heading: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    --font-label: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --font-sans: 'PSU Font', 'Segoe UI', system-ui, sans-serif;
+    --font-display: 'PSU Font', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'PSU Font', 'Segoe UI', system-ui, sans-serif;
+    --font-heading: 'PSU Font', 'Segoe UI', system-ui, sans-serif;
+    --font-label: 'PSU Font', 'Segoe UI', system-ui, sans-serif;
 }
 
 body,
@@ -37,7 +37,7 @@ body th,
 body code,
 body kbd,
 body samp {
-    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important;
+    font-family: 'PSU Font', 'Segoe UI', system-ui, sans-serif !important;
 }
 
 body .material-symbols-outlined {
@@ -46,5 +46,5 @@ body .material-symbols-outlined {
 
 /* Titles */
 body :is(h1, h2, h3, h4, h5, h6, .topbar-title) {
-    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important;
+    font-family: 'PSU Font', 'Segoe UI', system-ui, sans-serif !important;
 }

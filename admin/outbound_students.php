@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                              FROM applications a LEFT JOIN users u ON u.id = a.applicant_id WHERE a.id = ?");
         $st->execute([$appId]);
         $app = $st->fetch(PDO::FETCH_ASSOC);
-        if (!$app) throw new RuntimeException('Application not found.');
+        if (!$app || !adminCampusOwns($pdo, 'applications', $appId)) throw new RuntimeException('Application not found.');
         if (!in_array(strtolower(trim((string)$app['status'])), ['approved', 'traveling', 'completed'], true)) {
             throw new RuntimeException('Only approved participants can be marked as arrived.');
         }
@@ -162,7 +162,7 @@ $programCategorySel = $programCategoryCol ? "p.`{$programCategoryCol}`" : "NULL"
 $direction = "LOWER(TRIM(COALESCE(NULLIF(TRIM(a.mobility_type), ''), "
            . (outboundHasColumn($pdo, 'programs', 'mobility_direction') ? "NULLIF(TRIM(p.mobility_direction), ''), " : '')
            . "'outbound')))";
-$where  = "WHERE $direction LIKE 'outbound%'";
+$where  = "WHERE $direction LIKE 'outbound%'" . adminCampusSql('a.applicant_id');
 $params = [];
 if ($search !== '') {
     $where .= " AND (CONCAT_WS(' ', u.first_name, u.last_name) LIKE ? OR u.email LIKE ? OR p.program_name LIKE ?"

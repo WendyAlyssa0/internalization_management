@@ -581,9 +581,7 @@ $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u
 
 <link rel="stylesheet" href="../asset/css/users.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
 <link rel="stylesheet" href="../asset/css/admin/users.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/users.css') ?>">
 
 <div class="content apps-page">

@@ -56,14 +56,13 @@ $sbCount = static function (string $sql, array $args = []): int {
 };
 $sbCanReview = canManageActivities() || isApprover() || isAdmin();
 // Limited to one campus, the lists show only that campus (applications.php, documents.php), so the numbers do too
-$sbCampus = (!isSuperAdmin() && !empty($_SESSION['campus_id'])) ? (int)$_SESSION['campus_id'] : 0;
-$sbOwnCampus = static fn(string $column): string => $sbCampus > 0 ? " AND $column IN (SELECT id FROM users WHERE campus_id = $sbCampus)" : '';
+$sbOwnCampus = static fn(string $column): string => adminCampusSql($column);
 $waiting = [
     'applications'     => $sbCanReview ? $sbCount("SELECT COUNT(*) FROM applications WHERE LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending', '')" . $sbOwnCampus('applicant_id')) : 0,
     'documents'        => $sbCanReview ? $sbCount("SELECT COUNT(*) FROM user_documents WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . $sbOwnCampus('user_id')) : 0,
     'activity_reports' => (canManageActivities() || isAdmin())
-        ? $sbCount("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')")
-          + $sbCount("SELECT COUNT(*) FROM activity_monitoring WHERE supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = ''")
+        ? $sbCount("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . (adminCampusId() > 0 ? " AND ((1 = 1" . $sbOwnCampus('user_id') . ") OR inbound_id IN (SELECT i.id FROM inbound_participants i WHERE 1 = 1" . adminInboundSql('i') . "))" : ''))
+          + $sbCount("SELECT COUNT(*) FROM activity_monitoring WHERE (supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = '')" . $sbOwnCampus('student_id'))
         : 0,
     'notifications'    => $sbCount("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0", [(int)($_SESSION['user_id'] ?? 0)]),
 ];
@@ -135,7 +134,7 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
             <img src="../asset/img/psu_logo.png" alt="PSU logo" class="brand-logo">
             <div class="brand-text">
                 <h4 title="PSU Internationalization">Internationalization</h4>
-                <small><?= $isSuperAdmin ? 'Super Admin' : (isAdmin() ? 'Admin' : 'Admin Portal') ?></small>
+                <small><?= $isSuperAdmin ? 'Super Admin' : (isAdmin() ? 'Admin' : (adminCampusId() > 0 ? 'Campus Coordinator' : 'Admin Portal')) ?></small>
             </div>
         </div>
         <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">
@@ -153,6 +152,11 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
         <li>
             <?= $sbLink('home', ['icon' => 'fa-solid fa-house', 'label' => 'Dashboard', 'title' => 'Dashboard: what needs your attention'], $page, $waiting, 'top-link') ?>
         </li>
+        <?php if (canDownloadReports()): ?>
+        <li>
+            <?= $sbLink('reports', ['icon' => 'fa-solid fa-chart-column', 'label' => 'Reports', 'title' => 'Reports to download'], $page, $waiting, 'top-link') ?>
+        </li>
+        <?php endif; ?>
 
         <?php $g = 0; foreach ($sections as $label => $items):
             if (!$items) continue;

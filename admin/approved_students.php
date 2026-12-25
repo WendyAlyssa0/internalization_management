@@ -96,7 +96,7 @@ LEFT JOIN users u ON a.applicant_id = u.id
 LEFT JOIN programs p ON a.program_id = p.id
 " . ($hasPartnerId ? "LEFT JOIN partners partner ON partner.id = p.partner_id" : '') . "
 LEFT JOIN countries c ON p.country_id = c.id
-WHERE LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
+WHERE LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')" . adminCampusSql('a.applicant_id') . "
 ORDER BY approval_date DESC, a.id DESC
 ";
 
@@ -117,7 +117,7 @@ try {
             LEFT JOIN users u ON a.applicant_id = u.id
             LEFT JOIN programs p ON a.program_id = p.id
             LEFT JOIN countries c ON p.country_id = c.id
-            WHERE LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')
+            WHERE LOWER(TRIM(a.status)) IN ('approved', 'traveling', 'completed')" . adminCampusSql('a.applicant_id') . "
             ORDER BY a.reviewed_at DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $e2) {

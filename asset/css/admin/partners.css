@@ -15,7 +15,7 @@
     gap: 12px; margin: 0 0 22px;
 }
 .pp-head-title {
-    font-family: var(--font, 'Oswald', sans-serif);
+    font-family: var(--font, 'PSU Font', sans-serif);
     font-size: 26px; font-weight: 600; line-height: 1.15;
     color: var(--ink, #0c1f4a); margin: 0;
 }

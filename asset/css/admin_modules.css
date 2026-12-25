@@ -22,7 +22,7 @@
     min-height: 100vh;
     padding: 32px 36px;
     color: var(--admin-text);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
 }
 
 .container .page-header {
@@ -83,7 +83,7 @@
     outline: 0;
     background: transparent;
     color: var(--admin-text);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     font-size: .9rem;
 }
 .container .search-wrap input::placeholder,
@@ -112,7 +112,7 @@
     background-repeat: no-repeat;
     background-position: right 12px center;
     color: var(--admin-text);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     font-size: .875rem;
     cursor: pointer;
 }
@@ -133,7 +133,7 @@
     border-radius: var(--admin-radius-md);
     background: var(--admin-primary);
     color: #fff;
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     font-size: .875rem;
     font-weight: 600;
     cursor: pointer;
@@ -155,7 +155,7 @@
     border-radius: var(--admin-radius-md);
     background: var(--admin-surface);
     color: var(--admin-secondary);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     font-size: .875rem;
     font-weight: 600;
     text-decoration: none;
@@ -334,7 +334,7 @@
     border-radius: var(--admin-radius-md);
     background: transparent;
     color: var(--admin-secondary);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
     font-size: .85rem;
     text-decoration: none;
     cursor: pointer;
@@ -375,12 +375,12 @@
     border-radius: var(--admin-radius-md);
     background: var(--admin-surface);
     color: var(--admin-secondary);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
 }
 .container .btn-confirm {
     border-radius: var(--admin-radius-md);
     background: var(--admin-primary);
-    font-family: 'Oswald', sans-serif;
+    font-family: 'PSU Font', sans-serif;
 }
 
 @media (max-width: 768px) {

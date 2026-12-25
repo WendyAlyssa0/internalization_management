@@ -51,7 +51,7 @@
     --shadow-modal: 0 20px 60px rgba(0,0,0,.18);
 
     --transition: 0.18s ease;
-    --font-sans:  'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-sans:  'PSU Font', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 *, *::before, *::after {

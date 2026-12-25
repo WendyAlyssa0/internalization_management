@@ -328,7 +328,7 @@
     --shadow-lg:  0 10px 15px -3px rgba(12,31,74,.12), 0 4px 6px -2px rgba(12,31,74,.06);
 
     --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    --font-sans:    'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-sans:    'PSU Font', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-heading: 'Fraunces', Georgia, serif;
 }
 
@@ -1017,8 +1017,8 @@
     --shadow-card: 0 20px 40px -10px rgba(12, 31, 74, .12), 0 0 0 1px rgba(12, 31, 74, .03);
     --shadow-lg: 0 24px 48px -12px rgba(12, 31, 74, .28);
 
-    --font-heading: 'Inter', system-ui, sans-serif;
-    --font-body: 'Inter', system-ui, sans-serif;
+    --font-heading: 'PSU Font', system-ui, sans-serif;
+    --font-body: 'PSU Font', system-ui, sans-serif;
     --transition: all .25s cubic-bezier(.4, 0, .2, 1);
 
     --sidebar-w: 272px;

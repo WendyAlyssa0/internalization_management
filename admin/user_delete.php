@@ -63,7 +63,7 @@ function h($v) {
 </head>
 <body>
 
-<div style="padding:20px; font-family:Oswald,sans-serif;">
+<div style="padding:20px; font-family:'PSU Font',sans-serif;">
 
     <h2>Delete User</h2>
 

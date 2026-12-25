@@ -142,6 +142,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int)($_POST['id'] ?? 0);
 
         try {
+            if ($id > 0 && !adminCampusOwns($pdo, 'inbound_participants', $id)) {
+                throw new RuntimeException('This participant belongs to another campus.');
+            }
             if ($action === 'delete' && $id > 0) {
                 if (inboundPortalReady($pdo)) {
                     $subs = $pdo->prepare('SELECT COUNT(*) FROM post_program_submissions WHERE inbound_id = ?');
@@ -411,6 +414,7 @@ $participants = $pdo->query("
            0 AS pp_total, 0 AS pp_pending") . "
     FROM inbound_participants i
     LEFT JOIN programs p ON p.id = i.program_id
+    WHERE 1 = 1" . adminInboundSql('i') . "
     ORDER BY i.created_at DESC, i.id DESC
 ")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {

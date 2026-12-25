@@ -115,7 +115,7 @@ try {
 
 /* Dropdown data */
 $programTypes = $pdo->query("SELECT id, category_name FROM program_category WHERE LOWER(status) = 'active' ORDER BY category_name")->fetchAll(PDO::FETCH_ASSOC);
-$campusOptions = $pdo->query("SELECT id, campus_name FROM campuses WHERE LOWER(status) = 'active' ORDER BY campus_name")->fetchAll(PDO::FETCH_ASSOC);
+$campusOptions = $pdo->query("SELECT id, campus_name FROM campuses WHERE LOWER(status) = 'active'" . (adminCampusId() > 0 ? ' AND id = ' . adminCampusId() : '') . " ORDER BY campus_name")->fetchAll(PDO::FETCH_ASSOC);
 $degreeProgramOptions = $pdo->query("
     SELECT dp.id, dp.program_name, dp.campus_id, c.campus_name
     FROM degree_programs dp
@@ -157,6 +157,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     $action = $_POST['action'];
+    /* A Campus Coordinator changes only the programs of their own campus */
+    if ((int)($_POST['id'] ?? 0) > 0) adminCampusStop($pdo, 'program', (int)$_POST['id']);
+    if (adminCampusId() > 0 && $action === 'save') $_POST['eligible_campuses'] = [adminCampusId()];
 
     /* ---------- DELETE ---------- */
     if ($action === 'delete') {
@@ -505,7 +508,7 @@ foreach ($partners as $pp) {
 
 /* Search: program, partner or country */
 $from   = "FROM programs p LEFT JOIN partners pr ON p.partner_id = pr.id LEFT JOIN countries co ON co.id = p.country_id";
-$where  = 'WHERE 1=1';
+$where  = 'WHERE 1=1' . adminProgramSql('p');
 $params = [];
 if ($search !== '') {
     $where .= " AND (p.program_name LIKE :q1 OR pr.institution_name LIKE :q2 OR co.country_name LIKE :q3)";
@@ -533,7 +536,7 @@ if ($page > $totalPages) {
 /* S9: expose applications_closed so the UI can flag it */
 $stmt = $pdo->prepare("
     SELECT p.*,
-           pr.institution_name,
+           pr.institution_name, " . (adminCampusId() > 0 ? '(' . adminProgramCampusText('p') . " = '," . adminCampusId() . ",')" : '1') . " AS can_change,
            (SELECT COUNT(*) FROM applications a
              WHERE a.program_id = p.id AND LOWER(TRIM(a.status)) = 'approved') AS filled_slots,
            (SELECT COUNT(*) FROM applications a2 WHERE a2.program_id = p.id) AS application_count,
@@ -614,8 +617,10 @@ $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <td>
                         <span class="u-acts">
                             <button type="button" class="u-btn is-small p-view open-btn">View details</button>
+                            <?php if (!empty($p['can_change'])): ?>
                             <button type="button" class="p-act edit-btn" title="Edit" aria-label="Edit <?= h($p['program_name']) ?>" data-program='<?= htmlspecialchars(json_encode($p, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>'><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
                             <button type="button" class="p-act delete-btn" title="Delete" aria-label="Delete <?= h($p['program_name']) ?>" data-id="<?= (int)$p['id'] ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                            <?php else: ?><small class="p-office" title="This program is for several campuses. Only the Internationalization Office can change it."><i class="fa-solid fa-lock" aria-hidden="true"></i> Office program</small><?php endif; ?>
                         </span>
                         <!-- What the window shows (programs.js) -->
                         <template>

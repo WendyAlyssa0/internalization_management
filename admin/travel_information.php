@@ -138,6 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     if ($id <= 0 || !isset($tiStatuses[$status])) {
         $tvJson(['success' => false, 'message' => 'Invalid data.']);
     }
+    adminCampusStop($pdo, 'travel_information', $id);
     try {
         $chk = $pdo->prepare("SELECT COUNT(*) FROM travel_information WHERE id = ?");
         $chk->execute([$id]);
@@ -178,6 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), 
     if ($id <= 0) {
         $tvJson(['success' => false, 'message' => 'Invalid data.']);
     }
+    adminCampusStop($pdo, 'travel_information', $id);
     try {
         $st = $pdo->prepare("SELECT * FROM travel_information WHERE id = ?");
         $st->execute([$id]);
@@ -256,6 +258,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         $u->execute([$userIdIn]);
         if ($userIdIn <= 0 || !(int)$u->fetchColumn()) $errors['application_id'] = 'Choose the participant.';
     }
+
+    if ($id > 0) adminCampusStop($pdo, 'travel_information', $id);
+    if ($userIdIn > 0) adminCampusStop($pdo, 'users', $userIdIn);
 
     foreach ($tvFields as $name => [$label, $type, $max]) {
         if (!$has($name)) continue;                       // column not added yet
@@ -361,6 +366,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'revie
     if ($id <= 0 || !in_array($decision, ['approved', 'incomplete'], true) || !$reviewOn) {
         $tvJson(['success' => false, 'message' => 'Invalid data.']);
     }
+    adminCampusStop($pdo, 'travel_information', $id);
     if ($decision === 'incomplete' && $remark === '') $remark = 'Incomplete – please comply.';
     try {
         $pdo->prepare("UPDATE travel_information SET review_status = ?, review_remark = ?, reviewed_at = NOW() WHERE id = ?")
@@ -412,7 +418,8 @@ if ($hasApps) {
               . ", a.mobility_type AS app_mobility_type, TRIM(CONCAT(COALESCE(a.semester,''),' ',COALESCE(a.school_year,''))) AS app_term";
 }
 
-$where = [];
+$ownCampus = '1 = 1' . adminCampusSql('t.user_id');   // a coordinator sees only their campus
+$where = [$ownCampus];
 $params = [];
 if ($search !== '') {
     $or = ["CONCAT(COALESCE(u.first_name,''),' ',COALESCE(u.last_name,'')) LIKE ?"];
@@ -452,14 +459,14 @@ $loadError = '';
 $todayStr = date('Y-m-d');
 try {
     $statsSql = $has('travel_status')
-        ? "SELECT $statusSql AS s, COUNT(*) AS n $from GROUP BY $statusSql"
-        : "SELECT 'pending' AS s, COUNT(*) AS n FROM travel_information";
+        ? "SELECT $statusSql AS s, COUNT(*) AS n $from WHERE $ownCampus GROUP BY $statusSql"
+        : "SELECT 'pending' AS s, COUNT(*) AS n FROM travel_information t WHERE $ownCampus";
     foreach ($pdo->query($statsSql) as $r) {
         $stats['total'] += (int)$r['n'];
         if (isset($stats[$r['s']])) $stats[$r['s']] += (int)$r['n'];
     }
     if ($hasArrival) {
-        $stats['arrived'] = (int)$pdo->query("SELECT COUNT(*) FROM travel_information WHERE arrival_confirmed_at IS NOT NULL")->fetchColumn();
+        $stats['arrived'] = (int)$pdo->query("SELECT COUNT(*) FROM travel_information t WHERE t.arrival_confirmed_at IS NOT NULL AND $ownCampus")->fetchColumn();
     }
 
     $st = $pdo->prepare("SELECT COUNT(*) $from $whereSql");
@@ -477,7 +484,7 @@ try {
 
     // Next departures (pending trips in the next 30 days)
     $st = $pdo->prepare("SELECT t.*, u.first_name, u.last_name, u.email AS user_email $progCols
-                         $from WHERE $statusSql = 'pending' AND t.departure_date >= ? AND t.departure_date <= ?
+                         $from WHERE $ownCampus AND $statusSql = 'pending' AND t.departure_date >= ? AND t.departure_date <= ?
                          ORDER BY t.departure_date ASC, t.departure_time ASC LIMIT 6");
     $st->execute([$todayStr, date('Y-m-d', strtotime('+30 days'))]);
     $upcoming = $st->fetchAll(PDO::FETCH_ASSOC);
@@ -492,7 +499,7 @@ try {
                            JOIN users u ON u.id = a.applicant_id
                            LEFT JOIN programs p ON p.id = a.program_id"
                           . ($hasGeo ? " LEFT JOIN countries c ON c.id = p.country_id LEFT JOIN partners pr ON pr.id = p.partner_id" : "") . "
-                           WHERE " . sprintf($approvedSql, 'a') . "
+                           WHERE " . sprintf($approvedSql, 'a') . adminCampusSql('a.applicant_id') . "
                            ORDER BY p.program_name, u.last_name, u.first_name");
         $participants = $st->fetchAll(PDO::FETCH_ASSOC);
         foreach ($participants as $ap) {
@@ -503,7 +510,7 @@ try {
         $participants = $pdo->query("SELECT NULL AS app_id, id AS applicant_id, first_name, last_name, email, NULL AS program_id,
                                             NULL AS program_name, NULL AS country_name, NULL AS institution_name,
                                             NULL AS program_start, NULL AS program_end
-                                     FROM users ORDER BY last_name, first_name LIMIT 2000")->fetchAll(PDO::FETCH_ASSOC);
+                                     FROM users WHERE 1 = 1" . adminCampusSql('id') . " ORDER BY last_name, first_name LIMIT 2000")->fetchAll(PDO::FETCH_ASSOC);
     }
 } catch (Throwable $e) {
     error_log('travel list failed: ' . $e->getMessage());

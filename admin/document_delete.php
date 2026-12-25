@@ -43,6 +43,7 @@ if ($id <= 0 || $table === '') {
 }
 
 $pdo = db();
+adminCampusStop($pdo, $table, $id);   // only the campus of the coordinator
 
 /* FETCH FILE PATH */
 $row = $pdo->prepare("SELECT file_path FROM $table WHERE id = ?");
@@ -73,6 +74,7 @@ try {
         }
     }
 
+    adminLog($pdo, 'delete_document', 'Document #' . $id . ' (' . $source . ') deleted');
     echo json_encode(['success' => true, 'message' => 'Document deleted']);
 } catch (Throwable $e) {
     error_log('document_delete: ' . $e->getMessage());

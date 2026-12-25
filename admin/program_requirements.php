@@ -90,6 +90,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $travelLocked) {
     exit();
 }
 
+/* A Campus Coordinator changes only the requirements of their own campus's programs */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && adminCampusId() > 0) {
+    $campusPrograms = array_map('intval', (array)($_POST['program_ids'] ?? ($_POST['program_id'] ?? [])));
+    foreach (['program_requirement_id', 'id'] as $campusKey) {
+        if ((int)($_POST[$campusKey] ?? 0) <= 0) continue;
+        $campusRow = $pdo->prepare("SELECT program_id FROM {$table} WHERE id = ?");
+        $campusRow->execute([(int)$_POST[$campusKey]]);
+        $campusPrograms[] = (int)$campusRow->fetchColumn();
+    }
+    foreach ($campusPrograms as $campusProgram) adminCampusStop($pdo, 'program', $campusProgram);
+}
+
 /* ===================================================
    AJAX ENDPOINT (switch when a requirement is submitted)
    submit_with_application = 1: uploaded with the application (e.g. letter of intent)
@@ -480,7 +492,7 @@ function templateDisplayName(string $path, string $requirementName): string {
 }
 
 /* Fetch Programs & Requirements */
-$programs = $pdo->query("SELECT p.id, p.program_name, {$programCategorySel} AS program_category FROM programs p ORDER BY p.program_name")->fetchAll(PDO::FETCH_ASSOC);
+$programs = $pdo->query("SELECT p.id, p.program_name, {$programCategorySel} AS program_category FROM programs p WHERE 1 = 1" . adminProgramSql('p') . " ORDER BY p.program_name")->fetchAll(PDO::FETCH_ASSOC);
 $masterRequirements = $pdo->query("SELECT id, requirement_name FROM requirements ORDER BY requirement_name")->fetchAll(PDO::FETCH_ASSOC);
 
 /* Assignments for this page only. Filters and paging run in the browser,
@@ -495,7 +507,7 @@ $stmt = $pdo->prepare("
     FROM {$table} pr
     INNER JOIN programs p ON pr.program_id = p.id
     INNER JOIN requirements r ON pr.requirement_id = r.id
-    WHERE 1 = 1" . ($categoryReady ? " AND COALESCE(pr.requirement_category, 'program') = 'program'" : '') . "
+    WHERE 1 = 1" . ($categoryReady ? " AND COALESCE(pr.requirement_category, 'program') = 'program'" : '') . adminProgramSql('p') . "
     ORDER BY pr.created_at DESC
 ");
 $stmt->execute();

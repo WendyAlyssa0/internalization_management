@@ -1,0 +1,191 @@
+/* THE NEW ADMIN PAGES: Dashboard, Applications, Partners and Reports. Loaded in admin/dashboard.php.
+   Every name starts with k-. It works only inside <div class="tp mk">. The shared parts (buttons, labels, tables)
+   are in user/trip.css and admin/admin_theme.css. */
+
+/* ---------- 1. Banner with a button, a campus box and the work waiting ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban{display:block;min-height:0;padding:20px 24px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban .u-ban-in{width:100%}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban.has-side canvas{left:-250px;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban:has(.k-todo) canvas{left:-292px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-head{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-head > div{min-width:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban h2{margin:0;font-size:1.5rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban p{margin:3px 0 0;max-width:none;font-size:1rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ban .k-head > .u-btn{flex:none;margin:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-campus{position:relative;display:inline-flex;align-items:center;gap:9px;flex:none;max-width:100%;min-height:44px;margin:0;padding:0 16px;border:1px solid rgba(255,255,255,.55);border-radius:99px;background:rgba(20,37,79,.72);color:#fff;font-size:.95rem;font-weight:700}
+html body:is(.admin-portal,#a#a) .tp.mk .k-campus select{appearance:none;width:100%;min-width:0;height:42px;margin:0 -26px 0 0;padding:0 26px 0 0;border:0;background:none;box-shadow:none;color:#fff;font:700 .95rem/1 var(--font);cursor:pointer}
+html body:is(.admin-portal,#a#a) .tp.mk .k-campus select option{background:#fff;color:#14254f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-campus > i{color:#e9c45c;pointer-events:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-campus:focus-within{outline:3px solid #e9c45c;outline-offset:2px}html body:is(.admin-portal,#a#a) .tp.mk .k-campus select:focus-visible{outline:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:12px 14px;border:1px solid rgba(255,255,255,.3);border-radius:14px;background:#1b3066;color:#fff;text-decoration:none;transition:background-color .15s,border-color .15s}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo a:hover{border-color:#e9c45c;background:#14254f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo b{grid-row:1/3;min-width:24px;font-size:1.8rem;font-weight:800;line-height:1;color:#e9c45c}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo span{font-weight:700;font-size:1rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo small{grid-column:2;color:#eef2fb;font-size:.86rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo i{grid-row:1/3;grid-column:3}
+html body:is(.admin-portal,#a#a) .tp.mk .k-todo .is-done{background:#29427c}html body:is(.admin-portal,#a#a) .tp.mk .k-todo .is-done b{color:#fff}
+
+/* ---------- 2. Card and its title ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-card{margin:0 0 16px;padding:0;overflow:hidden;border:1px solid #dce1ea;border-radius:16px;background:#fff;box-shadow:0 8px 20px -14px rgba(20,37,79,.35)}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ch{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:14px 18px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ch h3{font-size:1.14rem;font-weight:700;color:#14254f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ch small{color:#566079;font-size:.9rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-ch a,html body:is(.admin-portal,#a#a) .tp.mk .k-link{color:#2f529f;font-weight:700;font-size:.95rem;text-decoration:none}html body:is(.admin-portal,#a#a) .tp.mk .k-ch a:hover,html body:is(.admin-portal,#a#a) .tp.mk .k-link:hover{text-decoration:underline}
+html body:is(.admin-portal,#a#a) .tp.mk .k-none{margin:0;padding:16px 18px;border-top:1px solid #e8ebf2;color:#566079}
+html body:is(.admin-portal,#a#a) .tp.mk .k-two{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:start}
+
+/* ---------- 3. Overview: numbers that open ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #e8ebf2}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig button{position:relative;margin:0;padding:14px 18px;border:0;border-left:1px solid #e8ebf2;border-radius:0;background:#fff;box-shadow:none;color:#14254f;font:500 1rem/1.3 var(--font);text-align:left;cursor:pointer;transition:background-color .15s}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig button:first-child{border-left:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig button:hover{background:#f3f6fc}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig b{display:block;font-size:1.8rem;font-weight:800;line-height:1.15}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig span{color:#566079;font-size:.94rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig i{position:absolute;right:14px;top:20px;color:#2f529f;font-size:.8rem;transition:transform .2s}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig [aria-selected=true]{background:#edf1f8;box-shadow:inset 0 -4px 0 #e9c45c}html body:is(.admin-portal,#a#a) .tp.mk .k-fig [aria-selected=true] i{transform:rotate(180deg)}html body:is(.admin-portal,#a#a) .tp.mk .k-fig [aria-selected=true] span{color:#14254f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-fig button:focus-visible{outline-offset:-4px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 36px;padding:16px 18px;border-top:1px solid #dce1ea;background:#f7f9fd;animation:u-win .25s ease-out}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars h4{margin:0 0 6px;font:700 1rem/1.4 var(--font-heading);color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars p{display:grid;grid-template-columns:minmax(0,9.5rem) minmax(0,1fr) 34px;align-items:center;gap:10px;margin:0;padding:6px 0;color:#14254f;font-size:.95rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars s{display:block;height:10px;border-radius:0 4px 4px 0;background:#2f529f;text-decoration:none;transform-origin:left;animation:k-bar .5s ease-out}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars .k-rest s{background:#b9c5de}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars p b{font-weight:700;text-align:right}
+html body:is(.admin-portal,#a#a) .tp.mk .k-bars .k-none{display:block;padding:6px 0;border:0;color:#566079}
+html body:is(.admin-portal,#a#a) .tp.mk .k-link{grid-column:1/-1;justify-self:start;padding:8px 0 0}html body:is(.admin-portal,#a#a) .tp.mk .k-link i{margin-left:4px;font-size:.75rem}
+@keyframes k-bar{from{transform:scaleX(0)}}
+
+/* ---------- 4. Mobility journey ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-way{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 18px 16px;text-align:center}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way::before{content:"";position:absolute;left:12%;right:12%;top:30px;border-top:3px dashed #b9c5de}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way a{position:relative;color:#14254f;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way i{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 6px;border:4px solid #fff;border-radius:50%;background:#e4eaf6;color:#2f529f;font-size:1.1rem;transition:background-color .15s,color .15s}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way .is-new i{background:#e9c45c;color:#14254f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way a:hover i{background:#2f529f;color:#fff}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way b{display:block;font-size:1.45rem;font-weight:800;line-height:1.1}
+html body:is(.admin-portal,#a#a) .tp.mk .k-way span{color:#566079;font-size:.95rem}
+
+/* ---------- 5. Rows: a person, a date ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-row{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:11px 18px;border:0;border-top:1px solid #e8ebf2;border-radius:0;background:none;box-shadow:none;color:#14254f;font:500 1rem/1.4 var(--font);text-align:left;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-row > div{flex:1;min-width:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-row div b{display:block;font-weight:700;font-size:.98rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body:is(.admin-portal,#a#a) .tp.mk .k-row small{display:block;color:#566079;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body:is(.admin-portal,#a#a) .tp.mk a.k-row:hover,html body:is(.admin-portal,#a#a) .tp.mk button.k-row:hover{background:#f3f6fc}
+html body:is(.admin-portal,#a#a) .tp.mk .k-row > .u-tag,html body:is(.admin-portal,#a#a) .tp.mk .k-row > .u-btn{flex:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-day{flex:none;width:52px;padding:5px 0 6px;border-radius:11px;background:#2f529f;color:#fff;text-align:center;font-size:.78rem;font-weight:700;line-height:1.2}
+html body:is(.admin-portal,#a#a) .tp.mk .k-day b{display:block;font-size:1.25rem;font-weight:800;line-height:1.1;color:#e9c45c}
+html body:is(.admin-portal,#a#a) .tp.mk .u-ava.is-box{border-radius:11px;font-size:.95rem}
+
+/* ---------- 6. Tabs, search and small filters in the top of a card ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-tabs{display:flex;gap:24px;padding:0 18px;overflow-x:auto;border-bottom:1px solid #dce1ea;scrollbar-width:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-tabs a{display:flex;align-items:center;gap:7px;height:52px;border-bottom:3px solid transparent;color:#566079;font-weight:700;font-size:1rem;white-space:nowrap;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-tabs a:hover{color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-tabs span{padding:1px 9px;border-radius:99px;background:#e4eaf6;color:#14254f;font-size:.84rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-tabs .is-on{border-color:#e9c45c;color:#2f529f}html body:is(.admin-portal,#a#a) .tp.mk .k-tabs .is-on span{background:#2f529f;color:#fff}
+html body:is(.admin-portal,#a#a) .tp.mk .k-tools{display:flex;gap:10px;padding:14px 18px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-tools > *{flex:none}html body:is(.admin-portal,#a#a) .tp.mk .k-tools .a-search{flex:1 1 0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-card .a-filters{margin:0;border-width:1px 0;border-radius:0;background:#f7f9fd;box-shadow:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-chips{display:flex;gap:8px;padding:0 18px 14px;overflow-x:auto;scrollbar-width:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-chips a{flex:none;padding:7px 14px;border:1px solid #dce1ea;border-radius:99px;background:#fff;color:#33415f;font-size:.92rem;font-weight:700;text-decoration:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-chips a:hover{border-color:#2f529f}html body:is(.admin-portal,#a#a) .tp.mk .k-chips .is-on{border-color:#2f529f;background:#2f529f;color:#fff}
+html body:is(.admin-portal,#a#a) .tp.mk .k-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0;padding:16px 18px}
+html body:is(.admin-portal,#a#a) .tp.mk .k-now{margin:0;padding:0 18px 14px;color:#566079}html body:is(.admin-portal,#a#a) .tp.mk .k-now a{margin-left:8px;color:#2f529f;font-weight:700}
+html body:is(.admin-portal,#a#a) .tp.mk .k-name{display:block;margin:0;padding:0;border:0;background:none;box-shadow:none;color:#2f529f;font:700 .98rem/1.4 var(--font);text-align:left;overflow-wrap:break-word;cursor:pointer}html body:is(.admin-portal,#a#a) .tp.mk .k-name:hover{text-decoration:underline}
+html body:is(.admin-portal,#a#a) .tp.mk .k-act{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border:1px solid #dce1ea;border-radius:11px;background:#fff;box-shadow:none;color:#5b6b86;font-size:1rem;cursor:pointer;transition:border-color .15s,color .15s}
+html body:is(.admin-portal,#a#a) .tp.mk .k-act:hover{border-color:#2f529f;color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-logo{position:relative;display:grid;place-items:center;flex:none;overflow:hidden;width:42px;height:42px;border-radius:11px;background:#e4eaf6;color:#2f529f;font-weight:700;font-size:.86rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-logo img{position:absolute;inset:0;width:100%;height:100%;padding:3px;object-fit:contain;background:#fff;border:1px solid #dce1ea;border-radius:11px}
+
+html body:is(.admin-portal,#a#a) .tp.mk .k-reports th:last-child{text-align:right}
+
+/* ---------- 7. List on the left, details on the right ---------- */
+html body:is(.admin-portal,#a#a) .tp.mk .k-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+html body:is(.admin-portal,#a#a) .tp.mk .k-split .k-row{cursor:pointer}
+html body:is(.admin-portal,#a#a) .tp.mk .k-split .k-row.is-on{background:#edf1f8;box-shadow:inset 4px 0 0 #e9c45c}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps{display:flex;margin:0;padding:16px 8px 12px;list-style:none}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps li{position:relative;flex:1;padding-top:26px;text-align:center;font-size:.88rem;color:#566079}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps li::before{content:"";position:absolute;z-index:1;left:50%;top:3px;width:17px;height:17px;margin-left:-8.5px;border:3px solid #b9c5de;border-radius:50%;background:#fff;box-sizing:border-box}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps li + li::after{content:"";position:absolute;right:50%;top:10px;width:100%;border-top:3px solid #dce1ea}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps .is-done::before{border-color:#2f529f;background:#2f529f}html body:is(.admin-portal,#a#a) .tp.mk .k-steps .is-done + li::after{border-color:#2f529f}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps .is-now{color:#14254f;font-weight:700}html body:is(.admin-portal,#a#a) .tp.mk .k-steps .is-now::before{border-color:#e9c45c;background:#e9c45c}
+html body:is(.admin-portal,#a#a) .tp.mk .k-steps .is-fail{color:#8c1d18;font-weight:700}html body:is(.admin-portal,#a#a) .tp.mk .k-steps .is-fail::before{border-color:#b3261e;background:#b3261e}
+html body:is(.admin-portal,#a#a) .tp.mk .k-facts{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-facts div{padding:9px 0;border-top:1px solid #e8ebf2;min-width:0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-facts .is-wide{grid-column:1/-1}
+html body:is(.admin-portal,#a#a) .tp.mk .k-facts dt{color:#566079;font-weight:500;font-size:.88rem}
+html body:is(.admin-portal,#a#a) .tp.mk .k-facts dd{margin:0;color:#14254f;font-weight:700;font-size:.98rem;overflow-wrap:anywhere}
+html body:is(.admin-portal,#a#a) .tp.mk .k-facts .is-long{font-weight:500;white-space:pre-wrap}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files{margin:12px 0 4px;padding:4px 14px;border-radius:12px;background:#f7f9fd}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files p{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;color:#14254f;font-size:.96rem}html body:is(.admin-portal,#a#a) .tp.mk .k-files p + p{border-top:1px solid #e8ebf2}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files i{color:#2f529f}html body:is(.admin-portal,#a#a) .tp.mk .k-files a{margin-left:auto;color:#2f529f;font-weight:700}html body:is(.admin-portal,#a#a) .tp.mk .k-files small{margin-left:auto;color:#566079}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files p > i{flex:none;width:20px;text-align:center}html body:is(.admin-portal,#a#a) .tp.mk .k-files p > span{min-width:0}html body:is(.admin-portal,#a#a) .tp.mk .k-files p > span small{display:block;margin:0;font-size:.86rem;color:#566079}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-seen i,html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-seen span small{color:#1a6d3b}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-missing i,html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-missing span small,html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-lost i,html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-lost span small{color:#b3261e}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-open{margin:0 -14px;padding-inline:14px;background:#fdf6e0}
+html body:is(.admin-portal,#a#a) .tp.mk .k-files .k-open{flex:none;padding:7px 16px;border:1px solid #2f529f;border-radius:99px;background:#fff;text-decoration:none}html body:is(.admin-portal,#a#a) .tp.mk .k-files .is-open .k-open{background:#2f529f;color:#fff}html body:is(.admin-portal,#a#a) .tp.mk .k-files .k-open:hover{border-color:#14254f;background:#14254f;color:#fff}
+html body:is(.admin-portal,#a#a) .tp.mk .k-lock{flex:1 1 100%;margin:0;padding:10px 14px;border-left:4px solid #e9c45c;border-radius:10px;background:#fdf6e0;color:#14254f;font-weight:600}
+html body:is(.admin-portal,#a#a) .tp.mk .u-win-end .u-btn:disabled{border-color:#dce1ea;background:#e4eaf6;color:#5b6b86;cursor:not-allowed}
+
+/* ---------- 8. Screen sizes ---------- */
+@media (min-width:861px){
+  html body:is(.admin-portal,#a#a) .tp.mk table :is(th,td):first-child{padding-left:18px}html body:is(.admin-portal,#a#a) .tp.mk table :is(th,td):last-child{padding-right:18px}
+}
+@media (min-width:1180px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win{position:static;display:block;padding:0;background:none;animation:none}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win-box{max-width:none;max-height:none;border:1px solid #2f529f;border-radius:16px;box-shadow:0 8px 20px -14px rgba(20,37,79,.35)}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win .u-x{display:none}html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win .u-win-in{overflow:visible;padding:4px 18px 14px}html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win #m-close{display:none}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win .u-win-end:not(:has(.u-btn:not([hidden],#m-close))){display:none}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win .u-win-end .u-btn{flex:1}
+}
+@media (max-width:1179px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:1000px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-todo{grid-template-columns:1fr 1fr}
+}
+@media (max-width:860px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-ban{padding:16px}html body:is(.admin-portal,#a#a) .tp.mk .k-ban h2{font-size:1.3rem}html body:is(.admin-portal,#a#a) .tp.mk .k-ban p{max-width:none;font-size:.95rem}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-ban.has-side canvas,html body:is(.admin-portal,#a#a) .tp.mk .k-ban:has(.k-todo) canvas{left:-50px}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-head:has(.k-campus){flex-direction:column;align-items:flex-start;gap:10px}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-two,html body:is(.admin-portal,#a#a) .tp.mk .k-bars{grid-template-columns:minmax(0,1fr)}html body:is(.admin-portal,#a#a) .tp.mk .k-bars{gap:14px}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-fig{grid-template-columns:1fr 1fr}html body:is(.admin-portal,#a#a) .tp.mk .k-fig button{padding:11px 14px;border-left:0;border-top:1px solid #e8ebf2}html body:is(.admin-portal,#a#a) .tp.mk .k-fig button:nth-child(even){border-left:1px solid #e8ebf2}html body:is(.admin-portal,#a#a) .tp.mk .k-fig button:nth-child(-n+2){border-top:0}html body:is(.admin-portal,#a#a) .tp.mk .k-fig button:last-child{grid-column:1/-1}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-way{padding:4px 6px 14px}html body:is(.admin-portal,#a#a) .tp.mk .k-way i{width:46px;height:46px}html body:is(.admin-portal,#a#a) .tp.mk .k-way::before{top:27px}html body:is(.admin-portal,#a#a) .tp.mk .k-way span{font-size:.84rem}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-filters{grid-template-columns:1fr 1fr;padding:14px}
+}
+@media (max-width:640px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-ban.has-side .k-head > .u-btn{width:48px;height:48px;padding:0}html body:is(.admin-portal,#a#a) .tp.mk .k-ban.has-side .k-head > .u-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-todo a{align-items:start;gap:0 9px;padding:11px 10px}html body:is(.admin-portal,#a#a) .tp.mk .k-todo i{display:none}html body:is(.admin-portal,#a#a) .tp.mk .k-todo span{font-size:.86rem;line-height:1.35}html body:is(.admin-portal,#a#a) .tp.mk .k-todo small{font-size:.8rem}html body:is(.admin-portal,#a#a) .tp.mk .k-todo b{min-width:18px;font-size:1.55rem}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-way span{font-size:.76rem}
+  html body:is(.admin-portal,#a#a) .tp.mk .parts-find .u-btn{display:none}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-row{padding:11px 14px}html body:is(.admin-portal,#a#a) .tp.mk .k-row > .u-btn{display:none}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-tabs{gap:20px;padding:0 14px}html body:is(.admin-portal,#a#a) .tp.mk .k-tools{padding:12px 14px}html body:is(.admin-portal,#a#a) .tp.mk .k-chips{padding:0 14px 12px}html body:is(.admin-portal,#a#a) .tp.mk .k-ch{padding:13px 14px}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-tools > .u-btn{width:46px;padding:0}html body:is(.admin-portal,#a#a) .tp.mk .k-tools > .u-btn .k-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-split .u-win-box{max-height:100vh;height:100%;border-radius:0}
+  html body:is(.admin-portal,#a#a) .tp.mk .k-bars p{grid-template-columns:minmax(0,8rem) minmax(0,1fr) 30px}
+}
+@media (max-width:480px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-filters{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:360px){
+  html body:is(.admin-portal,#a#a) .tp.mk .k-way span{font-size:.66rem}html body:is(.admin-portal,#a#a) .tp.mk .k-todo{grid-template-columns:minmax(0,1fr)}html body:is(.admin-portal,#a#a) .tp.mk .k-steps li{font-size:.76rem}
+}
+@media (prefers-reduced-motion:reduce){html body:is(.admin-portal,#a#a) .tp.mk *{animation:none !important;transition:none !important}}
+
+/* The small group name above the page name in the top bar */
+html body.admin-portal .topbar .topbar-group{display:block;color:#566079;font-size:.86rem;font-weight:500;line-height:1.2}
+@media (max-width:640px){html body.admin-portal .topbar .topbar-group{display:none}}
+
+/* The "Add ..." button inside the banner of every list page (admin_parts.js, 4) */
+html body:is(.admin-portal,#a#a) .tp .u-ban.has-add{justify-content:space-between;gap:16px}
+html body:is(.admin-portal,#a#a) .tp .u-ban.has-add canvas{left:-250px;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+html body:is(.admin-portal,#a#a) .tp .u-ban .k-add{position:relative;flex:none;margin:0}
+@media (max-width:640px){
+  html body:is(.admin-portal,#a#a) .tp .u-ban.has-add canvas{left:-50px}
+  html body:is(.admin-portal,#a#a) .tp .u-ban.has-add .u-ban-in{flex:1;width:auto;min-width:0}
+  html body:is(.admin-portal,#a#a) .tp .u-ban.has-add p{max-width:none}
+  html body:is(.admin-portal,#a#a) .tp .u-ban .k-add{width:48px;height:48px;padding:0}html body:is(.admin-portal,#a#a) .tp .u-ban .k-add span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+/* A long row of tabs gets its own line, so the search box keeps its room */
+html body.admin-portal .apps-page :is(.tabs,.apps-tabs):has(> :nth-child(5)){order:3;flex:0 1 auto}
+html body.admin-portal .apps-page :is(.toolbar,.apps-toolbar):has(.apps-tabs > :nth-child(5)) > .search-wrap{flex:1 1 60% !important}

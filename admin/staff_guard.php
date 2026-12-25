@@ -52,5 +52,33 @@ if (!defined('ADMIN_STAFF_GUARD')) {
         }
         exit;
     }
+
+    /* A Campus Coordinator is limited to one campus (admin/role_helpers.php, "CAMPUS LIMIT").
+       It is read from the database each time, never only from the login. */
+    unset($_SESSION['campus_id']);
+    if ($guardRole === 'campus coordinator') {
+        require_once __DIR__ . '/../config/db.php';
+        try {
+            $guardCampus = db()->prepare('SELECT campus_id FROM users WHERE id = ?');
+            $guardCampus->execute([(int)$_SESSION['user_id']]);
+            $guardCampus = (int)$guardCampus->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('staff_guard campus: ' . $e->getMessage());
+            $guardCampus = 0;
+        }
+        if ($guardCampus <= 0) {
+            while (ob_get_level() > 0) ob_end_clean();
+            http_response_code(403);
+            if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html') && empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+                require_once __DIR__ . '/no_campus.php';
+            } else {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'ok' => false, 'message' => 'Your account has no campus yet. Ask the Super Admin to set it.']);
+            }
+            exit;
+        }
+        $_SESSION['campus_id'] = $guardCampus;
+        unset($guardCampus);
+    }
     unset($guardRole, $guardAliases);
 }

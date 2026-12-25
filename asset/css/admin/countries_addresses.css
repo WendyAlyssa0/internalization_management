@@ -24,7 +24,7 @@
     --shadow-lg: 0 10px 15px -3px rgba(12,31,74,.12), 0 4px 6px -2px rgba(12,31,74,.06);
     --shadow-modal: 0 25px 50px -12px rgba(29,63,147,.35);
     --transition: .2s cubic-bezier(.4, 0, .2, 1);
-    --font-sans: 'Oswald', 'Segoe UI', system-ui, sans-serif;
+    --font-sans: 'PSU Font', 'Segoe UI', system-ui, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
 

@@ -43,6 +43,7 @@ if ($id <= 0 || $table === '') {
 }
 
 $pdo = db();
+adminCampusStop($pdo, $table, $id);   // only the campus of the coordinator
 
 /* EXISTENCE */
 $check = $pdo->prepare("SELECT status FROM $table WHERE id = ?");
@@ -71,6 +72,7 @@ try {
         ppSyncCompletion($pdo, $id);
     }
 
+    adminLog($pdo, 'approve_document', 'Document #' . $id . ' (' . $source . ') approved');
     echo json_encode(['success' => true, 'message' => 'Document approved']);
 } catch (Throwable $e) {
     error_log('document_approve: ' . $e->getMessage());
