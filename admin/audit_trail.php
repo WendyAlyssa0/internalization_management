@@ -164,7 +164,7 @@ for ($i = 1; $i <= $totalPages; $i++) {
 $hasFilter = ($search !== '' || $action !== '');
 ?>
 
-<link rel="stylesheet" href="../asset/css/audit_trail.css">
+<link rel="stylesheet" href="../asset/css/admin/audit_trail.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <div class="content apps-page">

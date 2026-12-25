@@ -4,9 +4,8 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 error_reporting(E_ALL);
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../config/session.php';
+portalSession('user');
 
 /* LOAD CONFIGURATION */
 require_once __DIR__ . '/../config/db.php';
@@ -41,12 +40,26 @@ function pw_is_throttled(PDO $pdo, string $email): bool {
     return (bool)$stmt->fetchColumn();
 }
 
-/** Creates a code and emails it. Does nothing (silently) for unknown emails so accounts cannot be enumerated. */
-function pw_issue_otp(PDO $pdo, string $email): void {
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
-    $stmt->execute([$email]);
+/** Shown when no email can be sent. The reason shows only on the computer that runs the system. */
+function pw_mail_problem(?string $why): string {
+    $here = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+    return 'We cannot send emails right now, so no code was sent. Please try again later or contact the Internationalization Office.'
+        . ($here && $why ? ' (Only shown on this computer: ' . $why . ')' : '');
+}
+
+/**
+ * Creates a code and emails it to the address that was typed (PSU or personal email, the same as on Log in).
+ * Returns an error text when the mail server does not work, for known and unknown emails alike.
+ * An unknown email gives no error, so nobody can find out who has an account.
+ */
+function pw_issue_otp(PDO $pdo, string $email): string {
+    $mail = mailOpen($why);
+    if (!$mail) return pw_mail_problem($why);
+
+    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? OR alternate_email = ? ORDER BY (email = ?) DESC, id LIMIT 1");
+    $stmt->execute([$email, $email, $email]);
     $userId = $stmt->fetchColumn();
-    if (!$userId) return;
+    if (!$userId) { $mail->smtpClose(); return ''; }
 
     // Invalidate earlier unused codes
     $pdo->prepare("UPDATE password_resets SET used_at = NOW() WHERE email = ? AND used_at IS NULL")->execute([$email]);
@@ -58,10 +71,13 @@ function pw_issue_otp(PDO $pdo, string $email): void {
         INSERT INTO password_resets (user_id, email, token_hash, expires_at)
         VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL " . OTP_TTL_MINUTES . " MINUTE))
     ")->execute([$userId, $email, $hash]);
+    $codeId = (int)$pdo->lastInsertId();
 
-    if (!sendPasswordResetOTP($email, $otp)) {
-        error_log('[forgot_password] Failed to send OTP email to: ' . $email);
+    if (!sendPasswordResetOTP($email, $otp, $mail)) {
+        $pdo->prepare("DELETE FROM password_resets WHERE id = ?")->execute([$codeId]);   // nobody got it, so trying again is not blocked
+        error_log('[forgot_password] The code was not sent.');
     }
+    return '';
 }
 
 function pw_mask_email(string $email): string {
@@ -109,11 +125,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'Invalid email format.';
                 } else {
                     if (!pw_is_throttled($pdo, $email)) {
-                        pw_issue_otp($pdo, $email);
+                        $error = pw_issue_otp($pdo, $email);
                     }
                     // Same response whether or not the account exists (and whether or not we just sent one)
-                    $_SESSION['pw_reset'] = ['email' => $email, 'sent_at' => time(), 'tries' => 0];
-                    $flow = $_SESSION['pw_reset'];
+                    if ($error === '') {
+                        $_SESSION['pw_reset'] = ['email' => $email, 'sent_at' => time(), 'tries' => 0];
+                        $flow = $_SESSION['pw_reset'];
+                    }
                 }
 
             /* ---- Resend ---- */
@@ -123,11 +141,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'Please wait ' . $wait . ' seconds before requesting another code.';
                 } else {
                     if (!pw_is_throttled($pdo, $flow['email'])) {
-                        pw_issue_otp($pdo, $flow['email']);
+                        $error = pw_issue_otp($pdo, $flow['email']);
                     }
-                    $_SESSION['pw_reset']['sent_at'] = time();
-                    $_SESSION['pw_reset']['tries']   = 0;
-                    $flow = $_SESSION['pw_reset'];
+                    if ($error === '') {
+                        $_SESSION['pw_reset']['sent_at'] = time();
+                        $_SESSION['pw_reset']['tries']   = 0;
+                        $flow = $_SESSION['pw_reset'];
+                    }
                 }
 
             /* ---- Use a different email ---- */
@@ -226,7 +246,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
     <title>Forgot Password — PSU Internationalization</title>
     <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/user_forgot_pass.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_forgot_pass.css') ?>">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
     <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>

@@ -169,14 +169,14 @@ $adminPageMeta = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($adminPageTitle, ENT_QUOTES, 'UTF-8') ?> · PSU Internationalization Management System</title>
-    <link rel="stylesheet" href="../asset/css/dashboard.css">
-    <link rel="stylesheet" href="../asset/css/sidebar_theme.css">
-    <link rel="stylesheet" href="../asset/css/report.css">
-    <link rel="stylesheet" href="../asset/css/admin_fonts.css">
+    <link rel="stylesheet" href="../asset/css/admin/dashboard_base.css">
+    <link rel="stylesheet" href="../asset/css/admin/sidebar_theme.css">
+    <link rel="stylesheet" href="../asset/css/admin/report.css">
+    <link rel="stylesheet" href="../asset/css/admin/admin_fonts.css">
     <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
     <link rel="stylesheet" href="../asset/css/admin/dashboard.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/dashboard.css') ?>">
     <!-- The new look: colours, menu, top bar and tables of every admin page -->
     <link rel="stylesheet" href="../asset/css/user/trip.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/trip.css') ?>">
@@ -320,7 +320,7 @@ endif;
 ?>
 </div>
 
-<script src="../asset/js/dashboard.js"></script>
+<script src="../asset/js/admin/dashboard_base.js"></script>
 <script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
 <script src="../asset/js/admin/admin_parts.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/admin_parts.js') ?>"></script>
 <script src="../asset/js/admin/dashboard.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/dashboard.js') ?>"></script>

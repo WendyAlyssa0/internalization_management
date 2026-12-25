@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../config/session.php';
+portalSession('admin');   // staff and applicants have separate logins in the same browser
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/account_help.php'; // "Need help?" line
 
@@ -191,7 +192,7 @@ if ($user && password_verify($password, $user['password_hash'])) {
     <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <!-- Same files as the applicant login (user_login.php), so both always look the same -->
     <link rel="stylesheet" href="../asset/css/public/user_login.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_login.css') ?>">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
     <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>

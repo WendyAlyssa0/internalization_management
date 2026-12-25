@@ -35,6 +35,7 @@ try {
             a.reason,
             a.reviewed_at,
             a.approval_date,
+            a.notes,
             p.program_name,
             p.start_date,
             p.end_date,
@@ -173,7 +174,7 @@ $banner = match ($status) {
                     : ['text' => 'Next: check your travel details.', 'button' => ['?page=travel_information&id=' . $appId, 'Travel details']]),
     'traveling' => ['title' => ['Your program in', $goodName, ''], 'text' => 'Have a safe stay. Send your reports from the Post-program page.', 'button' => ['?page=post_program&application=' . $appId, 'Open my reports']],
     'completed' => ['title' => ['You finished', $program, '!'], 'text' => 'Welcome back! Check that all your reports are in.', 'button' => ['?page=post_program&application=' . $appId, 'Open my reports']],
-    'rejected'  => ['title' => ['Not approved for', $program, ''], 'text' => 'Check your notifications for details from the office.', 'button' => ['?page=available_programs', 'See other programs']],
+    'rejected'  => ['title' => ['Not approved for', $program, ''], 'text' => trim((string)($app['notes'] ?? '')) !== '' ? 'Reason: ' . str_replace("\n", '. ', trim((string)$app['notes'])) : 'Check your notifications for details from the office.', 'button' => ['?page=available_programs', 'See other programs']],
     default     => ['title' => ['Your application for', $program, ''], 'text' => $status === 'under_review' ? 'The office is checking it now. We will notify you.' : 'Next: wait for the office to check it. We will notify you.'],
 } + ['tag' => $status === 'rejected' ? 'Not approved' : $statusLabel, 'to' => $place];
 

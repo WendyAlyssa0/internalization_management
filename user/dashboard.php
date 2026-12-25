@@ -8,7 +8,8 @@ date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/site_content.php';
 
-if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/../config/session.php';
+portalSession('user');
 if (empty($_SESSION['user_id'])) {
     header('Location: ../public/user_login.php');
     exit;
@@ -291,15 +292,15 @@ $notifStyle = static function (string $type): array {
 };
 
 $pageStyles = [
-    'available_programs' => ['available_programs.css'],
-    'program_detail' => ['apply.css'],
-    'apply' => ['apply.css'],
-    'my_applications' => ['my_applications.css', 'approval_stepper.css'],
-    'application_status' => ['my_applications.css', 'approval_stepper.css'],
-    'my_application_detail' => ['my_applications.css', 'approval_stepper.css'],
-    'profile' => ['profile.css'],
-    'settings' => ['apply.css'],
-    'post_program' => ['approval_stepper.css'],
+    'available_programs' => ['user/available_programs_base.css'],
+    'program_detail' => ['user/apply_base.css'],
+    'apply' => ['user/apply_base.css'],
+    'my_applications' => ['user/my_applications_base.css', 'user/approval_stepper.css'],
+    'application_status' => ['user/my_applications_base.css', 'user/approval_stepper.css'],
+    'my_application_detail' => ['user/my_applications_base.css', 'user/approval_stepper.css'],
+    'profile' => ['user/profile_base.css'],
+    'settings' => ['user/apply_base.css'],
+    'post_program' => ['user/approval_stepper.css'],
 ];
 ?>
 <!DOCTYPE html>
@@ -316,10 +317,10 @@ $pageStyles = [
     <!-- Styles. Order matters: base, this page, theme, website look, phone look -->
     <link rel="stylesheet" href="../asset/css/user/portal_base.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_base.css') ?>">
     <?php foreach ($pageStyles[$page] ?? [] as $stylesheet): ?>
-        <link rel="stylesheet" href="../asset/css/<?= h($stylesheet) ?>">
+        <link rel="stylesheet" href="../asset/css/<?= h($stylesheet) ?>?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/' . $stylesheet) ?>">
     <?php endforeach; ?>
     <link rel="stylesheet" href="../asset/css/user/portal_theme.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_theme.css') ?>">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
     <!-- Shared look of the portal: website colours, next step, quick menu for phones -->
     <link rel="stylesheet" href="../asset/css/user/portal_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_ui.css') ?>">
     <link rel="stylesheet" href="../asset/css/user/portal_mobile.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_mobile.css') ?>" media="(max-width: 860px)">
@@ -452,9 +453,9 @@ $quickNav = $isInbound
     <button type="button" onclick="event.stopPropagation(); document.getElementById('sidebarToggle').click()" aria-controls="mainSidebar"><i class="fa-solid fa-bars" aria-hidden="true"></i>Menu</button>
 </nav>
 
-<script src="../asset/js/sidebar.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/sidebar.js') ?>"></script>
-<script src="../asset/js/applicant_portal.js"></script>
-<script src="../asset/js/user_scrollspy.js"></script>
+<script src="../asset/js/shared/sidebar.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/shared/sidebar.js') ?>"></script>
+<script src="../asset/js/user/applicant_portal.js"></script>
+<script src="../asset/js/user/user_scrollspy.js"></script>
 <script src="../asset/js/user/dashboard.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/user/dashboard.js') ?>"></script>
 </body>
 </html>

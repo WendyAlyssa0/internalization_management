@@ -236,7 +236,7 @@ unset($p);
 $editMilestone = null;
 foreach ($milestones as $m) if ((int)$m['id'] === (int)($_GET['edit'] ?? 0) && $wcTab === 'history') $editMilestone = $m;
 ?>
-<link rel="stylesheet" href="../asset/css/website_content.css?v=<?= is_file(__DIR__ . '/../asset/css/website_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/website_content.css') : 1 ?>">
+<link rel="stylesheet" href="../asset/css/admin/website_content.css?v=<?= is_file(__DIR__ . '/../asset/css/admin/website_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/admin/website_content.css') : 1 ?>">
 
 <div class="wc-wrap">
     <?= adminBanner('Public website', ['Photos and', 'history'], 'Activity photos and the history timeline.') ?>

@@ -178,3 +178,12 @@ html body.applicant-portal #mainContent .pf-page .profile-form-group label{font-
 html body.applicant-portal #mainContent .pf-page .opt{font-weight:400;color:#566079}
 html body.applicant-portal #mainContent .pf-page :is(.pf-header,.profile-tabs,.pf-body){margin:0 !important}
 html body.applicant-portal #mainContent .pf-page .pf-savebar{margin:0;border-radius:14px;border:1px solid #dce1ea;background:#fff;box-shadow:0 -10px 20px -18px rgba(20,37,79,.35)}
+
+/* The tab buttons stay in place while the page scrolls */
+html body.applicant-portal #mainContent .pf-page .profile-tabs{position:sticky;top:84px;z-index:5}
+@media (max-width:860px){
+  html body.applicant-portal #mainContent .pf-page .profile-tabs{top:66px;z-index:20;box-shadow:0 10px 18px -14px rgba(20,37,79,.45)}
+}
+@media (max-height:480px){   /* a phone on its side, or with the keyboard open: more room to type */
+  html body.applicant-portal #mainContent .pf-page .profile-tabs{position:static}
+}

@@ -17,9 +17,8 @@ if (!isset($pdo) || !($pdo instanceof PDO)) {
     return;
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../config/session.php';
+portalSession('user');
 
 /* ---------- Friendly error page (portal colours) instead of a bare text message ---------- */
 if (!function_exists('dlFail')) {

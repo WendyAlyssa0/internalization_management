@@ -95,7 +95,7 @@ if (!function_exists('maintenance_on')) {
     <title>Under maintenance · PSU Internationalization</title>
     <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="stylesheet" href="../asset/css/shared/maintenance.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/maintenance.css') ?>">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
 </head>
 <body>
 <main class="card">

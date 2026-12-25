@@ -458,7 +458,7 @@ foreach ($participants as $pRow) {
 $ibDay = static fn($d) => (!empty($d) && substr((string)$d, 0, 10) !== '0000-00-00') ? date('M d, Y', strtotime((string)$d)) : '—';
 ?>
 
-<link rel="stylesheet" href="../asset/css/users.css">
+<link rel="stylesheet" href="../asset/css/admin/users_base.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/inbound_students.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/inbound_students.css') ?>">

@@ -1,0 +1,25 @@
+/* Only for Programs (admin/programs.php). The table is the same as on Applications: admin/applications.css. */
+html body:is(.admin-portal,#a#a) .tp.progs .p-slots{display:block;width:104px}
+html body:is(.admin-portal,#a#a) .tp.progs .p-slots i{display:block;height:8px;margin-top:5px;border-radius:99px;background:linear-gradient(#2b8a50,#2b8a50) 0/var(--p) 100% no-repeat #d9e0ec}
+html body:is(.admin-portal,#a#a) .tp.progs .p-closed{margin-top:3px}
+html body:is(.admin-portal,#a#a) .tp.progs .p-list{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+html body:is(.admin-portal,#a#a) .tp.progs .p-list li{padding:4px 11px;border-radius:99px;background:#e4eaf6;color:#14254f;font-size:.85rem;font-weight:600}
+html body:is(.admin-portal,#a#a) .tp.progs .k-tools .a-tabs{margin:0}
+html body:is(.admin-portal,#a#a) .tp.progs .k-act.is-lock{cursor:help;opacity:.6}
+@media (max-width:860px){
+  html body:is(.admin-portal,#a#a) .tp.progs .k-tools{flex-wrap:wrap}
+  html body:is(.admin-portal,#a#a) .tp.progs .k-tools .a-search{flex:1 1 100%}
+  html body:is(.admin-portal,#a#a) .tp.progs .k-tools .a-tabs{flex:1 1 100%}
+}
+
+/* The window of one program: icon buttons, the same as in the table. On a phone the name is beside the icon. */
+html body:is(.admin-portal,#a#a) .tp.progs .u-win-end{justify-content:flex-end;gap:8px}
+html body:is(.admin-portal,#a#a) .tp.progs .u-win-end .k-act{flex:none;width:46px;height:46px}
+html body:is(.admin-portal,#a#a) .tp.progs .u-win-end .k-act[hidden]{display:none}
+html body:is(.admin-portal,#a#a) .tp.progs .u-win-end .k-act:hover{background:#edf1f8}
+html body:is(.admin-portal,#a#a) .tp.progs .u-win-end .delete-btn:hover{border-color:#b3261e;background:#fbe9e7;color:#b3261e}
+html body:is(.admin-portal,#a#a) .tp.progs .u-win-end:not(:has(> :not([hidden]))){display:none}
+@media (max-width:860px){
+  html body:is(.admin-portal,#a#a) .tp.progs .u-win-end .k-act:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:1 1 0;width:auto;padding:0 10px;color:#2f529f;font:600 .97rem/1.2 var(--font)}
+  html body:is(.admin-portal,#a#a) .tp.progs .u-win-end .k-act::after{content:attr(data-icon-name);white-space:nowrap}
+}

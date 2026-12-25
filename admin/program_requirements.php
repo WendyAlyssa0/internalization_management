@@ -547,7 +547,7 @@ $pageCopy = [
 $copy = $pageCopy[$pageCategory];
 ?>
 
-<link rel="stylesheet" href="../asset/css/users.css">
+<link rel="stylesheet" href="../asset/css/admin/users_base.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 <link rel="stylesheet" href="../asset/css/admin/program_requirements.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/program_requirements.css') ?>">

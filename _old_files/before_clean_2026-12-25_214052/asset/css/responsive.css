@@ -1,0 +1,166 @@
+/* ============================================================
+   responsive.css: phone & tablet safety net for every page.
+
+   Loaded LAST on the admin shell, the applicant portal shell and
+   every standalone public page. Page stylesheets and the inline
+   <style> blocks of the admin modules come after the <head>, so
+   the rules that must win use !important.
+   Breakpoints: 860px (sidebar becomes a drawer), 640px (phones),
+   400px (small phones).
+   ============================================================ */
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, video, canvas, iframe, embed, object { max-width: 100%; }
+
+/* Admin shell: the topbar is fixed (dashboard.css) and .container already
+   leaves room for it; sidebar_theme.css turned it sticky, which reserved the
+   space twice and left a large blank band under the topbar. */
+body.admin-portal > .topbar { position: fixed; }
+
+/* Long words, e-mails and URLs wrap instead of pushing the page sideways */
+:where(.container, .content, .main, main, .modal-body, .card, [class*="-card"]) :where(p, li, dd, td, h1, h2, h3, h4, a, span) {
+    overflow-wrap: break-word;
+}
+:where(th) { overflow-wrap: normal; }
+
+/* ------------------------------------------------------------
+   Tablets and phones (sidebar becomes a drawer)
+   ------------------------------------------------------------ */
+@media (max-width: 860px) {
+    /* the closed drawer must not cast a shadow onto the page */
+    .main-sidebar:not(.open) { box-shadow: none !important; }
+
+    /* Tables scroll sideways inside their card instead of being clipped
+       or squeezed to one word per line. */
+    .table-card, .table-wrap, .table-wrapper, .table-responsive, .table-container,
+    .table-section, [class*="table-wrap"], [class*="table-scroll"], [class*="-table-card"] {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+        min-width: 0 !important;
+    }
+    :where(.container, .content, main, .modal-body) :where(div, section):has(> table) {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+    }
+    .table-card > table, .table-wrap > table, .table-responsive > table,
+    .table-container > table, [class*="table-wrap"] > table {
+        min-width: 720px;
+    }
+    :where(table) th { white-space: nowrap; }
+    :where(table) td { overflow-wrap: normal; word-break: normal; }
+
+    /* grid / flex children may shrink below their content width */
+    :where(.container, .content, main) :where(div, section, article, form) { min-width: 0; }
+
+    /* Tab strips scroll sideways rather than cutting off the last tab */
+    .profile-tabs, .wc-tabs, [role="tablist"] {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .profile-tabs::-webkit-scrollbar, .wc-tabs::-webkit-scrollbar,
+    [role="tablist"]::-webkit-scrollbar { display: none; }
+    .profile-tabs > *, .wc-tabs > *, [role="tablist"] > * { flex-shrink: 0; }
+
+    /* Two- and three-column form layouts stack */
+    .form-row, .form-row--2, .form-row--3, .field-row, .profile-form-grid,
+    .modal-grid, .detail-grid, .checklist-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .form-row { flex-wrap: wrap; }
+}
+
+/* ------------------------------------------------------------
+   Phones
+   ------------------------------------------------------------ */
+@media (max-width: 640px) {
+    /* 16px stops iOS Safari from zooming in when a field is focused */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    select, textarea {
+        font-size: 16px !important;
+        max-width: 100%;
+    }
+
+    /* Toolbars: search, filters and buttons stack full width */
+    .toolbar, .toolbar-filters, .filter-bar, .tv-toolbar, .am-toolbar,
+    .page-head, .page-header, .section-head, .card-header, .settings-card-header {
+        flex-wrap: wrap;
+    }
+    .toolbar { flex-direction: column; align-items: stretch !important; }
+    .toolbar > * { width: 100%; max-width: none !important; min-width: 0 !important; }
+    /* flex:1 in a column toolbar made the search box collapse to ~20px */
+    .toolbar > [class*="search"], .toolbar [class*="search-wrap"],
+    .tv-toolbar > [class*="search"], .am-toolbar > [class*="search"] {
+        flex: 0 0 auto !important;
+        min-height: 44px;
+        max-width: none !important;
+    }
+    .filter-bar { grid-template-columns: minmax(0, 1fr) !important; }
+    .filter-bar > *, .toolbar-filters > *, .filter-item { width: 100%; min-width: 0 !important; }
+    .create-btn, .btn-create, .add-btn { justify-content: center; }
+
+    /* Generic grids collapse to one column */
+    .form-grid, .tv-grid, .pp-grid, .wc-grid, .apply-grid, .program-grid,
+    .settings-layout, .or-grid, .or-fields {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    /* Modals fill the phone screen with a small margin */
+    .modal-overlay, .modal-backdrop, .tv-overlay, .modal {
+        padding: 10px !important;
+        align-items: flex-start !important;
+    }
+    .modal-box, .modal-content, .modal-dialog, .tv-modal, .pp-modal, [class*="-modal-box"] {
+        width: 100% !important;
+        max-width: calc(100vw - 20px) !important;
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+        margin: 0 auto !important;
+        overflow-y: auto;
+    }
+    .modal-header, .modal-body, .modal-footer, .tv-mhead {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+    }
+    .modal-footer, .form-actions, .wf-actions, .settings-actions, .tv-actions {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .modal-footer > .btn, .modal-footer > button, .modal-footer > a,
+    .form-actions > button, .form-actions > a {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    /* Toasts span the bottom of the screen */
+    .toast {
+        left: 12px !important;
+        right: 12px !important;
+        bottom: 12px !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+
+    /* Pagination wraps */
+    .pagination { flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+    /* Headings scale down a little */
+    .page-header h1, .page-head h1, .pp-head-title, .page-title { font-size: clamp(20px, 6vw, 26px) !important; }
+
+    /* Row action buttons stay on one line inside the scrolling table */
+    .actions-cell, td.actions, .action-btns { white-space: nowrap; }
+}
+
+/* ------------------------------------------------------------
+   Small phones
+   ------------------------------------------------------------ */
+@media (max-width: 400px) {
+    .container { padding-left: 12px !important; padding-right: 12px !important; }
+    .modal-overlay, .modal-backdrop, .tv-overlay, .modal { padding: 6px !important; }
+    .modal-box, .modal-content, .modal-dialog, .tv-modal, .pp-modal, [class*="-modal-box"] {
+        max-width: calc(100vw - 12px) !important;
+    }
+}

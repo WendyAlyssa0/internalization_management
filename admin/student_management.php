@@ -137,8 +137,8 @@ if ($programCategoryCol) {
 }
 ?>
 
-<link rel="stylesheet" href="../asset/css/users.css">
-<link rel="stylesheet" href="../asset/css/workflow_admin.css">
+<link rel="stylesheet" href="../asset/css/admin/users_base.css">
+<link rel="stylesheet" href="../asset/css/admin/workflow_admin.css">
 
 <link rel="stylesheet" href="../asset/css/admin/student_management.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/student_management.css') ?>">
 

@@ -5,7 +5,7 @@
 
 if (!function_exists('psu_lion')) {
     /**
-     * The PSU lion mascot (styles: asset/css/psu_lion.css).
+     * The PSU lion mascot (styles: asset/css/public/psu_lion.css).
      * A realistic artwork placed at asset/img/psu-lion-hero.png (transparent PNG)
      * is used when present; otherwise the golden, black-striped silhouette.
      */

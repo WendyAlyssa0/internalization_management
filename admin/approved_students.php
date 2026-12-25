@@ -160,8 +160,8 @@ ksort($countryNames);
 ksort($typeNames);
 ?>
 
-<link rel="stylesheet" href="../asset/css/users.css">
-<link rel="stylesheet" href="../asset/css/workflow_admin.css">
+<link rel="stylesheet" href="../asset/css/admin/users_base.css">
+<link rel="stylesheet" href="../asset/css/admin/workflow_admin.css">
 
 <link rel="stylesheet" href="../asset/css/admin/approved_students.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/approved_students.css') ?>">
 

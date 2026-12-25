@@ -181,7 +181,7 @@ $registry  = site_content_registry();
 $audiences = adminAudiences();
 ?>
 
-<link rel="stylesheet" href="../asset/css/site_content.css?v=<?= is_file(__DIR__ . '/../asset/css/site_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/site_content.css') : 1 ?>">
+<link rel="stylesheet" href="../asset/css/admin/site_content.css?v=<?= is_file(__DIR__ . '/../asset/css/admin/site_content.css') ? (int)filemtime(__DIR__ . '/../asset/css/admin/site_content.css') : 1 ?>">
 
 <div class="content sc-page">
     <?= adminBanner('Words', ['Texts and', 'options'], 'Change a word here, press Save, and it changes on the website.') ?>

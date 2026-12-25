@@ -266,7 +266,7 @@ if ($saved['updated_at'] !== '' && ($ts = strtotime($saved['updated_at']))) {
 ?>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="../asset/css/office_role.css?v=<?= is_file(__DIR__ . '/../asset/css/office_role.css') ? (int)filemtime(__DIR__ . '/../asset/css/office_role.css') : 1 ?>">
+<link rel="stylesheet" href="../asset/css/admin/office_role.css?v=<?= is_file(__DIR__ . '/../asset/css/admin/office_role.css') ? (int)filemtime(__DIR__ . '/../asset/css/admin/office_role.css') : 1 ?>">
 
 <div class="content or-page">
     <?= adminBanner('About Us', ['Office and', 'roles'], 'What the office does, how to reach it and who works there.') ?>

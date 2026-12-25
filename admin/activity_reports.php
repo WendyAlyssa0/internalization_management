@@ -208,8 +208,8 @@ $replyStatus = ['ongoing' => 'On track', 'completed' => 'Completed', 'delayed' =
 $weekClass   = ['waiting' => 'status-pending', 'ok' => 'status-approved', 'done' => 'status-approved', 'followup' => 'status-rejected'];
 ?>
 
-<link rel="stylesheet" href="../asset/css/users.css">
-<link rel="stylesheet" href="../asset/css/workflow_admin.css">
+<link rel="stylesheet" href="../asset/css/admin/users_base.css">
+<link rel="stylesheet" href="../asset/css/admin/workflow_admin.css">
 
 <link rel="stylesheet" href="../asset/css/admin/activity_reports.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/activity_reports.css') ?>">
 

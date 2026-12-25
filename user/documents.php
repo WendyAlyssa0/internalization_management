@@ -452,7 +452,7 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 };
 ?>
 <?php /* Shared workflow parts first, then everything for this page */ ?>
-<link rel="stylesheet" href="../asset/css/workflow_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/workflow_ui.css') ?>">
+<link rel="stylesheet" href="../asset/css/user/workflow_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/workflow_ui.css') ?>">
 <link rel="stylesheet" href="../asset/css/user/documents.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/documents.css') ?>">
 
 <div class="content-card docs-page">

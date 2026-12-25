@@ -685,7 +685,7 @@ $renderFields = function (string $p, bool $isEdit) use ($agreementTypes, $countr
 <?php };
 ?>
 
-<link rel="stylesheet" href="../asset/css/programs.css">
+<link rel="stylesheet" href="../asset/css/admin/programs_base.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="../asset/css/admin/partners.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/partners.css') ?>">
 

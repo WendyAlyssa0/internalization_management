@@ -1,9 +1,7 @@
 <?php
 declare(strict_types=1);
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/staff_guard.php'; // staff only
 
 // Ensure roles helper is loaded
 require_once __DIR__ . '/../config/roles.php';
@@ -198,4 +196,4 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
     </div>
 </nav>
 
-<script src="../asset/js/sidebar.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/sidebar.js') ?>"></script>
+<script src="../asset/js/shared/sidebar.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/shared/sidebar.js') ?>"></script>

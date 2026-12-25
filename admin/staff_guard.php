@@ -6,21 +6,19 @@
  * a logged-in applicant could otherwise open admin/*.php URLs directly. This guard lets
  * only admin-portal roles (config/roles.php) through:
  *   - not logged in          -> admin login page (or 401 JSON for API calls)
- *   - logged in, not staff   -> back to the applicant portal (or 403 JSON for API calls)
+ *   - logged in, not staff   -> admin login page (or 403 JSON for API calls)
  *
  * Applicants therefore cannot approve applications or documents, create programs,
  * manage users or open administrative reports. What each staff role may do is still
  * decided inside each admin file (admin/role_helpers.php).
  *
- * Required at the top of every admin endpoint. Not used by admin/user_forgot_pass.php,
- * which is a public password-reset page.
+ * Required at the top of every admin endpoint. It opens the staff login (config/session.php).
  */
 if (!defined('ADMIN_STAFF_GUARD')) {
     define('ADMIN_STAFF_GUARD', true);
 
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
+    require_once __DIR__ . '/../config/session.php';
+    portalSession('admin');      // the staff login; an applicant login in the same browser is separate
     require_once __DIR__ . '/../config/roles.php';
 
     $guardRole = str_replace('_', ' ', strtolower(trim((string)($_SESSION['user_role'] ?? ''))));
@@ -40,7 +38,7 @@ if (!defined('ADMIN_STAFF_GUARD')) {
             ob_end_clean();
         }
         if ($isPageRequest) {
-            header('Location: ' . ($loggedIn ? '../user/dashboard.php' : '../public/login.php'));
+            header('Location: ../public/login.php');
         } else {
             http_response_code($loggedIn ? 403 : 401);
             header('Content-Type: application/json');

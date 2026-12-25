@@ -331,8 +331,8 @@ $personInitials = static function (string $name): string {
 <link rel="icon" type="image/png" href="../asset/img/psu_logo.png">
 <title>PSU Internationalization — Programs Portal</title>
 <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
-<link rel="stylesheet" href="../asset/css/psu_lion.css">
-<link rel="stylesheet" href="../asset/css/responsive.css">
+<link rel="stylesheet" href="../asset/css/public/psu_lion.css">
+<link rel="stylesheet" href="../asset/css/shared/responsive.css">
 <link rel="stylesheet" href="../asset/css/public/website_clean.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_clean.css') ?>">
 </head>
 <body>
@@ -1058,7 +1058,7 @@ window.WEBSITE_PROGRAMS_DATA = {
 };
 </script>
 <script src="../asset/js/public/website_programs.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_programs.js') ?>"></script>
-<script src="../asset/js/website.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/website.js') ?>"></script>
+<script src="../asset/js/public/website.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website.js') ?>"></script>
 <script src="../asset/js/public/website_interactive.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/website_interactive.js') ?>"></script>
 <?php if ($hasLionPhoto): ?><script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script><?php endif; ?>
 </body>

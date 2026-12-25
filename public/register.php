@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../config/session.php';
+portalSession('user');   // staff and applicants have separate logins in the same browser
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/participant_profile.php';
 require_once __DIR__ . '/../config/account_help.php'; // "Need help?" line
@@ -378,7 +379,7 @@ if ($setupError !== '') {
     <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
     <link rel="icon" type="image/png" href="../asset/img/psu_logo.png">
     <link rel="stylesheet" href="../asset/css/public/register.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/register.css') ?>">
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">
     <script src="../asset/js/public/account_start.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/account_start.js') ?>"></script>

@@ -220,4 +220,4 @@ if ($apType === '')                                                  $profileGap
 </div>
 
 <!-- UI: script for this page -->
-<script src="../asset/js/available_programs_ui.js"></script>
+<script src="../asset/js/user/available_programs_ui.js"></script>

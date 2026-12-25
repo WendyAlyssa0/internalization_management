@@ -193,7 +193,7 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="../asset/css/agreement_types.css">
+<link rel="stylesheet" href="../asset/css/admin/agreement_types.css">
 
 <div class="content apps-page">
 
@@ -443,4 +443,4 @@ $agreementTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <script>
 window.AGREEMENTS_CSRF = <?= json_encode($csrfToken) ?>;
 </script>
-<script src="../asset/js/agreement_types.js"></script>
+<script src="../asset/js/admin/agreement_types.js"></script>

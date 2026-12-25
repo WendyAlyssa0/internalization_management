@@ -569,7 +569,7 @@ $stmt->execute();
 $programs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
-<link rel="stylesheet" href="../asset/css/programs.css">
+<link rel="stylesheet" href="../asset/css/admin/programs_base.css">
 <?php /* the table looks the same as on Applications, so both use applications.css */ ?>
 <link rel="stylesheet" href="../asset/css/admin/applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/applications.css') ?>">
 <link rel="stylesheet" href="../asset/css/admin/programs.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/programs.css') ?>">

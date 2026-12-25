@@ -115,24 +115,15 @@ if (!function_exists('ev_ready')) {
     /** Sends the confirmation email. Returns false when it could not be sent. */
     function ev_send_email(string $toEmail, string $firstName, string $token): bool
     {
-        require_once __DIR__ . '/../vendor/autoload.php';
-        $credentials = require __DIR__ . '/mail_credentials.php';
+        require_once __DIR__ . '/mailer.php';
         $link = ev_link($token);
         $name = htmlspecialchars($firstName !== '' ? $firstName : 'there', ENT_QUOTES, 'UTF-8');
         $href = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
 
-        $mail = new PHPMailer\PHPMailer\PHPMailer(true);
+        $mail = mailOpen();                          // the same account as every other email (config/mailer.php)
+        if (!$mail) return false;
         try {
-            $mail->isSMTP();
-            $mail->Host       = 'smtp.gmail.com';
-            $mail->SMTPAuth   = true;
-            $mail->Username   = $credentials['email'];
-            $mail->Password   = $credentials['app_password'];
-            $mail->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-            $mail->Port       = 587;
-            $mail->setFrom($credentials['email'], 'PSUxIZN');
             $mail->addAddress($toEmail);
-            $mail->isHTML(true);
             $mail->Subject = 'Confirm your PSU Internationalization account';
             $mail->Body = "
                 <div style='font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1e293b'>

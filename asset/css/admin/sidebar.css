@@ -1,4 +1,4 @@
-/* Admin sidebar (admin/sidebar.php). Loads after asset/css/dashboard.css.
+/* Admin sidebar (admin/sidebar.php). Loads after asset/css/admin/dashboard_base.css.
    The logo, the search box and Logout stay in place; only the menu scrolls. */
 #mainSidebar { overflow: hidden; }
 #mainSidebar .sidebar-header { flex-shrink: 0; padding: 18px 18px 16px; }

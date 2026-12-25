@@ -1,0 +1,59 @@
+/* Approval & requirements workflow — stepper, banners, review chips.
+   Uses the applicant portal tokens defined in user/dashboard.php. */
+
+.wf-stepper { list-style: none; margin: 24px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; counter-reset: wf; }
+.wf-step { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 0 8px; }
+.wf-step::before { content: ''; position: absolute; top: 20px; left: -50%; width: 100%; height: 3px; background: var(--border-light); z-index: 0; }
+.wf-step:first-child::before { display: none; }
+.wf-step.wf-done::before, .wf-step.wf-current::before { background: #047857; }
+.wf-step.wf-error::before { background: #b91c1c; }
+.wf-dot { position: relative; z-index: 1; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: .95rem; background: var(--white); border: 2px solid var(--border-light); color: var(--text-light); transition: var(--transition); }
+.wf-done .wf-dot { background: #047857; border-color: #047857; color: #fff; }
+.wf-current .wf-dot { background: var(--psu-gold); border-color: var(--psu-gold); color: var(--psu-navy); box-shadow: 0 0 0 5px rgba(228,177,52,.22); }
+.wf-error .wf-dot { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.wf-text { display: flex; flex-direction: column; gap: 2px; }
+.wf-text strong { font-family: var(--font-heading); font-size: .85rem; color: var(--psu-navy); }
+.wf-text small { font-size: .75rem; color: var(--text-muted); line-height: 1.4; }
+.wf-locked .wf-text strong { color: var(--text-light); }
+.wf-error .wf-text small { color: #b91c1c; }
+
+.wf-panel { display: flex; gap: 16px; align-items: flex-start; padding: 20px 24px; border-radius: var(--radius); border: 1px solid var(--border-light); background: var(--bg-main); margin: 24px 0; }
+.wf-panel > i { font-size: 1.4rem; margin-top: 2px; }
+.wf-panel h4 { font-family: var(--font-heading); font-size: 1.05rem; color: var(--psu-navy); margin-bottom: 4px; }
+.wf-panel p { color: var(--text-muted); font-size: .9rem; line-height: 1.55; }
+.wf-panel .wf-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
+.wf-panel.wf-info    { background: #eff6ff; border-color: #bfdbfe; } .wf-panel.wf-info > i    { color: #1d4ed8; }
+.wf-panel.wf-success { background: #ecfdf5; border-color: #a7f3d0; } .wf-panel.wf-success > i { color: #047857; }
+.wf-panel.wf-danger  { background: #fef2f2; border-color: #fecaca; } .wf-panel.wf-danger > i  { color: #b91c1c; }
+
+.wf-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-sm); font-family: var(--font-heading); font-weight: 700; font-size: .85rem; text-decoration: none; border: 1px solid var(--psu-navy); background: var(--psu-navy); color: #fff; transition: var(--transition); cursor: pointer; }
+.wf-btn:hover { background: var(--psu-blue); border-color: var(--psu-blue); }
+.wf-btn.wf-btn-ghost { background: var(--white); color: var(--psu-navy); border-color: var(--border-light); }
+.wf-btn.wf-btn-ghost:hover { border-color: var(--psu-navy); }
+.wf-btn.wf-btn-gold { background: var(--psu-gold); border-color: var(--psu-gold); color: var(--psu-navy); }
+
+/* Application picker (documents page) */
+.wf-apps { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 4px; }
+.wf-app-tab { display: flex; flex-direction: column; gap: 4px; min-width: 220px; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-light); background: var(--white); text-decoration: none; color: var(--psu-navy); transition: var(--transition); }
+.wf-app-tab:hover { border-color: var(--psu-gold); }
+.wf-app-tab.is-active { border-color: var(--psu-navy); box-shadow: inset 0 0 0 1px var(--psu-navy); }
+.wf-app-tab strong { font-family: var(--font-heading); font-size: .9rem; }
+.wf-app-tab small { font-size: .75rem; color: var(--text-muted); }
+.wf-label { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+
+/* Per-document review chip */
+.wf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid; }
+.wf-chip.pending  { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.wf-chip.approved { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.wf-chip.rejected { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.wf-chip.missing  { background: var(--bg-main); color: var(--text-muted); border-color: var(--border-light); }
+
+.wf-lock-note { display: inline-flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 600; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; padding: 8px 14px; border-radius: var(--radius-sm); }
+
+@media (max-width: 720px) {
+    .wf-stepper { grid-template-columns: 1fr; gap: 18px; }
+    .wf-step { flex-direction: row; text-align: left; align-items: flex-start; padding: 0; }
+    .wf-step::before { top: -18px; left: 20px; width: 3px; height: 18px; }
+    .wf-text { padding-top: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .wf-dot { transition: none; } }

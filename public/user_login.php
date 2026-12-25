@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../config/session.php';
+portalSession('user');   // staff and applicants have separate logins in the same browser
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/registration.php'; // Allow Applicant Registration toggle
 require_once __DIR__ . '/../config/email_verification.php'; // Require Email Verification toggle
@@ -178,9 +179,9 @@ $pageTitle = $pageTitles[$page];
 <link rel="stylesheet" href="../asset/css/public/user_login.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/user_login.css') ?>">
     <?php else: ?>
         <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
-        <link rel="stylesheet" href="../asset/css/website.css">
+        <link rel="stylesheet" href="../asset/css/public/website.css">
     <?php endif; ?>
-    <link rel="stylesheet" href="../asset/css/responsive.css">
+    <link rel="stylesheet" href="../asset/css/shared/responsive.css">
     <link rel="stylesheet" href="../asset/css/public/account.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account.css') ?>">
     <?php if ($page === 'login'): ?>
     <link rel="stylesheet" href="../asset/css/public/account_globe.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/account_globe.css') ?>">

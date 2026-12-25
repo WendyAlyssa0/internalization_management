@@ -579,7 +579,7 @@ $totalUsers = count($users);
 $activeUsers = count(array_filter($users, static fn($u) => strtolower((string)$u['status']) === 'active'));
 ?>
 
-<link rel="stylesheet" href="../asset/css/users.css">
+<link rel="stylesheet" href="../asset/css/admin/users_base.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
 <link rel="stylesheet" href="../asset/css/admin/users.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/users.css') ?>">

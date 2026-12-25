@@ -80,7 +80,7 @@ foreach ($items as $key => $def) {
 }
 $itemTotal = count($itemRows);
 ?>
-<link rel="stylesheet" href="../asset/css/workflow_ui.css">
+<link rel="stylesheet" href="../asset/css/user/workflow_ui.css">
 <link rel="stylesheet" href="../asset/css/user/inbound_home.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/inbound_home.css') ?>">
 
 <div class="ib-page">
