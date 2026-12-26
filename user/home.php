@@ -475,44 +475,37 @@ $todoRow = static function (array $it, bool $later): void {
         <span class="c-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= date('l, M j') ?></span>
     </header>
 
-    <!-- The one thing to do now -->
-    <section class="c-next" aria-labelledby="next-title">
-        <span class="c-ico" aria-hidden="true"><i class="fa-solid <?= h($nextStep[0]) ?>"></i></span>
-        <div><small>Your next step</small><h3 id="next-title"><?= h($nextStep[1]) ?></h3><p><?= h($nextStep[2]) ?></p></div>
-        <a class="e-btn" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-    </section>
-
-    <?php $byStatus = array_count_values(array_map(static fn($a) => wfNormalize($a['status'] ?? ''), $progressApps)); ?>
-    <div class="c-stats">
-        <?php foreach ([
-            ['fa-file-lines', count($progressApps), 'Applications', 'my_applications', ''],
-            ['fa-hourglass-half', ($byStatus['submitted'] ?? 0) + ($byStatus['under_review'] ?? 0), 'Waiting for review', 'my_applications', 'is-wait'],
-            ['fa-circle-check', ($byStatus['approved'] ?? 0) + ($byStatus['traveling'] ?? 0) + ($byStatus['completed'] ?? 0), 'Approved', 'my_applications', 'is-ok'],
-            ['fa-bell', $unreadCount, 'New updates', 'notifications', ''],
-        ] as [$cIcon, $cNumber, $cLabel, $cPage, $cClass]): ?>
-        <a class="c-stat <?= $cClass ?>" href="?page=<?= $cPage ?>"><span class="c-ico" aria-hidden="true"><i class="fa-solid <?= $cIcon ?>"></i></span><span><b><?= (int)$cNumber ?></b><small><?= $cLabel ?></small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
-        <?php endforeach; ?>
-    </div>
-
-    <!-- Where the applicant is -->
-    <section class="e-card c-way" id="my-progress" aria-labelledby="way-title">
-        <div class="e-head"><h3 id="way-title"><?= $tripApp ? 'PSU to ' . h($tripPlace) : 'My progress' ?></h3><span><?= $tripApp ? h($tripApp['program_name'] ?? '') . ($stepNo ? ', ' : '') : '' ?><?= $stepNo ? 'step ' . $stepNo . ' of ' . count($steps) : '' ?></span></div>
-        <ol class="c-steps" aria-label="Your progress">
-            <?php foreach ($steps as [$sLabel, $sState, $sIcon]): ?>
-            <li class="<?= $sState !== '' ? 'is-' . h($sState) : '' ?>"<?= $sState === 'now' ? ' aria-current="step"' : '' ?>>
-                <span aria-hidden="true"><i class="fa-solid <?= $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-exclamation' : h($sIcon)) ?>"></i></span>
-                <b><?= h($sLabel) ?></b><?php if ($sState === 'done'): ?><span class="sr-only"> (done)</span><?php endif; ?>
-            </li>
-            <?php endforeach; ?>
-        </ol>
-        <?php if ($facts): ?>
-        <div class="c-facts">
-            <?php foreach ($facts as [$fIcon, $fLabel, $fValue]): ?>
-            <span><i class="fa-regular <?= h($fIcon) ?>" aria-hidden="true"></i> <?= h($fLabel) ?> <b><?= h($fValue) ?></b></span>
-            <?php endforeach; ?>
+    <!-- One box: what to do now, then where the applicant is -->
+    <section class="e-card v-now" id="my-progress" aria-labelledby="next-title">
+        <div class="v-next">
+            <span class="c-ico" aria-hidden="true"><i class="fa-solid <?= h($nextStep[0]) ?>"></i></span>
+            <div><small>Do this next</small><h3 id="next-title"><?= h($nextStep[1]) ?></h3><p><?= h($nextStep[2]) ?></p></div>
+            <a class="e-btn" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <?php endif; ?>
+        <div class="v-way">
+            <p><b><?= $tripApp ? 'PSU to ' . h($tripPlace) : 'How it goes' ?></b><?php if ($tripApp): ?><span><?= h($tripApp['program_name'] ?? '') ?></span><?php endif; ?><?php foreach ($facts as [, $fLabel, $fValue]): if ($fLabel === 'Documents' && $fValue === 'None needed') continue; ?><span><?= $fLabel === 'Program dates' ? '' : h($fLabel) . ' ' ?><?= h($fValue) ?></span><?php endforeach; ?></p>
+            <ol class="c-steps" aria-label="Your progress">
+                <?php foreach ($steps as [$sLabel, $sState, $sIcon]): ?>
+                <li class="<?= $sState !== '' ? 'is-' . h($sState) : '' ?>"<?= $sState === 'now' ? ' aria-current="step"' : '' ?>>
+                    <span aria-hidden="true"><i class="fa-solid <?= $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-exclamation' : h($sIcon)) ?>"></i></span>
+                    <b><?= h($sLabel) ?></b><?php if ($sState === 'done'): ?><span class="sr-only"> (done)</span><?php endif; ?>
+                </li>
+                <?php endforeach; ?>
+            </ol>
+        </div>
     </section>
+
+    <!-- Big buttons to the pages people use most -->
+    <nav class="v-go" aria-label="Shortcuts">
+        <?php foreach ([
+            ['fa-globe', 'Find a program', !empty($openCount) ? $openCount . ' open for you' : 'See all programs', 'available_programs'],
+            ['fa-file-lines', 'My applications', count($progressApps) === 0 ? 'None yet' : count($progressApps) . ' sent', 'my_applications'],
+            ['fa-folder-open', 'My documents', 'Upload and check', 'documents'],
+            ['fa-bell', 'Updates', $unreadCount > 0 ? (int)$unreadCount . ' new' : 'Nothing new', 'notifications'],
+        ] as [$gIcon, $gLabel, $gNote, $gPage]): ?>
+        <a href="?page=<?= $gPage ?>"><span class="c-ico" aria-hidden="true"><i class="fa-solid <?= $gIcon ?>"></i></span><span><b><?= $gLabel ?></b><small><?= h($gNote) ?></small></span></a>
+        <?php endforeach; ?>
+    </nav>
 
     <?php if ($travelInfo):
         $tFrom   = trim((string)($travelInfo['departure_airport'] ?? ''));
@@ -595,7 +588,7 @@ $todoRow = static function (array $it, bool $later): void {
             <?php else: ?>
                 <ul class="ho-news">
                     <?php foreach ($recentAlerts as $alert): ?>
-                    <li><b><?= h($alert['title']) ?></b><time datetime="<?= h(hdDate($alert['created_at'], 'c')) ?>"><?= h(hdAgo($alert['created_at'])) ?></time><span><?= h(mb_strimwidth((string)$alert['message'], 0, 110, '…')) ?></span></li>
+                    <li><b><?= h($alert['title']) ?></b><time datetime="<?= h(hdDate($alert['created_at'], 'c')) ?>"><?= h(hdDate($alert['created_at'], 'M j')) ?></time><span><?= h(mb_strimwidth((string)$alert['message'], 0, 70, '…')) ?></span></li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>

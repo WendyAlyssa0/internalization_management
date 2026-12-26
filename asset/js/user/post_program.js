@@ -18,6 +18,11 @@
     document.querySelectorAll('.pp-page .pp-pick').forEach(function (a) {
         a.setAttribute('aria-controls', a.hash.slice(1));
         a.addEventListener('click', function (e) {
+            var part = document.getElementById(a.hash.slice(1));
+            if (part && !part.hidden) {   // the open one: close it
+                part.hidden = true; a.closest('[data-card]').classList.remove('is-on'); a.setAttribute('aria-expanded', 'false');
+                e.preventDefault(); return;
+            }
             if (!choose(a.hash.slice(1), true)) return;
             e.preventDefault();
             history.replaceState(null, '', a.hash);

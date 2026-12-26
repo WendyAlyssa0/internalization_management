@@ -155,3 +155,67 @@ html body:is(.applicant-portal,#a#a#a) #mainContent .pf-page .pf-complete .bar{b
   html body:is(.applicant-portal,#a#a#a) #mainContent .acard-main{padding:14px 15px}html body:is(.applicant-portal,#a#a#a) #mainContent .acard-foot .e-acts > *{flex:1}
 }
 @media (prefers-reduced-motion:reduce){html body:is(.applicant-portal,#a#a#a) #mainContent .c-stat{transition:none}html body:is(.applicant-portal,#a#a#a) #mainContent .c-stat:hover{transform:none}}
+
+/* ---------- 12. Cleaner and easier: Home, Post-program, Documents, welcome window ---------- */
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-now{margin:0 0 14px;padding:0;overflow:hidden}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next{display:flex;align-items:center;gap:16px;padding:16px 20px;background:linear-gradient(120deg,#2d5cc0,#1d3f94);color:#fff;border-bottom:3px solid #e9c45c}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next .c-ico{background:#e9c45c;color:#14254f}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next > div{flex:1;min-width:0}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next small{display:block;color:#f3dc9a;font-size:.95rem;font-weight:600}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next h3{margin:0;color:#fff;font-size:1.3rem;font-weight:700;line-height:1.25}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next p{margin:1px 0 0;color:#e3eafa;font-size:.96rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next .e-btn{flex:none;border-color:#fff;background:#fff !important;color:#1d3f94 !important}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-way{padding:14px 20px 15px}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-way p{display:flex;flex-wrap:wrap;gap:2px 0;margin:0 0 12px;color:#566079;font-size:.96rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-way p b{color:#14254f;font-size:1.05rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-way p span::before{content:"";display:inline-block;width:4px;height:4px;margin:0 10px;border-radius:50%;background:#b9c4da;vertical-align:middle}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-go{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-go a{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid var(--c-line);border-radius:14px;background:#fff;color:#14254f;text-decoration:none;transition:border-color .15s,transform .15s}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-go a:hover{border-color:#2f529f;transform:translateY(-2px)}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-go a > span:last-child{min-width:0}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-go b{display:block;font-size:1.04rem;font-weight:700;line-height:1.25}html body:is(.applicant-portal,#a#a#a) #mainContent .v-go small{color:#566079;font-size:.92rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .e-title{align-items:center}html body:is(.applicant-portal,#a#a#a) #mainContent .dc-hero{align-items:center}html body:is(.applicant-portal,#a#a#a) #mainContent .tp .u-ban{align-items:center}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-rows{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-rows > li{border:1px solid var(--c-line);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 10px 20px -18px rgba(20,37,79,.5)}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-rows > li:has(.pp-row.is-on){border-color:#2f529f}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row{display:flex;align-items:center;gap:14px;padding:12px 16px}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row > div{flex:1;min-width:0}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row h3{margin:0;color:#14254f;font-size:1.06rem;font-weight:700}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row p{margin:1px 0 0;color:#566079;font-size:.94rem;line-height:1.35}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row .u-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:0;border-radius:11px;background:#eaf0fb;color:#2f529f;font-size:1rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row.is-on .u-ico{background:#e9c45c;color:#14254f}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row .u-tag{flex:none;margin:0}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row .pp-pick{flex:none;min-width:92px;margin:0}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row .when-on,html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row.is-on .when-off{display:none}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row.is-on .when-on{display:inline}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part.pp-part{margin:0;padding:4px 16px 16px;border:0;border-radius:0;background:none;box-shadow:none}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-upload{display:block}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .u-up{flex-direction:row;min-height:0;padding:16px 18px;text-align:left}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-side{display:flex;align-items:center;gap:14px;margin:12px 0 0;padding:0;border:0;background:none}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-side .u-check{display:flex;flex:1;flex-wrap:wrap;gap:4px 18px;margin:0}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-side .u-check li{padding:0;border:0;font-size:.94rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-side .pp-btn{flex:none;width:auto;min-width:120px;margin:0}
+html body:is(.applicant-portal,#a#a#a) #mainContent .passport-form.is-first > summary{display:none}
+html body:is(.applicant-portal,#a#a#a) #mainContent .passport-form.is-first{border:0;padding:0;background:none}
+html body:is(.applicant-portal,#a#a#a) #mainContent .passport-form.is-first:not(:has(input[type=radio]:checked)) .pp-save{display:none}
+html body:is(.applicant-portal,#a#a#a) #mainContent .passport-card .pp-choice label{border-radius:13px;cursor:pointer}html body:is(.applicant-portal,#a#a#a) #mainContent .passport-card .pp-choice label:has(:checked){border-color:#2f529f;background:#eef3fb}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-box{max-width:600px;border-top:4px solid #e9c45c}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-head{padding:20px 24px 0}html body:is(.applicant-portal,#a#a#a) .pg-welcome-head small{display:none}html body:is(.applicant-portal,#a#a#a) .pg-welcome-head h2{margin:0 0 2px;color:#14254f;font-size:1.4rem}html body:is(.applicant-portal,#a#a#a) .pg-welcome-head p{color:#566079;font-size:1rem}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps{grid-template-columns:1fr 1fr;gap:10px;padding:16px 24px 4px}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps li{align-items:center;gap:12px;padding:11px 12px;border-color:#dfe6f3;background:#f7f9fd}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps .n{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2d5cc0,#1d3f94);color:#fff;font-size:1.05rem}html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps .n i{display:none}html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps .n b{position:static;width:auto;height:auto;background:none;color:#fff;font-size:1.05rem}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps strong{color:#14254f;font-size:1.02rem}html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps span{color:#566079;font-size:.92rem}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-contact{margin:10px 24px 0;padding:0;background:none;color:#566079;font-size:.92rem}
+html body:is(.applicant-portal,#a#a#a) .pg-page{padding:20px 24px 0}html body:is(.applicant-portal,#a#a#a) .pg-page[hidden]{display:none}html body:is(.applicant-portal,#a#a#a) .pg-page h3{margin:0 0 10px;color:#14254f;font-size:1.3rem;font-weight:700}html body:is(.applicant-portal,#a#a#a) .pg-page ol{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:n}html body:is(.applicant-portal,#a#a#a) .pg-page li{display:flex;gap:12px;align-items:flex-start;color:#33415f;font-size:1rem;line-height:1.45;counter-increment:n}html body:is(.applicant-portal,#a#a#a) .pg-page li::before{content:counter(n);flex:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#2d5cc0,#1d3f94);color:#fff;font-weight:700;font-size:.92rem;line-height:26px;text-align:center}html body:is(.applicant-portal,#a#a#a) .is-help :is(.pg-welcome-head,.pg-welcome-steps){display:none}html body:is(.applicant-portal,#a#a#a) .is-help a.pg-light{display:none}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-foot{padding:14px 24px 20px}html body:is(.applicant-portal,#a#a#a) .pg-welcome-foot :is(a,button){height:40px;font-size:1rem}
+@media (max-width:640px){
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-next{flex-wrap:wrap;gap:10px 13px;padding:14px 15px}html body:is(.applicant-portal,#a#a#a) #mainContent .v-next > div{flex:1 1 200px}html body:is(.applicant-portal,#a#a#a) #mainContent .v-next .e-btn{flex:1 1 100%}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-way{padding:12px 12px 13px}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-go{grid-template-columns:1fr 1fr;gap:9px}html body:is(.applicant-portal,#a#a#a) #mainContent .v-go a{gap:10px;padding:10px 11px}html body:is(.applicant-portal,#a#a#a) #mainContent .v-go .c-ico{width:34px;height:34px;font-size:.92rem}html body:is(.applicant-portal,#a#a#a) #mainContent .v-go b{font-size:.98rem}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row{flex-wrap:wrap;gap:8px 12px;padding:12px 13px}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row > div{flex:1 1 60%}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row .u-tag{margin-left:52px}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-row .pp-pick{margin-left:auto}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .u-up{flex-wrap:wrap}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-side{flex-wrap:wrap}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-part .pp-side .pp-btn{width:100%}
+html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps{grid-template-columns:1fr;gap:8px;padding:13px 18px 2px}html body:is(.applicant-portal,#a#a#a) .pg-welcome-head{padding:18px 18px 0}html body:is(.applicant-portal,#a#a#a) .pg-welcome-steps li{padding:9px 11px}html body:is(.applicant-portal,#a#a#a) .pg-welcome-contact{margin:10px 18px 0}html body:is(.applicant-portal,#a#a#a) .pg-welcome-foot{flex-wrap:nowrap;padding:14px 18px 18px}html body:is(.applicant-portal,#a#a#a) .pg-welcome-foot > *{flex:1 1 auto;padding-inline:12px;justify-content:center;white-space:nowrap}
+}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban .u-ring{order:3;display:inline-flex;align-items:baseline;gap:5px;padding:3px 13px;border:0;border-radius:99px;background:#e2f3e8 !important;box-shadow:none;color:#12633a;font-size:.92rem;font-weight:600}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban .u-ring b{display:inline;color:inherit;font-size:1em;line-height:inherit}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban{display:flex;flex-wrap:wrap;gap:0 10px}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban .u-ban-in{display:contents}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban .u-ring{margin:0 !important;transform:none;align-self:center}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban .u-tag.is-gold{align-self:center;margin:0}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .pp-part .u-up > span:not(.u-btn){flex:1 1 180px !important;width:auto !important}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .pp-part .u-up > i{margin:0 6px 0 0}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban p{flex:1 1 300px;margin-bottom:0}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .pp-part .u-up .u-btn{display:inline-flex !important;flex:none;width:auto}
+html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .pp-part .pp-side .pp-btn{border-radius:12px !important;background:var(--c-blue) !important}
+html body:is(.applicant-portal,#a#a#a) #mainContent .passport-card .pp-choice strong{font-size:1.05rem}html body:is(.applicant-portal,#a#a#a) #mainContent .passport-card .pp-choice small{font-size:.94rem}
+@media (max-width:640px){html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban{justify-content:flex-start}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban p{flex:1 1 100%;margin-bottom:7px}html body:is(.applicant-portal,#a#a#a) #mainContent .pp-page.tp .u-ban .u-tag.is-gold{margin:0}
+html body:is(.applicant-portal,#a#a#a) #mainContent .v-way p{gap:1px 12px}html body:is(.applicant-portal,#a#a#a) #mainContent .v-way p b{flex:1 1 100%}html body:is(.applicant-portal,#a#a#a) #mainContent .v-way p span::before{display:none}
+}

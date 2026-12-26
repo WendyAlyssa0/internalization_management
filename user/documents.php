@@ -600,14 +600,14 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
                                 Update this section once you receive it.
                             </p>
                         <?php else: ?>
-                            <p class="passport-note">Let the office know whether you already have a valid passport or are still waiting for one. The same passport record is used for all your applications.</p>
+                            <p class="passport-note">Do you have a passport? You only answer this once, for all your applications.</p>
                         <?php endif; ?>
 
                         <?php
                         $ppLocked = $passportKey === 'approved';
                         $ppOpen   = !$passport || in_array($passportKey, ['no_copy', 'rejected'], true) || isset($_POST['passport_save']);
                         ?>
-                        <details class="passport-form" <?= $ppOpen ? 'open' : '' ?>>
+                        <details class="passport-form<?= $passport ? '' : ' is-first' ?>" <?= $ppOpen ? 'open' : '' ?>>
                             <summary><?= $passport ? ($ppLocked ? 'Update passport (needs review again)' : 'Update passport information') : 'Add passport information' ?></summary>
                             <form method="POST" action="?page=<?= h($page) ?>&application=<?= $selectedAppId ?>#passport" enctype="multipart/form-data" style="display:grid; gap:16px;">
                                 <input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>">
@@ -616,9 +616,9 @@ $renderReq = static function (array $req) use ($page, $selectedAppId, $csrfToken
 
                                 <div class="pp-choice" role="radiogroup" aria-label="Passport availability">
                                     <label><input type="radio" name="availability" value="available" <?= $pfAvailability === 'available' ? 'checked' : '' ?> required>
-                                        <span><strong>I have a valid passport</strong><small>Enter the details and upload a PDF copy.</small></span></label>
+                                        <span><strong>Yes, I have one</strong><small>Add the details and a PDF copy.</small></span></label>
                                     <label><input type="radio" name="availability" value="pending" <?= $pfAvailability === 'pending' ? 'checked' : '' ?>>
-                                        <span><strong>Still pending</strong><small>Applying for or renewing a passport.</small></span></label>
+                                        <span><strong>Not yet</strong><small>I am applying or renewing.</small></span></label>
                                 </div>
 
                                 <div class="pp-grid" data-pp="available" <?= $pfAvailability === 'available' ? '' : 'hidden' ?>>

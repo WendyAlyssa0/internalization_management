@@ -42,9 +42,9 @@ if (!function_exists('portalGuideSteps')) {
         }
         return [
             'home' => ['Start here', [
-                'The yellow part of the ticket tells you what to do now. Press its button to go there.',
-                'Your steps, dates and to-do list are on the same page. If you have no trip yet, the programs open for you are listed.',
-                'Decisions, reminders and replies from the office appear under Notifications.',
+                'The blue box says what to do next. Press its button to go there.',
+                'Your steps are under it. The yellow circle is where you are now.',
+                'Decisions and replies from the office are under Updates.',
             ]],
             'available_programs' => ['Choosing a program', [
                 'Only programs that match your campus, degree program and participant type are shown. Complete My Profile to see all of yours.',
@@ -53,7 +53,7 @@ if (!function_exists('portalGuideSteps')) {
             ]],
             'program_detail' => ['Before you apply', [
                 'Check the dates, the application period and the slots left.',
-                'Look at the requirements: you upload them after your application is approved.',
+                'Look at the requirements, so you can prepare them early.',
                 'Press Apply to fill in your pre-registration.',
             ]],
             'apply' => ['Filling in your pre-registration', [
@@ -64,17 +64,17 @@ if (!function_exists('portalGuideSteps')) {
             'my_applications' => ['Following your applications', [
                 'The bar on each application shows the step it is on now.',
                 'Open "View details" to see what you submitted.',
-                'Once approved, press "Upload documents" to start your checklist.',
+                'When documents are needed, press "Upload documents".',
             ]],
             'application_status' => ['Following your applications', [
                 'The bar on each application shows the step it is on now.',
                 'Open "View details" to see what you submitted.',
-                'Once approved, press "Upload documents" to start your checklist.',
+                'When documents are needed, press "Upload documents".',
             ]],
             'my_application_detail' => ['Your application', [
                 'The steps at the top show where your application is now.',
                 'Below are the details you submitted with your pre-registration.',
-                'After approval, go to the document checklist to upload your requirements.',
+                'When documents are needed, open the checklist to upload them.',
             ]],
             'documents' => ['Uploading your documents', [
                 'Files to upload or fix are at the top. Files you already sent are below.',
@@ -89,7 +89,7 @@ if (!function_exists('portalGuideSteps')) {
             'post_program' => ['Reporting during and after the program', [
                 'During your program, send one short report each week.',
                 'The office replies to each report here, and you get a notification.',
-                'After the program, submit your final reports. When all are approved, your program is completed.',
+                'For the final reports, press Upload on one. It opens right there.',
             ]],
             'notifications' => ['Your updates', [
                 'New notifications have a blue dot.',
@@ -130,10 +130,10 @@ if (!function_exists('portalGuideSteps')) {
                ['fa-calendar-week', 'Send weekly reports', 'Tell the office what you did each week, under Post-program.'],
                ['fa-flag-checkered', 'Submit final reports', 'Narrative report, evaluation and photos at the end of your stay.'],
                ['fa-bell', 'Watch for replies', 'The office answers in Notifications.']]
-            : [['fa-user-pen', 'Complete your profile', 'Your profile fills in every application form for you.'],
-               ['fa-globe', 'Choose a program', 'See the programs open to you and apply in one form.'],
-               ['fa-folder-open', 'Upload your documents', 'After approval, a checklist tells you what to submit.'],
-               ['fa-plane-departure', 'Travel and report', 'Add your flight, check in when you arrive, then send your reports.']];
+            : [['fa-user-pen', 'Complete your profile', 'It fills in the forms for you.'],
+               ['fa-globe', 'Choose a program', 'Pick one and send one form.'],
+               ['fa-folder-open', 'Upload your documents', 'A checklist shows what to send.'],
+               ['fa-plane-departure', 'Travel and report', 'Add your flight, then your reports.']];
         ?>
 <?php /* Styles: asset/css/user/portal_ui.css (website) and portal_mobile.css (phones) */ ?>
 
@@ -143,12 +143,12 @@ if (!function_exists('portalGuideSteps')) {
             <small><?= $isInbound ? 'Welcome to PSU' : 'Welcome to the applicant portal' ?></small>
             <h2 id="pgWelcomeTitle">Hi <?= $e($who) ?>, here is how it works</h2>
             <p><?= $isInbound
-                ? 'This portal is where you follow your program at Pangasinan State University and send your reports to the Internationalization Office.'
-                : 'This portal is where you apply for international mobility programs and follow your application until you travel and come back.' ?></p>
+                ? 'Follow your program at PSU and send your reports here.'
+                : 'Four steps, from your profile to your trip.' ?></p>
         </div>
         <?php if ($guide): [$gTitle, $gSteps] = $guide; /* shown when "Help" is pressed, not on the first visit */ ?>
         <section class="pg-page" id="pgPage" aria-labelledby="pgPageTitle" hidden>
-            <h3 id="pgPageTitle">This page: <?= $e($gTitle) ?></h3>
+            <h3 id="pgPageTitle"><?= $e($gTitle) ?></h3>
             <ol><?php foreach ($gSteps as $s): ?><li><?= $e($s) ?></li><?php endforeach; ?></ol>
         </section>
         <?php endif; ?>
@@ -158,7 +158,7 @@ if (!function_exists('portalGuideSteps')) {
             <?php endforeach; ?>
         </ol>
         <?php if ($contact['email'] !== '' || $contact['phone'] !== ''): ?>
-            <p class="pg-welcome-contact"><i class="fa-regular fa-life-ring" aria-hidden="true"></i> Questions? Contact the Internationalization Office<?=
+            <p class="pg-welcome-contact"><i class="fa-regular fa-life-ring" aria-hidden="true"></i> Questions? Ask the office<?=
                 $contact['email'] !== '' ? ' at <strong>' . $e($contact['email']) . '</strong>' : '' ?><?=
                 $contact['phone'] !== '' ? ($contact['email'] !== '' ? ' or ' : ' at ') . '<strong>' . $e($contact['phone']) . '</strong>' : '' ?><?=
                 $contact['hours'] !== '' ? ' (' . $e($contact['hours']) . ')' : '' ?>.</p>
@@ -168,9 +168,8 @@ if (!function_exists('portalGuideSteps')) {
                 <button type="button" class="pg-light" data-welcome-close>Close</button>
                 <a class="pg-primary" href="?page=post_program" data-welcome-close><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> Go to Post-program</a>
             <?php else: ?>
-                <a class="pg-light" href="?page=available_programs" data-welcome-close><i class="fa-solid fa-globe" aria-hidden="true"></i> See programs</a>
-                <a class="pg-primary" href="?page=profile" data-welcome-close><i class="fa-solid fa-user-pen" aria-hidden="true"></i> Complete my profile</a>
-                <button type="button" class="pg-light" data-welcome-close>Close</button>
+                <a class="pg-light" href="?page=profile" data-welcome-close>Check my profile</a>
+                <button type="button" class="pg-primary" data-welcome-close>OK, start</button>
             <?php endif; ?>
         </div>
     </div>

@@ -325,7 +325,7 @@ if ($refused && $ready) {
                            : ($doneCount === $total ? ['All done for', $program, '!'] : ['Everything is sent for', $program, '']),
         'text'  => !$isOpen ? $closedReason
                  : (!$toSend ? ($doneCount === $total ? 'The office approved everything. Thank you!' : 'The office is checking your files.')
-                 : (!$narrOpen && !$submissions['narrative_report'] ? 'You can send these early. The narrative report opens at the end.' : 'Choose a card, then send your file.')),
+                 : (!$narrOpen && !$submissions['narrative_report'] ? 'You can send these early. The narrative report opens at the end.' : 'Open one, then send your file.')),
         'ring'  => [$doneCount, $total],
     ];
 } else {
@@ -424,7 +424,7 @@ if ($chosen === '') $chosen = (string)array_key_first($cards);
         <?php endif; ?>
 
         <!-- The cards: choose one, its part opens below (asset/js/user/post_program.js) -->
-        <ol class="pp-path<?= $total === 3 ? ' is-three' : '' ?>" id="pp-items">
+        <ol class="pp-rows" id="pp-items">
             <?php foreach ($cards as $key => $def):
                 [$sKey] = ppItemStatus($submissions[$key], $isOpen);
                 $files = $submissions[$key];
@@ -438,26 +438,19 @@ if ($chosen === '') $chosen = (string)array_key_first($cards);
                 };
             ?>
             <li>
-                <div class="u-card u-mini<?= $key === $chosen ? ' is-on' : '' ?>" data-card="pp-<?= h($key) ?>">
+                <div class="pp-row<?= $key === $chosen ? ' is-on' : '' ?>" data-card="pp-<?= h($key) ?>">
                     <span class="u-ico" aria-hidden="true"><i class="fa-solid <?= h($def['icon']) ?>"></i></span>
-                    <h3><?= h($def['label']) ?></h3>
-                    <p class="u-s"><?= h($def['help']) ?></p>
+                    <div><h3><?= h($def['label']) ?></h3><p class="u-s"><?= h($def['help']) ?></p></div>
                     <span class="u-tag <?= $tone ?>"><?= h($tag) ?></span>
-                    <a class="u-btn is-line is-full pp-pick" href="#pp-<?= h($key) ?>"><span class="when-off"><?= $canSend[$key] ? ($files && !$def['multiple'] ? 'Send again' : 'Upload') : 'Open' ?></span><span class="when-on">Selected</span><span class="u-sr">: <?= h($def['label']) ?></span></a>
+                    <a class="u-btn is-line pp-pick" href="#pp-<?= h($key) ?>"><span class="when-off"><?= $canSend[$key] ? ($files && !$def['multiple'] ? 'Send again' : 'Upload') : 'Open' ?></span><span class="when-on">Close</span><span class="u-sr">: <?= h($def['label']) ?></span></a>
                 </div>
-            </li>
-            <?php endforeach; ?>
-        </ol>
-
-        <?php foreach ($cards as $key => $def):
+        <?php
             $files  = $submissions[$key];
             $locked = !$def['multiple'] && $files && $files[0]['status'] === 'approved';
             $isNarr = $key === 'narrative_report';
             $tpl    = $templates[$key] ?? null;
         ?>
-        <section class="u-card pp-item" id="pp-<?= h($key) ?>" data-part aria-labelledby="pp-h-<?= h($key) ?>">
-            <div class="u-head"><div><h3 id="pp-h-<?= h($key) ?>"><em><?= h($def['label']) ?></em></h3><p class="u-s"><?= h($def['help']) ?></p></div></div>
-
+        <section class="pp-item pp-part" id="pp-<?= h($key) ?>" data-part aria-label="<?= h($def['label']) ?>">
             <?php if ($tpl): ?>
                 <p class="u-note"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i><span>Use this form: <a href="dashboard.php?page=post_program&download_type=pp_template&item=<?= h($key) ?>"><?= h($tpl['form_name']) ?></a>. Download it, complete<?= $isNarr ? '' : ' and sign' ?> it, then upload it here.</span></p>
             <?php endif; ?>
@@ -520,7 +513,7 @@ if ($chosen === '') $chosen = (string)array_key_first($cards);
                         <?php endif; ?>
                     </div>
                     <div class="pp-side">
-                        <h3>Before you send</h3>
+                        <h3 class="u-sr">Before you send</h3>
                         <ul class="u-check">
                             <?php foreach (match ($key) {
                                 'narrative_report' => ['Write it or upload a PDF', 'You can send it only once', 'PDF up to 5 MB'],
@@ -529,7 +522,7 @@ if ($chosen === '') $chosen = (string)array_key_first($cards);
                                 default            => ['The scan is easy to read', 'PDF only, up to 5 MB'],
                             } as $tip): ?><li class="is-in"><i class="fa-solid fa-check" aria-hidden="true"></i><?= h($tip) ?></li><?php endforeach; ?>
                         </ul>
-                        <button type="submit" name="pp_upload" value="1" class="u-btn is-full pp-btn">Submit</button>
+                        <button type="submit" name="pp_upload" value="1" class="u-btn pp-btn">Submit</button>
                     </div>
                 </form>
             <?php elseif ($locked): ?>
@@ -540,7 +533,9 @@ if ($chosen === '') $chosen = (string)array_key_first($cards);
                 <p class="u-note" style="margin-bottom:0"><i class="fa-solid fa-lock" aria-hidden="true"></i><span><?= h($isNarr && $isOpen ? $narrReason : ($closedReason ?: 'You already have ' . PP_MAX_DOCUMENTATION_FILES . ' files. Remove one to add another.')) ?></span></p>
             <?php endif; ?>
         </section>
-        <?php endforeach; ?>
+            </li>
+            <?php endforeach; ?>
+        </ol>
         <script>/* no jump: show only the chosen part before the page is painted */
         document.querySelectorAll('.pp-page [data-part]').forEach(function (p) { p.hidden = p.id !== 'pp-<?= h($chosen) ?>'; });</script>
     <?php endif; ?>

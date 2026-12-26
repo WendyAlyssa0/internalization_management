@@ -8,8 +8,11 @@
 
     /* Welcome window: once per account in this browser; "Help" reopens it with steps for the page */
     var welcome = document.getElementById('pgWelcome'), pageSteps = document.getElementById('pgPage'), lastFocus = null;
+    document.body.appendChild(welcome);   // on top of the top bar and the phone menu
     function openWelcome(fromHelp) {
         if (pageSteps) pageSteps.hidden = !fromHelp;
+        welcome.classList.toggle('is-help', !!(fromHelp && pageSteps));   // Help: only the tips of this page
+        var ok = welcome.querySelector('button.pg-primary'); if (ok) ok.textContent = fromHelp ? 'OK' : 'OK, start';
         lastFocus = document.activeElement;
         welcome.classList.add('open'); document.body.style.overflow = 'hidden';
         var first = welcome.querySelector('.pg-primary'); if (first) first.focus({ preventScroll: true });   // stay at the top of the window
