@@ -2153,7 +2153,14 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
 <link rel="stylesheet" href="../asset/css/admin/admin_applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_applications.css') ?>">
 
 <div class="tp mk apps">
-    <?= adminHead($queue ? [count($queue) . ' to', 'review'] : ['Nothing to', 'review'], $bannerText, $nextCard) ?>
+    <?= adminHead($queue ? [count($queue) . ' to', 'review'] : ['Nothing to', 'review'], $bannerText) ?>
+
+    <div class="review-hint" role="note">
+        <span class="rh-step"><i class="fa-solid fa-inbox" aria-hidden="true"></i> Submitted</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Open the documents</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Approve / Not approve (applicant is notified)</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i> Travel</span>
+    </div>
 
     <div class="k-card ap-list">
         <nav class="ap-tabs" aria-label="Status">
@@ -2173,25 +2180,25 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                 </div>
                 <div class="u-card a-filters" id="appFilters"<?= $filterCount > 0 ? ' data-open' : '' ?>>
                     <label class="u-bx"><span>Campus</span><select name="campus" id="campusFilter">
-                <?php if (!$scopedCampusId): ?><option value="0">All campuses</option><?php endif; ?>
+                <?php if (!$scopedCampusId): ?><option value="0">All Campuses</option><?php endif; ?>
                 <?php foreach ($campuses as $campus): ?>
                 <option value="<?= (int)$campus['id'] ?>" <?= $campusId === (int)$campus['id'] ? 'selected' : '' ?>><?= h($campus['campus_name']) ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="u-bx"><span>Degree program</span><select name="degree_program">
-                <option value="">All degree programs</option>
+                <option value="">All Degree Programs</option>
                 <?php foreach ($degreePrograms as $degree): ?>
                 <option value="<?= h($degree) ?>" <?= $degreeProgram === $degree ? 'selected' : '' ?>><?= h($degree) ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="u-bx"><span>Applicant type</span><select name="applicant_type">
-                <option value="">All types</option>
+                <option value="">All Applicant Types</option>
                 <?php foreach ($applicantTypes as $type): ?>
                 <option value="<?= h($type) ?>" <?= strtolower($applicantType) === strtolower((string)$type) ? 'selected' : '' ?>><?= h(ucwords((string)$type)) ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="u-bx"><span>Program</span><select name="program">
-                <option value="">All programs</option>
+                <option value="">All Programs</option>
                 <?php foreach ($programNames as $programName): ?>
                 <option value="<?= h($programName) ?>" <?= $program === $programName ? 'selected' : '' ?>><?= h($programName) ?></option>
                 <?php endforeach; ?>
@@ -2201,7 +2208,7 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                     </select></label>
                     <div class="u-acts">
                         <a class="u-btn is-line" href="?page=applications">Clear</a>
-                        <button type="submit" class="u-btn">Show</button>
+                        <button type="submit" class="u-btn"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filter</button>
                     </div>
                 </div>
             </form>
@@ -2212,7 +2219,7 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                 <p class="u-s"><?= ($search !== '' || $filterCount > 0) ? 'Try another word or clear the filters.' : 'Nothing is in this list right now.' ?></p></div>
             <?php else: ?>
             <table class="ap-table">
-                <thead><tr><th>Applicant</th><th class="is-wide">Trip</th><th class="is-wide">Documents</th><th>Status</th><th class="is-wide">Applied</th><th class="is-wide"><span class="u-sr">Actions</span></th></tr></thead>
+                <thead><tr><th>Applicant</th><th class="is-wide">Program</th><th class="is-wide">Degree Program</th><th>Status</th><th class="is-wide">Documents</th><th class="is-wide">Country</th><th class="is-wide">Date</th><th class="is-wide">Actions</th></tr></thead>
                 <tbody id="tableBody">
                 <?php foreach ($applications as $a):
                     $who = trim((string)($a['applicant_name'] ?? '')) ?: 'Unknown';
@@ -2223,13 +2230,15 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                     $trip = strtolower((string)$a['mobility_type']) === 'inbound' ? [$place, 'PSU'] : ['PSU', $place];
                     $open = '?page=applications&open=' . (int)$a['id']; ?>
                     <tr class="<?= $rowColour[$stLabel] ?? 's-off' ?>">
-                        <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><a class="ap-name" href="<?= h($open) ?>"><?= h($who) ?></a><small><?= h(implode(', ', array_filter([ucfirst((string)$a['applicant_type']), trim(preg_replace('/\s+campus$/i', '', (string)$a['campus']))]))) ?></small></span></span></td>
-                        <td class="is-wide"><b><?= h($a['program'] ?: 'No program') ?></b><small class="ap-trip"><?= h($trip[0]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span class="u-sr">to</span> <?= h($trip[1]) ?></small></td>
-                        <td class="is-wide"><span class="ap-docs"><?php if ($a['marks'] && count($a['marks']) <= 6): ?><span class="ap-marks" aria-hidden="true"><?php foreach ($a['marks'] as $m) echo $m ? '<i class="is-y"></i>' : '<i></i>'; ?></span><?php endif; ?><small><?= h($a['marks_text']) ?></small></span></td>
+                        <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><a class="ap-name" href="<?= h($open) ?>"><?= h($who) ?></a><small><?= h($a['applicant_email'] ?? '') ?></small></span></span></td>
+                        <td class="is-wide"><?= h($a['program'] ?: 'No program') ?></td>
+                        <td class="is-wide"><?= h($a['degree_program'] ?: 'Not set') ?></td>
                         <td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td>
+                        <td class="is-wide"><span class="ap-docs"><?php if ($a['marks'] && count($a['marks']) <= 6): ?><span class="ap-marks" aria-hidden="true"><?php foreach ($a['marks'] as $m) echo $m ? '<i class="is-y"></i>' : '<i></i>'; ?></span><?php endif; ?><small><?= h($a['marks_text']) ?></small></span></td>
+                        <td class="is-wide"><?= h($place) ?></td>
                         <td class="is-wide"><b><?= h(date('M j', strtotime((string)$a['created_at']))) ?><?= date('Y', strtotime((string)$a['created_at'])) !== date('Y') ? h(date(', Y', strtotime((string)$a['created_at']))) : '' ?></b><?php if ($a['waiting']): ?><small<?= $late ? ' class="is-late"' : '' ?>><?php if ($late): ?><i class="fa-solid fa-clock" aria-hidden="true"></i> <?php endif; ?><?= $days === 0 ? 'Today' : adminCount($days, 'day') . ' waiting' ?></small><?php endif; ?></td>
                         <td class="is-wide"><span class="u-acts">
-                            <a class="k-act" href="<?= h($open) ?>" title="<?= $a['waiting'] && $canDecide ? 'Review application' : 'View application' ?>" aria-label="<?= $a['waiting'] && $canDecide ? 'Review' : 'View' ?> the application of <?= h($who) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
+                            <a class="<?= $a['waiting'] && $canDecide ? 'o-review' : 'k-act' ?>" href="<?= h($open) ?>" title="<?= $a['waiting'] && $canDecide ? 'Review application' : 'View application' ?>" aria-label="<?= $a['waiting'] && $canDecide ? 'Review' : 'View' ?> the application of <?= h($who) ?>"><?php if ($a['waiting'] && $canDecide): ?><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Review<?php else: ?><i class="fa-solid fa-eye" aria-hidden="true"></i><?php endif; ?></a>
                             <?php if (in_array($stLabel, ['Approved', 'Traveling', 'Completed'], true)): ?><a class="k-act" href="?page=documents&amp;application_id=<?= (int)$a['id'] ?>" title="Documents" aria-label="Documents of <?= h($who) ?>"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></a><?php endif; ?>
                         </span></td>
                     </tr>
@@ -6244,7 +6253,7 @@ if (!function_exists('h')) {
 
 /* ===================================================
    THE DASHBOARD
-   1. title and campus   2. Needs your attention   3. Mobility   4. Recent applications, Application status   5. Coming up, Numbers
+   1. title   2. number cards   3. Recent Applications   4. Mobility Status   5. reports to download
    The numbers come from admin/admin_report_data.php, the same as the Reports page.
 =================================================== */
 require_once __DIR__ . '/admin_report_data.php';
@@ -6280,30 +6289,16 @@ $attention = [
 if (!canManageActivities() && !isAdmin()) $attention = array_slice($attention, 0, 2);   // approving officials do not have the Post-program page
 $waiting = array_sum(array_column($attention, 3));
 
-/* ---------- Overview: number, name, [[title, counts], [title, counts]], page ---------- */
-$onePerPerson = static function (array $rows): array { $out = []; foreach ($rows as $r) $out[$r['person']] ??= $r; return array_values($out); };
-$applicants   = $onePerPerson($people);
-$outbound     = array_values(array_filter($moving, static fn($r) => $r['dir'] === 'Outbound'));
-$inbound      = array_values(array_filter($moving, static fn($r) => $r['dir'] === 'Inbound'));
-$forWhom      = [];
-foreach ($programs as $p) foreach ($p['for'] as $g) $forWhom[$g] = ($forWhom[$g] ?? 0) + 1;
-arsort($forWhom);
-$first = $campusId ? ['program', 'by program'] : ['campus', 'by campus'];   // one campus: a campus list has only one line
-$overview = [
-    'partners'   => [count($partners), 'Partner institutions', [['Partners by country', reportCountBy($partners, 'country')], ['Partners by agreement', reportCountBy($partners, 'agreement')]], 'partners', canManagePartners()],
-    'programs'   => [count($programs), 'Open programs', [['Programs by country', reportCountBy($programs, 'country')], ['Programs by group', $forWhom]], 'programs', canManagePrograms()],
-    'applicants' => [count($applicants), 'Applicants', [['Applicants ' . $first[1], reportCountBy($applicants, $first[0])], ['Applicants by group', reportCountBy($applicants, 'group')]], 'applications', true],
-    'outbound'   => [count($outbound), 'Outbound', [['Outbound ' . $first[1], reportCountBy($outbound, $first[0])], ['Outbound by group', reportCountBy($outbound, 'group')]], 'outbound_students', canManageActivities() || isAdmin()],
-    'inbound'    => [count($inbound), 'Inbound', [['Inbound by home country', reportCountBy($inbound, 'country')], ['Inbound by group', reportCountBy($inbound, 'group')]], 'inbound_students', canManageActivities() || isAdmin()],
-];
+/* ---------- Who is going out and who is coming in ---------- */
+$outbound = array_values(array_filter($moving, static fn($r) => $r['dir'] === 'Outbound'));
+$inbound  = array_values(array_filter($moving, static fn($r) => $r['dir'] === 'Inbound'));
 
-/* ---------- Mobility journey ---------- */
-$byStatus = array_count_values(array_column($people, 'status'));
-$journey = [
-    ['New', 'fa-file-lines', $byStatus['submitted'] ?? 0, 'new'], ['In review', 'fa-magnifying-glass', $byStatus['under_review'] ?? 0, 'review'],
-    ['Approved', 'fa-circle-check', $byStatus['approved'] ?? 0, 'approved'], ['Traveling', 'fa-plane', $byStatus['traveling'] ?? 0, 'traveling'],
-    ['Completed', 'fa-graduation-cap', $byStatus['completed'] ?? 0, 'completed'],
-];
+/* ---------- Applications in each status ---------- */
+$byStatus = [];
+foreach (reportRows($pdo, "SELECT LOWER(TRIM(a.status)) AS s, COUNT(*) AS n FROM applications a WHERE 1 = 1" . $of('a.applicant_id') . ' GROUP BY LOWER(TRIM(a.status))') as $r) {
+    $s = in_array($r['s'], ['', 'pending'], true) ? 'submitted' : (string)$r['s'];
+    $byStatus[$s] = ($byStatus[$s] ?? 0) + (int)$r['n'];
+}
 
 $recentApplications = $pdo->query("
     SELECT a.id, a.status, CONCAT(u.first_name, ' ', u.last_name) AS applicant_name, p.program_name
@@ -6315,57 +6310,18 @@ $recentApplications = $pdo->query("
     LIMIT 5
 ")->fetchAll(PDO::FETCH_ASSOC);
 
-/* ---------- Coming up: the next dates, the nearest first ---------- */
-$coming = [];
-$place = static fn($city, $country) => trim(implode(', ', array_filter([$city, $country])));
-foreach (reportRows($pdo, "
-    SELECT t.departure_date, t.return_date, t.flight_number, t.destination_city, t.destination_country, u.first_name
-    FROM travel_information t JOIN users u ON u.id = t.user_id
-    WHERE (t.departure_date >= CURDATE() OR t.return_date >= CURDATE()) AND LOWER(COALESCE(t.travel_status, '')) <> 'rejected'" . $of('t.user_id') . "
-    ORDER BY t.departure_date LIMIT 20") as $t) {
-    $to = $place($t['destination_city'], $t['destination_country']);
-    if ($t['departure_date'] >= date('Y-m-d')) $coming[] = [$t['departure_date'], $t['first_name'] . ' leaves', implode(', ', array_filter([$to !== '' ? 'To ' . $to : '', $t['flight_number']])) ?: 'Outbound', 'travel_information'];
-    if ($t['return_date'] && $t['return_date'] >= date('Y-m-d')) $coming[] = [$t['return_date'], $t['first_name'] . ' comes home', $to !== '' ? 'From ' . $to : 'Outbound', 'travel_information'];
-}
-foreach ($programs as $p) if ($p['last'] && $p['last'] >= date('Y-m-d')) $coming[] = [$p['last'], 'Applications close', $p['name'], 'programs'];
-foreach ($partners as $p) if ($p['expiry_date'] && $p['expiry_date'] >= date('Y-m-d') && strtolower((string)$p['status']) === 'active') $coming[] = [$p['expiry_date'], 'Agreement ends', $p['institution_name'], 'partners'];
-foreach ($inbound as $r) {
-    $who = strtok($r['name'], ' ');
-    if ($r['start'] && $r['start'] >= date('Y-m-d')) $coming[] = [$r['start'], $who . ' arrives at PSU', $r['program'], 'inbound_students'];
-    if ($r['end'] && $r['end'] >= date('Y-m-d')) $coming[] = [$r['end'], $who . ' finishes', $r['program'], 'inbound_students'];
-}
-usort($coming, static fn($a, $b) => strcmp((string)$a[0], (string)$b[0]));
-$coming = array_slice($coming, 0, 5);
-
 /* ---------- The cards ---------- */
-$attentionIcon = ['Applications' => 'fa-file-lines', 'Documents' => 'fa-folder-open', 'Weekly reports' => 'fa-comment-dots', 'Final reports' => 'fa-flag-checkered'];
 $students = static fn(array $rows): int => count(array_filter($rows, static fn($r) => stripos((string)$r['group'], 'student') !== false));
 $seeMoving = canManageActivities() || isAdmin();
-$cards = [
-    ['Outbound students', 'fa-plane-departure', $students($outbound), 'outbound_students', 'View outbound', $seeMoving],
-    ['Outbound faculty and staff', 'fa-person-chalkboard', count($outbound) - $students($outbound), 'outbound_students', 'View outbound', $seeMoving],
-    ['Open programs', 'fa-graduation-cap', count($programs), 'programs', 'View programs', canManagePrograms()],
-    ['Inbound students', 'fa-plane-arrival', $students($inbound), 'inbound_students', 'View inbound', $seeMoving],
-    ['Inbound faculty and staff', 'fa-user-tie', count($inbound) - $students($inbound), 'inbound_students', 'View inbound', $seeMoving],
-    ['Partners', 'fa-handshake', count($partners), 'partners', 'View partners', canManagePartners()],
+$allPrograms = reportPrograms($pdo, $filters);
+$cards = [   // name, icon, number, page, link, may open
+    ['Total Partners', 'fa-handshake', count($partners), 'partners', 'View all partners', canManagePartners()],
+    ['Total Programs', 'fa-graduation-cap', count($allPrograms), 'programs', 'View all programs', canManagePrograms()],
+    ['Outbound Students', 'fa-plane-departure', $students($outbound), 'outbound_students', '', $seeMoving],
+    ['Inbound Students', 'fa-plane-arrival', $students($inbound), 'inbound_students', '', $seeMoving],
+    ['Outbound Faculty', 'fa-person-chalkboard', count($outbound) - $students($outbound), 'outbound_students', '', $seeMoving],
+    ['Inbound Faculty', 'fa-user-tie', count($inbound) - $students($inbound), 'inbound_students', '', $seeMoving],
 ];
-
-$hour = (int)date('G');
-$greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
-
-/* Lines with a bar; the longest is 100% */
-$bars = static function (string $title, array $counts): string {
-    $html = '<div><h4>' . h($title) . '</h4>';
-    if (!$counts) return $html . '<p class="k-none">Nothing yet</p></div>';
-    $max  = max($counts);
-    $rest = array_slice($counts, 5, null, true);
-    foreach (array_slice($counts, 0, 5, true) as $name => $n) {
-        $name = preg_replace('/ Campus$/', '', (string)$name);
-        $html .= '<p><span>' . h($name) . '</span><s style="width:' . max(3, (int)round($n / $max * 100)) . '%"></s><b>' . number_format($n) . '</b></p>';
-    }
-    if ($rest) $html .= '<p class="k-rest"><span>' . count($rest) . ' more</span><s style="width:' . max(3, (int)round(min($max, array_sum($rest)) / $max * 100)) . '%"></s><b>' . number_format(array_sum($rest)) . '</b></p>';
-    return $html . '</div>';
-};
 
 /* The campus box beside the title */
 ob_start();
@@ -6380,83 +6336,57 @@ if ($ownCampus): ?>
     </select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></form>
 <?php endif;
 $campusBox = (string)ob_get_clean();
-
-$opened = 'applicants';
 ?>
 
 <div class="tp mk dash">
-    <?= adminHead(['Dashboard', 'Overview'], $greeting . ', ' . (trim((string)($_SESSION['first_name'] ?? '')) ?: 'Administrator') . '. Here is your mobility snapshot.', $campusBox) ?>
+    <?= adminHead(['Dashboard', 'Overview'], 'Welcome back, ' . (trim((string)($_SESSION['first_name'] ?? '')) ?: 'Administrator') . '. Here is your mobility snapshot.') ?>
 
-    <div class="review-hint">
-        <span class="rh-step"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= date('D, M j, Y') ?></span>
-        <span class="rh-step"><i class="fa-solid fa-earth-asia" aria-hidden="true"></i> <b><?= number_format(count($moving)) ?></b> in mobility</span>
-        <span class="rh-step"><i class="fa-solid fa-list-check" aria-hidden="true"></i> <b><?= number_format($waiting) ?></b> waiting for you</span>
-    </div>
-
-    <h3 class="c-title"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Needs your attention</h3>
-    <div class="c-cards is-four">
-        <?php foreach ($attention as [$label, $to, $text, $n]): ?>
-        <a class="c-card<?= $n > 0 ? ' is-new' : '' ?>" href="<?= h($to) ?>"><i class="fa-solid <?= $attentionIcon[$label] ?>" aria-hidden="true"></i><span><b><?= number_format($n) ?></b><strong><?= h($label) ?></strong><small><?= $n > 0 ? h($text) : 'All done' ?></small></span></a>
-        <?php endforeach; ?>
-    </div>
-
-    <h3 class="c-title"><i class="fa-solid fa-plane" aria-hidden="true"></i> Mobility</h3>
-    <div class="c-cards">
+    <div class="c-cards n-cards">
         <?php foreach ($cards as [$label, $icon, $n, $to, $link, $mayOpen]): ?>
-        <?= $mayOpen ? '<a class="c-card" href="?page=' . h($to) . '">' : '<div class="c-card">' ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><span><small><?= h($label) ?></small><b><?= number_format($n) ?></b><?php if ($mayOpen): ?><em><?= h($link) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></em><?php endif; ?></span><?= $mayOpen ? '</a>' : '</div>' ?>
+        <?= $mayOpen ? '<a class="c-card" href="?page=' . h($to) . '">' : '<div class="c-card">' ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><span><small><?= h($label) ?></small><b><?= number_format($n) ?></b><?php if ($mayOpen && $link !== ''): ?><em><?= h($link) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></em><?php endif; ?></span><?= $mayOpen ? '</a>' : '</div>' ?>
+
         <?php endforeach; ?>
     </div>
 
-    <div class="k-two">
-        <section class="k-card" aria-labelledby="dashRecent">
-            <div class="k-ch"><h3 id="dashRecent">Recent applications</h3><a href="?page=applications">See all</a></div>
-            <?php if (!$recentApplications): ?><p class="k-none">No applications yet. New ones show here.</p><?php endif; ?>
-            <?php foreach ($recentApplications as $app):
-                $name = trim((string)($app['applicant_name'] ?? '')) ?: 'Unknown';
-                [$stLabel, $stClass] = adminAppStatus($app['status']);
-                $toReview = in_array($stLabel, ['New', 'In review'], true) && canDecideApplications(); ?>
-            <div class="k-row"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($name)) ?></span>
-                <div><b><?= h($name) ?></b><small><?= h($app['program_name'] ?: 'No program') ?></small></div>
-                <span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span>
-                <a class="u-btn is-small<?= $toReview ? '' : ' is-line' ?>" href="?page=applications&amp;open=<?= (int)$app['id'] ?>" aria-label="<?= $toReview ? 'Review' : 'Open' ?> the application of <?= h($name) ?>"><?= $toReview ? 'Review' : 'Open' ?></a></div>
+    <section class="o-box">
+        <h3>Recent Applications</h3>
+        <?php if (!$recentApplications): ?><p class="k-none">No applications yet. New ones show here.</p><?php else: ?>
+        <table class="o-table">
+            <thead><tr><th>Applicant</th><th>Program</th><th>Status</th></tr></thead>
+            <tbody>
+            <?php foreach ($recentApplications as $app): [$stLabel, $stClass] = adminAppStatus($app['status']); ?>
+                <tr><td><a href="?page=applications&amp;open=<?= (int)$app['id'] ?>"><?= h(trim((string)($app['applicant_name'] ?? '')) ?: 'Unknown') ?></a></td><td><?= h($app['program_name'] ?: 'No program') ?></td><td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td></tr>
             <?php endforeach; ?>
-        </section>
+            </tbody>
+        </table>
+        <?php endif; ?>
+        <p class="o-more"><a href="?page=applications<?= h($campusQ) ?>">View all applications <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></p>
+    </section>
 
-        <section class="k-card" aria-labelledby="dashWay">
-            <div class="k-ch"><h3 id="dashWay">Application status</h3><small><?= h($campusText) ?></small></div>
-            <div class="c-bars">
-                <?php $most = max(1, ...array_column($journey, 2)); foreach ($journey as [$label, $icon, $n, $view]): ?>
-                <a href="?page=applications&amp;view=<?= $view . h($campusQ) ?>"><span><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i> <?= $label ?></span><s><u style="width:<?= (int)round($n / $most * 100) ?>%"></u></s><b><?= number_format($n) ?></b></a>
-                <?php endforeach; ?>
-            </div>
-        </section>
-    </div>
+    <section class="o-box">
+        <h3>Mobility Status <?= $campusBox ?></h3>
+        <?php if (!$byStatus): ?><p class="k-none">No applications yet.</p><?php endif; ?>
+        <ul class="o-list">
+            <?php foreach ($byStatus as $status => $n): ?>
+            <li><span><?= h(adminAppStatus($status)[0]) ?></span><b><?= number_format($n) ?></b></li>
+            <?php endforeach; ?>
+            <?php foreach ($attention as [$label, $to, $text, $n]): if ($n < 1 || $label === 'Applications') continue; ?>
+            <li><a href="<?= h($to) ?>"><?= h($label) ?>: <?= h(strtolower($text)) ?></a><b class="is-wait"><?= number_format($n) ?></b></li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
 
-    <div class="k-two">
-        <section class="k-card" aria-labelledby="dashNext">
-            <div class="k-ch"><h3 id="dashNext">Coming up</h3></div>
-            <?php if (!$coming): ?><p class="k-none">No dates yet. Flights, deadlines and agreements that end show here.</p><?php endif; ?>
-            <?php foreach ($coming as [$day, $what, $detail, $to]): $time = strtotime((string)$day); ?>
-            <a class="k-row" href="?page=<?= h($to) ?>"><span class="k-day"><?= date('M', $time) ?><b><?= date('j', $time) ?></b><?= date('Y', $time) !== date('Y') ? date('Y', $time) : '' ?></span>
-                <div><b><?= h($what) ?></b><small><?= h($detail) ?></small></div></a>
+    <?php if (canDownloadReports()): ?>
+    <section class="o-box">
+        <h3>Accreditation &amp; Documentation Reports</h3>
+        <p class="o-text">Download required documentation for institutional accreditation, evaluation, and reporting.</p>
+        <div class="o-files">
+            <?php foreach ([['fa-file-lines', 'Evaluation Reports', 'Annual performance and mobility evaluations.', 'evaluation'], ['fa-book-open', 'Narrative Reports', 'Descriptive summaries of internationalization efforts.', 'narrative'], ['fa-images', 'Pictures / Documentation', 'Visual evidence of programs and events.', 'pictures']] as [$icon, $name, $text, $type]): ?>
+            <div><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><h4><?= $name ?></h4><p><?= $text ?></p><a class="u-btn" href="?page=reports&amp;type=<?= $type ?>"><i class="fa-solid fa-download" aria-hidden="true"></i> Open report</a></div>
             <?php endforeach; ?>
-        </section>
-        <section class="k-card" aria-labelledby="dashOver">
-            <div class="k-ch"><h3 id="dashOver">Numbers by campus and group</h3><small>Choose one</small></div>
-            <div class="k-fig" role="tablist" aria-label="Overview">
-                <?php foreach ($overview as $key => [$n, $label]): ?>
-                <button type="button" role="tab" id="tab-<?= $key ?>" aria-controls="over-<?= $key ?>" aria-selected="<?= $key === $opened ? 'true' : 'false' ?>"><b><?= number_format($n) ?></b><span><?= h($label) ?></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
-                <?php endforeach; ?>
-            </div>
-            <?php foreach ($overview as $key => [$n, $label, [$left, $right], $to, $mayOpen]): ?>
-            <div class="k-bars" role="tabpanel" id="over-<?= $key ?>" aria-labelledby="tab-<?= $key ?>"<?= $key === $opened ? '' : ' hidden' ?>>
-                <?= $bars(...$left) ?>
-                <?= $bars(...$right) ?>
-                <?php if ($mayOpen): ?><a class="k-link" href="?page=<?= h($to) ?>">Open <?= h(strtolower($label)) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
-            </div>
-            <?php endforeach; ?>
-        </section>
-    </div>
+        </div>
+    </section>
+    <?php endif; ?>
 </div>
 
 END_OF_ADMIN_FILE;
@@ -9349,34 +9279,26 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_filter(
         '<button type="button" class="u-btn is-white" id="btnAddPartner"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add partner</span></button>') ?>
 
     <div class="k-card u-table">
-        <nav class="k-tabs" aria-label="Partners">
-            <?php foreach ($views as $key => [$label]): ?>
-            <a href="<?= $to(['view' => $key, 'country' => '']) ?>"<?= $view === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
-            <?php endforeach; ?>
-        </nav>
         <form class="k-tools parts-find" method="get">
             <input type="hidden" name="page" value="partners">
             <input type="hidden" name="view" value="<?= h($view) ?>">
             <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search a school, country or contact"></label>
-            <button type="submit" class="u-btn is-line">Search</button>
+                <input type="search" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search by institution / country / contact person"></label>
+            <select class="o-pick" data-go aria-label="Country">
+                <option value="<?= $to(['country' => '']) ?>">All Countries</option>
+                <?php foreach ($countryCounts as $name => $n): ?><option value="<?= $to(['country' => $name]) ?>"<?= $countryPick === $name ? ' selected' : '' ?>><?= h($name) ?> (<?= (int)$n ?>)</option><?php endforeach; ?>
+            </select>
+            <select class="o-pick" data-go aria-label="Partners to show">
+                <?php foreach ($views as $key => [$label]): ?><option value="<?= $to(['view' => $key, 'country' => '']) ?>"<?= $view === $key ? ' selected' : '' ?>><?= $label ?> (<?= (int)$tabCounts[$key] ?>)</option><?php endforeach; ?>
+            </select>
         </form>
-        <?php if ($countryCounts): ?>
-        <nav class="k-chips" aria-label="Country">
-            <a href="<?= $to(['country' => '']) ?>"<?= $countryPick === '' ? ' class="is-on" aria-current="true"' : '' ?>>All countries</a>
-            <?php foreach ($countryCounts as $name => $n): ?>
-            <a href="<?= $to(['country' => $name]) ?>"<?= $countryPick === $name ? ' class="is-on" aria-current="true"' : '' ?>><?= h($name) ?> <?= $n ?></a>
-            <?php endforeach; ?>
-        </nav>
-        <?php endif; ?>
-
         <?php if (!$partners): ?>
         <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-solid fa-building-columns"></i></span><h3>No partners here</h3>
             <p class="u-s"><?= $q !== '' ? 'Try another word.' : 'Press Add partner to add one.' ?></p></div>
         <div id="tableBody" hidden></div>
         <?php else: ?>
         <table>
-            <thead><tr><th>Partner</th><th>Status</th><th>Agreement</th><th><span class="u-sr">Actions</span></th></tr></thead>
+            <thead><tr><th>Institution</th><th>Status</th><th>Country</th><th>Contact Person</th><th>Agreement Type</th><th>Expiry</th><th>Actions</th></tr></thead>
             <tbody id="tableBody">
             <?php foreach ($partners as $partner):
                 $name  = (string)$partner['institution_name'];
@@ -9386,13 +9308,17 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_filter(
                 $jsonData = htmlspecialchars(json_encode($partner, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
                 <tr data-id="<?= (int)$partner['id'] ?>" data-partner="<?= $jsonData ?>">
                     <td><span class="u-who"><span class="k-logo" aria-hidden="true"><?= h(partnerInitials($name)) ?><?php if (partnerLogoValid($logo)): ?><img src="admin_open_file.php?path=<?= h(rawurlencode($logo)) ?>" alt="" loading="lazy" onerror="this.remove()"><?php endif; ?></span>
-                        <span><button type="button" class="k-name" data-act="view" title="View details"><?= h($name) ?></button><small><?= h($partner['country_name'] ?? 'No country') ?></small></span></span></td>
+                        <span><button type="button" class="k-name" data-act="view" title="View details"><?= h($name) ?></button></span></span></td>
                     <td><span class="u-tag <?= $stateClass ?>"><?= $state ?></span></td>
-                    <td data-l="Agreement"><span><b><?= h($partner['agreement_name'] ?: 'Not set') ?></b><small><?= !empty($partner['expiry_date']) ? 'Until ' . h(date('M j, Y', strtotime((string)$partner['expiry_date']))) : 'Press the pencil to add the date' ?></small></span></td>
+                    <td data-l="Country"><span><?= h($partner['country_name'] ?? 'No country') ?></span></td>
+                    <td data-l="Contact person"><span><b><?= h(trim(preg_replace('/\s+/', ' ', ($partner['contact_first_name'] ?? '') . ' ' . ($partner['contact_middle_name'] ?? '') . ' ' . ($partner['contact_last_name'] ?? ''))) ?: 'Not set') ?></b><small><?= h($partner['contact_email'] ?? '') ?></small></span></td>
+                    <td data-l="Agreement type"><span><?= h($partner['agreement_name'] ?: 'Not set') ?></span></td>
+                    <td data-l="Expiry"><span><?= !empty($partner['expiry_date']) ? h(date('M d, Y', strtotime((string)$partner['expiry_date']))) : 'Not set' ?></span></td>
                     <td><span class="u-acts">
+                        <button type="button" class="k-act" data-act="view" title="View details" aria-label="View <?= h($name) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
                         <button type="button" class="k-act" data-act="edit" title="Edit" aria-label="Edit <?= h($name) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                        <?php if ($shown): ?><button type="button" class="k-act" data-act="deactivate" title="Hide from the website" aria-label="Hide <?= h($name) ?> from the website"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></button>
-                        <?php else: ?><button type="button" class="k-act" data-act="activate" title="Show on the website" aria-label="Show <?= h($name) ?> on the website"><i class="fa-solid fa-eye" aria-hidden="true"></i></button><?php endif; ?>
+                        <?php if ($shown): ?><button type="button" class="k-act" data-act="deactivate" title="Hide from the website" aria-label="Hide <?= h($name) ?> from the website"><i class="fa-solid fa-ban" aria-hidden="true"></i></button>
+                        <?php else: ?><button type="button" class="k-act" data-act="activate" title="Show on the website" aria-label="Show <?= h($name) ?> on the website"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><?php endif; ?>
                     </span></td>
                 </tr>
             <?php endforeach; ?>
@@ -11239,21 +11165,19 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_merge($
         '<button type="button" class="u-btn is-white" id="btnAddProgram"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add program</span></button>') ?>
 
     <div class="k-card ap-list">
-        <nav class="ap-tabs" aria-label="Status">
-            <?php foreach ($views as $key => [$label, $icon, $colour]): ?>
-            <a class="<?= trim($colour . ($view === $key ? ' is-on' : '')) ?>"<?= $view === $key ? ' aria-current="page"' : '' ?> href="<?= $to(['view' => $key]) ?>"><b><?php if ($icon): ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><?php endif; ?><?= $viewCounts[$key] ?></b><span><?= $label ?></span></a>
-            <?php endforeach; ?>
-        </nav>
-        <div class="ap-bar" aria-hidden="true"><?php foreach ($views as $key => [, , $colour]) if ($colour && $viewCounts[$key]) echo '<i class="' . $colour . '" style="flex:' . $viewCounts[$key] . '"></i>'; ?></div>
-
         <div class="k-tools">
             <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" id="searchInput" value="<?= h($search) ?>" placeholder="Search a program, partner or country"></label>
-            <nav class="a-tabs" aria-label="Direction">
-                <?php foreach (['all' => 'All', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
-                <a href="<?= $to(['dir' => $key]) ?>"<?= $direction === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
+            <select class="o-pick" data-go aria-label="Direction">
+                <?php foreach (['all' => 'All Directions', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
+                <option value="<?= $to(['dir' => $key]) ?>"<?= $direction === $key ? ' selected' : '' ?>><?= $label ?> (<?= (int)$tabCounts[$key] ?>)</option>
                 <?php endforeach; ?>
-            </nav>
+            </select>
+            <select class="o-pick" data-go aria-label="Status">
+                <?php foreach ($views as $key => [$label]): ?>
+                <option value="<?= $to(['view' => $key]) ?>"<?= $view === $key ? ' selected' : '' ?>><?= $key === 'all' ? 'All Statuses' : $label ?> (<?= (int)$viewCounts[$key] ?>)</option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
         <?php if (!$programs): ?>
@@ -11262,7 +11186,7 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_merge($
             <p class="u-s"><?= $search !== '' ? 'Try another word.' : 'Press "Add program" to make one.' ?></p></div>
         <?php else: ?>
         <table class="ap-table">
-            <thead><tr><th>Program</th><th class="is-wide">Trip</th><th class="is-wide">Slots</th><th>Status</th><th class="is-wide"><span class="u-sr">Actions</span></th></tr></thead>
+            <thead><tr><th>Program Name</th><th class="is-wide">Program Type</th><th class="is-wide">Participants</th><th class="is-wide">Direction</th><th class="is-wide">Country</th><th class="is-wide">Partner</th><th class="is-wide">Slots</th><th>Status</th><th class="is-wide">Action</th></tr></thead>
             <tbody id="tableBody">
             <?php foreach ($programs as $p):
                 $slotsTotal  = (int)($p['slots'] ?? 0);
@@ -11284,8 +11208,12 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_merge($
                 $partner = $p['institution_name'] ?? 'No partner';
                 $range   = static fn($from, $to): string => ($from || $to) ? programDate($from) . ' to ' . programDate($to) : 'Not set'; ?>
                 <tr data-id="<?= (int)$p['id'] ?>" class="<?= $views[strtolower($status)][2] ?? 's-off' ?>">
-                    <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><i class="fa-solid <?= strtolower((string)$p['mobility_direction']) === 'inbound' ? 'fa-plane-arrival' : 'fa-plane-departure' ?>"></i></span><span><button type="button" class="ap-name open-btn"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></span></span></td>
-                    <td class="is-wide"><b class="ap-trip"><?php $inbound = strtolower((string)$p['mobility_direction']) === 'inbound'; ?><?= h($inbound ? $country : 'PSU') ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span class="u-sr">to</span> <?= h($inbound ? 'PSU' : $country) ?></b><small><?= h($partner) ?></small></td>
+                    <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span><span><button type="button" class="ap-name open-btn"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></span></span></td>
+                    <td class="is-wide" title="<?= h(implode(', ', $types)) ?>"><?= h(count($types) > 1 ? reset($types) . ' +' . (count($types) - 1) : ($types ? reset($types) : 'Not set')) ?></td>
+                    <td class="is-wide"><?= h(implode(', ', array_map('ucwords', $for))) ?></td>
+                    <td class="is-wide"><?= h(ucfirst((string)($p['mobility_direction'] ?: 'outbound'))) ?></td>
+                    <td class="is-wide"><?= h($country) ?></td>
+                    <td class="is-wide"><?= h($partner) ?></td>
                     <td class="is-wide"><?php if ($slotsTotal > 0): ?><span class="p-slots" style="--p:<?= min(100, (int)round($slotsFilled / $slotsTotal * 100)) ?>%"><b><?= $slotsFilled ?> of <?= $slotsTotal ?></b><i aria-hidden="true"></i></span><?php else: ?><small>Not set</small><?php endif; ?></td>
                     <td><span class="u-tag <?= $statusClass ?>"><?= h($status) ?></span><?php if ($appClosed && strtolower($status) === 'active'): ?><small class="p-closed">Applications closed</small><?php endif; ?></td>
                     <td class="is-wide">
@@ -12240,7 +12168,8 @@ function streamPdf(string $html, string $filename, bool $hasDompdf, bool $wide =
 {
     if ($hasDompdf) {
         try {
-            $pdf = new \Dompdf\Dompdf();
+            $maker = 'Dompdf\\Dompdf';   // an extra library; without it the page below opens the print window
+            $pdf = new $maker();
             $pdf->loadHtml($html);
             $pdf->setPaper('A4', $wide ? 'landscape' : 'portrait');
             $pdf->render();
@@ -12490,7 +12419,7 @@ rsort($years);
 $boxes = [
     ['campus', 'Campus', (adminCampusId() > 0 ? [] : [0 => 'All campuses']) + $campuses],
     ['year', 'School year', ['' => 'All years'] + array_combine($years, $years)],
-    ['dir', 'Direction', ['' => 'Both', 'Outbound' => 'Outbound', 'Inbound' => 'Inbound']],
+    ['dir', 'Direction', ['' => 'All directions', 'Outbound' => 'Outbound', 'Inbound' => 'Inbound']],
     ['group', 'Group', ['' => 'All groups', 'Student' => 'Students', 'Faculty' => 'Faculty', 'Non-teaching' => 'Non-teaching']],
 ];
 $list = reportList();
@@ -12905,13 +12834,48 @@ if (!function_exists('adminInitials')) {
 /* The blue banner on top of an admin page. $title = [white words, yellow words] */
 if (!function_exists('adminBanner')) {
     require_once __DIR__ . '/../config/trip_ui.php';
+    /* The title and the small text of every admin page. Change the words here. */
+    function adminPageWords(array $title, string $text): array
+    {
+        $words = [
+            'programs'             => ['Program Management', 'Manage international programs, eligibility, and application windows.'],
+            'applications'         => ['Applications Management', 'Handles all submitted mobility applications.'],
+            'partners'             => ['Partner Institution Management', 'Manage international partners, MOA/MOU agreements, and contacts.'],
+            'agreement_types'      => ['Agreement Type Management', 'Define and manage agreement types used across partner contracts.'],
+            'program_category'     => ['Program Category Management', 'Manage program categories used in mobility and internationalization programs.'],
+            'degree_programs'      => ['Degree Program Lists', 'Maintain the degree programs of each campus used for eligibility and applicant accounts.'],
+            'countries_addresses'  => ['Country & Address Management', 'Manage partner countries and their associated addresses.'],
+            'documents'            => ['Document Management', 'Handles all uploaded documents, including applicant requirement uploads.'],
+            'program_requirements' => ['Program Requirements', 'Assign the documents that applicants submit for each program.'],
+            'travel_requirements'  => ['Travel Requirements', 'Assign the documents that approved applicants submit before they travel.'],
+            'inbound_students'     => ['Inbound Participants', 'Record visiting students, faculty, and non-teaching staff.'],
+            'outbound_students'    => ['Outbound Participants', 'Review submitted outbound mobility applications.'],
+            'student_management'   => ['Applicant Directory', 'Manage approved mobility applicants and records.'],
+            'approved_students'    => ['Approved Applicants', 'Every applicant approved in Applications Management appears here.'],
+            'travel_information'   => ['Travel Information', 'Manage flight details and travel statuses of approved applicants.'],
+            'activity_reports'     => ['Activity Reports', 'Weekly reports, and the final reports after the program.'],
+            'notifications'        => ['Notifications', 'System-wide alerts and updates.'],
+            'announcements'        => ['Announcement Management', 'Create and manage announcements for students and partner institutions.'],
+            'forms'                => ['Form Management', 'Forms that applicants download or fill in online.'],
+            'users'                => ['User Management', 'Manage system accounts, coordinator assignments, and applicant types.'],
+            'office_role'          => ['Office & Roles', 'What the office does, how to reach it and who works there.'],
+            'website_content'      => ['Photos & History', 'Activity photos and the history timeline of the public website.'],
+            'site_content'         => ['Texts & Options', 'Change the words and choices of the website and the applicant portal.'],
+            'settings'             => ['General Settings', 'Configure system-wide settings for the Internationalization Management System.'],
+            'reports'              => ['Reports', 'Choose a report to see it here, then download the file.'],
+            'audit_trail'          => ['Audit Trail', 'System activity records and user tracking.'],
+        ][(string)($_GET['page'] ?? 'home')] ?? null;
+        return $words ? [[$words[0]], $words[1]] : [$title, $text];
+    }
     function adminBanner(string $tag, array $title, string $text): string
     {
+        [$title, $text] = adminPageWords($title, $text);
         return '<div class="tp a-top">' . tripBanner(['small' => true, 'tag' => $tag, 'title' => $title, 'text' => $text]) . '</div>';
     }
     /* The banner of the new pages. $side = a button or a box on the right, $below = the row under the text (both are HTML) */
     function adminHead(array $title, string $text, string $side = '', string $below = ''): string
     {
+        [$title, $text] = adminPageWords($title, $text);
         return '<header class="u-ban k-ban' . ($side !== '' ? ' has-side' : '') . '"><canvas id="globeBg" data-place="trip" aria-hidden="true"></canvas><div class="u-ban-in">'
              . '<div class="k-head"><div><h2>' . tripE($title[0]) . ' <em>' . tripE($title[1] ?? '') . '</em>' . tripE($title[2] ?? '') . '</h2><p>' . tripE($text) . '</p></div>' . $side . '</div>'
              . $below . '</div></header>';
@@ -12956,62 +12920,43 @@ function openMenu(array $items, string $page): string {
    MENU ORDER: to rearrange the menu, move a line up or down, or move a page
    name into another group. Every page keeps its own permission (see $pages below).
    One group is open at a time; the group of the current page opens by itself.
-   A group with only one page for this user shows as a plain link.
 ========================================= */
 $menuOrder = [
-    // group             icon                            pages, in order
-    'Programs & Partners' => ['fa-solid fa-handshake',       ['programs', 'program_category', 'degree_programs', 'partners', 'agreement_types', 'countries_addresses']],
-    'Applications'        => ['fa-solid fa-file-lines',      ['applications', 'documents', 'program_requirements', 'travel_requirements']],
-    'Mobility'            => ['fa-solid fa-plane-departure', ['student_management', 'outbound_students', 'inbound_students', 'travel_information', 'activity_reports']],
-    'Communication'       => ['fa-solid fa-bullhorn',        ['announcements', 'notifications']],
-    'Website & Portal'    => ['fa-solid fa-globe',           ['office_role', 'website_content', 'site_content']],
-    'Administration'      => ['fa-solid fa-gear',            ['users', 'settings', 'audit_trail']],
-];
-
-/* Work waiting, for the count badges (a missing table shows no badge) */
-require_once __DIR__ . '/../config/db.php';
-$sbCount = static function (string $sql, array $args = []): int {
-    try {
-        $st = db()->prepare($sql);
-        $st->execute($args);
-        return (int)$st->fetchColumn();
-    } catch (Throwable $e) {
-        return 0;
-    }
-};
-$sbCanReview = canManageActivities() || isApprover() || isAdmin();
-// Limited to one campus, the lists show only that campus (admin_applications.php, admin_documents.php), so the numbers do too
-$sbOwnCampus = static fn(string $column): string => adminCampusSql($column);
-$waiting = [
-    'applications'     => $sbCanReview ? $sbCount("SELECT COUNT(*) FROM applications WHERE LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending', '')" . $sbOwnCampus('applicant_id')) : 0,
-    'documents'        => $sbCanReview ? $sbCount("SELECT COUNT(*) FROM user_documents WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . $sbOwnCampus('user_id')) : 0,
-    'activity_reports' => (canManageActivities() || isAdmin())
-        ? $sbCount("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . (adminCampusId() > 0 ? " AND ((1 = 1" . $sbOwnCampus('user_id') . ") OR inbound_id IN (SELECT i.id FROM inbound_participants i WHERE 1 = 1" . adminInboundSql('i') . "))" : ''))
-          + $sbCount("SELECT COUNT(*) FROM activity_monitoring WHERE (supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = '')" . $sbOwnCampus('student_id'))
-        : 0,
-    'notifications'    => $sbCount("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0", [(int)($_SESSION['user_id'] ?? 0)]),
+    // menu                    icon                            pages, in order   small title above it
+    'Program Management'     => ['fa-solid fa-graduation-cap',  ['programs', 'partners', 'agreement_types', 'program_category'], 'Program & Location'],
+    'Degree Programs'        => ['fa-solid fa-list',            ['degree_programs'], 'Program & Location'],
+    'Location Management'    => ['fa-solid fa-location-dot',    ['countries_addresses'], 'Program & Location'],
+    'Application Management' => ['fa-solid fa-file-pen',        ['applications', 'documents', 'program_requirements', 'travel_requirements'], 'Applications'],
+    'Student Mobility'       => ['fa-solid fa-plane-departure', ['inbound_students', 'outbound_students', 'student_management', 'approved_students', 'travel_information', 'activity_reports'], 'Mobility'],
+    'Communication'          => ['fa-solid fa-comments',        ['notifications', 'announcements'], 'Communication'],
+    'Users'                  => ['fa-solid fa-user-gear',       ['users'], 'Administration'],
+    'Website Content'        => ['fa-solid fa-globe',           ['office_role', 'website_content', 'site_content'], 'Administration'],
+    'System & Settings'      => ['fa-solid fa-gear',            ['settings', 'reports'], 'Administration'],
+    'Audit Logs'             => ['fa-solid fa-clock-rotate-left', ['audit_trail'], 'Administration'],
 ];
 
 /* PAGES: icon, label (same as the page title), who may see it */
 $seeMobility = canManageActivities() || isAdmin();
+$sbCanReview = canManageActivities() || isApprover() || isAdmin();
 $pages = [
     'applications'         => ['icon' => 'fa-solid fa-file-lines', 'label' => 'Applications', 'show' => $sbCanReview],
-    'documents'            => ['icon' => 'fa-solid fa-folder-open', 'label' => 'Documents', 'show' => $sbCanReview],
+    'documents'            => ['icon' => 'fa-solid fa-folder-open', 'label' => 'Submitted Documents', 'show' => $sbCanReview],
     'program_requirements' => ['icon' => 'fa-solid fa-list-check', 'label' => 'Program Requirements', 'show' => $sbCanReview],
     'travel_requirements'  => ['icon' => 'fa-solid fa-suitcase-rolling', 'label' => 'Travel Requirements', 'show' => $sbCanReview],
 
     'student_management'   => ['icon' => 'fa-solid fa-users', 'label' => 'Applicant Directory', 'show' => $seeMobility],
-    'outbound_students'    => ['icon' => 'fa-solid fa-plane-departure', 'label' => 'Outbound Participants', 'show' => $seeMobility],
-    'inbound_students'     => ['icon' => 'fa-solid fa-plane-arrival', 'label' => 'Inbound Participants', 'show' => $seeMobility],
+    'outbound_students'    => ['icon' => 'fa-solid fa-user-tie', 'label' => 'Outbound Applicants', 'show' => $seeMobility],
+    'inbound_students'     => ['icon' => 'fa-solid fa-user-graduate', 'label' => 'Inbound Applicants', 'show' => $seeMobility],
+    'approved_students'    => ['icon' => 'fa-solid fa-user-check', 'label' => 'Approved Applicants', 'show' => $seeMobility],
     'travel_information'   => ['icon' => 'fa-solid fa-passport', 'label' => 'Travel Information', 'show' => $seeMobility],
-    'activity_reports'     => ['icon' => 'fa-solid fa-flag-checkered', 'label' => 'Post-program', 'show' => $seeMobility],
+    'activity_reports'     => ['icon' => 'fa-solid fa-chart-line', 'label' => 'Activity Reports', 'show' => $seeMobility],
 
     'programs'             => ['icon' => 'fa-solid fa-book', 'label' => 'Programs', 'show' => canManagePrograms()],
-    'program_category'     => ['icon' => 'fa-solid fa-tags', 'label' => 'Program Categories', 'show' => canManagePrograms()],
-    'degree_programs'      => ['icon' => 'fa-solid fa-graduation-cap', 'label' => 'Degree Programs', 'show' => canManageSystem()],
-    'partners'             => ['icon' => 'fa-solid fa-building-columns', 'label' => 'Partner Institutions', 'show' => canManagePartners()],
+    'program_category'     => ['icon' => 'fa-solid fa-layer-group', 'label' => 'Program Category', 'show' => canManagePrograms()],
+    'degree_programs'      => ['icon' => 'fa-solid fa-list', 'label' => 'Degree Program Lists', 'show' => canManageSystem()],
+    'partners'             => ['icon' => 'fa-solid fa-building', 'label' => 'Partner Institutions', 'show' => canManagePartners()],
     'agreement_types'      => ['icon' => 'fa-solid fa-file-contract', 'label' => 'Agreement Types', 'show' => canManagePrograms()],
-    'countries_addresses'  => ['icon' => 'fa-solid fa-earth-asia', 'label' => 'Countries & Addresses', 'show' => canManagePartners()],
+    'countries_addresses'  => ['icon' => 'fa-solid fa-earth-asia', 'label' => 'Country & Address', 'show' => canManagePartners()],
 
     'announcements'        => ['icon' => 'fa-solid fa-bullhorn', 'label' => 'Announcements', 'show' => true],
     'notifications'        => ['icon' => 'fa-solid fa-bell', 'label' => 'Notifications', 'show' => true],
@@ -13021,11 +12966,13 @@ $pages = [
     'site_content'         => ['icon' => 'fa-solid fa-pen-to-square', 'label' => 'Texts & Options', 'title' => 'Website and portal texts and option lists', 'show' => canManageSystem()],
 
     'users'                => ['icon' => 'fa-solid fa-user-gear', 'label' => 'User Accounts', 'show' => canManageSystem() || adminCurrentRole() === 'campus coordinator'],
-    'settings'             => ['icon' => 'fa-solid fa-sliders', 'label' => 'Settings', 'show' => canManageSettings()],
+    'settings'             => ['icon' => 'fa-solid fa-sliders', 'label' => 'General Settings', 'show' => canManageSettings()],
+    'reports'              => ['icon' => 'fa-solid fa-chart-column', 'label' => 'Reports', 'show' => canDownloadReports()],
     'audit_trail'          => ['icon' => 'fa-solid fa-clock-rotate-left', 'label' => 'Audit Trail', 'show' => canViewAuditTrail()],
 ];
-$sections = $groupIcons = [];
-foreach ($menuOrder as $label => [$icon, $keys]) {
+$sections = $groupIcons = $groupTitles = [];
+foreach ($menuOrder as $label => [$icon, $keys, $title]) {
+    $groupTitles[$label] = $title;
     $groupIcons[$label] = $icon;
     $sections[$label] = [];
     foreach ($keys as $key) {
@@ -13033,21 +12980,15 @@ foreach ($menuOrder as $label => [$icon, $keys]) {
     }
 }
 
-/* The gold number */
-$sbNumber = static fn(int $n): string => $n > 0
-    ? '<span class="nav-count" title="' . $n . ' waiting" aria-label="' . $n . ' waiting">' . ($n > 99 ? '99+' : $n) . '</span>' : '';
-
-/* One link: icon, label, waiting count; the tooltip says where the page's work shows up */
-$sbLink = static function (string $key, array $item, string $page, array $waiting, string $class = '') use ($sbNumber): string {
+/* One link: icon and label; the tooltip says where the page's work shows up */
+$sbLink = static function (string $key, array $item, string $page, string $class = ''): string {
     $aud = adminPageAudienceKeys($key);
     $shows = implode(', ', array_map(static fn($a) => adminAudiences()[$a][0], $aud));
     $title = ($item['title'] ?? $item['label']) . ($shows !== '' ? ' · shows in: ' . $shows : '');
-    $n = (int)($waiting[$key] ?? 0);
     $active = $page === $key;
     return '<a href="admin_dashboard.php?page=' . urlencode($key) . '" class="' . trim($class . ($active ? ' active' : '')) . '"'
          . ($active ? ' aria-current="page"' : '') . ' title="' . e($title) . '" data-group="' . e($item['group'] ?? '') . '">'
          . '<i class="' . e($item['icon']) . '" aria-hidden="true"></i> <span class="nav-item-label">' . e($item['label']) . '</span>'
-         . $sbNumber($n)
          . '</a>';
 };
 ?>
@@ -13058,8 +12999,8 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
         <div class="brand">
             <img src="../asset/img/psu_logo.png" alt="PSU logo" class="brand-logo">
             <div class="brand-text">
-                <h4 title="PSU Internationalization">Internationalization</h4>
-                <small><?= $isSuperAdmin ? 'Super Admin' : (isAdmin() ? 'Admin' : (adminCampusId() > 0 ? 'Campus Coordinator' : 'Admin Portal')) ?></small>
+                <h4>PSU Internationalization</h4>
+                <small>Admin Portal</small>
             </div>
         </div>
         <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">
@@ -13067,51 +13008,35 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
         </button>
     </div>
 
-    <div class="menu-find">
-        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <input type="search" id="menuFind" placeholder="Find a page" aria-label="Find a page in the menu" autocomplete="off">
-    </div>
-
     <div class="sidebar-scroll">
     <ul class="sidebar-menu">
-        <li class="nav-section">Main</li>
         <li>
-            <?= $sbLink('home', ['icon' => 'fa-solid fa-house', 'label' => 'Dashboard', 'title' => 'Dashboard: what needs your attention'], $page, $waiting, 'top-link') ?>
+            <?= $sbLink('home', ['icon' => 'fa-solid fa-house', 'label' => 'Home'], $page, 'top-link') ?>
         </li>
-        <?php if (canDownloadReports()): ?>
-        <li>
-            <?= $sbLink('reports', ['icon' => 'fa-solid fa-chart-column', 'label' => 'Reports', 'title' => 'Reports to download'], $page, $waiting, 'top-link') ?>
-        </li>
-        <?php endif; ?>
 
-        <li class="nav-section">Manage</li>
-        <?php $g = 0; foreach ($sections as $label => $items):
+        <?php $g = 0; $lastTitle = ''; foreach ($sections as $label => $items):
             if (!$items) continue;
             $g++;
-            if (count($items) === 1): $key = array_key_first($items); ?>
-        <li><?= $sbLink($key, $items[$key] + ['group' => $label], $page, $waiting, 'top-link') ?></li>
-            <?php continue; endif;
-            $open  = array_key_exists($page, $items);
-            $total = array_sum(array_intersect_key($waiting, $items)); ?>
+            $open = array_key_exists($page, $items);
+            if ($groupTitles[$label] !== $lastTitle): $lastTitle = $groupTitles[$label]; ?>
+        <li class="nav-section"><?= e($lastTitle) ?></li>
+            <?php endif; ?>
         <li class="sidebar-dropdown<?= $open ? ' open' : '' ?>">
             <button type="button" class="dropdown-toggle" aria-expanded="<?= $open ? 'true' : 'false' ?>" aria-controls="menuGroup<?= $g ?>">
                 <span class="toggle-label">
                     <i class="<?= e($groupIcons[$label] ?? 'fa-solid fa-folder') ?>" aria-hidden="true"></i>
                     <span><?= e($label) ?></span>
                 </span>
-                <?= $sbNumber((int)$total) ?>
                 <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
             </button>
             <div class="dropdown-menu" id="menuGroup<?= $g ?>">
                 <?php foreach ($items as $key => $item): ?>
-                <?= $sbLink($key, $item + ['group' => $label], $page, $waiting) ?>
+                <?= $sbLink($key, $item + ['group' => $label], $page) ?>
                 <?php endforeach; ?>
             </div>
         </li>
         <?php endforeach; ?>
     </ul>
-    <p class="menu-none" id="menuNone" role="status" hidden>No page with that name.</p>
-
     </div>
 
     <div class="sidebar-footer">
@@ -13530,6 +13455,20 @@ if (!defined('ADMIN_STAFF_GUARD')) {
         unset($guardCampus);
     }
     unset($guardRole, $guardAliases);
+
+    /* A page opened by itself (admin/admin_programs.php) has no menu and can stop with an error:
+       open it inside the dashboard. Saves and downloads are not changed. */
+    $guardPages = ['home', 'reports', 'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs', 'programs',
+        'forms', 'program_requirements', 'travel_requirements', 'applications', 'documents', 'inbound_students', 'outbound_students',
+        'student_management', 'approved_students', 'travel_information', 'activity_reports', 'notifications', 'announcements',
+        'office_role', 'users', 'audit_trail', 'general_settings', 'website_content', 'site_content'];
+    if (preg_match('/^admin_(\w+)\.php$/', basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), $guardFile) && in_array($guardFile[1], $guardPages, true)
+        && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+        && str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+        header('Location: admin_dashboard.php?' . http_build_query(['page' => $guardFile[1] === 'general_settings' ? 'settings' : $guardFile[1]] + $_GET));
+        exit;
+    }
+    unset($guardPages, $guardFile);
 }
 
 END_OF_ADMIN_FILE;
@@ -18552,6 +18491,101 @@ html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring{gap:14px;min-height:0;padding:
 @media (prefers-reduced-motion:no-preference){@keyframes g-up{from{transform:scaleY(0)}}@keyframes g-side{from{transform:scaleX(0)}}@keyframes g-draw{from{stroke-dasharray:0 100}}
 html body:is(.admin-portal,#a#a#a) .tp.mk .g-bar > span{animation:g-up .55s cubic-bezier(.2,.8,.3,1)}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring circle{animation:g-draw .7s cubic-bezier(.2,.8,.3,1)}
 @media (max-width:900px){html body:is(.admin-portal,#a#a#a) .tp.mk .is-many .g-bar > span{transform-origin:left;animation-name:g-side}}}
+
+/* ---------- 12. THE OLD DESIGN of November 30, 2026: old menu, title left and small text right, one toolbar line, white tables,
+   plain icons, status with a dot, color number cards. Sizes are in px, taken from the old files ---------- */
+html body:is(.admin-portal,#a#a#a){background:#f5f7fb !important;--sidebar-w:250px;--gold:#e9c45c;--b1:linear-gradient(135deg,#2f62c9,#1d3f93)}
+html body:is(.admin-portal,#a#a#a) #mainSidebar{border-right:3px solid var(--gold) !important;background:radial-gradient(300px 220px at 100% 0%,rgba(233,196,92,.18),transparent 65%),linear-gradient(180deg,#2650a8 0%,#234a9d 55%,#1f428e 100%) !important;box-shadow:none !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-header{min-height:84px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-logo{width:42px !important;height:42px !important;border:1px solid var(--gold) !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-text h4{font-size:15px !important;font-weight:600;line-height:1.25;letter-spacing:.01em;text-transform:uppercase;white-space:normal}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-text small{margin-top:3px;color:var(--gold) !important;font-size:11.5px !important;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu{padding:12px 13px 16px}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-section{display:block;margin:13px 0 4px 11px;color:rgba(255,255,255,.68);font-size:11.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase}html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-section::after{display:none}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a,html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-toggle{min-height:37px;margin:1px 0;padding:6px 11px !important;border-radius:8px !important;color:rgba(255,255,255,.86) !important;font-size:14px !important;font-weight:500 !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a > i:first-child,html body:is(.admin-portal,#a#a#a) #mainSidebar .toggle-label > i{width:20px !important;height:20px;border:0;border-radius:0;background:none !important;color:rgba(255,255,255,.62) !important;font-size:14px !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a.active{background:linear-gradient(135deg,var(--gold),#f3d98e) !important;color:#0c1f4a !important;font-weight:600 !important;box-shadow:0 6px 16px rgba(185,133,18,.3) !important}html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a.active > i:first-child{background:none !important;color:#0c1f4a !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-dropdown.open > .dropdown-toggle{background:none !important;color:#fff !important}html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-dropdown.open .toggle-label > i,html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-dropdown.open .dropdown-toggle > i{color:#f3d98e !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-dropdown .dropdown-menu{margin:0;padding:2px 0 6px 11px}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a{position:relative;min-height:36px;margin:1px 0;padding:6px 11px;border-radius:8px;color:rgba(255,255,255,.84) !important;font-size:14px !important;font-weight:500}html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a > i{color:rgba(255,255,255,.6)}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a.active{background:rgba(233,196,92,.22) !important;color:#fff !important;box-shadow:none !important}html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a.active i{color:#f3d98e !important}html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a.active::before{content:"";position:absolute;left:-15px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--gold)}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-footer{padding:12px 15px 14px;border-top:1px solid rgba(255,255,255,.12)}html body:is(.admin-portal,#a#a#a) #mainSidebar .logout-btn{padding:8px 13px;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.07)}
+html body:is(.admin-portal,#a#a#a) > .topbar{border-bottom:1px solid #e2e8f0 !important;box-shadow:0 1px 0 rgba(233,196,92,.5),0 4px 14px -8px rgba(12,31,74,.15) !important}html body:is(.admin-portal,#a#a#a) > .topbar::after{display:none}
+html body:is(.admin-portal,#a#a#a) .topbar .adm-where{display:none}
+html body:is(.admin-portal,#a#a#a) .topbar .user{border:1px solid #e2e8f0;border-radius:99px;background:#fff}html body:is(.admin-portal,#a#a#a) .topbar .user-avatar{position:relative;border:2px solid var(--gold);background:#234a9d !important;color:#f3d98e !important;box-shadow:none}html body:is(.admin-portal,#a#a#a) .topbar .user-avatar::after{content:"";position:absolute;right:-3px;bottom:-2px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#15803d}
+html body:is(.admin-portal,#a#a#a) .topbar .user-role,html body:is(.admin-portal,#a#a#a) .topbar .user-role.is-super{color:#8a6410 !important;font-size:11px !important;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+html body:is(.admin-portal,#a#a#a) .adm-bell{border:0;background:none;color:#47556f}
+html body:is(.admin-portal,#a#a#a) .container > :is(.content,.tp,.wc-wrap,.content-card){max-width:none !important}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban{margin:0 0 20px}html body:is(.admin-portal,#a#a#a) .tp .u-ban h2,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban h2{margin:0;padding:0;color:#0c1f4a;font-size:26px;font-weight:600;letter-spacing:-.01em}html body:is(.admin-portal,#a#a#a) .tp .u-ban h2::after{display:none}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban p,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban p{padding-left:12px;border-left:3px solid var(--gold);color:#475569;font-size:14.5px;line-height:1.45}
+html body:is(.admin-portal,#a#a#a) .review-hint{gap:6px 10px;padding:9px 14px !important;border:1px solid #e2e8f0 !important;border-radius:8px;background:#fbfcfe !important}html body:is(.admin-portal,#a#a#a) .review-hint .rh-step{padding:0;background:none;color:#475569;font-size:13.5px;font-weight:500}html body:is(.admin-portal,#a#a#a) .review-hint .rh-step i{color:#2f62c9}html body:is(.admin-portal,#a#a#a) .review-hint .rh-sep{display:inline;color:#b4c0d4;font-size:10px}html body:is(.admin-portal,#a#a#a) .review-hint[hidden]{display:none !important}
+html body:is(.admin-portal,#a#a#a) .search-wrap,html body:is(.admin-portal,#a#a#a) .tp .a-search input{border:1px solid #e2e8f0 !important;border-radius:99px !important;box-shadow:0 1px 2px rgba(12,31,74,.05) !important}
+html body:is(.admin-portal,#a#a#a) .o-pick,html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item) select,html body:is(.admin-portal,#a#a#a) .tp.mk :is(.a-filters,.k-filters) .u-bx select{height:38px !important;min-height:0 !important;padding:0 32px 0 13px !important;border:1px solid #dbe2ec !important;border-radius:9px !important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2347556f' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/11px !important;color:#334155 !important;font-size:14px !important;font-weight:400 !important;-webkit-appearance:none;appearance:none}
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel,html body:is(.admin-portal,#a#a#a) .tp.mk .k-card .a-filters,html body:is(.admin-portal,#a#a#a) .tp.mk .k-filters{padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important}
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item),html body:is(.admin-portal,#a#a#a) .tp.mk :is(.a-filters,.k-filters) .u-bx{min-height:0;height:auto;padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important}
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item)::after{display:none}
+html body:is(.admin-portal,#a#a#a) :is(.apps-btn:not(.is-light),.create-btn,.pp-create,.btn-confirm,.btn-submit,.btn-primary,.an-btn.is-primary,.tv-btn.is-primary,.nt-btn.is-primary),html body:is(.admin-portal,#a#a#a) .tp .u-btn:not(.is-line,.is-danger,.is-ok){border-color:#1d3f93 !important;border-radius:10px !important;background:var(--b1) !important;font-weight:600;box-shadow:0 6px 14px -7px rgba(29,63,147,.5)}
+html body:is(.admin-portal,#a#a#a) .a-table,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table table,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table{border:1px solid #e2e8f0 !important;border-bottom:0 !important;border-radius:12px 12px 0 0}
+html body:is(.admin-portal,#a#a#a) .a-table thead,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table thead,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table thead,html body:is(.admin-portal,#a#a#a) .tp.mk .r-table thead{background:#fff !important}
+html body:is(.admin-portal,#a#a#a) .a-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table th{color:#17306b !important;font-size:12.5px !important;font-weight:600;letter-spacing:.05em !important;text-transform:uppercase !important;white-space:nowrap}
+html body:is(.admin-portal,#a#a#a) .a-table tr > td:first-child,html body:is(.admin-portal,#a#a#a) .tp .u-table tr > td:first-child,html body:is(.admin-portal,#a#a#a) .tp .ap-table tr > td:first-child,html body:is(.admin-portal,#a#a#a) .a-table tr,html body:is(.admin-portal,#a#a#a) .tp .u-table tr,html body:is(.admin-portal,#a#a#a) .tp .ap-table tr{box-shadow:none !important}
+html body:is(.admin-portal,#a#a#a) .apps-page :is(.pagination,.tv-foot,.an-foot),html body:is(.admin-portal,#a#a#a) .tp.mk .u-foot{border:1px solid #e2e8f0 !important;border-top:0 !important;border-radius:0 0 12px 12px;box-shadow:0 4px 8px -4px rgba(12,31,74,.12)}
+html body:is(.admin-portal,#a#a#a) :is(.pagination,.an-pages,.pages,.u-pages) :is(.active,.is-on){border-color:#1d3f93 !important;background:var(--b1) !important}
+html body:is(.admin-portal,#a#a#a) :is(.u-tag,.status-badge,.badge-active,.badge-inactive,.an-badge,.ib-stay,.ob-travel,.tv-badge){padding:3px 11px !important;border-radius:99px !important;font-size:12.5px !important;font-weight:600 !important}
+html body:is(.admin-portal,#a#a#a) :is(.u-tag,.status-badge,.badge-active,.badge-inactive,.an-badge,.ib-stay,.ob-travel,.tv-badge)::before{content:"" !important;display:inline-block !important;flex:none;width:6px !important;height:6px !important;margin:0 5px 0 0 !important;border-radius:50%;background:currentColor !important;color:inherit !important;vertical-align:2px}
+html body:is(.admin-portal,#a#a#a) :is(.u-tag,.status-badge,.badge-active,.badge-inactive,.an-badge,.ib-stay,.ob-travel,.tv-badge)> i{display:none !important}
+html body:is(.admin-portal,#a#a#a) :is(.u-tag:is(.is-new,.is-rev,.is-soon),.status-badge:is(.status-submitted,.status-under_review,.status-under-review,.is-required),.ib-stay.upcoming,.an-badge.is-scheduled){background:#e0f2fe !important;color:#075985 !important}
+html body:is(.admin-portal,#a#a#a) :is(.u-tag.is-wait,.status-badge.status-pending,.ib-stay.due,.ob-travel.waiting,.tv-badge:is(.is-pending,.pending)){background:#fdf3d3 !important;color:#8a5a00 !important}
+html body:is(.admin-portal,#a#a#a) :is(.u-tag:is(.is-ok,.is-go,.is-done),.status-badge:is(.status-active,.status-approved,.status-complete,.status-verified,.status-completed,.status-done,.status-traveling),.badge-active,.an-badge.is-live,.ib-stay:is(.arrived,.ongoing,.completed),.ob-travel:is(.arrived,.completed),.tv-badge:is(.is-completed,.completed,.is-traveling,.traveling)){background:#dcfce7 !important;color:#166534 !important}
+html body:is(.admin-portal,#a#a#a) .o-review{display:inline-flex;align-items:center;gap:6px;min-height:30px !important;height:30px !important;padding:0 11px;border:1px solid #bcd0f5;border-radius:8px;background:#eef4ff;color:#1d4fb8;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}html body:is(.admin-portal,#a#a#a) .o-review:hover{background:#dfeafe}
+html body:is(.admin-portal,#a#a#a) .a-table td :is(.icon-box,.row-icon,.u-ico),html body:is(.admin-portal,#a#a#a) .tp.mk.progs .u-ava{border:0;border-radius:9px;background:#e8effc;color:#234a9d}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table .ap-name,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table .k-name,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table .ap-name b{color:#0f1f44;font-weight:600}
+html body:is(.admin-portal,#a#a#a) .tp .n-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0 0 20px}
+html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card{--ac:#1d3f93;--bg:#e0f2fe;--ic:#0284c7;align-items:center;gap:15px;min-height:104px;padding:14px 18px;border:1px solid #e2e8f0;border-bottom:3px solid var(--ac);border-radius:12px;box-shadow:0 4px 6px -1px rgba(0,0,0,.05)}
+html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card > i{width:46px;height:46px;border-radius:12px;background:var(--bg);color:var(--ic);font-size:22px}
+html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card small{color:#5b6b86;font-size:13.5px;letter-spacing:.04em;text-transform:uppercase}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card b{color:#0f172a;font-size:27px}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card em{color:#1d4fd8;font-size:13px;font-weight:600}
+html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card:nth-child(2){--ac:#15803d;--bg:#dcfce7;--ic:#16803d}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card:nth-child(3){--ac:#7c3aed;--bg:#f3e8ff;--ic:#7e22ce}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card:nth-child(4){--ac:#0d9488;--bg:#cffafe;--ic:#0891b2}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card:nth-child(5){--ac:#b98512;--bg:#ffedd5;--ic:#ea580c}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card:nth-child(6){--ac:#db2777;--bg:#fce7f3;--ic:#db2777}
+html body:is(.admin-portal,#a#a#a) .tp .o-box{margin:0 0 20px;padding:16px 20px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 4px 6px -1px rgba(0,0,0,.05)}
+html body:is(.admin-portal,#a#a#a) .tp .o-box > h3{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 8px;padding:0 0 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:16.5px;font-weight:600}
+html body:is(.admin-portal,#a#a#a) .tp .o-table{width:100%;border-collapse:collapse}html body:is(.admin-portal,#a#a#a) .tp .o-table th{padding:9px 0;border-bottom:1px solid #e2e8f0;color:#5b6b86;font-size:13px;font-weight:600;text-align:left;text-transform:uppercase}html body:is(.admin-portal,#a#a#a) .tp .o-table td{padding:11px 10px 11px 0;border-bottom:1px solid #eef2f7;color:#334155;font-size:14.5px}html body:is(.admin-portal,#a#a#a) .tp .o-table th:first-child{width:31%}html body:is(.admin-portal,#a#a#a) .tp .o-table th:last-child{width:20%}html body:is(.admin-portal,#a#a#a) .tp .o-table td a{color:#0f172a;font-weight:600;text-decoration:none}html body:is(.admin-portal,#a#a#a) .tp .o-table td a:hover{color:#1d4fd8}
+html body:is(.admin-portal,#a#a#a) .tp .o-more{margin:12px 0 0;text-align:right}html body:is(.admin-portal,#a#a#a) .tp .o-more a{color:#1d4fd8;font-size:14px;font-weight:600;text-decoration:none}
+html body:is(.admin-portal,#a#a#a) .tp .o-list{margin:0;padding:0;list-style:none}html body:is(.admin-portal,#a#a#a) .tp .o-list li{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef2f7;color:#334155;font-size:14.5px}html body:is(.admin-portal,#a#a#a) .tp .o-list li:last-child{border:0}html body:is(.admin-portal,#a#a#a) .tp .o-list b{min-width:28px;padding:2px 9px;border-radius:99px;background:#eef2f7;color:#0f172a;font-weight:600;text-align:center}html body:is(.admin-portal,#a#a#a) .tp .o-list b.is-wait{background:#fdf3d3;color:#8a5a00}html body:is(.admin-portal,#a#a#a) .tp .o-list a{color:#1d4fd8;font-weight:500;text-decoration:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .o-box .k-campus{min-height:34px;height:34px;margin:0;font-size:14px;font-weight:400}
+html body:is(.admin-portal,#a#a#a) .tp .o-text{margin:4px 0 14px;color:#5b6b86;font-size:14.5px}html body:is(.admin-portal,#a#a#a) .tp .o-files{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}html body:is(.admin-portal,#a#a#a) .tp .o-files > div{display:flex;flex-direction:column;align-items:center;gap:5px;padding:20px 16px;border:1px dashed #c4d0e2;border-radius:10px;background:#f8fafc;text-align:center}html body:is(.admin-portal,#a#a#a) .tp .o-files > div > i{color:#8fa0bb;font-size:27px}html body:is(.admin-portal,#a#a#a) .tp .o-files h4{margin:4px 0 0;color:#0f172a;font-size:16px;font-weight:600}html body:is(.admin-portal,#a#a#a) .tp .o-files p{flex:1;margin:0 0 8px;color:#5b6b86;font-size:14px}
+html body:is(.admin-portal,#a#a#a) .modal-body .form-row + :is(.form-row,.form-group),html body:is(.admin-portal,#a#a#a) .form-grid + .form-grid{margin-top:13px}
+html body:is(.admin-portal,#a#a#a) input[type=file]::file-selector-button{margin-right:12px;padding:7px 14px;border:1px solid #c9d5ec !important;border-radius:9px !important;background:#fff !important;color:#234a9d !important;font-weight:600;cursor:pointer}
+html body:is(.admin-portal,#a#a#a) .or-num,html body:is(.admin-portal,#a#a#a) .or-photo:not(:has(img)),html body:is(.admin-portal,#a#a#a) .pv-avatar,html body:is(.admin-portal,#a#a#a) .ap-vbar{background:#234a9d !important}
+@media (min-width:901px){
+html body:is(.admin-portal,#a#a#a) .a-top{max-width:none !important}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban .u-ban-in{width:100% !important;max-width:none !important;padding:0 !important}html body:is(.admin-portal,#a#a#a) .tp .u-ban:not(.k-ban){padding:0 !important}
+html body:is(.admin-portal,#a#a#a) .settings-overview{display:none !important}html body:is(.admin-portal,#a#a#a) .ap-table .ap-who small:only-of-type{white-space:nowrap}html body:is(.admin-portal,#a#a#a) .tp.mk.progs .ap-who small{display:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters{display:flex !important;flex-wrap:nowrap}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters .u-bx{flex:1 1 0;min-width:0}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters select{width:100%}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters .u-acts{flex:none}
+html body:is(.admin-portal,#a#a#a){--sidebar-w:250px}html body:is(.admin-portal,#a#a#a) #mainSidebar{width:250px !important}html body:is(.admin-portal,#a#a#a) > .topbar{left:250px;margin-left:250px !important;height:58px !important}html body:is(.admin-portal,#a#a#a) > .container{margin-left:250px !important;padding:26px 30px 40px !important}
+html body:is(.admin-portal,#a#a#a) .topbar .topbar-page{display:none}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban .u-ban-in:not(:has(.k-head)),html body:is(.admin-portal,#a#a#a) .tp.mk .k-head > div:first-child{display:flex;flex:1;align-items:center;justify-content:space-between;gap:28px}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban p,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban p{flex:0 1 auto;text-align:left}html body:is(.admin-portal,#a#a#a) .tp .u-ban h2,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban h2{flex:none}
+html body:is(.admin-portal,#a#a#a) .a-table :is(.user-avatar,.person-avatar,.applicant-avatar,.avatar,.user-avatar-sm,.um-avatar){border:2px solid var(--gold) !important;background:#eef3fc !important;color:#1d3f93 !important}
+html body:is(.admin-portal,#a#a#a) .o-pick{flex:none;width:auto}html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools .a-search{flex:1 1 auto;max-width:none}
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item) > :is(label,span:first-child):not(:has(select)),html body:is(.admin-portal,#a#a#a) .tp.mk :is(.a-filters,.k-filters) .u-bx > span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html body:is(.admin-portal,#a#a#a) .tp.mk.apps .ap-list{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #filterForm{display:contents}html body:is(.admin-portal,#a#a#a) .tp.mk.apps .k-tools{grid-area:1/1}html body:is(.admin-portal,#a#a#a) .tp.mk.apps .ap-tabs{grid-area:1/2;margin:0 0 10px}html body:is(.admin-portal,#a#a#a) .tp.mk.apps .ap-list > :not(form,.ap-tabs),html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters{grid-column:1/-1}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters{margin:0 0 14px !important}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table :is(th,td){padding-left:14px;padding-right:8px}
+}
+@media (min-width:1101px){
+html body:is(.admin-portal,#a#a#a) .tp .u-acts .k-act,html body:is(.admin-portal,#a#a#a) .a-table .action-btn,html body:is(.admin-portal,#a#a#a) .a-table .tv-icon,html body:is(.admin-portal,#a#a#a) .a-table .an-icon{border-color:transparent !important;background:none !important;box-shadow:none !important;color:#5b6b86 !important}html body:is(.admin-portal,#a#a#a) .tp .u-acts .k-act:hover,html body:is(.admin-portal,#a#a#a) .a-table .action-btn:hover,html body:is(.admin-portal,#a#a#a) .a-table .tv-icon:hover,html body:is(.admin-portal,#a#a#a) .a-table .an-icon:hover{background:#eaf0fb !important;color:#1d3f93 !important}html body:is(.admin-portal,#a#a#a) .tp .u-acts{flex-wrap:nowrap;gap:2px}
+html body:is(.admin-portal,#a#a#a) .a-table td,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table td,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table td{padding-top:12px !important;padding-bottom:12px !important;border-bottom:1px solid #e6ebf3 !important;color:#475569;font-size:14px !important}
+html body:is(.admin-portal,#a#a#a) .a-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table th{height:46px;border-bottom:2px solid var(--gold) !important}
+}
+@media (max-width:1250px) and (min-width:901px){html body:is(.admin-portal,#a#a#a) .tp .n-cards{grid-template-columns:repeat(3,minmax(0,1fr))}html body:is(.admin-portal,#a#a#a) .tp.mk.progs .ap-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(6)),html body:is(.admin-portal,#a#a#a) .tp.mk.apps .ap-table :is(th,td):nth-child(3){display:none}html body:is(.admin-portal,#a#a#a) .tp.mk.progs .ap-who small{display:block !important}html body:is(.admin-portal,#a#a#a) .tp.mk.apps .k-tools,html body:is(.admin-portal,#a#a#a) .tp.mk.apps .ap-tabs{grid-area:auto;grid-column:1/-1}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters{flex-wrap:wrap}html body:is(.admin-portal,#a#a#a) .tp.mk.apps #appFilters .u-bx{flex:1 1 30%}}
+@media (max-width:900px){
+html body:is(.admin-portal,#a#a#a) .settings-overview{display:none !important}html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table th{border-bottom:2px solid var(--gold) !important}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools:has(.o-pick) .a-search{flex:1 1 calc(100% - 66px) !important}html body:is(.admin-portal,#a#a#a) .tp .o-box > h3{flex-wrap:wrap}html body:is(.admin-portal,#a#a#a) .tp.mk .o-box .k-campus{flex:0 1 auto;width:auto;max-width:210px}html body:is(.admin-portal,#a#a#a) .tp.mk .o-box .k-campus select{min-width:0;width:100%}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban h2,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban h2{margin-bottom:6px;font-size:23px}html body:is(.admin-portal,#a#a#a) .tp .n-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card{gap:10px;min-height:0;padding:11px 12px}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card > i{width:36px;height:36px;font-size:16px}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card small{font-size:12.5px;line-height:1.25}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card b{font-size:22px}html body:is(.admin-portal,#a#a#a) .tp .n-cards .c-card em{display:none}
+html body:is(.admin-portal,#a#a#a) .tp .o-box{padding:13px 14px}html body:is(.admin-portal,#a#a#a) .tp .o-files{grid-template-columns:minmax(0,1fr);gap:10px}html body:is(.admin-portal,#a#a#a) .tp .o-table th:first-child{width:36%}html body:is(.admin-portal,#a#a#a) .tp .o-table th:last-child{width:28%}
+html body:is(.admin-portal,#a#a#a) .o-pick{flex:1 1 40%;height:42px !important;order:4}
+html body:is(.admin-portal,#a#a#a) .review-hint .rh-sep{display:none}html body:is(.admin-portal,#a#a#a) :is(.apps-tabs,.tabs,.wc-tabs){justify-content:flex-start !important}
+html body:is(.admin-portal,#a#a#a) :is(.modal-footer,.an-mfoot,.tv-mfoot,.modal-actions,.modal-box .form-actions,.modal .form-actions){display:flex !important;flex-flow:row wrap !important;gap:8px;padding:10px 14px !important}html body:is(.admin-portal,#a#a#a) :is(.modal-footer,.an-mfoot,.tv-mfoot,.modal-actions,.modal-box .form-actions,.modal .form-actions) > *{flex:1 1 auto;margin:0 !important}
+html body:is(.admin-portal,#a#a#a) .modal-overlay > .modal{align-items:stretch !important;padding:0 !important}html body:is(.admin-portal,#a#a#a) .modal-overlay > .modal > *{width:auto !important;max-width:none !important}
+}
 
 END_OF_ADMIN_FILE;
 $files['asset/css/admin/admin_countries_addresses.css'] = <<<'END_OF_ADMIN_FILE'
@@ -45917,6 +45951,11 @@ $files['asset/js/admin/admin_dashboard.js'] = <<<'END_OF_ADMIN_FILE'
     });
 })();
 
+/* A choice where every option is a page: status, direction and country above the tables */
+document.querySelectorAll('select[data-go]').forEach(function (box) {
+    box.addEventListener('change', function () { location.href = box.value; });
+});
+
 /* A choice that opens the page again as soon as it changes (campus on the Dashboard, boxes on Reports) */
 document.querySelectorAll('select[data-send]').forEach(function (box) {
     box.addEventListener('change', function () { box.form.submit(); });
@@ -52970,9 +53009,12 @@ document.addEventListener("DOMContentLoaded", () => {
         search();
       }
     });
-    const active = menu.querySelector("a.active");
-    if (active) active.scrollIntoView({ block: "nearest" });
   }
+
+  /* ---- show the open page in a long admin menu ---- */
+  const nowOpen = document.querySelector("#mainSidebar .sidebar-scroll a.active");
+  const box = nowOpen && nowOpen.closest(".sidebar-scroll");
+  if (box) box.scrollTop = Math.max(0, nowOpen.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 60);
 
   /* ---- mobile off-canvas drawer ---- */
   const sidebar  = document.getElementById('mainSidebar');
@@ -55521,7 +55563,7 @@ require_once __DIR__ . '/roles.php';
 
 if (!function_exists('maintenance_on')) {
 
-    const MAINTENANCE_DEFAULT_MESSAGE = 'The PSU Internationalization portal is undergoing scheduled maintenance. Please check back later.';
+    define('MAINTENANCE_DEFAULT_MESSAGE', 'The PSU Internationalization portal is undergoing scheduled maintenance. Please check back later.');
 
     /** settings value for $key, or null. Cached per request. */
     function maintenance_setting(string $key): ?string
@@ -61784,6 +61826,13 @@ $files['user/user_documents.php'] = <<<'END_OF_ADMIN_FILE'
  *  - Passport: available (details + PDF copy) or still pending (expected release date).
  */
 
+/* Opened by itself: go to the dashboard, which connects the database and shows this page */
+if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
+    header('Location: user_dashboard.php?page=documents');
+    exit;
+}
+/** @var PDO $pdo */
+
 /* ---------- Safety fallbacks (only used if your project doesn't define them) ---------- */
 if (!function_exists('h')) {
     function h($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
@@ -62635,8 +62684,23 @@ $files['user/user_forms_templates.php'] = <<<'END_OF_ADMIN_FILE'
  * Flow per form: download the template -> complete and sign it -> upload the signed PDF.
  */
 if (!isset($renderReq, $programForms, $availableForms)) {
+    if (!isset($pdo)) { header('Location: user_dashboard.php?page=forms_requirements'); exit; }   // opened by itself
     return;
 }
+/* These come from user/user_dashboard.php and user/user_documents.php. The list tells VS Code about them, so it does not mark them in red. */
+/** @var PDO $pdo */
+/** @var string $page */
+/** @var string $csrfToken */
+/** @var string $typeLabel */
+/** @var int $user_id */
+/** @var int $selectedAppId */
+/** @var int $onlineFormId */
+/** @var bool $isRejectedApp */
+/** @var array|null $selectedApp */
+/** @var array $myApps */
+/** @var array $formsSummary */
+/** @var array $formSubmissionStatus */
+/** @var string $msgType */
 require_once __DIR__ . '/../config/trip_ui.php';
 
 $program  = (string)($selectedApp['program_name'] ?? 'your program');
@@ -64084,6 +64148,12 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
 END_OF_ADMIN_FILE;
 $files['user/user_notifications.php'] = <<<'END_OF_ADMIN_FILE'
 <?php
+/* Opened by itself: go to the dashboard, which shows this page */
+if (!isset($pdo, $userId) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    header('Location: user_dashboard.php?page=notifications');
+    exit;
+}
+
 require_once __DIR__ . '/../config/db.php';
 
 require_once __DIR__ . '/../config/session.php';
@@ -65901,6 +65971,12 @@ try {
 END_OF_ADMIN_FILE;
 $files['user/user_sidebar.php'] = <<<'END_OF_ADMIN_FILE'
 <?php
+/* Opened by itself: go to the dashboard, which connects the database and shows this page */
+if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
+    header('Location: user_dashboard.php?page=home');
+    exit;
+}
+/** @var PDO $pdo */
 $currentPage = $page ?? 'home';
 
 /* aria-current: "page" on the exact page, "true" when a related sub-page is open. */

@@ -54,9 +54,12 @@ document.addEventListener("DOMContentLoaded", () => {
         search();
       }
     });
-    const active = menu.querySelector("a.active");
-    if (active) active.scrollIntoView({ block: "nearest" });
   }
+
+  /* ---- show the open page in a long admin menu ---- */
+  const nowOpen = document.querySelector("#mainSidebar .sidebar-scroll a.active");
+  const box = nowOpen && nowOpen.closest(".sidebar-scroll");
+  if (box) box.scrollTop = Math.max(0, nowOpen.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 60);
 
   /* ---- mobile off-canvas drawer ---- */
   const sidebar  = document.getElementById('mainSidebar');

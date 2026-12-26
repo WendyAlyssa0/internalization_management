@@ -584,21 +584,19 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_merge($
         '<button type="button" class="u-btn is-white" id="btnAddProgram"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add program</span></button>') ?>
 
     <div class="k-card ap-list">
-        <nav class="ap-tabs" aria-label="Status">
-            <?php foreach ($views as $key => [$label, $icon, $colour]): ?>
-            <a class="<?= trim($colour . ($view === $key ? ' is-on' : '')) ?>"<?= $view === $key ? ' aria-current="page"' : '' ?> href="<?= $to(['view' => $key]) ?>"><b><?php if ($icon): ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><?php endif; ?><?= $viewCounts[$key] ?></b><span><?= $label ?></span></a>
-            <?php endforeach; ?>
-        </nav>
-        <div class="ap-bar" aria-hidden="true"><?php foreach ($views as $key => [, , $colour]) if ($colour && $viewCounts[$key]) echo '<i class="' . $colour . '" style="flex:' . $viewCounts[$key] . '"></i>'; ?></div>
-
         <div class="k-tools">
             <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" id="searchInput" value="<?= h($search) ?>" placeholder="Search a program, partner or country"></label>
-            <nav class="a-tabs" aria-label="Direction">
-                <?php foreach (['all' => 'All', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
-                <a href="<?= $to(['dir' => $key]) ?>"<?= $direction === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
+            <select class="o-pick" data-go aria-label="Direction">
+                <?php foreach (['all' => 'All Directions', 'outbound' => 'Outbound', 'inbound' => 'Inbound'] as $key => $label): ?>
+                <option value="<?= $to(['dir' => $key]) ?>"<?= $direction === $key ? ' selected' : '' ?>><?= $label ?> (<?= (int)$tabCounts[$key] ?>)</option>
                 <?php endforeach; ?>
-            </nav>
+            </select>
+            <select class="o-pick" data-go aria-label="Status">
+                <?php foreach ($views as $key => [$label]): ?>
+                <option value="<?= $to(['view' => $key]) ?>"<?= $view === $key ? ' selected' : '' ?>><?= $key === 'all' ? 'All Statuses' : $label ?> (<?= (int)$viewCounts[$key] ?>)</option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
         <?php if (!$programs): ?>
@@ -607,7 +605,7 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_merge($
             <p class="u-s"><?= $search !== '' ? 'Try another word.' : 'Press "Add program" to make one.' ?></p></div>
         <?php else: ?>
         <table class="ap-table">
-            <thead><tr><th>Program</th><th class="is-wide">Trip</th><th class="is-wide">Slots</th><th>Status</th><th class="is-wide"><span class="u-sr">Actions</span></th></tr></thead>
+            <thead><tr><th>Program Name</th><th class="is-wide">Program Type</th><th class="is-wide">Participants</th><th class="is-wide">Direction</th><th class="is-wide">Country</th><th class="is-wide">Partner</th><th class="is-wide">Slots</th><th>Status</th><th class="is-wide">Action</th></tr></thead>
             <tbody id="tableBody">
             <?php foreach ($programs as $p):
                 $slotsTotal  = (int)($p['slots'] ?? 0);
@@ -629,8 +627,12 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_merge($
                 $partner = $p['institution_name'] ?? 'No partner';
                 $range   = static fn($from, $to): string => ($from || $to) ? programDate($from) . ' to ' . programDate($to) : 'Not set'; ?>
                 <tr data-id="<?= (int)$p['id'] ?>" class="<?= $views[strtolower($status)][2] ?? 's-off' ?>">
-                    <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><i class="fa-solid <?= strtolower((string)$p['mobility_direction']) === 'inbound' ? 'fa-plane-arrival' : 'fa-plane-departure' ?>"></i></span><span><button type="button" class="ap-name open-btn"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></span></span></td>
-                    <td class="is-wide"><b class="ap-trip"><?php $inbound = strtolower((string)$p['mobility_direction']) === 'inbound'; ?><?= h($inbound ? $country : 'PSU') ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span class="u-sr">to</span> <?= h($inbound ? 'PSU' : $country) ?></b><small><?= h($partner) ?></small></td>
+                    <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span><span><button type="button" class="ap-name open-btn"><b><?= h($p['program_name']) ?></b></button><small><?= h(count($types) > 1 ? count($types) . ' types' : ($types ? reset($types) : 'No type')) ?></small></span></span></td>
+                    <td class="is-wide" title="<?= h(implode(', ', $types)) ?>"><?= h(count($types) > 1 ? reset($types) . ' +' . (count($types) - 1) : ($types ? reset($types) : 'Not set')) ?></td>
+                    <td class="is-wide"><?= h(implode(', ', array_map('ucwords', $for))) ?></td>
+                    <td class="is-wide"><?= h(ucfirst((string)($p['mobility_direction'] ?: 'outbound'))) ?></td>
+                    <td class="is-wide"><?= h($country) ?></td>
+                    <td class="is-wide"><?= h($partner) ?></td>
                     <td class="is-wide"><?php if ($slotsTotal > 0): ?><span class="p-slots" style="--p:<?= min(100, (int)round($slotsFilled / $slotsTotal * 100)) ?>%"><b><?= $slotsFilled ?> of <?= $slotsTotal ?></b><i aria-hidden="true"></i></span><?php else: ?><small>Not set</small><?php endif; ?></td>
                     <td><span class="u-tag <?= $statusClass ?>"><?= h($status) ?></span><?php if ($appClosed && strtolower($status) === 'active'): ?><small class="p-closed">Applications closed</small><?php endif; ?></td>
                     <td class="is-wide">

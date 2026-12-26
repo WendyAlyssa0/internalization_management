@@ -699,34 +699,26 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_filter(
         '<button type="button" class="u-btn is-white" id="btnAddPartner"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add partner</span></button>') ?>
 
     <div class="k-card u-table">
-        <nav class="k-tabs" aria-label="Partners">
-            <?php foreach ($views as $key => [$label]): ?>
-            <a href="<?= $to(['view' => $key, 'country' => '']) ?>"<?= $view === $key ? ' class="is-on" aria-current="page"' : '' ?>><?= $label ?> <span><?= $tabCounts[$key] ?></span></a>
-            <?php endforeach; ?>
-        </nav>
         <form class="k-tools parts-find" method="get">
             <input type="hidden" name="page" value="partners">
             <input type="hidden" name="view" value="<?= h($view) ?>">
             <label class="a-search"><span class="u-sr">Search</span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search a school, country or contact"></label>
-            <button type="submit" class="u-btn is-line">Search</button>
+                <input type="search" id="searchInput" name="q" value="<?= h($q) ?>" placeholder="Search by institution / country / contact person"></label>
+            <select class="o-pick" data-go aria-label="Country">
+                <option value="<?= $to(['country' => '']) ?>">All Countries</option>
+                <?php foreach ($countryCounts as $name => $n): ?><option value="<?= $to(['country' => $name]) ?>"<?= $countryPick === $name ? ' selected' : '' ?>><?= h($name) ?> (<?= (int)$n ?>)</option><?php endforeach; ?>
+            </select>
+            <select class="o-pick" data-go aria-label="Partners to show">
+                <?php foreach ($views as $key => [$label]): ?><option value="<?= $to(['view' => $key, 'country' => '']) ?>"<?= $view === $key ? ' selected' : '' ?>><?= $label ?> (<?= (int)$tabCounts[$key] ?>)</option><?php endforeach; ?>
+            </select>
         </form>
-        <?php if ($countryCounts): ?>
-        <nav class="k-chips" aria-label="Country">
-            <a href="<?= $to(['country' => '']) ?>"<?= $countryPick === '' ? ' class="is-on" aria-current="true"' : '' ?>>All countries</a>
-            <?php foreach ($countryCounts as $name => $n): ?>
-            <a href="<?= $to(['country' => $name]) ?>"<?= $countryPick === $name ? ' class="is-on" aria-current="true"' : '' ?>><?= h($name) ?> <?= $n ?></a>
-            <?php endforeach; ?>
-        </nav>
-        <?php endif; ?>
-
         <?php if (!$partners): ?>
         <div class="u-none"><span class="u-ico" aria-hidden="true"><i class="fa-solid fa-building-columns"></i></span><h3>No partners here</h3>
             <p class="u-s"><?= $q !== '' ? 'Try another word.' : 'Press Add partner to add one.' ?></p></div>
         <div id="tableBody" hidden></div>
         <?php else: ?>
         <table>
-            <thead><tr><th>Partner</th><th>Status</th><th>Agreement</th><th><span class="u-sr">Actions</span></th></tr></thead>
+            <thead><tr><th>Institution</th><th>Status</th><th>Country</th><th>Contact Person</th><th>Agreement Type</th><th>Expiry</th><th>Actions</th></tr></thead>
             <tbody id="tableBody">
             <?php foreach ($partners as $partner):
                 $name  = (string)$partner['institution_name'];
@@ -736,13 +728,17 @@ $to = static fn(array $change): string => '?' . h(http_build_query(array_filter(
                 $jsonData = htmlspecialchars(json_encode($partner, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
                 <tr data-id="<?= (int)$partner['id'] ?>" data-partner="<?= $jsonData ?>">
                     <td><span class="u-who"><span class="k-logo" aria-hidden="true"><?= h(partnerInitials($name)) ?><?php if (partnerLogoValid($logo)): ?><img src="admin_open_file.php?path=<?= h(rawurlencode($logo)) ?>" alt="" loading="lazy" onerror="this.remove()"><?php endif; ?></span>
-                        <span><button type="button" class="k-name" data-act="view" title="View details"><?= h($name) ?></button><small><?= h($partner['country_name'] ?? 'No country') ?></small></span></span></td>
+                        <span><button type="button" class="k-name" data-act="view" title="View details"><?= h($name) ?></button></span></span></td>
                     <td><span class="u-tag <?= $stateClass ?>"><?= $state ?></span></td>
-                    <td data-l="Agreement"><span><b><?= h($partner['agreement_name'] ?: 'Not set') ?></b><small><?= !empty($partner['expiry_date']) ? 'Until ' . h(date('M j, Y', strtotime((string)$partner['expiry_date']))) : 'Press the pencil to add the date' ?></small></span></td>
+                    <td data-l="Country"><span><?= h($partner['country_name'] ?? 'No country') ?></span></td>
+                    <td data-l="Contact person"><span><b><?= h(trim(preg_replace('/\s+/', ' ', ($partner['contact_first_name'] ?? '') . ' ' . ($partner['contact_middle_name'] ?? '') . ' ' . ($partner['contact_last_name'] ?? ''))) ?: 'Not set') ?></b><small><?= h($partner['contact_email'] ?? '') ?></small></span></td>
+                    <td data-l="Agreement type"><span><?= h($partner['agreement_name'] ?: 'Not set') ?></span></td>
+                    <td data-l="Expiry"><span><?= !empty($partner['expiry_date']) ? h(date('M d, Y', strtotime((string)$partner['expiry_date']))) : 'Not set' ?></span></td>
                     <td><span class="u-acts">
+                        <button type="button" class="k-act" data-act="view" title="View details" aria-label="View <?= h($name) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
                         <button type="button" class="k-act" data-act="edit" title="Edit" aria-label="Edit <?= h($name) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
-                        <?php if ($shown): ?><button type="button" class="k-act" data-act="deactivate" title="Hide from the website" aria-label="Hide <?= h($name) ?> from the website"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></button>
-                        <?php else: ?><button type="button" class="k-act" data-act="activate" title="Show on the website" aria-label="Show <?= h($name) ?> on the website"><i class="fa-solid fa-eye" aria-hidden="true"></i></button><?php endif; ?>
+                        <?php if ($shown): ?><button type="button" class="k-act" data-act="deactivate" title="Hide from the website" aria-label="Hide <?= h($name) ?> from the website"><i class="fa-solid fa-ban" aria-hidden="true"></i></button>
+                        <?php else: ?><button type="button" class="k-act" data-act="activate" title="Show on the website" aria-label="Show <?= h($name) ?> on the website"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button><?php endif; ?>
                     </span></td>
                 </tr>
             <?php endforeach; ?>

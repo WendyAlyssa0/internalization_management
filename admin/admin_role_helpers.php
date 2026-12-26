@@ -302,13 +302,48 @@ if (!function_exists('adminInitials')) {
 /* The blue banner on top of an admin page. $title = [white words, yellow words] */
 if (!function_exists('adminBanner')) {
     require_once __DIR__ . '/../config/trip_ui.php';
+    /* The title and the small text of every admin page. Change the words here. */
+    function adminPageWords(array $title, string $text): array
+    {
+        $words = [
+            'programs'             => ['Program Management', 'Manage international programs, eligibility, and application windows.'],
+            'applications'         => ['Applications Management', 'Handles all submitted mobility applications.'],
+            'partners'             => ['Partner Institution Management', 'Manage international partners, MOA/MOU agreements, and contacts.'],
+            'agreement_types'      => ['Agreement Type Management', 'Define and manage agreement types used across partner contracts.'],
+            'program_category'     => ['Program Category Management', 'Manage program categories used in mobility and internationalization programs.'],
+            'degree_programs'      => ['Degree Program Lists', 'Maintain the degree programs of each campus used for eligibility and applicant accounts.'],
+            'countries_addresses'  => ['Country & Address Management', 'Manage partner countries and their associated addresses.'],
+            'documents'            => ['Document Management', 'Handles all uploaded documents, including applicant requirement uploads.'],
+            'program_requirements' => ['Program Requirements', 'Assign the documents that applicants submit for each program.'],
+            'travel_requirements'  => ['Travel Requirements', 'Assign the documents that approved applicants submit before they travel.'],
+            'inbound_students'     => ['Inbound Participants', 'Record visiting students, faculty, and non-teaching staff.'],
+            'outbound_students'    => ['Outbound Participants', 'Review submitted outbound mobility applications.'],
+            'student_management'   => ['Applicant Directory', 'Manage approved mobility applicants and records.'],
+            'approved_students'    => ['Approved Applicants', 'Every applicant approved in Applications Management appears here.'],
+            'travel_information'   => ['Travel Information', 'Manage flight details and travel statuses of approved applicants.'],
+            'activity_reports'     => ['Activity Reports', 'Weekly reports, and the final reports after the program.'],
+            'notifications'        => ['Notifications', 'System-wide alerts and updates.'],
+            'announcements'        => ['Announcement Management', 'Create and manage announcements for students and partner institutions.'],
+            'forms'                => ['Form Management', 'Forms that applicants download or fill in online.'],
+            'users'                => ['User Management', 'Manage system accounts, coordinator assignments, and applicant types.'],
+            'office_role'          => ['Office & Roles', 'What the office does, how to reach it and who works there.'],
+            'website_content'      => ['Photos & History', 'Activity photos and the history timeline of the public website.'],
+            'site_content'         => ['Texts & Options', 'Change the words and choices of the website and the applicant portal.'],
+            'settings'             => ['General Settings', 'Configure system-wide settings for the Internationalization Management System.'],
+            'reports'              => ['Reports', 'Choose a report to see it here, then download the file.'],
+            'audit_trail'          => ['Audit Trail', 'System activity records and user tracking.'],
+        ][(string)($_GET['page'] ?? 'home')] ?? null;
+        return $words ? [[$words[0]], $words[1]] : [$title, $text];
+    }
     function adminBanner(string $tag, array $title, string $text): string
     {
+        [$title, $text] = adminPageWords($title, $text);
         return '<div class="tp a-top">' . tripBanner(['small' => true, 'tag' => $tag, 'title' => $title, 'text' => $text]) . '</div>';
     }
     /* The banner of the new pages. $side = a button or a box on the right, $below = the row under the text (both are HTML) */
     function adminHead(array $title, string $text, string $side = '', string $below = ''): string
     {
+        [$title, $text] = adminPageWords($title, $text);
         return '<header class="u-ban k-ban' . ($side !== '' ? ' has-side' : '') . '"><canvas id="globeBg" data-place="trip" aria-hidden="true"></canvas><div class="u-ban-in">'
              . '<div class="k-head"><div><h2>' . tripE($title[0]) . ' <em>' . tripE($title[1] ?? '') . '</em>' . tripE($title[2] ?? '') . '</h2><p>' . tripE($text) . '</p></div>' . $side . '</div>'
              . $below . '</div></header>';

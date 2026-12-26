@@ -46,6 +46,11 @@
     });
 })();
 
+/* A choice where every option is a page: status, direction and country above the tables */
+document.querySelectorAll('select[data-go]').forEach(function (box) {
+    box.addEventListener('change', function () { location.href = box.value; });
+});
+
 /* A choice that opens the page again as soon as it changes (campus on the Dashboard, boxes on Reports) */
 document.querySelectorAll('select[data-send]').forEach(function (box) {
     box.addEventListener('change', function () { box.form.submit(); });

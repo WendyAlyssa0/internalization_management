@@ -292,7 +292,14 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
 <link rel="stylesheet" href="../asset/css/admin/admin_applications.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_applications.css') ?>">
 
 <div class="tp mk apps">
-    <?= adminHead($queue ? [count($queue) . ' to', 'review'] : ['Nothing to', 'review'], $bannerText, $nextCard) ?>
+    <?= adminHead($queue ? [count($queue) . ' to', 'review'] : ['Nothing to', 'review'], $bannerText) ?>
+
+    <div class="review-hint" role="note">
+        <span class="rh-step"><i class="fa-solid fa-inbox" aria-hidden="true"></i> Submitted</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Open the documents</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Approve / Not approve (applicant is notified)</span><i class="fa-solid fa-chevron-right rh-sep" aria-hidden="true"></i>
+        <span class="rh-step"><i class="fa-solid fa-plane-departure" aria-hidden="true"></i> Travel</span>
+    </div>
 
     <div class="k-card ap-list">
         <nav class="ap-tabs" aria-label="Status">
@@ -312,25 +319,25 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                 </div>
                 <div class="u-card a-filters" id="appFilters"<?= $filterCount > 0 ? ' data-open' : '' ?>>
                     <label class="u-bx"><span>Campus</span><select name="campus" id="campusFilter">
-                <?php if (!$scopedCampusId): ?><option value="0">All campuses</option><?php endif; ?>
+                <?php if (!$scopedCampusId): ?><option value="0">All Campuses</option><?php endif; ?>
                 <?php foreach ($campuses as $campus): ?>
                 <option value="<?= (int)$campus['id'] ?>" <?= $campusId === (int)$campus['id'] ? 'selected' : '' ?>><?= h($campus['campus_name']) ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="u-bx"><span>Degree program</span><select name="degree_program">
-                <option value="">All degree programs</option>
+                <option value="">All Degree Programs</option>
                 <?php foreach ($degreePrograms as $degree): ?>
                 <option value="<?= h($degree) ?>" <?= $degreeProgram === $degree ? 'selected' : '' ?>><?= h($degree) ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="u-bx"><span>Applicant type</span><select name="applicant_type">
-                <option value="">All types</option>
+                <option value="">All Applicant Types</option>
                 <?php foreach ($applicantTypes as $type): ?>
                 <option value="<?= h($type) ?>" <?= strtolower($applicantType) === strtolower((string)$type) ? 'selected' : '' ?>><?= h(ucwords((string)$type)) ?></option>
                 <?php endforeach; ?>
             </select></label>
             <label class="u-bx"><span>Program</span><select name="program">
-                <option value="">All programs</option>
+                <option value="">All Programs</option>
                 <?php foreach ($programNames as $programName): ?>
                 <option value="<?= h($programName) ?>" <?= $program === $programName ? 'selected' : '' ?>><?= h($programName) ?></option>
                 <?php endforeach; ?>
@@ -340,7 +347,7 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                     </select></label>
                     <div class="u-acts">
                         <a class="u-btn is-line" href="?page=applications">Clear</a>
-                        <button type="submit" class="u-btn">Show</button>
+                        <button type="submit" class="u-btn"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filter</button>
                     </div>
                 </div>
             </form>
@@ -351,7 +358,7 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                 <p class="u-s"><?= ($search !== '' || $filterCount > 0) ? 'Try another word or clear the filters.' : 'Nothing is in this list right now.' ?></p></div>
             <?php else: ?>
             <table class="ap-table">
-                <thead><tr><th>Applicant</th><th class="is-wide">Trip</th><th class="is-wide">Documents</th><th>Status</th><th class="is-wide">Applied</th><th class="is-wide"><span class="u-sr">Actions</span></th></tr></thead>
+                <thead><tr><th>Applicant</th><th class="is-wide">Program</th><th class="is-wide">Degree Program</th><th>Status</th><th class="is-wide">Documents</th><th class="is-wide">Country</th><th class="is-wide">Date</th><th class="is-wide">Actions</th></tr></thead>
                 <tbody id="tableBody">
                 <?php foreach ($applications as $a):
                     $who = trim((string)($a['applicant_name'] ?? '')) ?: 'Unknown';
@@ -362,13 +369,15 @@ $bannerText = !$queue ? 'Everything is checked. Well done.' : ($slow ? ($slow ==
                     $trip = strtolower((string)$a['mobility_type']) === 'inbound' ? [$place, 'PSU'] : ['PSU', $place];
                     $open = '?page=applications&open=' . (int)$a['id']; ?>
                     <tr class="<?= $rowColour[$stLabel] ?? 's-off' ?>">
-                        <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><a class="ap-name" href="<?= h($open) ?>"><?= h($who) ?></a><small><?= h(implode(', ', array_filter([ucfirst((string)$a['applicant_type']), trim(preg_replace('/\s+campus$/i', '', (string)$a['campus']))]))) ?></small></span></span></td>
-                        <td class="is-wide"><b><?= h($a['program'] ?: 'No program') ?></b><small class="ap-trip"><?= h($trip[0]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span class="u-sr">to</span> <?= h($trip[1]) ?></small></td>
-                        <td class="is-wide"><span class="ap-docs"><?php if ($a['marks'] && count($a['marks']) <= 6): ?><span class="ap-marks" aria-hidden="true"><?php foreach ($a['marks'] as $m) echo $m ? '<i class="is-y"></i>' : '<i></i>'; ?></span><?php endif; ?><small><?= h($a['marks_text']) ?></small></span></td>
+                        <td><span class="ap-who"><span class="u-ava" aria-hidden="true"><?= h(adminInitials($who)) ?></span><span><a class="ap-name" href="<?= h($open) ?>"><?= h($who) ?></a><small><?= h($a['applicant_email'] ?? '') ?></small></span></span></td>
+                        <td class="is-wide"><?= h($a['program'] ?: 'No program') ?></td>
+                        <td class="is-wide"><?= h($a['degree_program'] ?: 'Not set') ?></td>
                         <td><span class="u-tag <?= h($stClass) ?>"><?= h($stLabel) ?></span></td>
+                        <td class="is-wide"><span class="ap-docs"><?php if ($a['marks'] && count($a['marks']) <= 6): ?><span class="ap-marks" aria-hidden="true"><?php foreach ($a['marks'] as $m) echo $m ? '<i class="is-y"></i>' : '<i></i>'; ?></span><?php endif; ?><small><?= h($a['marks_text']) ?></small></span></td>
+                        <td class="is-wide"><?= h($place) ?></td>
                         <td class="is-wide"><b><?= h(date('M j', strtotime((string)$a['created_at']))) ?><?= date('Y', strtotime((string)$a['created_at'])) !== date('Y') ? h(date(', Y', strtotime((string)$a['created_at']))) : '' ?></b><?php if ($a['waiting']): ?><small<?= $late ? ' class="is-late"' : '' ?>><?php if ($late): ?><i class="fa-solid fa-clock" aria-hidden="true"></i> <?php endif; ?><?= $days === 0 ? 'Today' : adminCount($days, 'day') . ' waiting' ?></small><?php endif; ?></td>
                         <td class="is-wide"><span class="u-acts">
-                            <a class="k-act" href="<?= h($open) ?>" title="<?= $a['waiting'] && $canDecide ? 'Review application' : 'View application' ?>" aria-label="<?= $a['waiting'] && $canDecide ? 'Review' : 'View' ?> the application of <?= h($who) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
+                            <a class="<?= $a['waiting'] && $canDecide ? 'o-review' : 'k-act' ?>" href="<?= h($open) ?>" title="<?= $a['waiting'] && $canDecide ? 'Review application' : 'View application' ?>" aria-label="<?= $a['waiting'] && $canDecide ? 'Review' : 'View' ?> the application of <?= h($who) ?>"><?php if ($a['waiting'] && $canDecide): ?><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Review<?php else: ?><i class="fa-solid fa-eye" aria-hidden="true"></i><?php endif; ?></a>
                             <?php if (in_array($stLabel, ['Approved', 'Traveling', 'Completed'], true)): ?><a class="k-act" href="?page=documents&amp;application_id=<?= (int)$a['id'] ?>" title="Documents" aria-label="Documents of <?= h($who) ?>"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></a><?php endif; ?>
                         </span></td>
                     </tr>

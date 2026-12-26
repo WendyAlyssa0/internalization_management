@@ -29,44 +29,20 @@ function openMenu(array $items, string $page): string {
    MENU ORDER: to rearrange the menu, move a line up or down, or move a page
    name into another group. Every page keeps its own permission (see $pages below).
    One group is open at a time; the group of the current page opens by itself.
-   A group with only one page for this user shows as a plain link.
 ========================================= */
 $menuOrder = [
-    // group             icon                            pages, in order
-    'Programs & Partners' => ['fa-solid fa-handshake',       ['programs', 'program_category', 'degree_programs', 'partners', 'agreement_types', 'countries_addresses']],
-    'Applications'        => ['fa-solid fa-file-lines',      ['applications', 'documents', 'program_requirements', 'travel_requirements']],
-    'Mobility'            => ['fa-solid fa-plane-departure', ['student_management', 'outbound_students', 'inbound_students', 'travel_information', 'activity_reports']],
-    'Communication'       => ['fa-solid fa-bullhorn',        ['announcements', 'notifications']],
-    'Website & Portal'    => ['fa-solid fa-globe',           ['office_role', 'website_content', 'site_content']],
-    'Administration'      => ['fa-solid fa-gear',            ['users', 'settings', 'audit_trail']],
-];
-
-/* Work waiting, for the count badges (a missing table shows no badge) */
-require_once __DIR__ . '/../config/db.php';
-$sbCount = static function (string $sql, array $args = []): int {
-    try {
-        $st = db()->prepare($sql);
-        $st->execute($args);
-        return (int)$st->fetchColumn();
-    } catch (Throwable $e) {
-        return 0;
-    }
-};
-$sbCanReview = canManageActivities() || isApprover() || isAdmin();
-// Limited to one campus, the lists show only that campus (admin_applications.php, admin_documents.php), so the numbers do too
-$sbOwnCampus = static fn(string $column): string => adminCampusSql($column);
-$waiting = [
-    'applications'     => $sbCanReview ? $sbCount("SELECT COUNT(*) FROM applications WHERE LOWER(TRIM(status)) IN ('submitted', 'under_review', 'pending', '')" . $sbOwnCampus('applicant_id')) : 0,
-    'documents'        => $sbCanReview ? $sbCount("SELECT COUNT(*) FROM user_documents WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . $sbOwnCampus('user_id')) : 0,
-    'activity_reports' => (canManageActivities() || isAdmin())
-        ? $sbCount("SELECT COUNT(*) FROM post_program_submissions WHERE LOWER(TRIM(status)) IN ('pending', 'submitted', '')" . (adminCampusId() > 0 ? " AND ((1 = 1" . $sbOwnCampus('user_id') . ") OR inbound_id IN (SELECT i.id FROM inbound_participants i WHERE 1 = 1" . adminInboundSql('i') . "))" : ''))
-          + $sbCount("SELECT COUNT(*) FROM activity_monitoring WHERE (supervisor_feedback IS NULL OR TRIM(supervisor_feedback) = '')" . $sbOwnCampus('student_id'))
-        : 0,
-    'notifications'    => $sbCount("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0", [(int)($_SESSION['user_id'] ?? 0)]),
+    // menu               icon                            pages, in order   small title above it
+    'Programs & Partners' => ['fa-solid fa-handshake',       ['programs', 'program_category', 'degree_programs', 'partners', 'agreement_types', 'countries_addresses'], 'Manage'],
+    'Applications'        => ['fa-solid fa-file-lines',      ['applications', 'documents', 'program_requirements', 'travel_requirements'], 'Manage'],
+    'Mobility'            => ['fa-solid fa-plane-departure', ['student_management', 'outbound_students', 'inbound_students', 'travel_information', 'activity_reports'], 'Manage'],
+    'Communication'       => ['fa-solid fa-bullhorn',        ['announcements', 'notifications'], 'Manage'],
+    'Website & Portal'    => ['fa-solid fa-globe',           ['office_role', 'website_content', 'site_content'], 'Manage'],
+    'Administration'      => ['fa-solid fa-gear',            ['users', 'settings', 'audit_trail'], 'Manage'],
 ];
 
 /* PAGES: icon, label (same as the page title), who may see it */
 $seeMobility = canManageActivities() || isAdmin();
+$sbCanReview = canManageActivities() || isApprover() || isAdmin();
 $pages = [
     'applications'         => ['icon' => 'fa-solid fa-file-lines', 'label' => 'Applications', 'show' => $sbCanReview],
     'documents'            => ['icon' => 'fa-solid fa-folder-open', 'label' => 'Documents', 'show' => $sbCanReview],
@@ -77,12 +53,12 @@ $pages = [
     'outbound_students'    => ['icon' => 'fa-solid fa-plane-departure', 'label' => 'Outbound Participants', 'show' => $seeMobility],
     'inbound_students'     => ['icon' => 'fa-solid fa-plane-arrival', 'label' => 'Inbound Participants', 'show' => $seeMobility],
     'travel_information'   => ['icon' => 'fa-solid fa-passport', 'label' => 'Travel Information', 'show' => $seeMobility],
-    'activity_reports'     => ['icon' => 'fa-solid fa-flag-checkered', 'label' => 'Post-program', 'show' => $seeMobility],
+    'activity_reports'     => ['icon' => 'fa-solid fa-chart-line', 'label' => 'Activity Reports', 'show' => $seeMobility],
 
     'programs'             => ['icon' => 'fa-solid fa-book', 'label' => 'Programs', 'show' => canManagePrograms()],
-    'program_category'     => ['icon' => 'fa-solid fa-tags', 'label' => 'Program Categories', 'show' => canManagePrograms()],
-    'degree_programs'      => ['icon' => 'fa-solid fa-graduation-cap', 'label' => 'Degree Programs', 'show' => canManageSystem()],
-    'partners'             => ['icon' => 'fa-solid fa-building-columns', 'label' => 'Partner Institutions', 'show' => canManagePartners()],
+    'program_category'     => ['icon' => 'fa-solid fa-layer-group', 'label' => 'Program Categories', 'show' => canManagePrograms()],
+    'degree_programs'      => ['icon' => 'fa-solid fa-list', 'label' => 'Degree Programs', 'show' => canManageSystem()],
+    'partners'             => ['icon' => 'fa-solid fa-building', 'label' => 'Partner Institutions', 'show' => canManagePartners()],
     'agreement_types'      => ['icon' => 'fa-solid fa-file-contract', 'label' => 'Agreement Types', 'show' => canManagePrograms()],
     'countries_addresses'  => ['icon' => 'fa-solid fa-earth-asia', 'label' => 'Countries & Addresses', 'show' => canManagePartners()],
 
@@ -97,8 +73,9 @@ $pages = [
     'settings'             => ['icon' => 'fa-solid fa-sliders', 'label' => 'Settings', 'show' => canManageSettings()],
     'audit_trail'          => ['icon' => 'fa-solid fa-clock-rotate-left', 'label' => 'Audit Trail', 'show' => canViewAuditTrail()],
 ];
-$sections = $groupIcons = [];
-foreach ($menuOrder as $label => [$icon, $keys]) {
+$sections = $groupIcons = $groupTitles = [];
+foreach ($menuOrder as $label => [$icon, $keys, $title]) {
+    $groupTitles[$label] = $title;
     $groupIcons[$label] = $icon;
     $sections[$label] = [];
     foreach ($keys as $key) {
@@ -106,21 +83,15 @@ foreach ($menuOrder as $label => [$icon, $keys]) {
     }
 }
 
-/* The gold number */
-$sbNumber = static fn(int $n): string => $n > 0
-    ? '<span class="nav-count" title="' . $n . ' waiting" aria-label="' . $n . ' waiting">' . ($n > 99 ? '99+' : $n) . '</span>' : '';
-
-/* One link: icon, label, waiting count; the tooltip says where the page's work shows up */
-$sbLink = static function (string $key, array $item, string $page, array $waiting, string $class = '') use ($sbNumber): string {
+/* One link: icon and label; the tooltip says where the page's work shows up */
+$sbLink = static function (string $key, array $item, string $page, string $class = ''): string {
     $aud = adminPageAudienceKeys($key);
     $shows = implode(', ', array_map(static fn($a) => adminAudiences()[$a][0], $aud));
     $title = ($item['title'] ?? $item['label']) . ($shows !== '' ? ' · shows in: ' . $shows : '');
-    $n = (int)($waiting[$key] ?? 0);
     $active = $page === $key;
     return '<a href="admin_dashboard.php?page=' . urlencode($key) . '" class="' . trim($class . ($active ? ' active' : '')) . '"'
          . ($active ? ' aria-current="page"' : '') . ' title="' . e($title) . '" data-group="' . e($item['group'] ?? '') . '">'
          . '<i class="' . e($item['icon']) . '" aria-hidden="true"></i> <span class="nav-item-label">' . e($item['label']) . '</span>'
-         . $sbNumber($n)
          . '</a>';
 };
 ?>
@@ -131,8 +102,8 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
         <div class="brand">
             <img src="../asset/img/psu_logo.png" alt="PSU logo" class="brand-logo">
             <div class="brand-text">
-                <h4 title="PSU Internationalization">Internationalization</h4>
-                <small><?= $isSuperAdmin ? 'Super Admin' : (isAdmin() ? 'Admin' : (adminCampusId() > 0 ? 'Campus Coordinator' : 'Admin Portal')) ?></small>
+                <h4>PSU Internationalization</h4>
+                <small>Admin Portal</small>
             </div>
         </div>
         <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">
@@ -140,51 +111,41 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
         </button>
     </div>
 
-    <div class="menu-find">
-        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <input type="search" id="menuFind" placeholder="Find a page" aria-label="Find a page in the menu" autocomplete="off">
-    </div>
-
     <div class="sidebar-scroll">
     <ul class="sidebar-menu">
         <li class="nav-section">Main</li>
         <li>
-            <?= $sbLink('home', ['icon' => 'fa-solid fa-house', 'label' => 'Dashboard', 'title' => 'Dashboard: what needs your attention'], $page, $waiting, 'top-link') ?>
+            <?= $sbLink('home', ['icon' => 'fa-solid fa-house', 'label' => 'Dashboard'], $page, 'top-link') ?>
         </li>
         <?php if (canDownloadReports()): ?>
         <li>
-            <?= $sbLink('reports', ['icon' => 'fa-solid fa-chart-column', 'label' => 'Reports', 'title' => 'Reports to download'], $page, $waiting, 'top-link') ?>
+            <?= $sbLink('reports', ['icon' => 'fa-solid fa-chart-column', 'label' => 'Reports'], $page, 'top-link') ?>
         </li>
         <?php endif; ?>
 
-        <li class="nav-section">Manage</li>
-        <?php $g = 0; foreach ($sections as $label => $items):
+        <?php $g = 0; $lastTitle = ''; foreach ($sections as $label => $items):
             if (!$items) continue;
             $g++;
-            if (count($items) === 1): $key = array_key_first($items); ?>
-        <li><?= $sbLink($key, $items[$key] + ['group' => $label], $page, $waiting, 'top-link') ?></li>
-            <?php continue; endif;
-            $open  = array_key_exists($page, $items);
-            $total = array_sum(array_intersect_key($waiting, $items)); ?>
+            $open = array_key_exists($page, $items);
+            if ($groupTitles[$label] !== $lastTitle): $lastTitle = $groupTitles[$label]; ?>
+        <li class="nav-section"><?= e($lastTitle) ?></li>
+            <?php endif; ?>
         <li class="sidebar-dropdown<?= $open ? ' open' : '' ?>">
             <button type="button" class="dropdown-toggle" aria-expanded="<?= $open ? 'true' : 'false' ?>" aria-controls="menuGroup<?= $g ?>">
                 <span class="toggle-label">
                     <i class="<?= e($groupIcons[$label] ?? 'fa-solid fa-folder') ?>" aria-hidden="true"></i>
                     <span><?= e($label) ?></span>
                 </span>
-                <?= $sbNumber((int)$total) ?>
                 <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
             </button>
             <div class="dropdown-menu" id="menuGroup<?= $g ?>">
                 <?php foreach ($items as $key => $item): ?>
-                <?= $sbLink($key, $item + ['group' => $label], $page, $waiting) ?>
+                <?= $sbLink($key, $item + ['group' => $label], $page) ?>
                 <?php endforeach; ?>
             </div>
         </li>
         <?php endforeach; ?>
     </ul>
-    <p class="menu-none" id="menuNone" role="status" hidden>No page with that name.</p>
-
     </div>
 
     <div class="sidebar-footer">

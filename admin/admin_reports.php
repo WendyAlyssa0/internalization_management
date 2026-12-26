@@ -29,7 +29,7 @@ rsort($years);
 $boxes = [
     ['campus', 'Campus', (adminCampusId() > 0 ? [] : [0 => 'All campuses']) + $campuses],
     ['year', 'School year', ['' => 'All years'] + array_combine($years, $years)],
-    ['dir', 'Direction', ['' => 'Both', 'Outbound' => 'Outbound', 'Inbound' => 'Inbound']],
+    ['dir', 'Direction', ['' => 'All directions', 'Outbound' => 'Outbound', 'Inbound' => 'Inbound']],
     ['group', 'Group', ['' => 'All groups', 'Student' => 'Students', 'Faculty' => 'Faculty', 'Non-teaching' => 'Non-teaching']],
 ];
 $list = reportList();
