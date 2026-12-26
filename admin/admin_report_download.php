@@ -76,7 +76,8 @@ function streamPdf(string $html, string $filename, bool $hasDompdf, bool $wide =
 {
     if ($hasDompdf) {
         try {
-            $pdf = new \Dompdf\Dompdf();
+            $maker = 'Dompdf\\Dompdf';   // an extra library; without it the page below opens the print window
+            $pdf = new $maker();
             $pdf->loadHtml($html);
             $pdf->setPaper('A4', $wide ? 'landscape' : 'portrait');
             $pdf->render();

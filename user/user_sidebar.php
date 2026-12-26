@@ -1,4 +1,10 @@
 <?php
+/* Opened by itself: go to the dashboard, which connects the database and shows this page */
+if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
+    header('Location: user_dashboard.php?page=home');
+    exit;
+}
+/** @var PDO $pdo */
 $currentPage = $page ?? 'home';
 
 /* aria-current: "page" on the exact page, "true" when a related sub-page is open. */

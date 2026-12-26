@@ -79,4 +79,18 @@ if (!defined('ADMIN_STAFF_GUARD')) {
         unset($guardCampus);
     }
     unset($guardRole, $guardAliases);
+
+    /* A page opened by itself (admin/admin_programs.php) has no menu and can stop with an error:
+       open it inside the dashboard. Saves and downloads are not changed. */
+    $guardPages = ['home', 'reports', 'countries_addresses', 'partners', 'agreement_types', 'program_category', 'degree_programs', 'programs',
+        'forms', 'program_requirements', 'travel_requirements', 'applications', 'documents', 'inbound_students', 'outbound_students',
+        'student_management', 'approved_students', 'travel_information', 'activity_reports', 'notifications', 'announcements',
+        'office_role', 'users', 'audit_trail', 'general_settings', 'website_content', 'site_content'];
+    if (preg_match('/^admin_(\w+)\.php$/', basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), $guardFile) && in_array($guardFile[1], $guardPages, true)
+        && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+        && str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+        header('Location: admin_dashboard.php?' . http_build_query(['page' => $guardFile[1] === 'general_settings' ? 'settings' : $guardFile[1]] + $_GET));
+        exit;
+    }
+    unset($guardPages, $guardFile);
 }

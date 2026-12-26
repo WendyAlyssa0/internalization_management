@@ -1,4 +1,10 @@
 <?php
+/* Opened by itself: go to the dashboard, which shows this page */
+if (!isset($pdo, $userId) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    header('Location: user_dashboard.php?page=notifications');
+    exit;
+}
+
 require_once __DIR__ . '/../config/db.php';
 
 require_once __DIR__ . '/../config/session.php';

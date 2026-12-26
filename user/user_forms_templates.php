@@ -10,8 +10,23 @@
  * Flow per form: download the template -> complete and sign it -> upload the signed PDF.
  */
 if (!isset($renderReq, $programForms, $availableForms)) {
+    if (!isset($pdo)) { header('Location: user_dashboard.php?page=forms_requirements'); exit; }   // opened by itself
     return;
 }
+/* These come from user/user_dashboard.php and user/user_documents.php. The list tells VS Code about them, so it does not mark them in red. */
+/** @var PDO $pdo */
+/** @var string $page */
+/** @var string $csrfToken */
+/** @var string $typeLabel */
+/** @var int $user_id */
+/** @var int $selectedAppId */
+/** @var int $onlineFormId */
+/** @var bool $isRejectedApp */
+/** @var array|null $selectedApp */
+/** @var array $myApps */
+/** @var array $formsSummary */
+/** @var array $formSubmissionStatus */
+/** @var string $msgType */
 require_once __DIR__ . '/../config/trip_ui.php';
 
 $program  = (string)($selectedApp['program_name'] ?? 'your program');

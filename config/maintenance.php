@@ -21,7 +21,7 @@ require_once __DIR__ . '/roles.php';
 
 if (!function_exists('maintenance_on')) {
 
-    const MAINTENANCE_DEFAULT_MESSAGE = 'The PSU Internationalization portal is undergoing scheduled maintenance. Please check back later.';
+    define('MAINTENANCE_DEFAULT_MESSAGE', 'The PSU Internationalization portal is undergoing scheduled maintenance. Please check back later.');
 
     /** settings value for $key, or null. Cached per request. */
     function maintenance_setting(string $key): ?string

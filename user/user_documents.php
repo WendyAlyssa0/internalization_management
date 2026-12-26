@@ -11,6 +11,13 @@
  *  - Passport: available (details + PDF copy) or still pending (expected release date).
  */
 
+/* Opened by itself: go to the dashboard, which connects the database and shows this page */
+if (!isset($pdo, $userId) || !($pdo instanceof PDO)) {
+    header('Location: user_dashboard.php?page=documents');
+    exit;
+}
+/** @var PDO $pdo */
+
 /* ---------- Safety fallbacks (only used if your project doesn't define them) ---------- */
 if (!function_exists('h')) {
     function h($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
