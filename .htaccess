@@ -13,3 +13,10 @@ Options -Indexes
 
 # Server-side code and data that is only ever included by PHP, never requested by a browser.
 RedirectMatch 404 (?i)/inter(nal|national)ization_management/(\.git|config|database|tests|tools|vendor|includes)(/|$)
+
+# Files with a new name. Old links, bookmarks and emails still open them.
+RedirectMatch 302 (?i)^(.*/user/)dashboard\.php$ $1user_dashboard.php
+RedirectMatch 302 (?i)^(.*/admin/)dashboard\.php$ $1admin_dashboard.php
+RedirectMatch 302 (?i)^(.*/public/)login\.php$ $1admin_login.php
+RedirectMatch 302 (?i)^(.*/public/)register\.php$ $1user_register.php
+RedirectMatch 302 (?i)^(.*/public/)verify_email\.php$ $1user_verify_email.php

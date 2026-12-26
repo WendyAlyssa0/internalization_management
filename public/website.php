@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/program_info.php';
 require_once __DIR__ . '/../config/brand.php';
-require_once __DIR__ . '/../config/site_content.php'; // Admin > Website & Portal Content
+require_once __DIR__ . '/../config/site_content_data.php'; // Admin > Website & Portal Content
 require_once __DIR__ . '/../config/website_texts.php'; // Admin > Texts & Options > Section headings & texts
 require_once __DIR__ . '/../config/registration.php';  // Admin > General Settings > Allow Applicant Registration
 $registrationOpen = registration_open();
@@ -423,13 +423,13 @@ if (!function_exists('ui_icon')) {
         </ul>
       </li>
       <li class="nav-phone">
-        <?php if ($registrationOpen): ?><a href="register.php" class="btn-outline">Create account</a><?php endif; ?>
+        <?php if ($registrationOpen): ?><a href="user_register.php" class="btn-outline">Create account</a><?php endif; ?>
         <a href="user_login.php" class="btn-solid">Log in</a>
       </li>
     </ul>
 
     <div class="nav-actions">
-      <?php if ($registrationOpen): ?><a href="register.php" class="btn-outline">Create account</a><?php endif; ?>
+      <?php if ($registrationOpen): ?><a href="user_register.php" class="btn-outline">Create account</a><?php endif; ?>
       <a href="user_login.php" class="btn-solid">Log in</a>
       <button type="button" class="nav-hamburger" id="navToggle" aria-label="Menu" aria-controls="navLinks"><span></span><span></span><span></span></button>
     </div>
@@ -438,12 +438,12 @@ if (!function_exists('ui_icon')) {
 
 <!-- HERO / OVERVIEW -->
 <?php
-  // Animated lion: drop a short looping clip at asset/video/psu-lion.mp4 (and optionally .webm).
-  // If no clip is there, the still lion image (asset/img/psu-lion.png) is shown instead.
-  $lionVideoMp4  = __DIR__ . '/../asset/video/psu-lion.mp4';
-  $lionVideoWebm = __DIR__ . '/../asset/video/psu-lion.webm';
+  // Animated lion: drop a short looping clip at asset/video/psu_lion.mp4 (and optionally .webm).
+  // If no clip is there, the still lion image (asset/img/psu_lion.png) is shown instead.
+  $lionVideoMp4  = __DIR__ . '/../asset/video/psu_lion.mp4';
+  $lionVideoWebm = __DIR__ . '/../asset/video/psu_lion.webm';
   $hasLionVideo  = is_file($lionVideoMp4) || is_file($lionVideoWebm);
-  $hasLionPhoto  = !$hasLionVideo && is_file(__DIR__ . '/../asset/img/psu-lion-hero.jpg');
+  $hasLionPhoto  = !$hasLionVideo && is_file(__DIR__ . '/../asset/img/psu_lion_hero.jpg');
 ?>
 <?php
   // Moving diagonal panels of activity photos (Admin > Website Content) are the hero background
@@ -466,11 +466,11 @@ if (!function_exists('ui_icon')) {
   <?php if ($showMascot): ?><div class="hero-mascot"><?= psu_lion() ?></div><?php endif; ?>
   <?php if ($hasLionVideo): ?>
   <video class="hero-lion-video" autoplay muted loop playsinline preload="metadata"
-         poster="../asset/img/psu-lion.png" aria-hidden="true" tabindex="-1">
-    <?php if (is_file($lionVideoWebm)): ?><source src="../asset/video/psu-lion.webm" type="video/webm"><?php endif; ?>
-    <?php if (is_file($lionVideoMp4)): ?><source src="../asset/video/psu-lion.mp4" type="video/mp4"><?php endif; ?>
+         poster="../asset/img/psu_lion.png" aria-hidden="true" tabindex="-1">
+    <?php if (is_file($lionVideoWebm)): ?><source src="../asset/video/psu_lion.webm" type="video/webm"><?php endif; ?>
+    <?php if (is_file($lionVideoMp4)): ?><source src="../asset/video/psu_lion.mp4" type="video/mp4"><?php endif; ?>
   </video>
-  <?php elseif (is_file(__DIR__ . '/../asset/img/psu-lion-hero.jpg')): ?>
+  <?php elseif (is_file(__DIR__ . '/../asset/img/psu_lion_hero.jpg')): ?>
   <!-- Lion illustration (static) -->
   <div class="hero-lion" aria-hidden="true">
     <div class="hl-img hl-base"></div>
@@ -630,7 +630,7 @@ foreach ($audienceSections as $i => $a):
               <?php if ((string)$p['duration'] !== ''): ?><span class="tag"><?= $h($p['duration']) ?></span><?php endif; ?>
             </div>
             <div class="card-foot">
-              <a class="card-cta" style="text-decoration:none" href="<?= $registrationOpen ? 'register.php?program_id=' . (int)$p['id'] . '&amp;account_type=' . $h($k) : 'user_login.php' ?>"><?= $registrationOpen ? 'Pre-register' : 'Log in' ?></a>
+              <a class="card-cta" style="text-decoration:none" href="<?= $registrationOpen ? 'user_register.php?program_id=' . (int)$p['id'] . '&amp;account_type=' . $h($k) : 'user_login.php' ?>"><?= $registrationOpen ? 'Pre-register' : 'Log in' ?></a>
             </div>
           </div>
         </div>
@@ -914,7 +914,7 @@ foreach ($audienceSections as $i => $a):
         </ol>
       </div>
       <?php if ($registrationOpen): ?>
-      <a href="register.php" id="applyLink" class="apply-btn">Pre-register for this Program</a>
+      <a href="user_register.php" id="applyLink" class="apply-btn">Pre-register for this Program</a>
       <?php else: ?>
       <p class="apply-btn apply-closed" role="status"><?= $h(registration_closed_message()) ?></p>
       <?php endif; ?>
@@ -982,7 +982,7 @@ foreach ($audienceSections as $i => $a):
       <p style="font-size:.85rem;opacity:.85;margin-top:6px"><?= $h(site_text('web_cta_inbound')) ?></p>
     </div>
     <div class="cta-actions">
-      <?php if ($registrationOpen): ?><a href="register.php" class="cta-btn primary">Create Account</a><?php endif; ?>
+      <?php if ($registrationOpen): ?><a href="user_register.php" class="cta-btn primary">Create Account</a><?php endif; ?>
       <a href="user_login.php" class="cta-btn ghost">Log In</a>
     </div>
   </div>

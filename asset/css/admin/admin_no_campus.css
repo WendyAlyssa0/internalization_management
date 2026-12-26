@@ -1,0 +1,8 @@
+/* Only for admin/admin_no_campus.php */
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#2f529f;color:#14254f;font:500 1rem/1.5 'PSU Font',system-ui,sans-serif}
+main{max-width:430px;padding:28px 26px;border-top:4px solid #e9c45c;border-radius:16px;background:#fff;text-align:center}
+img{width:64px;height:64px}
+h1{margin:10px 0 6px;font-size:1.3rem}
+p{margin:0 0 20px;color:#566079}
+a{display:inline-block;margin:4px;padding:10px 22px;border:1px solid #2f529f;border-radius:99px;background:#2f529f;color:#fff;font-weight:700;text-decoration:none}
+a.is-line{background:#fff;color:#2f529f}

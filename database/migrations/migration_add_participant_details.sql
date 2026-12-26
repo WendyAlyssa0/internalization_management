@@ -1,5 +1,5 @@
 -- Account registration and profile: participant details for outbound PSU users.
--- Apply after database/migrations/20261125_admin_comments.sql (campuses, degree_programs, users.campus_id).
+-- Apply after admin/migrations/20261125_admin_comments.sql (campuses, degree_programs, users.campus_id).
 --
 --   users.email              : institutional/school email (@psu.edu.ph), used to log in
 --   users.alternate_email    : optional personal email

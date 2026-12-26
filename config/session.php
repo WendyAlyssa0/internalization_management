@@ -5,7 +5,7 @@
  * The admin portal and the applicant portal each keep their own login (their own cookie), so staff and an
  * applicant can be open in two tabs of the same browser. Logging in or out of one does not touch the other.
  *
- *   portalSession('admin')  admin/ (staff_guard.php), public/login.php, public/logout.php
+ *   portalSession('admin')  admin/ (admin_staff_guard.php), public/admin_login.php, public/admin_logout.php
  *   portalSession('user')   user/ and the public pages for applicants
  *   portalLogout('admin')   closes that login only
  *

@@ -1,10 +1,10 @@
-/* ONE WINDOW FOR EVERY RESULT, on all admin pages. Loaded in the <head> of admin/dashboard.php.
+/* ONE WINDOW FOR EVERY RESULT, on all admin pages. Loaded in the <head> of admin/admin_dashboard.php.
    Look: asset/css/admin/admin_windows.css
 
    AdminWin.say('success', 'Program updated.')     after something worked
    AdminWin.error('Add the end date first.')       when something is wrong
    AdminWin.ask('Delete this program?').then(...)  a question; gives true or false
-   AdminWin.open({...})                            a window of your own (applications.js)
+   AdminWin.open({...})                            a window of your own (admin_applications.js)
 
    - A window stays until the person closes it. If the page reloads after a save, it opens again.
    - <form data-ask="Question?">                   asks before the form is sent

@@ -1,4 +1,4 @@
--- Countries: add the columns admin/countries.php and database/legacy/db_init.sql expect.
+-- Countries: add the columns admin/countries.php and config/db_init.sql expect.
 -- Without country_code the admin Countries page fails with
 -- "Unknown column 'country_code' in 'where clause'".
 -- Safe to run more than once.

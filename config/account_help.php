@@ -24,7 +24,7 @@ if (!function_exists('account_help_html')) {
 
 /**
  * The loading screen of the two login pages: a plane flies around the PSU logo while the page's own
- * globe stays behind it. Shown by adding "is-loading" to <body> (login.js and user_login.js);
+ * globe stays behind it. Shown by adding "is-loading" to <body> (admin_login.js and user_login.js);
  * "is-in" closes the yellow ring. Look: end of asset/css/public/account_globe.css.
  */
 if (!function_exists('account_loading_html')) {

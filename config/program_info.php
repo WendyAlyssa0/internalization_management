@@ -1,7 +1,7 @@
 <?php
 /**
  * Program information for applicants (browse, details, apply).
- * Shared by user/get_program_ajax.php, user/program_detail.php and user/apply.php
+ * Shared by user/user_program_window.php, user/user_program_detail.php and user/user_apply.php
  * so every page describes a program the same way.
  */
 require_once __DIR__ . '/program_eligibility.php';

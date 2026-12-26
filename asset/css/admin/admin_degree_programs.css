@@ -1,0 +1,43 @@
+/* Styles for admin/admin_degree_programs.php */
+/* Degree Programs: Applications design (shared rules in admin_dashboard.php), page details here */
+.dp-page .actions-cell { width: 1%; white-space: nowrap; }
+.dp-page .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.dp-page .action-btn { width: 34px; height: 34px; padding: 0; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; font-size: .85rem; line-height: 1; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.dp-page .action-btn i { pointer-events: none; }
+.dp-page .action-btn:focus-visible { outline: 3px solid rgba(29, 63, 147, .25); outline-offset: 2px; }
+.dp-page .edit-btn:hover       { background: #eef3fc; color: #1d3f93; border-color: #c7d6f3; }
+.dp-page .deactivate-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.dp-page .activate-btn:hover   { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+.dp-page .dp-campus { display: inline-flex; align-items: center; gap: 8px; color: #334155; }
+.dp-page .dp-campus i { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #eef3fb; color: #1d3f93; font-size: .8rem; flex: none; }
+.dp-page .dp-name { font-weight: 600; color: #0c1f4a; display: block; }
+.dp-page .dp-use { font-size: .76rem; color: #64748b; }
+.dp-page .dp-use.has { color: #1d3f93; font-weight: 600; }
+.dp-page .status-badge { text-transform: none; }
+.dp-page .status-badge.status-active { background: #dcfce7; color: #15803d; }
+.dp-page .status-badge.status-inactive { background: #f1f5f9; color: #64748b; }
+#createModal .modal-header h3, #dpConfirm .modal-header h3 { color: #0c1f4a; }
+#createModal .form-section-title { color: #17306b; border-bottom: 2px solid #f0b429; padding-bottom: 6px; }
+#createModal .dp-modal { max-width: 540px; }
+#createModal .dp-modal-icon { width: 44px; height: 44px; flex: none; border-radius: 12px; display: grid; place-items: center; background: #eef3fb; color: #1d3f93; font-size: 1.05rem; }
+#createModal .dp-field { margin: 0 0 18px; }
+#createModal .dp-field:last-of-type { margin-bottom: 4px; }
+#createModal .dp-field label { display: block; margin-bottom: 6px; font-size: .82rem; font-weight: 600; color: #17306b; }
+#createModal .dp-field .form-instructions { margin: 6px 0 0; font-size: .76rem; color: #64748b; }
+#createModal .dp-field-foot { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+#createModal .dp-count { margin-top: 6px; font-size: .74rem; color: #94a3b8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#createModal .form-instructions.is-warn { color: #b45309; font-weight: 600; }
+#createModal input.is-warn { border-color: #f0b429; }
+#createModal .dp-rename-note { display: flex; gap: 8px; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #eef3fc; color: #1d3f93; font-size: .8rem; line-height: 1.45; }
+#createModal .dp-rename-note[hidden] { display: none; }
+#createModal .dp-rename-note i { margin-top: 2px; }
+#createModal .dp-form-error { display: none; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: .85rem; }
+#createModal .dp-form-error.show { display: block; }
+#dpConfirm .btn-submit.is-success { background: #15803d; }
+#dpConfirm .btn-submit.is-danger { background: #b91c1c; }
+#dpConfirm .btn-submit.is-success:hover { background: #166534; }
+#dpConfirm .btn-submit.is-danger:hover { background: #991b1b; }
+.toast { position: fixed; bottom: 28px; right: 28px; z-index: 2000; display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 380px; padding: 14px 20px; border-radius: 12px; border-left: 4px solid #f0b429; font-size: .875rem; font-weight: 500; color: #fff; box-shadow: 0 10px 15px -3px rgba(12,31,74,.12); transform: translateY(12px); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.toast--show { opacity: 1; transform: translateY(0); }
+.toast--success { background: #0c1f4a; }
+.toast--error { background: #b91c1c; border-left-color: #fecaca; }

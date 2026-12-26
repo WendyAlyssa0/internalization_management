@@ -1,8 +1,8 @@
-/* THE LOOK OF THE ADMIN PORTAL. Loaded in admin/dashboard.php, for every admin page.
+/* THE LOOK OF THE ADMIN PORTAL. Loaded in admin/admin_dashboard.php, for every admin page.
    Same colours as the public website: navy #14254f, blue #2f529f, yellow #e9c45c.
    1. page   2. side menu   3. top bar   4. the new tables   5. tablet and phone
    "!important" is needed in 2 and 3: the older files of those pages load later.
-   ":is(.admin-portal,#a#a)" in 4 and 5 only makes those rules stronger than user/trip.css; there is no id "a". */
+   ":is(.admin-portal,#a#a)" in 4 and 5 only makes those rules stronger than user/user_trip.css; there is no id "a". */
 
 /* ---------- 1. Page ---------- */
 html body.admin-portal,html body.admin-portal :is(.content,.apps-page,.modal-box){--font:'PSU Font','Segoe UI',system-ui,sans-serif;--font-sans:var(--font);--font-body:var(--font);--font-label:var(--font);--font-display:'PSU Font',sans-serif;--font-heading:'PSU Font',sans-serif;

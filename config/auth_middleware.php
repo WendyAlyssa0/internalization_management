@@ -20,7 +20,7 @@ function getRole(): string
 function requireLogin(): void
 {
     if (!isset($_SESSION['user_id'])) {
-        header('Location: /public/login.php');
+        header('Location: /public/admin_login.php');
         exit();
     }
 }
@@ -28,7 +28,7 @@ function requireLogin(): void
 /**
  * Require one of the given roles
  */
-function requireRole(array $roles, string $redirect = '/public/login.php'): void
+function requireRole(array $roles, string $redirect = '/public/admin_login.php'): void
 {
     requireLogin();
 
@@ -55,7 +55,7 @@ function requireStaff(): void
         'ovplia staff',
         'approving official',
         'bor secretary',
-    ], '/public/login.php');
+    ], '/public/admin_login.php');
 }
 
 /**
@@ -63,7 +63,7 @@ function requireStaff(): void
  */
 function requireAdminOnly(): void
 {
-    requireRole(['admin','ad','super admin','sa'], '/public/login.php');
+    requireRole(['admin','ad','super admin','sa'], '/public/admin_login.php');
 }
 
 /**
@@ -71,7 +71,7 @@ function requireAdminOnly(): void
  */
 function requireApplicant(): void
 {
-    requireRole(['applicant','ap'], '/admin/dashboard.php');
+    requireRole(['applicant','ap'], '/admin/admin_dashboard.php');
 }
 
 /**

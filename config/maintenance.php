@@ -7,7 +7,7 @@
  * (settings.maintenance_message).
  *
  * While it is on:
- *   - the User Portal (user/dashboard.php and the user/ and api/ endpoints) shows the
+ *   - the User Portal (user/user_dashboard.php and the user/ and api/ endpoints) shows the
  *     message instead of the portal, and its AJAX endpoints answer 503
  *   - public/user_login.php shows the message and does not sign applicants in
  *   - registration is closed (config/registration.php), so the sign-up page and the

@@ -1,0 +1,31 @@
+/* Applicant portal: My applications (user/user_my_applications.php). Phone styles are in user_portal_mobile.css. */
+html body.applicant-portal #mainContent .apps-page .e-seg{margin-bottom:16px}
+html body.applicant-portal #mainContent .acard{display:flex;overflow:hidden;margin:0 0 16px;border:1px solid #dce1ea;border-radius:16px;background:#fff}
+html body.applicant-portal #mainContent .acard-place{position:relative;overflow:hidden;display:flex;align-items:flex-end;flex:none;width:206px;padding:18px 20px;border-right:4px solid #e9c45c;background:#2f529f}
+html body.applicant-portal #mainContent .acard-place strong{position:relative;font:800 1.5rem/1.2 var(--font-heading);color:#fff;overflow-wrap:anywhere}
+html body.applicant-portal #mainContent .acard-place > i{position:absolute;right:-24px;top:-8px;font-size:120px;color:#fff;opacity:.13;transform:rotate(-28deg)}
+html body.applicant-portal #mainContent .acard.is-no .acard-place{background:#66728d;border-color:#aab3c5}
+html body.applicant-portal #mainContent .acard-main{flex:1;min-width:0;padding:18px 24px}
+html body.applicant-portal #mainContent .acard-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+html body.applicant-portal #mainContent .acard-top h3{margin:0;font:700 1.2rem/1.35 var(--font-heading);color:#14254f;overflow-wrap:anywhere}
+html body.applicant-portal #mainContent .acard-top p{margin:2px 0 0;font-size:.92rem;line-height:1.45;color:#566079}
+html body.applicant-portal #mainContent .acard-steps{display:flex;gap:5px;margin:14px 0 0;padding:0;list-style:none}
+html body.applicant-portal #mainContent .acard-steps li{flex:1;min-width:0;font-size:.88rem;line-height:1.3;color:#566079}
+html body.applicant-portal #mainContent .acard-steps li::before{content:'';display:block;height:6px;margin-bottom:6px;border-radius:4px;background:#dfe5ee}
+html body.applicant-portal #mainContent .acard-steps .is-done{color:#14254f}
+html body.applicant-portal #mainContent .acard-steps .is-done::before{background:#2f529f}
+html body.applicant-portal #mainContent .acard-steps .is-now{font-weight:700;color:#14254f}
+html body.applicant-portal #mainContent .acard-steps .is-now::before{background:#e9c45c}
+html body.applicant-portal #mainContent .acard-foot{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid #e8ebf2}
+html body.applicant-portal #mainContent .acard-foot p{margin:0;line-height:1.45;color:#3a4256}
+html body.applicant-portal #mainContent .acard-foot b{font-weight:600;color:#14254f}
+html body.applicant-portal #mainContent .acard-foot .e-acts{flex:none}
+html body.applicant-portal #mainContent .apps-page .empty-state{max-width:none;padding:44px 24px;border:1px solid #dce1ea;border-radius:16px;background:#fff;text-align:center;box-shadow:none}
+html body.applicant-portal #mainContent .apps-page .empty-state h4{margin:12px 0 4px;font:700 1.25rem/1.3 var(--font-heading);color:#14254f}
+html body.applicant-portal #mainContent .apps-page .empty-state p{max-width:52ch;margin:0 auto 18px;color:#566079}
+html body.applicant-portal #mainContent .apps-page .empty-state .ma-tile{display:grid;place-items:center;width:56px;height:56px;margin:0 auto;border-radius:50%;background:#edf1f8;color:#2f529f;font-size:1.4rem}
+html body.applicant-portal #mainContent .apps-page .wf-panel{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;padding:14px 18px;border:0;border-radius:12px;background:#e5f3ea;color:#14532d}
+html body.applicant-portal #mainContent .apps-page .wf-panel.wf-danger{background:#fbe9e7;color:#8c1d18}
+html body.applicant-portal #mainContent .apps-page .wf-panel p{margin:0;color:inherit}
+html body.applicant-portal #mainContent .apps-page .wf-panel > i{margin-top:4px;color:inherit}
+html body.applicant-portal #mainContent .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);border:0}

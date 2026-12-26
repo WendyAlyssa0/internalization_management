@@ -11,8 +11,8 @@
  *  - The passport (applicant_passports) belongs to the person and is shown on
  *    every application's checklist.
  *
- * Used by user/documents.php, user/apply.php, user/home.php, user/my_applications.php,
- * user/my_application_detail.php and user/travel_information.php.
+ * Used by user/user_documents.php, user/user_apply.php, user/user_home.php, user/user_my_applications.php,
+ * user/user_my_application_detail.php and user/user_travel_information.php.
  */
 require_once __DIR__ . '/program_info.php';
 require_once __DIR__ . '/application_workflow.php';

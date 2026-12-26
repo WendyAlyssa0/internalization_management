@@ -1,4 +1,0 @@
-/* Styles for admin/general_settings.php */
-/* Quiet "Saved just now" in the save bar instead of a success banner */
-.settings-actions .save-note.is-saved { color: #047857; font-weight: 600; }
-.settings-actions .save-note.is-saved i { color: #16a34a; }

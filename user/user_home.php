@@ -1,0 +1,602 @@
+<?php
+/* require_once: user_dashboard.php already loads this file; loading it twice can stop the page
+   with "Cannot redeclare" as soon as it declares a function. */
+require_once __DIR__ . '/user_download.php';
+if (!isset($pdo, $userId, $user) || !($pdo instanceof PDO)) {
+    header('Location: user_dashboard.php?page=home');
+    exit;
+}
+require_once __DIR__ . '/../config/application_documents.php';
+require_once __DIR__ . '/../config/journey.php';
+require_once __DIR__ . '/../config/post_program_rules.php';
+require_once __DIR__ . '/../config/travel.php';
+/* Requirements apply per participant type (student / faculty / non-teaching) */
+$docTypeKey = applicantTypeKey($user ?? []);
+$docTypePr  = appDocTypeSql('pr', $docTypeKey);
+$docTypePr2 = appDocTypeSql('pr2', $docTypeKey);
+
+/*
+ * Applicant dashboard: only the logged-in user's own applications, mobility,
+ * requirements and notifications. No institution-wide statistics or admin charts.
+ */
+
+/* Unread notifications: counted here, before the layout renders the sidebar badge */
+$unreadCount = 0;
+try {
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
+    $stmt->execute([$userId]);
+    $unreadCount = (int)$stmt->fetchColumn();
+} catch (PDOException $e) {
+    error_log('home unread count error: ' . $e->getMessage());
+}
+
+/* =====================================================
+   MY PROGRESS — the logged-in user's own data only
+   Every query below is scoped by applicant_id / user_id = $userId
+   ===================================================== */
+$progressApps = [];
+$travelInfo   = null;
+try {
+    $stmt = $pdo->prepare("
+        SELECT
+            a.id, a.status, a.documents_status, a.created_at, a.reviewed_at,
+            p.program_name, p.start_date, p.end_date,
+            c.country_name,
+            (SELECT COUNT(*) FROM program_requirements pr
+              WHERE pr.program_id = a.program_id AND pr.is_required = 1 AND $docTypePr) AS req_total,
+            (SELECT COUNT(DISTINCT ud.requirement_id) FROM user_documents ud
+              INNER JOIN program_requirements pr2 ON pr2.id = ud.requirement_id
+              WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id
+                AND pr2.is_required = 1 AND $docTypePr2
+                AND (ud.application_id = a.id OR ud.application_id IS NULL)
+                AND COALESCE(ud.status, 'pending') <> 'rejected') AS req_done,
+            (SELECT COUNT(DISTINCT ud.requirement_id) FROM user_documents ud
+              INNER JOIN program_requirements pr2 ON pr2.id = ud.requirement_id
+              WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id
+                AND pr2.is_required = 1 AND $docTypePr2
+                AND (ud.application_id = a.id OR ud.application_id IS NULL)
+                AND ud.status = 'approved') AS req_approved
+        FROM applications a
+        LEFT JOIN programs p ON p.id = a.program_id
+        LEFT JOIN countries c ON c.id = p.country_id
+        WHERE a.applicant_id = ?
+        ORDER BY a.created_at DESC
+    ");
+    $stmt->execute([$userId]);
+    $progressApps = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    /* Travel record of each application (review + travel status) for the journey tracker */
+    $travelReviewOn = travelReviewReady($pdo);
+    $trSt = $pdo->prepare("SELECT id, travel_status, " . ($travelReviewOn ? 'review_status, review_remark' : 'NULL AS review_status, NULL AS review_remark') . "
+                           FROM travel_information WHERE user_id = ? AND (application_id = ? OR application_id IS NULL)
+                           ORDER BY (application_id IS NULL), id DESC LIMIT 1");
+    foreach ($progressApps as &$pa) {
+        $trSt->execute([$userId, (int)$pa['id']]);
+        $tr = $trSt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $pa['travel_review'] = $tr ? (string)($tr['review_status'] ?? ($travelReviewOn ? 'pending' : 'approved')) : '';
+        $pa['travel_remark'] = (string)($tr['review_remark'] ?? '');
+        $pa['travel_status'] = (string)($tr['travel_status'] ?? '');
+    }
+    unset($pa);
+
+    /* The user's travel record: the next upcoming flight, or else the latest one */
+    $stmt = $pdo->prepare("
+        SELECT *
+        FROM travel_information
+        WHERE user_id = ?
+        ORDER BY (departure_date IS NOT NULL AND departure_date >= ?) DESC,
+                 CASE WHEN departure_date >= ? THEN departure_date END ASC,
+                 departure_date DESC, id DESC
+        LIMIT 1
+    ");
+    $today = date('Y-m-d');
+    $stmt->execute([$userId, $today, $today]);
+    $travelInfo = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+} catch (PDOException $e) {
+    error_log('home progress query error: ' . $e->getMessage());
+}
+/* A flight is shown only while the user has an approved / traveling / completed application.
+   Without one (for example the application was removed), an old travel record made a flight
+   card appear next to "0 applications" and a locked Mobility & travel menu. */
+$hasPassedApp = (bool)array_filter($progressApps, static fn($a) => wfPassedApproval(strtolower(trim((string)($a['status'] ?? '')))));
+if (!$hasPassedApp) {
+    $travelInfo = null;
+}
+
+/* =====================================================
+   PENDING / INCOMPLETE REQUIREMENTS
+   Same rules as the Documents page: the checklist opens once an application
+   is approved; an upload counts for this application (or is unassigned), and
+   a rejected file has to be uploaded again.
+   "Unassigned" (application_id IS NULL) is only a fallback for files uploaded
+   before uploads were tied to an application. New uploads must always save
+   application_id, otherwise an old file counts again on a re-application.
+   ===================================================== */
+$pendingReqs = [];   // application id => ['app' => row, 'items' => [...]]
+// Every item says what to do: "Please upload this", or the office's feedback ("Incomplete – please comply ...").
+try {
+    $udRemark = (bool)$pdo->query("SHOW COLUMNS FROM user_documents LIKE 'remark'")->fetchColumn() ? 'ud.remark' : 'NULL';
+    $reqStmt = $pdo->prepare("
+        SELECT COALESCE(NULLIF(" . prCol('pr', 'requirement_name') . ", ''), r.requirement_name, 'Requirement') AS requirement_name,
+               ud.status AS review_status, ud.file_path, $udRemark AS remark
+        FROM program_requirements pr
+        LEFT JOIN requirements r ON r.id = pr.requirement_id
+        LEFT JOIN user_documents ud ON ud.id = (
+            SELECT ud2.id FROM user_documents ud2
+            WHERE ud2.user_id = ? AND ud2.requirement_id = pr.id
+              AND (ud2.application_id = ? OR ud2.application_id IS NULL)
+            ORDER BY (ud2.application_id IS NULL) ASC, ud2.uploaded_at DESC
+            LIMIT 1
+        )
+        WHERE pr.program_id = (SELECT program_id FROM applications WHERE id = ? AND applicant_id = ?)
+          AND pr.is_required = 1 AND $docTypePr
+        ORDER BY (ud.status = 'rejected') DESC, (ud.file_path IS NULL) DESC, requirement_name
+    ");
+    $ppReady = ppReady($pdo);
+    foreach ($progressApps as $pa) {
+        $appId = (int)$pa['id'];
+        $items = [];
+
+        /* 1. Documents (open once the application is approved) */
+        if (wfDocumentsUnlocked($pa['status'] ?? '')) {
+            $reqStmt->execute([$userId, $appId, $appId, $userId]);
+            foreach ($reqStmt->fetchAll(PDO::FETCH_ASSOC) as $req) {
+                $state = empty($req['file_path']) ? 'missing' : (string)($req['review_status'] ?? 'pending');
+                if ($state !== 'approved') {
+                    $items[] = ['name' => $req['requirement_name'], 'state' => $state, 'remark' => (string)($req['remark'] ?? ''),
+                                'link' => '?page=documents&application=' . $appId];
+                }
+            }
+        }
+
+        /* 2. Travel requirements (after approval) */
+        if (wfPassedApproval($pa['status'] ?? '') && ($travelReviewOn ?? false) && wfNormalize($pa['status']) !== 'completed') {
+            $tr = strtolower((string)$pa['travel_review']);
+            if ($tr === '' || $tr === 'incomplete' || $tr === 'pending') {
+                $items[] = ['name' => 'Travel details and travel document', 'state' => $tr === '' ? 'missing' : ($tr === 'incomplete' ? 'rejected' : 'pending'),
+                            'remark' => $pa['travel_remark'] ?? '', 'link' => '?page=travel_information&id=' . $appId . '#travel-info'];
+            }
+        }
+
+        /* 3. Post-program requirements (once the program is under way) */
+        if ($ppReady && ppOpenState((string)$pa['status'], $pa['start_date'] ?? null)[0] && wfNormalize($pa['status']) !== 'completed') {
+            $subs = ppSubmissions($pdo, $appId, $userId);
+            [$narrOpenH] = ppNarrativeOpenState((string)$pa['status'], $pa['end_date'] ?? null, strtolower((string)$pa['travel_status']) === 'completed');
+            foreach (ppItems() as $key => $def) {
+                if ($key === 'narrative_report' && !$narrOpenH && !$subs[$key]) continue; // due at the end of the program
+                $files = $subs[$key];
+                $rej = array_values(array_filter($files, static fn($f) => strtolower((string)$f['status']) === 'rejected'));
+                $state = !$files ? 'missing' : ($rej ? 'rejected' : (array_filter($files, static fn($f) => strtolower((string)$f['status']) === 'pending') ? 'pending' : 'approved'));
+                if ($state !== 'approved') {
+                    $ended = !empty($pa['end_date']) && strtotime((string)$pa['end_date']) < strtotime('today');
+                    $items[] = ['name' => $def['label'], 'later' => $state === 'missing' && !$ended, 'note' => 'Post-program', 'state' => $state, 'remark' => (string)($rej[0]['remark'] ?? ''),
+                                'link' => '?page=post_program&application=' . $appId . '#pp-' . $key];
+                }
+            }
+        }
+
+        if ($items) {
+            $pendingReqs[$appId] = ['app' => $pa, 'items' => $items];
+        }
+    }
+} catch (Throwable $e) {
+    error_log('home requirements query error: ' . $e->getMessage());
+}
+
+/* =====================================================
+   IMPORTANT NOTIFICATIONS: the user's own unread notifications
+   ===================================================== */
+$recentAlerts = [];
+try {
+    $stmt = $pdo->prepare("
+        SELECT id, type, title, message, created_at
+        FROM notifications
+        WHERE user_id = ? AND is_read = 0
+        ORDER BY created_at DESC, id DESC
+        LIMIT 3
+    ");
+    $stmt->execute([$userId]);
+    $recentAlerts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('home notifications query error: ' . $e->getMessage());
+}
+
+/* Travel card helpers */
+if (!function_exists('travelWhen')) {
+function travelWhen($date, $time = ''): string {
+    $date = trim((string)$date);
+    $time = trim((string)$time);
+    if ($date === '' || $date === '0000-00-00' || !strtotime($date)) return '';
+    $ts = strtotime($date . ($time !== '' ? ' ' . $time : ''));
+    return date('D, M j, Y', $ts) . ($time !== '' ? ' · ' . date('g:i A', $ts) : '');
+}
+}
+if (!function_exists('travelCountdown')) {
+function travelCountdown(?array $t): array {
+    if (!$t) return ['', ''];
+    $status = strtolower(trim((string)($t['travel_status'] ?? '')));
+    if ($status === 'rejected')  return ['Trip cancelled', 'red'];
+    if ($status === 'completed') return ['Trip completed', 'navy'];
+    $today = strtotime(date('Y-m-d'));
+    $dep = !empty($t['departure_date']) ? strtotime((string)$t['departure_date']) : false;
+    $ret = !empty($t['return_date']) ? strtotime((string)$t['return_date']) : false;
+    if ($status === 'traveling' || ($dep && $dep < $today)) {
+        if ($ret && $ret >= $today) {
+            $d = (int)round(($ret - $today) / 86400);
+            return [$d === 0 ? 'You fly home today' : 'Return flight in ' . $d . ' day' . ($d === 1 ? '' : 's'), 'blue'];
+        }
+        return [$status === 'traveling' ? 'You are on your mobility' : 'Departed', 'blue'];
+    }
+    if (!$dep) return ['Departure date to be set', 'gray'];
+    $d = (int)round(($dep - $today) / 86400);
+    if ($d === 0) return ['You fly today', 'gold'];
+    if ($d === 1) return ['You fly tomorrow', 'gold'];
+    return ['Departs in ' . $d . ' days', $d <= 14 ? 'gold' : 'green'];
+}
+}
+[$travelCountText, $travelCountTone] = travelCountdown($travelInfo);
+
+/* Dates: an empty or invalid value shows a dash instead of "Jan 1, 1970" */
+if (!function_exists('hdDate')) {
+    function hdDate($value, string $format = 'M j, Y'): string {
+        $v = trim((string)$value);
+        if ($v === '' || str_starts_with($v, '0000-00-00')) return '—';
+        $ts = strtotime($v);
+        return $ts ? date($format, $ts) : '—';
+    }
+}
+/* "5 minutes ago", "Yesterday", then the date */
+if (!function_exists('hdAgo')) {
+    function hdAgo($value): string {
+        $ts = strtotime((string)$value);
+        if (!$ts) return '';
+        $diff = time() - $ts;
+        if ($diff < 60)     return 'Just now';
+        if ($diff < 3600)   { $m = (int)floor($diff / 60);   return $m . ' minute' . ($m === 1 ? '' : 's') . ' ago'; }
+        if ($diff < 86400 && date('Y-m-d', $ts) === date('Y-m-d')) { $h = (int)floor($diff / 3600); return $h . ' hour' . ($h === 1 ? '' : 's') . ' ago'; }
+        if (date('Y-m-d', $ts) === date('Y-m-d', strtotime('-1 day'))) return 'Yesterday, ' . date('g:i A', $ts);
+        return date('M j, Y g:i A', $ts);
+    }
+}
+
+$hourNow  = (int)date('G');
+$greeting = $hourNow < 12 ? 'Good morning' : ($hourNow < 18 ? 'Good afternoon' : 'Good evening');
+
+/* Profile completeness: the same details the Apply form needs (see user_profile.php) */
+$ptype = strtolower(trim((string)($user['account_type'] ?? 'student')));
+$isStudentP = !in_array($ptype, ['faculty', 'non-teaching', 'non_teaching', 'nonteaching', 'staff'], true);
+$isNonTeachP = in_array($ptype, ['non-teaching', 'non_teaching', 'nonteaching', 'staff'], true);
+$profileChecks = [
+    'contact number' => trim((string)($user['contact'] ?? '')) !== '',
+    'birthdate'      => !empty($user['birthdate']) && !str_starts_with((string)$user['birthdate'], '0000'),
+    'sex'            => trim((string)($user['sex'] ?? '')) !== '',
+    'PSU campus'     => (int)($user['campus_id'] ?? 0) > 0,
+    'ID number'      => trim((string)($isStudentP ? ($user['student_id_number'] ?? '') : ($user['employee_id_number'] ?? ''))) !== '',
+];
+if (!$isNonTeachP) $profileChecks['program'] = trim((string)($user['program'] ?? '')) !== '';
+if ($isStudentP)   $profileChecks['year level'] = trim((string)($user['year_level'] ?? '')) !== '';
+$profileMissing = array_keys(array_filter($profileChecks, static fn($ok) => !$ok));
+$profilePct = (int)round((count($profileChecks) - count($profileMissing)) / max(1, count($profileChecks)) * 100);
+
+/* =====================================================
+   YOUR NEXT STEP: the one thing to do now, in plain words
+   ===================================================== */
+$todoNow = $todoLater = $todoSent = [];   // to do now | for the end of the program | with the office
+foreach ($pendingReqs as $grp) {
+    foreach ($grp['items'] as $it) {
+        $it['program'] = (string)($grp['app']['program_name'] ?? '');
+        if (!in_array($it['state'], ['missing', 'rejected'], true)) $todoSent[] = $it;
+        elseif (!empty($it['later']))                              $todoLater[] = $it;
+        else                                                       $todoNow[] = $it;
+    }
+}
+usort($todoNow, static fn($x, $y) => ($y['state'] === 'rejected') <=> ($x['state'] === 'rejected'));   // files to fix come first
+$firstTodo = $todoNow[0] ?? null;
+$todoCount = count($todoNow);
+$latestApp    = $progressApps[0] ?? null;
+$latestStatus = $latestApp ? strtolower(trim((string)$latestApp['status'])) : '';
+$activeApp    = null;
+foreach ($progressApps as $pa0) {
+    if (in_array(strtolower(trim((string)$pa0['status'])), ['approved', 'traveling'], true)) { $activeApp = $pa0; break; }
+}
+
+/* Where the applicant is in the whole process (tracker under "Your next step") */
+$trackSteps = ['Profile', 'Apply', 'Review', 'Documents', 'Travel', 'Program'];
+if (!$progressApps) {
+    $trackAt = $profileMissing ? 0 : 1;
+} elseif ($activeApp) {
+    $trackAt = strtolower(trim((string)$activeApp['status'])) === 'traveling' ? 5 : ($todoCount > 0 ? 3 : 4);
+} elseif ($latestStatus === 'completed') {
+    $trackAt = 6;                       // everything done
+} elseif ($latestStatus === 'rejected') {
+    $trackAt = 1;                       // apply again
+} else {
+    $trackAt = 2;                       // waiting for review
+}
+
+/* Programs this applicant can apply to now: the same eligibility and application-window rules
+   as the Available Programs page (config/program_info.php), minus programs already applied to,
+   closed or full. Soonest deadline first. Any query problem just hides the card. */
+$openPrograms = [];
+$openCount    = 0;
+if (empty($isInbound) && !$activeApp) {
+    try {
+        require_once __DIR__ . '/../config/program_info.php';
+        $opSt = $pdo->prepare("
+            SELECT p.*, country.country_name
+            FROM programs p
+            INNER JOIN users applicant ON applicant.id = ?
+            LEFT JOIN degree_programs degree
+                ON degree.campus_id = applicant.campus_id
+               AND degree.program_name = applicant.program
+            LEFT JOIN countries country ON country.id = p.country_id
+            WHERE p.status IN ('Active', 'Upcoming')
+              AND " . programApplicationWindowSql() . "
+              AND " . programEligibilitySql() . "
+              AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.applicant_id = ? AND a.program_id = p.id)
+            ORDER BY p.start_date, p.program_name
+        ");
+        $opSt->execute([$userId, $userId]);
+        $todayD = date('Y-m-d');
+        $day = static function ($v): string {
+            $v = trim((string)$v);
+            if ($v === '' || str_starts_with($v, '0000-00-00')) return '';
+            $ts = strtotime($v);
+            return $ts ? date('Y-m-d', $ts) : '';
+        };
+        foreach ($opSt->fetchAll(PDO::FETCH_ASSOC) as $op) {
+            $pStart = $day($op['start_date'] ?? '');
+            $pEnd   = $day($op['end_date'] ?? '');
+            $aStart = $day($op['application_start_date'] ?? '');
+            $aEnd   = $day($op['application_end_date'] ?? '');
+            /* Same closed rules as Available Programs and the Apply page */
+            if (($pEnd !== '' && $todayD > $pEnd) || ($aStart !== '' && $todayD < $aStart)
+                || ($aEnd !== '' && $todayD > $aEnd) || ($aEnd === '' && $pStart !== '' && $todayD >= $pStart)) {
+                continue;
+            }
+            $slots = function_exists('programSlots') ? programSlots($pdo, $op) : null;
+            if ($slots !== null && (int)$slots['left'] <= 0) continue;   // full
+            $op['apply_end']  = $aEnd;
+            $op['slots_left'] = $slots !== null ? (int)$slots['left'] : null;
+            $openPrograms[] = $op;
+        }
+        /* Soonest deadline first; programs without a deadline last */
+        usort($openPrograms, static fn($x, $y) => [$x['apply_end'] === '' ? 1 : 0, $x['apply_end'], (string)$x['program_name']]
+                                              <=> [$y['apply_end'] === '' ? 1 : 0, $y['apply_end'], (string)$y['program_name']]);
+        $openCount    = count($openPrograms);
+        $openPrograms = array_slice($openPrograms, 0, 3);
+    } catch (Throwable $e) {
+        error_log('home open programs: ' . $e->getMessage());
+        $openPrograms = [];
+    }
+}
+
+
+if (!$progressApps && empty($isInbound) && $profileMissing) {
+    $nextStep = ['fa-user-pen', 'Complete your profile first',
+        'The application form uses your profile. Still needed: ' . implode(', ', $profileMissing) . '.',
+        'Complete profile', '?page=profile&tab=profile'];
+} elseif (!$progressApps) {
+    $nextStep = !empty($isInbound)
+        ? ['fa-hourglass-half', 'Your PSU program is being set up', 'The Internationalization Office will assign your program. You will get a notification when it is ready.', 'Notifications', '?page=notifications']
+        : ['fa-globe', 'Choose a program to apply for', 'Browse the exchange and mobility programs open to you, then send your application in a few steps.', 'Browse programs', '?page=available_programs'];
+} elseif ($firstTodo) {
+    $isTravelTodo = str_contains($firstTodo['link'], 'page=travel_information');
+    $nextStep = ['fa-file-arrow-up',
+        $firstTodo['state'] === 'rejected' ? 'Fix: ' . $firstTodo['name'] : ($isTravelTodo ? 'Add your travel details' : 'Upload: ' . $firstTodo['name']),
+        $firstTodo['state'] === 'rejected'
+            ? (trim($firstTodo['remark']) !== '' ? 'The office says: ' . $firstTodo['remark'] : 'The office asked for a corrected copy.')
+            : ($isTravelTodo ? 'Your flight and travel document.' : 'For ' . ($firstTodo['program'] ?: 'your program') . '.'),
+        $firstTodo['state'] === 'rejected' ? 'Fix it now' : ($isTravelTodo ? 'Add details' : 'Upload now'), $firstTodo['link']];
+} elseif ($activeApp && !$travelInfo && strtolower(trim((string)$activeApp['status'])) === 'approved') {
+    $nextStep = ['fa-plane-departure', 'Add your travel details', 'Your application is approved. Add your flight and upload your travel document so the office can prepare your trip.', 'Add travel details', '?page=travel_information'];
+} elseif ($activeApp && strtolower(trim((string)$activeApp['status'])) === 'traveling') {
+    $nextStep = ['fa-pen-to-square', 'Send your weekly activity report', 'Tell the office what you did this week. After the program, submit your final reports on the same page.', 'Post-program', '?page=post_program&application=' . (int)$activeApp['id']];
+} elseif (in_array($latestStatus, ['submitted', 'pending', 'under_review', ''], true)) {
+    $nextStep = ['fa-magnifying-glass', 'Your application is being reviewed', 'Nothing to do for now. We will notify you as soon as the office makes a decision. You can already prepare the required documents.', 'View my application', '?page=my_application_detail&id=' . (int)$latestApp['id']];
+} elseif ($latestStatus === 'rejected') {
+    $nextStep = ['fa-globe', 'Try another program', 'Your last application was not approved. Other programs may still be open to you.', 'Browse programs', '?page=available_programs'];
+} elseif ($latestStatus === 'completed') {
+    $nextStep = ['fa-flag-checkered', 'You finished your program. Congratulations!', 'Looking for your next experience? See what programs are open now.', 'Browse programs', '?page=available_programs'];
+} else {
+    $nextStep = ['fa-circle-check', 'You are all set', 'Everything is up to date. Check back here for updates on your application and travel.', 'My applications', '?page=my_applications'];
+}
+/* =====================================================
+   MY PROGRESS: where the applicant is going and the six steps
+   ===================================================== */
+$tripApp = $activeApp ?? ($latestApp && $latestStatus !== 'rejected' ? $latestApp : null);
+$tripStatus  = $tripApp ? strtolower(trim((string)$tripApp['status'])) : '';
+$tripPlace   = $tripApp ? (trim((string)($tripApp['country_name'] ?? '')) ?: 'your host country') : '';
+$tripPassed  = $tripApp && wfPassedApproval($tripStatus);
+$steps = [];   // [label, state (done | now | error | ''), icon]
+if ($tripPassed) {
+    $short = ['Approved', 'Documents', 'Travel', 'Ongoing', 'Return', 'Completed'];
+    foreach (journeyStages($tripApp) as $si => [, , , $sState, $sIcon]) {
+        $steps[] = [$short[$si] ?? '', ['done' => 'done', 'current' => 'now', 'error' => 'error'][$sState] ?? '', $sIcon];
+    }
+} else {
+    $trackIcons = ['fa-user', 'fa-pen-to-square', 'fa-magnifying-glass', 'fa-folder-open', 'fa-plane-departure', 'fa-earth-asia'];
+    foreach ($trackSteps as $si => $sLabel) {
+        $steps[] = [$sLabel, $si < $trackAt ? 'done' : ($si === $trackAt ? 'now' : ''), $trackIcons[$si]];
+    }
+}
+$stepNo = 0;
+foreach ($steps as $si => $st0) { if (in_array($st0[1], ['now', 'error'], true)) { $stepNo = $si + 1; break; } }
+
+/* One sentence under the greeting */
+$things = $todoCount === 0 ? '' : ($todoCount === 1 ? ' You have one thing to do.' : " You have {$todoCount} things to do.");
+$helloText = match (true) {
+    !$tripApp && $latestStatus === 'rejected' => 'Your last application was not approved. You can choose another program.',
+    !$tripApp                    => 'Choose a program and start your application.',
+    $tripStatus === 'approved'   => 'Your trip to ' . $tripPlace . ' is approved.' . $things,
+    $tripStatus === 'traveling'  => 'You are on your program in ' . $tripPlace . '.' . $things,
+    $tripStatus === 'completed'  => 'You finished your program in ' . $tripPlace . '. Congratulations!',
+    default                      => 'Your application for ' . $tripPlace . ' is being reviewed.',
+};
+
+/* Facts under the ticket: [icon, label, value] */
+$facts = [];
+if ($tripApp) {
+    $fs = !empty($tripApp['start_date']) ? strtotime((string)$tripApp['start_date']) : false;
+    $fe = !empty($tripApp['end_date']) ? strtotime((string)$tripApp['end_date']) : false;
+    $ft = strtotime('today');
+    $dayText = static fn(int $sec): string => ($n = (int)round($sec / 86400)) . ' day' . ($n === 1 ? '' : 's');
+    if ($fs && $fe) $facts[] = ['fa-calendar', 'Program dates', hdDate($tripApp['start_date']) . ' to ' . hdDate($tripApp['end_date'])];
+    if ($tripPassed && $tripStatus !== 'completed' && $fs && $fe) {
+        $facts[] = $ft < $fs ? ['fa-hourglass-half', 'Starts in', $dayText($fs - $ft)]
+                 : ($ft <= $fe ? ['fa-hourglass-half', 'Time left', $dayText($fe - $ft)] : ['fa-hourglass-half', 'Program', 'Ended']);
+    } else {
+        $facts[] = ['fa-paper-plane', 'Applied', hdDate($tripApp['created_at'] ?? '')];
+    }
+    $rt = (int)($tripApp['req_total'] ?? 0); $ra = (int)($tripApp['req_approved'] ?? 0); $rd = min($rt, (int)($tripApp['req_done'] ?? 0));
+    $facts[] = ['fa-circle-check', 'Documents', $rt === 0 ? 'None needed' : ($ra >= $rt ? 'All approved' : "{$rd} of {$rt} sent")];
+}
+$todoRow = static function (array $it, bool $later): void {
+    $fix = $it['state'] === 'rejected'; ?>
+    <li class="<?= $fix ? 'is-fix' : ($later ? '' : 'is-now') ?>">
+        <span class="e-ico" aria-hidden="true"><i class="fa-solid <?= $fix ? 'fa-rotate-right' : ($later ? 'fa-flag-checkered' : 'fa-arrow-up-from-bracket') ?>"></i></span>
+        <div>
+            <b><?= h($it['name']) ?></b>
+            <small<?= $fix ? ' class="e-why"' : '' ?>><?= $fix ? 'The office says: ' . h(trim($it['remark']) !== '' ? $it['remark'] : 'incomplete, please upload a corrected copy.') : ($later ? 'You can send it early' : h($it['program'])) ?></small>
+        </div>
+        <a class="e-btn <?= $later ? 'is-line' : '' ?>" href="<?= h($it['link']) ?>" aria-label="<?= h(($fix ? 'Fix ' : ($later ? 'Open ' : 'Upload ')) . $it['name']) ?>"><?= $fix ? 'Fix it' : ($later ? 'Open' : 'Upload') ?></a>
+    </li>
+<?php };
+?>
+
+<link rel="stylesheet" href="../asset/css/user/user_home.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/user_home.css') ?>">
+
+<div class="home-e">
+    <header class="e-title">
+        <div>
+            <h2><?= h($greeting) ?>, <?= h($user['first_name'] ?? 'there') ?>!</h2>
+            <p><?= h($helloText) ?></p>
+        </div>
+        <span class="c-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= date('l, M j') ?></span>
+    </header>
+
+    <!-- One box: what to do now, then where the applicant is -->
+    <section class="e-card v-now" id="my-progress" aria-labelledby="next-title">
+        <div class="v-next">
+            <span class="c-ico" aria-hidden="true"><i class="fa-solid <?= h($nextStep[0]) ?>"></i></span>
+            <div><small>Do this next</small><h3 id="next-title"><?= h($nextStep[1]) ?></h3><p><?= h($nextStep[2]) ?></p></div>
+            <a class="e-btn" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="v-way">
+            <p><b><?= $tripApp ? 'PSU to ' . h($tripPlace) : 'How it goes' ?></b><?php if ($tripApp): ?><span><?= h($tripApp['program_name'] ?? '') ?></span><?php endif; ?><?php foreach ($facts as [, $fLabel, $fValue]): if ($fLabel === 'Documents' && $fValue === 'None needed') continue; ?><span><?= $fLabel === 'Program dates' ? '' : h($fLabel) . ' ' ?><?= h($fValue) ?></span><?php endforeach; ?></p>
+            <ol class="c-steps" aria-label="Your progress">
+                <?php foreach ($steps as [$sLabel, $sState, $sIcon]): ?>
+                <li class="<?= $sState !== '' ? 'is-' . h($sState) : '' ?>"<?= $sState === 'now' ? ' aria-current="step"' : '' ?>>
+                    <span aria-hidden="true"><i class="fa-solid <?= $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-exclamation' : h($sIcon)) ?>"></i></span>
+                    <b><?= h($sLabel) ?></b><?php if ($sState === 'done'): ?><span class="sr-only"> (done)</span><?php endif; ?>
+                </li>
+                <?php endforeach; ?>
+            </ol>
+        </div>
+    </section>
+
+    <!-- Big buttons to the pages people use most -->
+    <nav class="v-go" aria-label="Shortcuts">
+        <?php foreach ([
+            ['fa-globe', 'Find a program', !empty($openCount) ? $openCount . ' open for you' : 'See all programs', 'available_programs'],
+            ['fa-file-lines', 'My applications', count($progressApps) === 0 ? 'None yet' : count($progressApps) . ' sent', 'my_applications'],
+            ['fa-folder-open', 'My documents', 'Upload and check', 'documents'],
+            ['fa-bell', 'Updates', $unreadCount > 0 ? (int)$unreadCount . ' new' : 'Nothing new', 'notifications'],
+        ] as [$gIcon, $gLabel, $gNote, $gPage]): ?>
+        <a href="?page=<?= $gPage ?>"><span class="c-ico" aria-hidden="true"><i class="fa-solid <?= $gIcon ?>"></i></span><span><b><?= $gLabel ?></b><small><?= h($gNote) ?></small></span></a>
+        <?php endforeach; ?>
+    </nav>
+
+    <?php if ($travelInfo):
+        $tFrom   = trim((string)($travelInfo['departure_airport'] ?? ''));
+        $tTo     = trim((string)($travelInfo['arrival_airport'] ?? ''));
+        $tDep    = travelWhen($travelInfo['departure_date'] ?? '', $travelInfo['departure_time'] ?? '');
+        $tArr    = travelWhen($travelInfo['arrival_date'] ?? '', $travelInfo['arrival_time'] ?? '');
+        $tRet    = travelWhen($travelInfo['return_date'] ?? '', $travelInfo['return_time'] ?? '');
+        $tPlace  = implode(', ', array_filter([trim((string)($travelInfo['destination_city'] ?? '')), trim((string)($travelInfo['destination_country'] ?? ''))]));
+        $tHost   = trim((string)($travelInfo['host_institution'] ?? ''));
+        $tFacts  = array_filter([
+            'Leaves'            => trim($tFrom . ($tDep !== '' ? ($tFrom !== '' ? ', ' : '') . $tDep : '')) ?: 'Date to be announced',
+            'Arrives'           => trim($tTo . ($tArr !== '' ? ($tTo !== '' ? ', ' : '') . $tArr : '')) ?: 'Date to be announced',
+            'Flight'            => trim(implode(', ', array_filter([trim((string)($travelInfo['flight_number'] ?? '')), trim((string)($travelInfo['airline'] ?? ''))]))),
+            'Booking reference' => trim((string)($travelInfo['booking_reference'] ?? '')),
+            'Destination'       => implode(', ', array_filter([$tHost, $tPlace])),
+            'Return flight'     => implode(', ', array_filter([$tRet, trim((string)($travelInfo['return_flight_number'] ?? ''))])),
+        ], static fn($v) => $v !== '');
+    ?>
+    <section class="e-card ho-flight" id="travel-info" aria-labelledby="flight-title">
+        <div class="e-head"><h3 id="flight-title">Your flight<?php if ($travelCountText !== ''): ?> <span class="e-tag"><?= h($travelCountText) ?></span><?php endif; ?></h3><a href="?page=travel_information">Change details</a></div>
+        <dl><?php foreach ($tFacts as $label => $value): ?><div><dt><?= h($label) ?></dt><dd><?= h($value) ?></dd></div><?php endforeach; ?></dl>
+        <?php if (!empty($travelInfo['remarks'])): ?><p class="ho-remark"><?= h($travelInfo['remarks']) ?></p><?php endif; ?>
+    </section>
+    <?php endif; ?>
+
+    <div class="ho-two" id="action-needed">
+        <div class="ho-col">
+        <?php if ($openPrograms): ?>
+            <section class="e-card" aria-labelledby="open-title">
+                <div class="e-head"><h3 id="open-title">Programs you can apply for</h3><a href="?page=available_programs"><?= $openCount > 3 ? 'See all ' . (int)$openCount : 'See programs' ?></a></div>
+                <ul class="e-list ho-open">
+                    <?php foreach ($openPrograms as $op):
+                        $hasDue = $op['apply_end'] !== '';
+                        $dLeft  = $hasDue ? (int)floor((strtotime($op['apply_end']) - strtotime(date('Y-m-d'))) / 86400) : null;
+                        $dText  = !$hasDue ? 'Open now' : ($dLeft <= 0 ? 'Last day to apply' : ($dLeft === 1 ? '1 day left to apply' : $dLeft . ' days left to apply')); ?>
+                    <li>
+                        <?php if ($hasDue): ?><span class="ho-date" aria-hidden="true"><b><?= h(hdDate($op['apply_end'], 'j')) ?></b><?= h(hdDate($op['apply_end'], 'M')) ?></span>
+                        <?php else: ?><span class="ho-date" aria-hidden="true"><i class="fa-solid fa-door-open"></i></span><?php endif; ?>
+                        <div><b><?= h($op['program_name']) ?><?= !empty($op['country_name']) ? ', ' . h($op['country_name']) : '' ?></b>
+                            <small><?= h($dText) ?>. Starts <?= h(hdDate($op['start_date'])) ?>.<?= $op['slots_left'] !== null ? ' ' . (int)$op['slots_left'] . ' slot' . ($op['slots_left'] === 1 ? '' : 's') . ' left.' : '' ?></small></div>
+                        <a class="e-btn is-line" href="?page=program_detail&id=<?= (int)$op['id'] ?>" aria-label="View <?= h($op['program_name']) ?>">View</a>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
+
+        <?php if (count($todoNow) > 1): /* a single item is already in "Your next step" */ ?>
+            <section class="e-card" aria-labelledby="todo-title">
+                <div class="e-head"><h3 id="todo-title">To do now</h3><span><?= count($todoNow) ?> left</span></div>
+                <ul class="e-list hd-scroll"><?php foreach ($todoNow as $it) $todoRow($it, false); ?></ul>
+            </section>
+        <?php endif; ?>
+        <?php if ($todoLater): ?>
+            <section class="e-card" aria-labelledby="later-title">
+                <div class="e-head"><h3 id="later-title">For the end of your program</h3><span><?= count($todoLater) ?> item<?= count($todoLater) === 1 ? '' : 's' ?></span></div>
+                <ul class="e-list hd-scroll"><?php foreach ($todoLater as $it) $todoRow($it, true); ?></ul>
+            </section>
+        <?php endif; ?>
+        <?php if ($todoSent): ?>
+            <section class="e-card" aria-labelledby="sent-title">
+                <div class="e-head"><h3 id="sent-title">The office is checking</h3><span><?= count($todoSent) ?> item<?= count($todoSent) === 1 ? '' : 's' ?></span></div>
+                <ul class="e-list hd-scroll">
+                    <?php foreach ($todoSent as $it): ?>
+                    <li><span class="e-ico" aria-hidden="true"><i class="fa-regular fa-hourglass-half"></i></span><div><b><?= h($it['name']) ?></b><small>Sent. We will notify you.</small></div><a class="e-btn is-line" href="<?= h($it['link']) ?>" aria-label="Open <?= h($it['name']) ?>">Open</a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
+        <?php if (!$openPrograms && count($todoNow) < 2 && !$todoLater && !$todoSent): ?>
+            <section class="e-card ho-clear"><span class="e-ico" aria-hidden="true"><i class="fa-solid fa-check"></i></span><div><b><?= $todoNow ? 'Only one thing to do' : 'Nothing else to do' ?></b><p><?= $todoNow ? 'It is in "Your next step" above.' : 'New tasks and deadlines will show here.' ?></p></div></section>
+        <?php endif; ?>
+        </div>
+
+        <div class="ho-col">
+        <section class="e-card" aria-labelledby="alerts-title">
+            <div class="e-head"><h3 id="alerts-title">Updates</h3><a href="?page=notifications"><?= $unreadCount > 0 ? 'See all ' . (int)$unreadCount . ' new' : 'See all' ?></a></div>
+            <?php if (!$recentAlerts): ?>
+                <p class="e-none">You are all caught up. No new updates.</p>
+            <?php else: ?>
+                <ul class="ho-news">
+                    <?php foreach ($recentAlerts as $alert): ?>
+                    <li><b><?= h($alert['title']) ?></b><time datetime="<?= h(hdDate($alert['created_at'], 'c')) ?>"><?= h(hdDate($alert['created_at'], 'M j')) ?></time><span><?= h(mb_strimwidth((string)$alert['message'], 0, 70, '…')) ?></span></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </section>
+        <section class="e-card ho-help">
+            <i class="fa-regular fa-life-ring" aria-hidden="true"></i>
+            <div><b>Need help?</b><p><a href="../public/website.php#faq" target="_blank" rel="noopener">Read the FAQs</a> or <a href="../public/website.php#contact" target="_blank" rel="noopener">contact the office</a>.</p></div>
+        </section>
+        </div>
+    </div>
+</div>

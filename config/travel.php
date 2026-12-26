@@ -4,7 +4,7 @@
  *
  *   applicant submits travel details + travel document (e-ticket, itinerary or travel authority)
  *     -> review_status 'pending'
- *   the Internationalization Office reviews it (admin/travel_information.php)
+ *   the Internationalization Office reviews it (admin/admin_travel_information.php)
  *     -> 'approved', or 'incomplete' with a remark telling the applicant what to fix
  *   an incomplete record can be corrected and resubmitted (back to 'pending').
  *

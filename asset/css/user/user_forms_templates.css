@@ -1,0 +1,12 @@
+/* Forms & Templates only (user/user_forms_templates.php). The shared look is in user_trip.css. */
+
+html body.applicant-portal #mainContent .tp .ft-tags{display:flex;flex-wrap:wrap;gap:6px}
+html body.applicant-portal #mainContent .tp .e-list.e-card{margin:0;padding:6px 20px;border-radius:16px;box-shadow:0 8px 20px -14px rgba(20,37,79,.35)}
+html body.applicant-portal #mainContent .tp .ft-online{margin-bottom:16px}
+html body.applicant-portal #mainContent .tp .ft-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+html body.applicant-portal #mainContent .tp .ft-fields .is-wide{grid-column:1/-1}
+
+/* ---------- MOBILE ---------- */
+@media (max-width:640px){
+  html body.applicant-portal #mainContent .tp .ft-fields{grid-template-columns:1fr}
+}

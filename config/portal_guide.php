@@ -1,6 +1,6 @@
 <?php
 /**
- * config/portal_guide.php: help for new users of the applicant portal (user/dashboard.php)
+ * config/portal_guide.php: help for new users of the applicant portal (user/user_dashboard.php)
  *
  *  1. A welcome window on the first visit: what the portal is for and the four main steps.
  *     Reopen it with any element that has data-open-welcome (the "Help" button in the top bar).
@@ -135,7 +135,7 @@ if (!function_exists('portalGuideSteps')) {
                ['fa-folder-open', 'Upload your documents', 'A checklist shows what to send.'],
                ['fa-plane-departure', 'Travel and report', 'Add your flight, then your reports.']];
         ?>
-<?php /* Styles: asset/css/user/portal_ui.css (website) and portal_mobile.css (phones) */ ?>
+<?php /* Styles: asset/css/user/user_portal_ui.css (website) and user_portal_mobile.css (phones) */ ?>
 
 <div class="pg-welcome" id="pgWelcome" role="dialog" aria-modal="true" aria-labelledby="pgWelcomeTitle">
     <div class="pg-welcome-box">

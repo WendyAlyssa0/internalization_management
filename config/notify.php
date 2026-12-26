@@ -18,10 +18,10 @@
  *   - post-program submissions due after the program ends
  *   - passport expiring within N months of the program end date (portal_passport_months)
  *
- * Links are relative to user/dashboard.php, e.g. "?page=documents&application=10".
+ * Links are relative to user/user_dashboard.php, e.g. "?page=documents&application=10".
  */
 require_once __DIR__ . '/application_documents.php';
-require_once __DIR__ . '/post_program.php';
+require_once __DIR__ . '/post_program_rules.php';
 
 if (!function_exists('notifyUser')) {
 

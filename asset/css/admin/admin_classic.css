@@ -1,5 +1,5 @@
 /* THE ADMIN DESIGN: the first look of the portal (light blue page, white boxes with a yellow line, dark blue menu), cleaned.
-   Loaded last in admin/dashboard.php, so it decides the look of every admin page.
+   Loaded last in admin/admin_dashboard.php, so it decides the look of every admin page.
    1. page   2. side menu   3. top bar   4. page title   5. search, tabs, filters   6. tables
    7. dashboard   8. buttons, boxes, windows   9. phone
    ":is(.admin-portal,#a#a#a)" only makes the rules stronger than the older files; there is no id "a". */
@@ -202,7 +202,7 @@ html body:is(.admin-portal,#a#a#a) :is(.tv-x,.an-x){font-size:1.9rem !important;
   html body:is(.admin-portal,#a#a#a) .settings-overview .ov-card{padding:11px 13px}html body:is(.admin-portal,#a#a#a) .settings-overview .ov-icon{width:34px;height:34px}
 }
 
-/* ---------- 11. Reports page (admin/report_center.php): the list on the left, the open report on the right ---------- */
+/* ---------- 11. Reports page (admin/admin_reports.php): the list on the left, the open report on the right ---------- */
 html body:is(.admin-portal,#a#a#a) .tp.mk .r-two{display:grid;grid-template-columns:215px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
 html body:is(.admin-portal,#a#a#a) .tp.mk .r-pick .r-which{display:none}
 html body:is(.admin-portal,#a#a#a) .tp.mk .r-list{padding:8px;overflow:hidden}
@@ -253,7 +253,7 @@ html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td:last-child{padding:0}
 html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td:not(:first-child)::before{content:attr(data-l);flex:none;color:#566079;font-weight:400;font-size:.86rem}
 }
 
-/* Graphs of the Reports page (admin/report_graphs.php). Colors: .g-1 blue, .g-2 yellow, .g-3 light blue, .g-4 green */
+/* Graphs of the Reports page (admin/admin_report_graphs.php). Colors: .g-1 blue, .g-2 yellow, .g-3 light blue, .g-4 green */
 html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts a i{font-size:.86em;margin-right:3px}
 html body:is(.admin-portal,#a#a#a) .tp.mk .g-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px 18px 18px;border-top:1px solid #e4e9f3}
 html body:is(.admin-portal,#a#a#a) .tp.mk .g-card{display:flex;flex-direction:column;min-width:0;margin:0;padding:12px 16px 14px;border:1px solid #e4e9f3;border-radius:14px;background:#fff}html body:is(.admin-portal,#a#a#a) .tp.mk .g-card.is-wide,.g-card:only-child{grid-column:1/-1}

@@ -6,14 +6,14 @@
  * "Allow Applicant Registration" (settings.allow_registration, '1' or '0').
  * No saved value means open, matching the toggle's default.
  *
- * When closed, public/register.php shows the closed message instead of the form
+ * When closed, public/user_register.php shows the closed message instead of the form
  * and refuses submissions, and the "Create Account" links on the website, the
  * login page and the forgot-password page are replaced by that message.
  * Inbound participants and accounts created by staff are not affected.
  */
 
 require_once __DIR__ . '/db.php';
-require_once __DIR__ . '/site_content.php';
+require_once __DIR__ . '/site_content_data.php';
 
 if (!function_exists('registration_open')) {
 

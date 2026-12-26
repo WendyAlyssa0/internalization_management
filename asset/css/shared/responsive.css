@@ -12,8 +12,8 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 img, video, canvas, iframe, embed, object { max-width: 100%; }
 
-/* Admin shell: the topbar is fixed (dashboard.css) and .container already
-   leaves room for it; sidebar_theme.css turned it sticky, which reserved the
+/* Admin shell: the topbar is fixed (admin_dashboard.css) and .container already
+   leaves room for it; admin_sidebar_theme.css turned it sticky, which reserved the
    space twice and left a large blank band under the topbar. */
 body.admin-portal > .topbar { position: fixed; }
 

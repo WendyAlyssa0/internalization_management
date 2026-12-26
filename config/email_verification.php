@@ -5,8 +5,8 @@
  * Controlled by Admin > General Settings > Registration > "Require Email Verification"
  * (settings.email_verification, '1' or '0'; no saved value = on, matching the toggle).
  *
- *   ON   public/register.php creates the account with a pending token and emails a link
- *        (public/verify_email.php?token=...). public/user_login.php refuses the account
+ *   ON   public/user_register.php creates the account with a pending token and emails a link
+ *        (public/user_verify_email.php?token=...). public/user_login.php refuses the account
  *        until the link is opened, and offers to send a new link.
  *   OFF  New accounts are confirmed at once. Accounts still waiting for confirmation
  *        can log in too.
@@ -103,13 +103,13 @@ if (!function_exists('ev_ready')) {
         return ['status' => 'verified', 'email' => (string)$row['email']];
     }
 
-    /** Absolute URL of public/verify_email.php for this request's host and folder. */
+    /** Absolute URL of public/user_verify_email.php for this request's host and folder. */
     function ev_link(string $token): string
     {
         $https  = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
         $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $folder = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/public/x.php')), '/');
-        return ($https ? 'https' : 'http') . '://' . $host . $folder . '/verify_email.php?token=' . $token;
+        return ($https ? 'https' : 'http') . '://' . $host . $folder . '/user_verify_email.php?token=' . $token;
     }
 
     /** Sends the confirmation email. Returns false when it could not be sent. */

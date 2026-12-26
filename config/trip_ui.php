@@ -3,7 +3,7 @@
  * Parts shared by Mobility & Travel, Post-program, Forms & Templates and Application Details
  * (applicant portal): the blue banner with the globe, the application tabs, a small card, the
  * PSU -> country ticket and a list of facts.
- * Look: asset/css/user/trip.css. Globe: asset/js/public/globe.js.
+ * Look: asset/css/user/user_trip.css. Globe: asset/js/public/globe.js.
  */
 if (!function_exists('tripBanner')) {
 
@@ -77,7 +77,7 @@ if (!function_exists('tripBanner')) {
     /** Loads the shared look. Put it once at the top of a page. */
     function tripAssets(string $base = '../asset/'): string
     {
-        $file = 'css/user/trip.css';
+        $file = 'css/user/user_trip.css';
         return '<link rel="stylesheet" href="' . $base . $file . '?v=' . (int)@filemtime(__DIR__ . '/../asset/' . $file) . '">';
     }
 
@@ -85,7 +85,7 @@ if (!function_exists('tripBanner')) {
     function tripScripts(bool $files = false, string $base = '../asset/'): string
     {
         $html = '';
-        foreach (array_filter(['js/public/globe.js', $files ? 'js/user/upload_box.js' : '']) as $file) {
+        foreach (array_filter(['js/public/globe.js', $files ? 'js/user/user_upload_box.js' : '']) as $file) {
             $html .= '<script src="' . $base . $file . '?v=' . (int)@filemtime(__DIR__ . '/../asset/' . $file) . '"></script>' . "\n";
         }
         return $html;

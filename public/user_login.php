@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'login' && ($_POST['actio
                     ]);
                 }
 
-                header('Location: ../user/home.php');
+                header('Location: ../user/user_home.php');
                 exit();
             } else {
                 $login_error = 'Your account does not have access to this portal.';
@@ -217,7 +217,7 @@ $pageTitle = $pageTitles[$page];
                 <!-- Log in | Sign up -->
                 <nav class="switch" aria-label="Log in or sign up">
                     <a href="user_login.php" class="on" aria-current="page">Log in</a>
-                    <a href="register.php">Sign up</a>
+                    <a href="user_register.php">Sign up</a>
                 </nav>
                 <div class="login-header">
                     <h1>Welcome back</h1>
@@ -312,7 +312,7 @@ window.USER_LOGIN_DATA = {
         <li><a href="?page=browse">Browse Programs</a></li>
         <li><a href="partner_ins.php">Partner Institutions</a></li>
         <li><a href="how_it_works.php">How It Works</a></li>
-        <?php if (registration_open()): ?><li><a href="register.php" class="nav-cta">Register Now</a></li><?php endif; ?>
+        <?php if (registration_open()): ?><li><a href="user_register.php" class="nav-cta">Register Now</a></li><?php endif; ?>
       </ul>
     </nav>
 

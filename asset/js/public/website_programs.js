@@ -409,7 +409,7 @@
       ? p.requirements.map(r => `<li>${esc(r.name)}${r.required ? '' : ' <small style="color:var(--text-light)">(optional)</small>'}</li>`).join('')
       : '<li>The International Affairs office has not posted requirements for this program yet. They will appear in your portal.</li>';
     const applyLink = document.getElementById('applyLink'); // absent while registration is closed
-    if (applyLink) applyLink.href = 'register.php?program_id=' + encodeURIComponent(p.id) + '&account_type=' + p.audience;
+    if (applyLink) applyLink.href = 'user_register.php?program_id=' + encodeURIComponent(p.id) + '&account_type=' + p.audience;
     document.getElementById('modalOverlay').classList.add('open');
     document.body.style.overflow = 'hidden';
   }

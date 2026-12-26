@@ -1,4 +1,4 @@
-/* Friendly messages under each field, for user_login.php, register.php and user_forgot_pass.php.
+/* Friendly messages under each field, for user_login.php, user_register.php and user_forgot_pass.php.
    accountCheck(box) checks the visible fields in the box, shows every problem at once and
    moves to the first one. It returns true when all is fine. */
 (function () {
@@ -122,7 +122,7 @@
             return;
         }
         // Another account page: the card stays, its contents change; the next page continues from this size
-        const order = ['user_forgot_pass.php', 'user_login.php', 'login.php', 'register.php'], place = p => order.indexOf(p.split('/').pop());
+        const order = ['user_forgot_pass.php', 'user_login.php', 'admin_login.php', 'user_register.php'], place = p => order.indexOf(p.split('/').pop());
         const dir = place(a.pathname) >= place(location.pathname) ? 1 : -1, stays = !!sw;
         card.classList.toggle('keep-switch', stays);
         document.body.style.setProperty('--out', -dir);

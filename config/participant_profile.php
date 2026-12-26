@@ -3,7 +3,7 @@
  * Shared helpers for outbound PSU participant registration and profile:
  * classification (student / faculty / non-teaching), institutional email,
  * and campus-first program selection backed by the campuses and
- * degree_programs tables (see database/migrations/20261125_admin_comments.sql).
+ * degree_programs tables (see database/migrations/migration_admin_comments.sql).
  */
 
 if (!defined('PSU_INSTITUTION')) {
@@ -69,14 +69,14 @@ if (!function_exists('participant_types')) {
         return $at !== false && strcasecmp(substr($email, $at + 1), PSU_EMAIL_DOMAIN) === 0;
     }
 
-    /** Admin > Website & Portal Content > Participant detail options (config/site_content.php). */
+    /** Admin > Website & Portal Content > Participant detail options (config/site_content_data.php). */
     function psu_year_levels(): array {
-        require_once __DIR__ . '/site_content.php';
+        require_once __DIR__ . '/site_content_data.php';
         return site_list('portal_year_levels');
     }
 
     function psu_faculty_ranks(): array {
-        require_once __DIR__ . '/site_content.php';
+        require_once __DIR__ . '/site_content_data.php';
         return site_list('portal_faculty_ranks');
     }
 

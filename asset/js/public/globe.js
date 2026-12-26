@@ -1,5 +1,5 @@
 /* Moving background: a dotted globe with flight lines from the Philippines, and small drifting dots.
-   Draws on <canvas id="globeBg">. Used by public/register.php, user_login.php and user_forgot_pass.php,
+   Draws on <canvas id="globeBg">. Used by public/user_register.php, user_login.php and user_forgot_pass.php,
    and by the top banner of public/website.php (<canvas id="globeBg" data-place="banner">).
    data-side="edge" puts the globe at the right edge, so it does not cover text in the middle.
    Applicant portal (config/trip_ui.php): data-place="trip", and data-to="Thailand" draws one line to that country.

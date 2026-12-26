@@ -246,9 +246,9 @@ footer{background:var(--psu-navy);color:#fff;padding:80px 24px 40px;margin-top:8
 .audience-banner.nonteaching{background:#fff;border:2px solid var(--psu-blue);border-left:8px solid var(--psu-gold);color:var(--psu-navy)}
 .audience-banner.nonteaching .audience-banner-icon{background:rgba(0,15,218,.08)}
 /* LION BACKGROUND
-   Lion image: /assets/psu-lion.png. If missing, nothing breaks.
+   Lion image: /assets/psu_lion.png. If missing, nothing breaks.
    Clean layout: one lion, fully visible, right side of the hero; decorative globe removed. */
-:root{--lion-url:url('../../img/psu-lion.png');--lion-hero-opacity:.09}
+:root{--lion-url:url('../../img/psu_lion.png');--lion-hero-opacity:.09}
 .hero-globe,.hero-bg-dots{display:none}
 .hero{background:linear-gradient(180deg,#f4f7fb 0%,#eef3fb 100%)}
 .hero::before{content:'';position:absolute;right:max(32px,calc((100vw - 1200px)/2));bottom:48px;width:min(440px,34vw);aspect-ratio:942/701;background:var(--lion-url) no-repeat center/contain;opacity:var(--lion-hero-opacity);pointer-events:none;z-index:1}
@@ -720,10 +720,10 @@ footer{margin-top:0}
 
 /* ==========================================================================
    HERO LION — shown in its real colours instead of a flat white silhouette.
-   Uses a real lion photo at ../img/psu-lion.png (transparent background,
+   Uses a real lion photo at ../img/psu_lion.png (transparent background,
    roughly square, head and mane only). Any size works: it is scaled to fit.
    ========================================================================== */
-:root{--lion-url:url('../../img/psu-lion.png');--lion-hero-opacity:1}
+:root{--lion-url:url('../../img/psu_lion.png');--lion-hero-opacity:1}
 
 /* Soft gold light behind the lion so it stands out from the navy */
 .hero-content{z-index:3}
@@ -776,7 +776,7 @@ footer{margin-top:0}
 
 
 /* ==========================================================================
-   ANIMATED LION (video). Used when asset/video/psu-lion.mp4 exists.
+   ANIMATED LION (video). Used when asset/video/psu_lion.mp4 exists.
    The clip fills the right side of the hero and fades into the navy.
    ========================================================================== */
 .hero.has-lion-video::before{display:none}            /* hide the still lion */
@@ -804,7 +804,7 @@ footer{margin-top:0}
 
 
 /* ==========================================================================
-   HERO LION BACKGROUND (asset/img/psu-lion-hero.jpg)
+   HERO LION BACKGROUND (asset/img/psu_lion_hero.jpg)
    The lion fills the whole hero; a navy shade keeps the text readable.
    ========================================================================== */
 .hero.has-lion-photo::before{display:none}
@@ -813,7 +813,7 @@ footer{margin-top:0}
 .hero-lion{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .hl-img{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);
   height:100%;aspect-ratio:1402/1122;
-  background:url('../../img/psu-lion-hero.jpg') center/cover no-repeat;
+  background:url('../../img/psu_lion_hero.jpg') center/cover no-repeat;
   /* fade every edge of the picture into the navy */
   -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 58%,rgba(0,0,0,.5) 78%,transparent 100%);
           mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 58%,rgba(0,0,0,.5) 78%,transparent 100%)}
@@ -2037,7 +2037,7 @@ body #how{scroll-margin-top:84px}
 
 
 /* ==========================================================================
-   LION PHOTO BANNER (asset/img/psu-lion-hero.jpg): the lion is the picture,
+   LION PHOTO BANNER (asset/img/psu_lion_hero.jpg): the lion is the picture,
    so the globe, rings and map step aside and the text gets a readable shade
    ========================================================================== */
 /* the lion is the main visual: no globe, rings, plane or world map on top of it */

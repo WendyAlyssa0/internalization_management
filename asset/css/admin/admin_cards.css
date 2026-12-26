@@ -1,6 +1,6 @@
-/* THE NEW ADMIN PAGES: Dashboard, Applications, Partners and Reports. Loaded in admin/dashboard.php.
+/* THE NEW ADMIN PAGES: Dashboard, Applications, Partners and Reports. Loaded in admin/admin_dashboard.php.
    Every name starts with k-. It works only inside <div class="tp mk">. The shared parts (buttons, labels, tables)
-   are in user/trip.css and admin/admin_theme.css. */
+   are in user/user_trip.css and admin/admin_theme.css. */
 
 /* ---------- 1. Banner with a button, a campus box and the work waiting ---------- */
 html body:is(.admin-portal,#a#a) .tp.mk .k-ban{display:block;min-height:0;padding:20px 24px}

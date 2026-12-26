@@ -1,9 +1,0 @@
-/* Styles for the error page in user/download_handler.php */
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:'PSU Font',system-ui,sans-serif;color:#0f172a;background:radial-gradient(520px 300px at 100% 0%,rgba(240,180,41,.18),transparent 60%),linear-gradient(160deg,#0c1f4a 0%,#12296b 55%,#1d3f93 120%)}
-.card{max-width:440px;width:100%;background:#fff;border-radius:20px;padding:34px 30px 30px;text-align:center;border-top:5px solid #f0b429;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
-.ic{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font:800 1.6rem system-ui;background:linear-gradient(135deg,#0c1f4a,#1d3f93);color:#f0b429;box-shadow:0 0 0 8px rgba(240,180,41,.14)}
-h1{margin:0 0 8px;font:800 1.3rem 'PSU Font',system-ui,sans-serif;color:#0c1f4a}
-p{margin:0 0 22px;color:#475569;line-height:1.6}
-a{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:10px;background:#f0b429;color:#0c1f4a;font-weight:700;text-decoration:none}
-a:hover{background:#f6cf6b}
-a:focus-visible{outline:3px solid #1d3f93;outline-offset:3px}

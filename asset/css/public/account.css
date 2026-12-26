@@ -1,10 +1,10 @@
-/* Shared look of user_login.php, register.php and user_forgot_pass.php.
+/* Shared look of user_login.php, user_register.php and user_forgot_pass.php.
    Loads after each page's own CSS. Same colours as the website: one blue, one yellow. */
 .account{--navy:#14254f;--blue:#2f529f;--gold:#e9c45c;--line:#dce1ea;--soft:#f3f5f9;--text:#3a4256;--muted:#5f687c;--bad:#b4232f}
 .account{min-height:100vh;margin:0;background:var(--blue)}
 
 /* ---------- The lion stays still behind the card ---------- */
-.account::before{content:'';position:fixed;inset:0;z-index:0;opacity:.8;mix-blend-mode:lighten;pointer-events:none;background:url('../../img/psu-lion-hero.jpg') 50% 12%/auto 150vh no-repeat;-webkit-mask-image:radial-gradient(ellipse 60% 75% at 50% 45%,#000 45%,transparent);mask-image:radial-gradient(ellipse 60% 75% at 50% 45%,#000 45%,transparent)}
+.account::before{content:'';position:fixed;inset:0;z-index:0;opacity:.8;mix-blend-mode:lighten;pointer-events:none;background:url('../../img/psu_lion_hero.jpg') 50% 12%/auto 150vh no-repeat;-webkit-mask-image:radial-gradient(ellipse 60% 75% at 50% 45%,#000 45%,transparent);mask-image:radial-gradient(ellipse 60% 75% at 50% 45%,#000 45%,transparent)}
 .account .page{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:28px 20px 20px;background:none}
 
 /* ---------- Logo above the card ---------- */

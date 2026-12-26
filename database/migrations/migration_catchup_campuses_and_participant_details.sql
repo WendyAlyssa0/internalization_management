@@ -1,7 +1,7 @@
 -- Catch-up migration for databases that already have PART of
--- database/migrations/20261125_admin_comments.sql (e.g. campuses and degree_programs
+-- admin/migrations/20261125_admin_comments.sql (e.g. campuses and degree_programs
 -- tables exist with older short campus names like 'Lingayen'), followed by
--- database/migrations/migration_add_participant_details.sql.
+-- config/migration_add_participant_details.sql.
 --
 -- Use this INSTEAD of re-running 20261125_admin_comments.sql when that file fails
 -- with "Table 'campuses' already exists". It only adds what is missing and is
@@ -145,7 +145,7 @@ END$$
 DELIMITER ;
 
 -- Account registration and profile: participant details for outbound PSU users.
--- Apply after database/migrations/20261125_admin_comments.sql (campuses, degree_programs, users.campus_id).
+-- Apply after admin/migrations/20261125_admin_comments.sql (campuses, degree_programs, users.campus_id).
 --
 --   users.email              : institutional/school email (@psu.edu.ph), used to log in
 --   users.alternate_email    : optional personal email

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -384,7 +384,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
             <?= account_help_html() ?>
             <?php if ($step !== 'done' && registration_open()): ?>
             <div class="login-link">
-                Don't have an account? <a href="register.php">Create one</a>
+                Don't have an account? <a href="user_register.php">Create one</a>
             </div>
             <?php endif; ?>
         </div>
