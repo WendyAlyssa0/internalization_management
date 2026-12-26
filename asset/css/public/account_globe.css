@@ -169,3 +169,39 @@
 @keyframes tl-close{to{opacity:1}}
 @keyframes tl-dot{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-6px);opacity:1}}
 @media (prefers-reduced-motion:reduce){.trip-load,.has-globe .page,.is-loading :is(.tl-trail,.tl-orbit),.tl-dots b{animation:none;transition:none}}
+
+/* ---------- The deep blue of the website (asset/css/public/website_classic.css): lion in the middle, glass card, yellow line ---------- */
+html body.has-globe{--glass:rgba(255,255,255,.7);--card:372px;--card-wide:500px;background:radial-gradient(900px 480px at 92% 0%,rgba(233,196,92,.16),transparent 60%),linear-gradient(180deg,#2650a8 0%,#1d3f8c 52%,#14254f 100%) fixed}
+html body.has-globe::before{opacity:.6}
+html body.has-globe :is(.login-card,.register-card){border:1px solid rgba(255,255,255,.5);border-top:4px solid #e9c45c;border-radius:20px;box-shadow:0 30px 60px -24px rgba(6,14,42,.8);-webkit-backdrop-filter:blur(15px) saturate(1.25);backdrop-filter:blur(15px) saturate(1.25)}
+html body.has-globe :is(.login-header,.register-header) h1{position:relative;padding-bottom:10px;margin-bottom:8px;color:#14254f}
+html body.has-globe :is(.login-header,.register-header) h1::after{content:'';position:absolute;left:50%;bottom:0;width:46px;height:3px;margin-left:-23px;border-radius:3px;background:#e9c45c}
+html body.has-globe .switch{border-radius:99px;background:rgba(20,37,79,.16)}
+html body.has-globe .switch::before{border-radius:99px;background:linear-gradient(135deg,#2d5cc0,#1d3f94)}
+html body.has-globe .switch a{border-radius:99px;min-height:36px}
+html body.has-globe :is(.stepper,.otp-stepper) .st.active .dot{background:linear-gradient(135deg,#2d5cc0,#1d3f94)}
+html body.has-globe :is(.btn-primary,.btn-submit){border-color:#1d3f94;border-radius:12px;background:linear-gradient(135deg,#2d5cc0,#1d3f94);transition:filter .15s,transform .15s}
+html body.has-globe :is(.btn-primary,.btn-submit):hover{background:linear-gradient(135deg,#2d5cc0,#1d3f94);filter:brightness(1.13);transform:translateY(-1px)}
+html body.has-globe :is(.btn-primary,.btn-submit):disabled{filter:none;transform:none}
+@media (min-width:861px) and (max-height:760px){   /* laptops at 125%: everything fits without scrolling */
+  html body.has-globe .page{padding:10px 20px 8px}
+  html body.has-globe .hero{margin-bottom:11px}html body.has-globe .brand-logo{width:36px;height:36px}
+  html body.has-globe :is(.login-card,.register-card){padding:15px 26px 12px}
+  html body.has-globe .form-group{margin-bottom:14px}html body.has-globe .form-group .form-input{height:50px;padding-top:19px}
+  html body.has-globe .account-foot{margin-top:10px}
+}
+@media (prefers-reduced-motion:reduce){html body.has-globe :is(.btn-primary,.btn-submit):hover{transform:none}}
+
+/* ---------- "Back to website": top left of the page, outside the card (on phones: only the arrow) ---------- */
+.has-globe .page-back{position:absolute;top:18px;left:22px;z-index:5;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 12px;border:1px solid rgba(255,255,255,.35);border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font-size:.92rem;font-weight:600;text-decoration:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .15s}
+.has-globe .page-back:hover{background:rgba(255,255,255,.26)}
+.has-globe :is(.login-header,.register-header) p{text-wrap:balance}
+.has-globe .page-back:focus-visible{outline:3px solid #e9c45c;outline-offset:2px}
+.has-globe .page-back svg{flex:none;transition:transform .15s}
+.has-globe .page-back:hover svg{transform:translateX(-3px)}
+@media (max-width:700px){
+  .has-globe .page-back{top:16px;left:14px;width:42px;height:42px;padding:0;justify-content:center}
+  .has-globe .page-back span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media (prefers-reduced-motion:reduce){.has-globe .page-back:hover svg{transform:none}}
+@media (max-width:360px){.has-globe .page-back{top:19px;left:8px;width:36px;height:36px;min-height:36px}}

@@ -324,6 +324,8 @@ $pageStyles = [
     <!-- Shared look of the portal: website colours, next step, quick menu for phones -->
     <link rel="stylesheet" href="../asset/css/user/portal_ui.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_ui.css') ?>">
     <link rel="stylesheet" href="../asset/css/user/portal_mobile.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_mobile.css') ?>" media="(max-width: 860px)">
+    <!-- The design: light blue page, white boxes, yellow line. Must stay the last file -->
+    <link rel="stylesheet" href="../asset/css/user/portal_classic.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/portal_classic.css') ?>">
     <!-- Safety: the phone menu stays hidden on a computer even if a CSS file is missing -->
     <style>@media (min-width: 861px) { .quick-nav { display: none !important; } }</style>
 </head>

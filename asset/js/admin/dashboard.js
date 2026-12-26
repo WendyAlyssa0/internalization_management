@@ -41,7 +41,7 @@
         var panel = document.getElementById(button.dataset.filters);
         if (!panel) return;
         var show = function (open) { panel.hidden = !open; button.setAttribute('aria-expanded', String(open)); };
-        show(panel.hasAttribute('data-open'));
+        show(panel.hasAttribute('data-open') || window.matchMedia('(min-width:901px)').matches);   // computers: always open
         button.addEventListener('click', function () { show(panel.hidden); });
     });
 })();
@@ -74,4 +74,10 @@ document.querySelectorAll('select[data-send]').forEach(function (box) {
             next.focus();
         });
     });
+})();
+
+/* Programs and Partners: the "Add" button stands beside the search */
+(function () {
+    var add = document.querySelector('.tp.mk .k-head > button.u-btn'), row = document.querySelector('.tp.mk .k-tools');
+    if (add && row) { add.classList.add('k-add'); row.appendChild(add); }
 })();

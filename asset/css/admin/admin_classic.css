@@ -1,0 +1,301 @@
+/* THE ADMIN DESIGN: the first look of the portal (light blue page, white boxes with a yellow line, dark blue menu), cleaned.
+   Loaded last in admin/dashboard.php, so it decides the look of every admin page.
+   1. page   2. side menu   3. top bar   4. page title   5. search, tabs, filters   6. tables
+   7. dashboard   8. buttons, boxes, windows   9. phone
+   ":is(.admin-portal,#a#a#a)" only makes the rules stronger than the older files; there is no id "a". */
+
+/* ---------- 1. Page ---------- */
+html body:is(.admin-portal,#a#a#a){background:#eef3fb !important;--sidebar-w:272px;--c-blue:linear-gradient(135deg,#2d5cc0,#1d3f94);--c-line:#dfe6f3}
+html body:is(.admin-portal,#a#a#a) .container{padding:26px 32px 48px !important;background:none !important}
+html body:is(.admin-portal,#a#a#a) .container > :is(.content,.tp,.wc-wrap,.content-card){max-width:1200px !important;margin-inline:auto !important}
+html body:is(.admin-portal,#a#a#a) .a-top{margin:0;padding:0}
+
+/* ---------- 2. Side menu ---------- */
+html body:is(.admin-portal,#a#a#a) #mainSidebar{background:radial-gradient(320px 230px at 100% 0%,rgba(233,196,92,.17),transparent 65%),linear-gradient(180deg,#2855b4 0%,#1f449a 45%,#162d64 100%) !important;border:0 !important;box-shadow:4px 0 18px -8px rgba(20,37,79,.5) !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-header{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-logo{width:52px !important;height:52px !important;border:3px solid #e9c45c !important;background:#fff !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-text h4{font-size:1.08rem !important}html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-text small{font-size:.92rem !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .menu-find{margin:12px 16px 2px}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu{padding:4px 16px 14px}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-section{display:flex;align-items:center;gap:10px;margin:10px 0 4px;color:#e9c45c;font-size:.94rem;font-weight:700;letter-spacing:0;text-transform:none}html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-section::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.14)}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .is-finding .nav-section{display:none}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a,html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-toggle{min-height:46px;margin:1px 0;padding:5px 10px !important;border-radius:12px !important;font-size:1rem !important;font-weight:600 !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a > i:first-child,html body:is(.admin-portal,#a#a#a) #mainSidebar .toggle-label > i{display:grid !important;place-items:center;flex:none;width:34px !important;height:34px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.11);color:#fff !important;font-size:.92rem !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .toggle-label{gap:12px !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a.active{box-shadow:0 8px 18px -10px rgba(0,0,0,.5) !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a.active > i:first-child{border-color:transparent;background:var(--c-blue) !important;color:#e9c45c !important}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-dropdown .dropdown-menu{margin:1px 0 6px 34px;padding:0;border:0}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a{min-height:36px;margin:1px 0;padding:5px 11px;border-radius:9px;font-size:.97rem !important;font-weight:600}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-count,M a.active .nav-count{height:22px;min-width:24px;background:#e9c45c;color:#14254f}
+html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-footer{border-top:0}
+
+/* ---------- 3. Top bar ---------- */
+html body:is(.admin-portal,#a#a#a) > .topbar{border-bottom:0 !important;box-shadow:0 6px 18px -12px rgba(20,37,79,.35) !important}
+html body:is(.admin-portal,#a#a#a) > .topbar::after{content:"";display:block;position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#1d3f94,#2d5cc0 45%,#e9c45c)}
+html body:is(.admin-portal,#a#a#a) .topbar .topbar-page-icon{border-radius:11px;background:var(--c-blue);color:#e9c45c}
+html body:is(.admin-portal,#a#a#a) .topbar .topbar-group{color:#8a6a10}
+html body:is(.admin-portal,#a#a#a) .topbar .user-avatar{border:2px solid #fff;background:var(--c-blue) !important;color:#e9c45c !important;box-shadow:0 0 0 2px #e9c45c}
+html body:is(.admin-portal,#a#a#a) .adm-bell,html body:is(.admin-portal,#a#a#a) .adm-where summary{border-radius:12px}
+
+/* ---------- 4. Page title with the yellow line ---------- */
+html body:is(.admin-portal,#a#a#a) .tp .u-ban,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;min-height:0;margin:0 0 18px;padding:0;overflow:visible;border:0;border-radius:0;background:none;box-shadow:none;color:#14254f}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban::before,html body:is(.admin-portal,#a#a#a) .tp .u-ban::after,html body:is(.admin-portal,#a#a#a) .tp .u-ban canvas,html body:is(.admin-portal,#a#a#a) .tp .u-ban .u-tag{display:none !important}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban .u-ban-in{flex:1;width:auto;max-width:none;padding:0}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban h2,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban h2{position:relative;margin:0 0 11px;padding:0 0 11px;color:#14254f;font-size:1.7rem;font-weight:700;line-height:1.2}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban h2::after{content:"";position:absolute;left:0;bottom:0;width:46px;height:4px;border-radius:4px;background:#e9c45c}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban h2 em{color:inherit;font-style:normal}
+html body:is(.admin-portal,#a#a#a) .tp .u-ban p,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban p{max-width:none;margin:0;color:#566079;font-size:1.02rem}
+html body:is(.admin-portal,#a#a#a) .tp .u-btn.is-white{border-color:#1d3f94;background:var(--c-blue);color:#fff}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-head{min-height:0;align-items:flex-end}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-campus{border:1px solid #cbd5e8;border-radius:12px;background:#fff;color:#14254f}html body:is(.admin-portal,#a#a#a) .tp.mk .k-campus :is(select,i){color:#14254f}html body:is(.admin-portal,#a#a#a) .tp.mk .k-campus option{background:#fff;color:#14254f}
+
+/* the strip under the title */
+html body:is(.admin-portal,#a#a#a) .review-hint{display:flex;flex-wrap:wrap;gap:8px 10px;margin:0 0 18px;padding:11px 16px !important;border:1px solid var(--c-line) !important;border-left:4px solid #e9c45c !important;border-radius:14px;background:#fff !important}
+html body:is(.admin-portal,#a#a#a) .review-hint .rh-step{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:99px;background:#edf2fb;color:#24427f;font-size:.93rem;font-weight:600}html body:is(.admin-portal,#a#a#a) .review-hint .rh-step b{font-weight:700}
+html body:is(.admin-portal,#a#a#a) .review-hint .rh-step i{color:#2f529f}
+
+/* ---------- 5. Search, tabs and filters stand above the table ---------- */
+html body:is(.admin-portal,#a#a#a) .apps-page :is(.table-card,.tv-card,.an-card),html body:is(.admin-portal,#a#a#a) .tp.mk .k-card.u-table,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-list{margin-bottom:20px;overflow:visible !important;border:0 !important;border-radius:0;background:none !important;box-shadow:none !important}
+html body:is(.admin-portal,#a#a#a) .a-inside{padding:0 0 14px !important;background:none !important}
+html body:is(.admin-portal,#a#a#a) .a-inside :is(.toolbar,.apps-toolbar),html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools{align-items:center;gap:10px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools{padding:0 0 14px !important}
+html body:is(.admin-portal,#a#a#a) .search-wrap,html body:is(.admin-portal,#a#a#a) .tp .a-search input{border:1px solid #d3dcec !important;border-radius:99px !important;background:#fff !important;box-shadow:0 4px 12px -8px rgba(20,37,79,.25) !important}
+html body:is(.admin-portal,#a#a#a) .k-add{flex:none !important;order:9}
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel,html body:is(.admin-portal,#a#a#a) .tp.mk .k-card .a-filters,html body:is(.admin-portal,#a#a#a) .tp.mk .k-filters{padding:14px 16px !important;border:1px solid var(--c-line) !important;border-top:3px solid #e9c45c !important;border-radius:16px !important;background:#fff !important;box-shadow:0 8px 18px -14px rgba(20,37,79,.35) !important}
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item){background:#f7f9fd}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-card .a-filters,html body:is(.admin-portal,#a#a#a) .tp.mk .k-filters{margin:0 0 14px !important}
+html body:is(.admin-portal,#a#a#a) :is(.apps-tabs,.tabs,.wc-tabs),html body:is(.admin-portal,#a#a#a) .tp .a-tabs{border:1px solid #d3dcec;background:#fff !important}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs{display:flex !important;width:fit-content;max-width:100%;margin:0 0 14px;padding:4px;overflow-x:auto;scrollbar-width:none;border:1px solid #d3dcec;border-radius:99px;background:#fff}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a{display:flex;align-items:center;flex:none;flex-direction:row-reverse;gap:9px;min-height:40px;padding:4px 16px;border:0;border-radius:99px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a b{min-height:0;font-size:1rem}html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a b i{display:none}html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a span{color:#33415f;font-size:.96rem;font-weight:600}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a.is-on{background:var(--c-blue);box-shadow:none}html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a.is-on :is(b,span){color:#fff !important}
+html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a::after,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-bar{display:none !important}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-tabs{margin:0 0 14px;padding:0 18px;border:1px solid var(--c-line);border-radius:14px;background:#fff}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-chips{padding:0 0 14px}
+html body:is(.admin-portal,#a#a#a) :is(.apps-tabs,.tabs,.wc-tabs) :is(.active,.on),html body:is(.admin-portal,#a#a#a) .tp .a-tabs .is-on,html body:is(.admin-portal,#a#a#a) :is(.pagination,.an-pages,.pages,.u-pages) :is(.active,.is-on){background:var(--c-blue) !important}
+
+/* ---------- 6. Tables: white, a yellow line under the names of the columns ---------- */
+html body:is(.admin-portal,#a#a#a) .a-table,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table table,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table{width:100%;overflow:hidden;border:1px solid var(--c-line) !important;border-bottom:0 !important;border-radius:16px 16px 0 0;border-collapse:separate !important;border-spacing:0;background:#fff !important}
+html body:is(.admin-portal,#a#a#a) .a-table thead,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table thead,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table thead{background:#f7faff !important}
+html body:is(.admin-portal,#a#a#a) .a-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table th{height:48px;border-bottom:2px solid #e9c45c !important;background:none !important;color:#14254f !important;font-weight:700}
+html body:is(.admin-portal,#a#a#a) .apps-page :is(.pagination,.tv-foot,.an-foot),html body:is(.admin-portal,#a#a#a) .tp.mk .u-foot{border:1px solid var(--c-line) !important;border-radius:0 0 16px 16px;background:#fff !important;box-shadow:0 12px 22px -18px rgba(20,37,79,.45)}
+html body:is(.admin-portal,#a#a#a) .a-table .is-name :is(.applicant-avatar,.avatar,.user-avatar-sm,.um-avatar),html body:is(.admin-portal,#a#a#a) .tp .u-ava{border:2px solid #e9c45c;border-radius:50%;background:#f3f6fc;color:#24427f}
+html body:is(.admin-portal,#a#a#a) .tv-empty{border:1px solid var(--c-line);border-bottom:0;border-radius:16px 16px 0 0;background:#fff}
+
+html body:is(.admin-portal,#a#a#a) .apps-page .a-panel > :is(button,a){justify-self:start;width:auto !important}
+html body:is(.admin-portal,#a#a#a) .is-cell .ib-arrive-form{display:inline-block;margin:0 0 0 6px;vertical-align:middle}html body:is(.admin-portal,#a#a#a) .is-cell:has(.ib-arrive-form){white-space:nowrap}
+
+/* ---------- 7. Dashboard ---------- */
+html body:is(.admin-portal,#a#a#a) .tp .c-title{display:flex;align-items:center;gap:9px;margin:20px 0 11px;color:#14254f;font-size:1.12rem;font-weight:700}html body:is(.admin-portal,#a#a#a) .tp .c-title i{color:#2f529f}
+html body:is(.admin-portal,#a#a#a) .tp .c-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 6px}html body:is(.admin-portal,#a#a#a) .tp .c-cards.is-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+html body:is(.admin-portal,#a#a#a) .tp .c-card{display:flex;align-items:flex-start;gap:14px;padding:17px 18px;border:1px solid var(--c-line);border-radius:16px;background:#fff;color:#14254f;text-decoration:none;box-shadow:0 10px 20px -18px rgba(20,37,79,.5);transition:transform .16s,box-shadow .16s,border-color .16s}
+html body:is(.admin-portal,#a#a#a) .tp a.c-card:hover{border-color:#2f529f;transform:translateY(-2px);box-shadow:0 14px 24px -16px rgba(20,37,79,.55)}
+html body:is(.admin-portal,#a#a#a) .tp .c-card > i{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:#e8eefa;color:#2f529f;font-size:1.05rem}
+html body:is(.admin-portal,#a#a#a) .tp .c-card > span{min-width:0}html body:is(.admin-portal,#a#a#a) .tp .c-card :is(b,strong,small,em){display:block}
+html body:is(.admin-portal,#a#a#a) .tp .c-card b{font-size:1.65rem;font-weight:700;line-height:1.15}html body:is(.admin-portal,#a#a#a) .tp .c-card strong{font-size:1rem;font-weight:700}html body:is(.admin-portal,#a#a#a) .tp .c-card small{color:#566079;font-size:.92rem}
+html body:is(.admin-portal,#a#a#a) .tp .c-card em{margin-top:4px;color:#24427f;font-size:.93rem;font-style:normal;font-weight:700}html body:is(.admin-portal,#a#a#a) .tp .c-card em i{margin-left:3px;font-size:.78rem}
+html body:is(.admin-portal,#a#a#a) .tp .c-card.is-new > i{background:#fbf1d3;color:#8a6a10}html body:is(.admin-portal,#a#a#a) .tp .c-card.is-new b{color:#8a5a00}
+html body:is(.admin-portal,#a#a#a) .tp.dash .k-two{margin-top:18px}html body:is(.admin-portal,#a#a#a) .tp.dash .k-two + .k-two{margin-top:0}
+html body:is(.admin-portal,#a#a#a) .tp .c-bars{padding:4px 0 8px;border-top:1px solid #e8ebf2}
+html body:is(.admin-portal,#a#a#a) .tp .c-bars a{display:grid;grid-template-columns:124px minmax(0,1fr) 28px;align-items:center;gap:12px;padding:11px 18px;color:#14254f;font-weight:600;text-decoration:none}html body:is(.admin-portal,#a#a#a) .tp .c-bars a:hover{background:#f3f6fc}
+html body:is(.admin-portal,#a#a#a) .tp .c-bars i{width:20px;color:#2f529f}html body:is(.admin-portal,#a#a#a) .tp .c-bars s{height:9px;overflow:hidden;border-radius:9px;background:#e4eaf6;text-decoration:none}html body:is(.admin-portal,#a#a#a) .tp .c-bars u{display:block;height:100%;border-radius:9px;background:var(--c-blue);text-decoration:none}html body:is(.admin-portal,#a#a#a) .tp .c-bars b{text-align:right;font-weight:700}
+html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 14px;border:0}
+html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig button{display:inline-flex;align-items:center;gap:7px;width:auto;min-height:38px;padding:4px 13px;border:1px solid #d3dcec;border-radius:99px;background:#fff;box-shadow:none}
+html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig button :is(b,span){margin:0;color:#24427f;font-size:.93rem;font-weight:600;line-height:1.3}html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig button i{display:none}
+html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig button[aria-selected=true]{border-color:#1d3f94;background:var(--c-blue)}html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig button[aria-selected=true] :is(b,span){color:#fff}html body:is(.admin-portal,#a#a#a) .tp.dash .k-fig button::after{display:none}
+html body:is(.admin-portal,#a#a#a) .tp.dash .k-bars{grid-template-columns:minmax(0,1fr)}
+
+/* ---------- 8. Buttons, boxes and windows ---------- */
+html body:is(.admin-portal,#a#a#a) :is(.apps-btn:not(.is-light),.create-btn,.pp-create,.btn-confirm,.btn-submit,.btn-primary,.an-btn.is-primary,.tv-btn.is-primary,.nt-btn.is-primary),html body:is(.admin-portal,#a#a#a) .tp .u-btn:not(.is-line,.is-danger,.is-ok){border-color:#1d3f94 !important;border-radius:12px !important;background:var(--c-blue) !important;color:#fff !important}
+html body:is(.admin-portal,#a#a#a) :is(.apps-btn.is-light,.btn-secondary,.btn-cancel,.btn-outline),html body:is(.admin-portal,#a#a#a) .tp .u-btn{border-radius:12px !important}
+html body:is(.admin-portal,#a#a#a) :is(.apps-btn:not(.is-light),.create-btn,.btn-primary,.btn-submit,.btn-confirm),html body:is(.admin-portal,#a#a#a) .tp .u-btn{transition:filter .15s}html body:is(.admin-portal,#a#a#a) :is(.apps-btn:not(.is-light),.create-btn,.btn-primary,.btn-submit,.btn-confirm):hover,html body:is(.admin-portal,#a#a#a) .tp .u-btn:not(.is-line):hover{filter:brightness(1.12)}
+html body:is(.admin-portal,#a#a#a) .tp.mk .k-card:not(.u-table,.ap-list),html body:is(.admin-portal,#a#a#a) :is(.a-note,.um-roles,.or-card,.wc-card,.sc-card,.nt-card){border-color:var(--c-line)}
+html body:is(.admin-portal,#a#a#a) .settings-overview .ov-card{border-bottom:3px solid #2f529f}html body:is(.admin-portal,#a#a#a) .settings-overview .ov-card.is-ok{border-bottom-color:#2b8a50}html body:is(.admin-portal,#a#a#a) .settings-overview .ov-card.is-warn{border-bottom-color:#e9c45c}
+html body:is(.admin-portal,#a#a#a) input[type=file],html body:is(.admin-portal,#a#a#a) input[type=file]::file-selector-button{font-family:var(--font)}
+html body:is(.admin-portal,#a#a#a) .tv-modal header :is(.fa-xmark,.fa-times,button i),html body:is(.admin-portal,#a#a#a) [class*="tv-modal"] [class*=head] button i{font-size:1.05rem !important}
+html body:is(.admin-portal,#a#a#a) [class*="tv-modal"] [class*=head] p :is(b,i,span,em){color:#e9c45c !important}
+html body:is(.admin-portal,#a#a#a) :is(.tv-x,.an-x){font-size:1.9rem !important;line-height:1 !important}
+
+/* ---------- 9. Tablet and phone ---------- */
+@media (min-width:901px){
+  html body:is(.admin-portal,#a#a#a) .a-filters-btn,html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools [data-filters]{display:none !important}
+  html body:is(.admin-portal,#a#a#a) .apps-page .a-panel:not([hidden]){display:flex !important;flex-wrap:wrap;align-items:center}html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item){flex:1 1 170px}html body:is(.admin-portal,#a#a#a) .apps-page .a-panel > :is(button,a){flex:none}
+  html body:is(.admin-portal,#a#a#a) .a-inside .search-wrap{flex:1 1 230px !important;min-width:0 !important}
+  html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools .a-search{max-width:460px;margin-right:auto}
+}
+@media (max-width:1100px){
+  html body:is(.admin-portal,#a#a#a) :is(.a-table,.u-table table,.ap-table) thead tr{border-bottom:2px solid #e9c45c}
+  html body:is(.admin-portal,#a#a#a) .a-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table th{border-bottom:0 !important}
+  html body:is(.admin-portal,#a#a#a) .tp .c-cards.is-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){
+  html body:is(.admin-portal,#a#a#a) .container{padding:18px 14px 40px !important}
+  html body:is(.admin-portal,#a#a#a) .tp .c-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media (max-width:640px){
+  html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools{flex-wrap:wrap}html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools .a-search{flex:1 1 0;min-width:0}html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools .a-tabs{flex:1 1 100%}html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools .k-add{order:1}html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools .a-tabs{order:3}
+  html body:is(.admin-portal,#a#a#a) .apps-page :is(.toolbar,.apps-toolbar) > .k-add.k-add{order:1;flex:none !important}
+  html body:is(.admin-portal,#a#a#a) .apps-page :is(.toolbar,.apps-toolbar):has(.k-add) .search-wrap{flex:1 1 0 !important;min-width:0 !important}
+  html body:is(.admin-portal,#a#a#a) .apps-page .a-filters-btn{width:46px !important;height:46px;padding:0 !important;font-size:0 !important}html body:is(.admin-portal,#a#a#a) .apps-page .a-filters-btn i{margin:0;font-size:1rem}
+  html body:is(.admin-portal,#a#a#a) .settings-overview{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px}html body:is(.admin-portal,#a#a#a) .settings-overview .ov-card{padding:12px}html body:is(.admin-portal,#a#a#a) .settings-overview .ov-icon{display:none}
+  html body:is(.admin-portal,#a#a#a) .tp .c-card em i{display:none}
+  html body:is(.admin-portal,#a#a#a) .tp .u-ban h2,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban h2{font-size:1.45rem}html body:is(.admin-portal,#a#a#a) .tp .u-ban p,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban p{font-size:.98rem}
+  html body:is(.admin-portal,#a#a#a) .tp.mk .k-head:has(.k-campus){align-items:stretch}
+  html body:is(.admin-portal,#a#a#a) .review-hint{padding:9px 11px !important}
+  html body:is(.admin-portal,#a#a#a) .k-add{display:inline-grid !important;place-items:center;width:46px !important;height:46px !important;min-height:0 !important;padding:0 !important}html body:is(.admin-portal,#a#a#a) .k-add span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html body:is(.admin-portal,#a#a#a) .tp .c-card{gap:10px;padding:13px 12px}html body:is(.admin-portal,#a#a#a) .tp .c-card > i{width:36px;height:36px;font-size:.92rem}html body:is(.admin-portal,#a#a#a) .tp .c-card b{font-size:1.4rem}html body:is(.admin-portal,#a#a#a) .tp .c-card small{font-size:.86rem}
+  html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a{padding:4px 13px}
+}
+@media (prefers-reduced-motion:reduce){html body:is(.admin-portal,#a#a#a) .tp .c-card{transition:none}html body:is(.admin-portal,#a#a#a) .tp a.c-card:hover{transform:none}}
+
+/* ---------- 10. Computer: smaller letters and boxes, so more fits on the screen.
+   To make everything bigger or smaller, change the 14px below ---------- */
+@media (min-width:901px){
+  html:has(body.admin-portal){font-size:14px}
+  html body:is(.admin-portal,#a#a#a){--sidebar-w:226px;--topbar-h:56px;font-size:1rem}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar{width:226px !important}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-header{padding:12px 14px 10px}html body:is(.admin-portal,#a#a#a) #mainSidebar .brand{gap:10px}html body:is(.admin-portal,#a#a#a) #mainSidebar .brand-logo{width:40px !important;height:40px !important;border-width:2px !important}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .menu-find{margin:10px 12px 0}html body:is(.admin-portal,#a#a#a) #mainSidebar .menu-find input{height:34px;font-size:.93rem}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu{padding:2px 12px 10px}html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-section{margin:7px 0 2px;font-size:.9rem}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a,html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-toggle{min-height:36px;padding:3px 8px !important;border-radius:10px !important;font-size:.97rem !important}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a > i:first-child,html body:is(.admin-portal,#a#a#a) #mainSidebar .toggle-label > i{width:27px !important;height:27px;border-radius:8px;font-size:.84rem !important}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .toggle-label,html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-menu > li > a{gap:10px !important}html body:is(.admin-portal,#a#a#a) #mainSidebar .toggle-label span{white-space:nowrap}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-dropdown .dropdown-menu{margin-left:28px}html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a{min-height:29px;padding:3px 9px;font-size:.93rem !important;white-space:nowrap}html body:is(.admin-portal,#a#a#a) #mainSidebar .dropdown-menu a > i{font-size:.82rem}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .nav-count,html body:is(.admin-portal,#a#a#a) #mainSidebar a.active .nav-count{height:18px;min-width:20px;font-size:.78rem}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-scroll{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
+  html body:is(.admin-portal,#a#a#a) #mainSidebar .sidebar-footer{padding:8px 12px 10px}html body:is(.admin-portal,#a#a#a) #mainSidebar .logout-btn{padding:6px 12px}html body:is(.admin-portal,#a#a#a) #mainSidebar .logout-btn .logout-title{font-size:.95rem}html body:is(.admin-portal,#a#a#a) #mainSidebar .logout-btn .logout-sub{font-size:.82rem}
+
+  html body:is(.admin-portal,#a#a#a) > .topbar{height:56px !important;min-height:0 !important;padding:0 24px !important;left:226px;margin-left:226px !important}
+  html body:is(.admin-portal,#a#a#a) .topbar .topbar-page-icon{width:34px;height:34px;border-radius:9px;font-size:.95rem}html body:is(.admin-portal,#a#a#a) .topbar .topbar-title{font-size:1.15rem !important;line-height:1.25}html body:is(.admin-portal,#a#a#a) .topbar .topbar-group{font-size:.84rem !important;line-height:1.25}
+  html body:is(.admin-portal,#a#a#a) .adm-where summary{min-height:36px;padding:0 13px;border-radius:10px}html body:is(.admin-portal,#a#a#a) .adm-bell{width:36px;height:36px;border-radius:10px}
+  html body:is(.admin-portal,#a#a#a) .topbar .user{padding:3px 14px 3px 4px}html body:is(.admin-portal,#a#a#a) .topbar .user-avatar{width:32px;height:32px;font-size:.9rem}html body:is(.admin-portal,#a#a#a) .topbar .user-name{font-size:.95rem}
+
+  html body:is(.admin-portal,#a#a#a) > .container{margin-left:226px !important;padding:18px 24px 36px !important}
+  html body:is(.admin-portal,#a#a#a) .tp .u-ban,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban{margin-bottom:13px}
+  html body:is(.admin-portal,#a#a#a) .tp .u-ban h2,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban h2{margin-bottom:7px;padding-bottom:8px;font-size:1.5rem}html body:is(.admin-portal,#a#a#a) .tp .u-ban h2::after{height:3px}
+  html body:is(.admin-portal,#a#a#a) .tp .u-ban p,html body:is(.admin-portal,#a#a#a) .tp.mk .k-ban p{font-size:1rem}
+  html body:is(.admin-portal,#a#a#a) .review-hint{margin-bottom:12px;padding:7px 12px !important}html body:is(.admin-portal,#a#a#a) .review-hint .rh-step{padding:3px 10px}
+
+  html body:is(.admin-portal,#a#a#a) .search-wrap,html body:is(.admin-portal,#a#a#a) .tp .a-search input{height:38px !important;min-height:0 !important}html body:is(.admin-portal,#a#a#a) .search-wrap input{height:34px !important;font-size:1rem !important}
+  html body:is(.admin-portal,#a#a#a) :is(.apps-btn,.create-btn,.pp-create,.btn-primary,.btn-secondary,.btn-cancel,.btn-submit,.btn-confirm,.an-btn,.tv-btn,.nt-btn),html body:is(.admin-portal,#a#a#a) .tp .u-btn:not(.is-small){min-height:36px !important;padding:5px 15px !important;border-radius:10px !important;font-size:.97rem !important}
+  html body:is(.admin-portal,#a#a#a) .an-icon{width:36px !important;height:36px !important}
+  html body:is(.admin-portal,#a#a#a) :is(.apps-tabs,.tabs,.wc-tabs),html body:is(.admin-portal,#a#a#a) .tp .a-tabs,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs{padding:3px}
+  html body:is(.admin-portal,#a#a#a) :is(.apps-tabs,.tabs,.wc-tabs) :is(a,button),html body:is(.admin-portal,#a#a#a) .tp .a-tabs a,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-tabs a{min-height:30px;padding:3px 12px;font-size:.95rem}
+  html body:is(.admin-portal,#a#a#a) .a-inside,html body:is(.admin-portal,#a#a#a) .tp.mk .k-tools,html body:is(.admin-portal,#a#a#a) .tp.mk .k-chips{padding-bottom:10px !important}html body:is(.admin-portal,#a#a#a) .tp.mk :is(.ap-tabs,.k-tabs){margin-bottom:10px}
+  html body:is(.admin-portal,#a#a#a) .tp.mk .k-chips a{padding:4px 12px}html body:is(.admin-portal,#a#a#a) .tp.mk .k-tabs a{padding-block:9px}
+  html body:is(.admin-portal,#a#a#a) .apps-page .a-panel,html body:is(.admin-portal,#a#a#a) .tp.mk .k-card .a-filters,html body:is(.admin-portal,#a#a#a) .tp.mk .k-filters{gap:9px;padding:10px 12px !important;border-radius:13px !important}
+  html body:is(.admin-portal,#a#a#a) .apps-page .a-panel :is(.a-fbox,.filter-item),html body:is(.admin-portal,#a#a#a) .tp .u-bx{padding:4px 11px}html body:is(.admin-portal,#a#a#a) .apps-page .a-panel select,html body:is(.admin-portal,#a#a#a) .tp .u-bx select{height:21px !important;font-size:1rem !important}
+
+  html body:is(.admin-portal,#a#a#a) .a-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table th,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table th{height:38px;padding-block:0 !important;font-size:.97rem !important}
+  html body:is(.admin-portal,#a#a#a) .a-table td,html body:is(.admin-portal,#a#a#a) .tp.mk .u-table td,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table td{padding-top:7px !important;padding-bottom:7px !important;font-size:1rem !important}
+  html body:is(.admin-portal,#a#a#a) .a-table td :is(small,.muted),html body:is(.admin-portal,#a#a#a) .tp.mk :is(.u-table,.ap-table) td small{font-size:.9rem !important}
+  html body:is(.admin-portal,#a#a#a) .a-table .is-name :is(.applicant-avatar,.avatar,.user-avatar-sm,.um-avatar),html body:is(.admin-portal,#a#a#a) .tp .u-ava,html body:is(.admin-portal,#a#a#a) .tp .u-who .u-ico,html body:is(.admin-portal,#a#a#a) .tp.mk .ap-table .ap-ico{width:34px;height:34px;font-size:.88rem}
+  html body:is(.admin-portal,#a#a#a) :is(.action-btn,.tv-icon){width:32px !important}html body:is(.admin-portal,#a#a#a) :is(.action-btn,.tv-icon),html body:is(.admin-portal,#a#a#a) .tp .u-acts > :is(a,button),html body:is(.admin-portal,#a#a#a) .tp.mk :is(.u-table,.ap-table) td :is(.u-ib,.ap-ib,.k-ib,.action-btn){min-width:32px !important;height:32px !important;min-height:0 !important;border-radius:9px !important;font-size:.9rem !important}
+  html body:is(.admin-portal,#a#a#a) .apps-page :is(.pagination,.tv-foot,.an-foot),html body:is(.admin-portal,#a#a#a) .tp.mk .u-foot{min-height:42px;padding:5px 12px}
+  html body:is(.admin-portal,#a#a#a) :is(.pages,.an-pages) :is(a,button),html body:is(.admin-portal,#a#a#a) .tp .u-pages a{min-width:30px !important;width:auto !important;height:30px !important;border-radius:8px}
+  html body:is(.admin-portal,#a#a#a) .apps-page .a-panel > button{border-radius:10px !important}
+  html body:is(.admin-portal,#a#a#a) .nt-item{padding-block:9px !important}html body:is(.admin-portal,#a#a#a) .nt-item .nt-actions{margin-top:2px}
+  html body:is(.admin-portal,#a#a#a) :is(.modal-box,.tv-modal,.an-modal) :is(input:not([type=checkbox],[type=radio],[type=file]),select:not([multiple])){min-height:36px;height:36px;padding-top:0 !important;padding-bottom:0 !important}
+
+  html body:is(.admin-portal,#a#a#a) .tp .c-title{margin:13px 0 8px;font-size:1.08rem}html body:is(.admin-portal,#a#a#a) .tp .c-cards{gap:10px}
+  html body:is(.admin-portal,#a#a#a) .tp .c-card{gap:12px;padding:11px 14px;border-radius:13px}html body:is(.admin-portal,#a#a#a) .tp .c-card > i{width:36px;height:36px;border-radius:10px;font-size:.98rem}html body:is(.admin-portal,#a#a#a) .tp .c-card b{font-size:1.45rem}html body:is(.admin-portal,#a#a#a) .tp .c-card em{margin-top:1px}
+  html body:is(.admin-portal,#a#a#a) .tp.dash .k-two{margin-top:13px}html body:is(.admin-portal,#a#a#a) .tp.mk .k-ch{padding:10px 14px}html body:is(.admin-portal,#a#a#a) .tp.mk .k-row{padding-block:7px}html body:is(.admin-portal,#a#a#a) .tp .c-bars a{padding:7px 14px}
+  html body:is(.admin-portal,#a#a#a) .settings-overview .ov-card{padding:11px 13px}html body:is(.admin-portal,#a#a#a) .settings-overview .ov-icon{width:34px;height:34px}
+}
+
+/* ---------- 11. Reports page (admin/report_center.php): the list on the left, the open report on the right ---------- */
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-two{display:grid;grid-template-columns:215px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-pick .r-which{display:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list{padding:8px;overflow:hidden}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;border-radius:10px;color:#33415f;font-weight:600;font-size:1rem;text-decoration:none;transition:background .15s}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list a:hover{background:#eef3fb}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list i{width:20px;color:#2f529f;text-align:center}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list span{flex:1}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list b{min-width:28px;padding:1px 7px;border-radius:99px;background:#e9eef8;color:#14254f;font-size:.86rem;text-align:center}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list .is-on{background:linear-gradient(135deg,#2d5cc0,#1d3f94);color:#fff}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list .is-on i{color:#e9c45c}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list .is-on b{background:rgba(255,255,255,.2);color:#fff}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-view{padding:0;overflow:hidden}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-view header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-view header h3{margin:0;color:#14254f;font-size:1.25rem;line-height:1.25}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-view header small{color:#566079;font-size:.92rem}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-view header small a{margin-left:6px;font-weight:700;color:#2f529f}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-files{display:flex;gap:8px;flex:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts{display:flex;flex-wrap:wrap;gap:7px;padding:0 18px 13px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts a{padding:5px 13px;border:1px solid #d5ddec;border-radius:99px;background:#fff;color:#33415f;font-size:.92rem;font-weight:600;text-decoration:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts a:hover{border-color:#2f529f}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts .is-on{border-color:#2f529f;background:#2f529f;color:#fff}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table{width:100%;border-collapse:collapse;border-top:1px solid #e4e9f3}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table th{padding:9px 12px;border-bottom:2px solid #e9c45c;background:#f7f9fd;color:#14254f;font-size:.92rem;font-weight:700;line-height:1.25;text-align:left;vertical-align:bottom}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td{padding:9px 12px;border-bottom:1px solid #edf0f6;color:#33415f;font-size:.96rem;line-height:1.35}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table :is(th,td):first-child{padding-left:18px}html body:is(.admin-portal,#a#a#a) .tp.mk .r-table :is(th,td):last-child{padding-right:18px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td:first-child{color:#14254f;font-weight:600}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table .is-n{text-align:right}html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td.is-n{color:#14254f;font-weight:600}html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td.is-zero{color:#7c869c;font-weight:400}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table tbody tr:hover td{background:#f7f9fd}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-dash{color:#6b758c;font-style:normal}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-tag{display:inline-block;padding:2px 10px;border-radius:99px;background:#fbf0cf;color:#6b5000;font-size:.88rem;font-weight:600;white-space:nowrap}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-tag.is-ok{background:#dcf2e5;color:#12633a}html body:is(.admin-portal,#a#a#a) .tp.mk .r-tag.is-info{background:#dfe9fb;color:#244a9a}html body:is(.admin-portal,#a#a#a) .tp.mk .r-tag.is-bad{background:#fbe1e1;color:#9c1f29}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 18px 18px;border-top:1px solid #e4e9f3}html body:is(.admin-portal,#a#a#a) .tp.mk .r-nums p{margin:0;padding:11px 14px;border:1px solid #e4e9f3;border-radius:12px;background:#f7f9fd}html body:is(.admin-portal,#a#a#a) .tp.mk .r-nums b{display:block;color:#1d3f94;font-size:1.6rem;line-height:1.2}html body:is(.admin-portal,#a#a#a) .tp.mk .r-nums span{color:#465270;font-size:.92rem;line-height:1.3}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-more{margin:0;padding:10px 18px 12px;color:#566079;font-size:.9rem}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-none{display:grid;justify-items:center;gap:3px;margin:0;padding:38px 18px 44px;border-top:1px solid #e4e9f3;color:#566079;text-align:center}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-none i{margin-bottom:5px;color:#8fa3cd;font-size:1.7rem}html body:is(.admin-portal,#a#a#a) .tp.mk .r-none b{color:#14254f;font-size:1.05rem}
+@media (max-width:900px){
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-two{grid-template-columns:minmax(0,1fr);margin-top:12px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-list{display:none}html body:is(.admin-portal,#a#a#a) .tp.mk .r-pick .k-filters{display:grid;grid-template-columns:1fr 1fr;gap:9px}html body:is(.admin-portal,#a#a#a) .tp.mk .r-nums{grid-template-columns:1fr 1fr;padding:13px 14px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-pick .r-which{display:block;grid-column:1/-1}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-view header{flex-wrap:wrap;padding:13px 14px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-files{width:100%}html body:is(.admin-portal,#a#a#a) .tp.mk .r-files .u-btn{flex:1;justify-content:center}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts{padding:0 14px 12px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table,.r-table tbody{display:block}html body:is(.admin-portal,#a#a#a) .tp.mk .r-table thead{display:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table tr{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;padding:10px 14px;border-bottom:1px solid #e4e9f3}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td,.r-table td.is-n{display:flex;align-items:baseline;gap:6px;padding:0;border:0;font-size:.92rem;text-align:left}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td:first-child{grid-column:1/-1;padding:0;font-size:1rem}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td:last-child{padding:0}
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-table td:not(:first-child)::before{content:attr(data-l);flex:none;color:#566079;font-weight:400;font-size:.86rem}
+}
+
+/* Graphs of the Reports page (admin/report_graphs.php). Colors: .g-1 blue, .g-2 yellow, .g-3 light blue, .g-4 green */
+html body:is(.admin-portal,#a#a#a) .tp.mk .r-parts a i{font-size:.86em;margin-right:3px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px 18px 18px;border-top:1px solid #e4e9f3}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-card{display:flex;flex-direction:column;min-width:0;margin:0;padding:12px 16px 14px;border:1px solid #e4e9f3;border-radius:14px;background:#fff}html body:is(.admin-portal,#a#a#a) .tp.mk .g-card.is-wide,.g-card:only-child{grid-column:1/-1}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-card figcaption{margin-bottom:4px;color:#14254f;font-size:1.02rem;font-weight:700}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-1{background:#2f529f;stroke:#2f529f}html body:is(.admin-portal,#a#a#a) .tp.mk .g-2{background:#e9c45c;stroke:#e9c45c}html body:is(.admin-portal,#a#a#a) .tp.mk .g-3{background:#7fa3e6;stroke:#7fa3e6}html body:is(.admin-portal,#a#a#a) .tp.mk .g-4{background:#2a8f6b;stroke:#2a8f6b}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-key{display:flex;gap:16px;margin:0;color:#465270;font-size:.9rem}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-key i,.g-ring li i{display:inline-block;flex:none;width:11px;height:11px;margin-right:6px;border-radius:3px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-cols{display:flex;align-items:flex-end;height:230px;margin-top:auto}html body:is(.admin-portal,#a#a#a) .tp.mk .is-wide .g-cols{height:246px}html body:is(.admin-portal,#a#a#a) .tp.mk .is-wide .g-col > small{height:54px}html body:is(.admin-portal,#a#a#a) .tp.mk .is-wide .g-col::after{bottom:60px}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring{margin:auto 0}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col{position:relative;display:flex;flex:1 1 0;flex-direction:column;min-width:0;height:100%;color:#14254f;text-align:center;text-decoration:none;outline:0}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-bar{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;min-height:0;padding-top:24px;border-bottom:1px solid #b9c4da}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-bar > b{margin-bottom:4px;font-size:1rem;line-height:1}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-bar > span{display:flex;flex-direction:column-reverse;gap:2px;width:24px;height:var(--n);overflow:hidden;border-radius:4px 4px 0 0;transform-origin:bottom;transition:width .15s}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-bar > span i{display:block;flex-basis:0;min-height:0}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col > small{display:flex;align-items:flex-start;justify-content:center;flex:none;height:38px;padding:7px 3px 0;overflow:hidden;color:#465270;font-size:.88rem;line-height:1.2;overflow-wrap:anywhere}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col:is(:hover,:focus-visible) .g-bar > span{width:28px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col:is(:hover,:focus-visible) > small{color:#2f529f;font-weight:700}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col:focus-visible{border-radius:8px;box-shadow:0 0 0 3px #e9c45c}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col::after{content:attr(data-tip);position:absolute;left:50%;bottom:44px;z-index:5;padding:6px 11px;border-radius:9px;background:#14254f;color:#fff;font-size:.88rem;white-space:nowrap;opacity:0;pointer-events:none;transform:translate(-50%,5px);transition:opacity .15s,transform .15s}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col:is(:hover,:focus-visible)::after{opacity:1;transform:translate(-50%,0)}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-col:first-child:not(:only-child)::after{left:0;transform:none}html body:is(.admin-portal,#a#a#a) .tp.mk .g-col:last-child:not(:only-child)::after{left:auto;right:0;transform:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring{display:flex;align-items:center;justify-content:center;gap:26px;min-height:236px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring > div{position:relative;flex:none;width:170px;height:170px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring circle{fill:none;background:none;stroke-width:5.6;transition:stroke-width .15s}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring > div p{position:absolute;inset:0;display:grid;place-content:center;margin:0;text-align:center}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring > div b{color:#14254f;font-size:1.9rem;line-height:1.1}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring > div small{color:#566079;font-size:.9rem}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring ul{display:grid;gap:3px;min-width:160px;margin:0;padding:0;list-style:none}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li :is(a,div){display:flex;align-items:center;padding:6px 9px;border-radius:9px;color:#33415f;font-size:.98rem;text-decoration:none}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li a:hover{background:#eef3fb}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li span{flex:1}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li b{margin-left:12px;color:#14254f}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li small{width:42px;color:#566079;text-align:right}
+@media (min-width:901px) and (max-width:1200px){html body:is(.admin-portal,#a#a#a) .tp.mk .r-two{grid-template-columns:180px minmax(0,1fr)}html body:is(.admin-portal,#a#a#a) .tp.mk .g-two{grid-template-columns:minmax(0,1fr)}html body:is(.admin-portal,#a#a#a) .tp.mk .r-table :is(th,td){padding-inline:6px;font-size:.86rem;overflow-wrap:anywhere}}
+@media (max-width:900px){
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-two{grid-template-columns:minmax(0,1fr);gap:11px;padding:13px 14px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-cols{height:205px;margin-top:6px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-cols.is-many.is-many{display:grid;gap:9px;height:auto;margin-top:12px}
+html body:is(.admin-portal,#a#a#a) .tp.mk .is-many .g-col{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:9px;height:auto}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-cols.is-many .g-col > small{order:-1;justify-content:flex-start;height:auto;padding:0;text-align:left}
+html body:is(.admin-portal,#a#a#a) .tp.mk .is-many .g-bar{flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:7px;padding:0 24px 0 0;border:0;border-left:1px solid #b9c4da}
+html body:is(.admin-portal,#a#a#a) .tp.mk .is-many .g-bar > b{margin:0;font-size:.95rem}
+html body:is(.admin-portal,#a#a#a) .tp.mk .is-many .g-bar > span,.is-many .g-col:is(:hover,:focus-visible) .g-bar > span{flex-direction:row;width:var(--n);height:14px;border-radius:0 4px 4px 0}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-cols.is-many .g-col::after{bottom:calc(100% - 2px)}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring{gap:14px;min-height:0;padding:8px 0}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring > div{width:130px;height:130px}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring ul{min-width:0;flex:1}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring > div b{font-size:1.55rem}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li b{margin-left:6px}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring li :is(a,div){padding:6px 4px}
+}
+@media (prefers-reduced-motion:no-preference){@keyframes g-up{from{transform:scaleY(0)}}@keyframes g-side{from{transform:scaleX(0)}}@keyframes g-draw{from{stroke-dasharray:0 100}}
+html body:is(.admin-portal,#a#a#a) .tp.mk .g-bar > span{animation:g-up .55s cubic-bezier(.2,.8,.3,1)}html body:is(.admin-portal,#a#a#a) .tp.mk .g-ring circle{animation:g-draw .7s cubic-bezier(.2,.8,.3,1)}
+@media (max-width:900px){html body:is(.admin-portal,#a#a#a) .tp.mk .is-many .g-bar > span{transform-origin:left;animation-name:g-side}}}

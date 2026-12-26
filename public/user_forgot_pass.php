@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -256,6 +256,7 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
 <canvas id="globeBg" aria-hidden="true"></canvas>
 
 <a class="skip-link" href="#main-card">Skip to form</a>
+    <a class="page-back" href="website.php"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Back to website</span></a>
 
 <div class="page">
     <!-- LOGO -->
@@ -384,7 +385,6 @@ $stepNo = ['email' => 1, 'otp' => 2, 'done' => 3][$step];
             <?php if ($step !== 'done' && registration_open()): ?>
             <div class="login-link">
                 Don't have an account? <a href="register.php">Create one</a>
-                <a class="back-link" href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a>
             </div>
             <?php endif; ?>
         </div>

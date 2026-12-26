@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once __DIR__ . '/staff_guard.php'; // user portal boundary: admin portal staff only
 
 require_once __DIR__ . '/../config/db.php';
@@ -34,7 +34,7 @@ if (!function_exists('h')) {
 
 /* ===================================================
    THE DASHBOARD
-   1. banner: campus and the work waiting   2. Overview   3. Mobility journey   4. Recent applications, Coming up
+   1. title and campus   2. Needs your attention   3. Mobility   4. Recent applications, Application status   5. Coming up, Numbers
    The numbers come from admin/report_data.php, the same as the Reports page.
 =================================================== */
 require_once __DIR__ . '/report_data.php';
@@ -127,6 +127,19 @@ foreach ($inbound as $r) {
 usort($coming, static fn($a, $b) => strcmp((string)$a[0], (string)$b[0]));
 $coming = array_slice($coming, 0, 5);
 
+/* ---------- The cards ---------- */
+$attentionIcon = ['Applications' => 'fa-file-lines', 'Documents' => 'fa-folder-open', 'Weekly reports' => 'fa-comment-dots', 'Final reports' => 'fa-flag-checkered'];
+$students = static fn(array $rows): int => count(array_filter($rows, static fn($r) => stripos((string)$r['group'], 'student') !== false));
+$seeMoving = canManageActivities() || isAdmin();
+$cards = [
+    ['Outbound students', 'fa-plane-departure', $students($outbound), 'outbound_students', 'View outbound', $seeMoving],
+    ['Outbound faculty and staff', 'fa-person-chalkboard', count($outbound) - $students($outbound), 'outbound_students', 'View outbound', $seeMoving],
+    ['Open programs', 'fa-graduation-cap', count($programs), 'programs', 'View programs', canManagePrograms()],
+    ['Inbound students', 'fa-plane-arrival', $students($inbound), 'inbound_students', 'View inbound', $seeMoving],
+    ['Inbound faculty and staff', 'fa-user-tie', count($inbound) - $students($inbound), 'inbound_students', 'View inbound', $seeMoving],
+    ['Partners', 'fa-handshake', count($partners), 'partners', 'View partners', canManagePartners()],
+];
+
 $hour = (int)date('G');
 $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 
@@ -144,7 +157,7 @@ $bars = static function (string $title, array $counts): string {
     return $html . '</div>';
 };
 
-/* The campus box in the banner */
+/* The campus box beside the title */
 ob_start();
 if ($ownCampus): ?>
 <span class="k-campus" title="Your account works with this campus only"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= h($campusText) ?> <i class="fa-solid fa-lock" aria-hidden="true"></i></span>
@@ -158,45 +171,31 @@ if ($ownCampus): ?>
 <?php endif;
 $campusBox = (string)ob_get_clean();
 
-/* The work waiting, inside the banner */
-$todo = '<div class="k-todo">';
-foreach ($attention as [$label, $href, $hint, $n]) {
-    $todo .= '<a href="' . h($href) . '"' . ($n > 0 ? '' : ' class="is-done"') . '><b>' . number_format($n) . '</b><span>' . h($label) . '</span><small>' . ($n > 0 ? h($hint) : 'All done')
-           . '</small><i class="fa-solid ' . ($n > 0 ? 'fa-chevron-right' : 'fa-check') . '" aria-hidden="true"></i></a>';
-}
-$todo .= '</div>';
 $opened = 'applicants';
 ?>
 
 <div class="tp mk dash">
-    <?= adminHead([$greeting . ',', trim((string)($_SESSION['first_name'] ?? '')) ?: 'Administrator', '!'],
-        $waiting === 0 ? 'All caught up. Nothing is waiting for you.' : number_format($waiting) . ($waiting === 1 ? ' thing is' : ' things are') . ' waiting ' . ($ownCampus ? 'in your campus.' : 'for you today.'),
-        $campusBox, $todo) ?>
+    <?= adminHead(['Dashboard', 'Overview'], $greeting . ', ' . (trim((string)($_SESSION['first_name'] ?? '')) ?: 'Administrator') . '. Here is your mobility snapshot.', $campusBox) ?>
 
-    <section class="k-card" aria-labelledby="dashOver">
-        <div class="k-ch"><h3 id="dashOver">Overview</h3><small>Click a number to see what is behind it</small></div>
-        <div class="k-fig" role="tablist" aria-label="Overview">
-            <?php foreach ($overview as $key => [$n, $label]): ?>
-            <button type="button" role="tab" id="tab-<?= $key ?>" aria-controls="over-<?= $key ?>" aria-selected="<?= $key === $opened ? 'true' : 'false' ?>"><b><?= number_format($n) ?></b><span><?= h($label) ?></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
-            <?php endforeach; ?>
-        </div>
-        <?php foreach ($overview as $key => [$n, $label, [$left, $right], $to, $mayOpen]): ?>
-        <div class="k-bars" role="tabpanel" id="over-<?= $key ?>" aria-labelledby="tab-<?= $key ?>"<?= $key === $opened ? '' : ' hidden' ?>>
-            <?= $bars(...$left) ?>
-            <?= $bars(...$right) ?>
-            <?php if ($mayOpen): ?><a class="k-link" href="?page=<?= h($to) ?>">Open <?= h(strtolower($label)) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
-        </div>
+    <div class="review-hint">
+        <span class="rh-step"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= date('D, M j, Y') ?></span>
+        <span class="rh-step"><i class="fa-solid fa-earth-asia" aria-hidden="true"></i> <b><?= number_format(count($moving)) ?></b> in mobility</span>
+        <span class="rh-step"><i class="fa-solid fa-list-check" aria-hidden="true"></i> <b><?= number_format($waiting) ?></b> waiting for you</span>
+    </div>
+
+    <h3 class="c-title"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Needs your attention</h3>
+    <div class="c-cards is-four">
+        <?php foreach ($attention as [$label, $to, $text, $n]): ?>
+        <a class="c-card<?= $n > 0 ? ' is-new' : '' ?>" href="<?= h($to) ?>"><i class="fa-solid <?= $attentionIcon[$label] ?>" aria-hidden="true"></i><span><b><?= number_format($n) ?></b><strong><?= h($label) ?></strong><small><?= $n > 0 ? h($text) : 'All done' ?></small></span></a>
         <?php endforeach; ?>
-    </section>
+    </div>
 
-    <section class="k-card" aria-labelledby="dashWay">
-        <div class="k-ch"><h3 id="dashWay">Mobility journey</h3><small><?= h($campusText) ?></small></div>
-        <div class="k-way">
-            <?php foreach ($journey as $i => [$label, $icon, $n, $view]): ?>
-            <a href="?page=applications&amp;view=<?= $view . h($campusQ) ?>"<?= $i < 2 && $n > 0 ? ' class="is-new"' : '' ?>><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><b><?= number_format($n) ?></b><span><?= $label ?></span></a>
-            <?php endforeach; ?>
-        </div>
-    </section>
+    <h3 class="c-title"><i class="fa-solid fa-plane" aria-hidden="true"></i> Mobility</h3>
+    <div class="c-cards">
+        <?php foreach ($cards as [$label, $icon, $n, $to, $link, $mayOpen]): ?>
+        <?= $mayOpen ? '<a class="c-card" href="?page=' . h($to) . '">' : '<div class="c-card">' ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><span><small><?= h($label) ?></small><b><?= number_format($n) ?></b><?php if ($mayOpen): ?><em><?= h($link) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></em><?php endif; ?></span><?= $mayOpen ? '</a>' : '</div>' ?>
+        <?php endforeach; ?>
+    </div>
 
     <div class="k-two">
         <section class="k-card" aria-labelledby="dashRecent">
@@ -213,12 +212,38 @@ $opened = 'applicants';
             <?php endforeach; ?>
         </section>
 
+        <section class="k-card" aria-labelledby="dashWay">
+            <div class="k-ch"><h3 id="dashWay">Application status</h3><small><?= h($campusText) ?></small></div>
+            <div class="c-bars">
+                <?php $most = max(1, ...array_column($journey, 2)); foreach ($journey as [$label, $icon, $n, $view]): ?>
+                <a href="?page=applications&amp;view=<?= $view . h($campusQ) ?>"><span><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i> <?= $label ?></span><s><u style="width:<?= (int)round($n / $most * 100) ?>%"></u></s><b><?= number_format($n) ?></b></a>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    </div>
+
+    <div class="k-two">
         <section class="k-card" aria-labelledby="dashNext">
             <div class="k-ch"><h3 id="dashNext">Coming up</h3></div>
             <?php if (!$coming): ?><p class="k-none">No dates yet. Flights, deadlines and agreements that end show here.</p><?php endif; ?>
             <?php foreach ($coming as [$day, $what, $detail, $to]): $time = strtotime((string)$day); ?>
             <a class="k-row" href="?page=<?= h($to) ?>"><span class="k-day"><?= date('M', $time) ?><b><?= date('j', $time) ?></b><?= date('Y', $time) !== date('Y') ? date('Y', $time) : '' ?></span>
                 <div><b><?= h($what) ?></b><small><?= h($detail) ?></small></div></a>
+            <?php endforeach; ?>
+        </section>
+        <section class="k-card" aria-labelledby="dashOver">
+            <div class="k-ch"><h3 id="dashOver">Numbers by campus and group</h3><small>Choose one</small></div>
+            <div class="k-fig" role="tablist" aria-label="Overview">
+                <?php foreach ($overview as $key => [$n, $label]): ?>
+                <button type="button" role="tab" id="tab-<?= $key ?>" aria-controls="over-<?= $key ?>" aria-selected="<?= $key === $opened ? 'true' : 'false' ?>"><b><?= number_format($n) ?></b><span><?= h($label) ?></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <?php endforeach; ?>
+            </div>
+            <?php foreach ($overview as $key => [$n, $label, [$left, $right], $to, $mayOpen]): ?>
+            <div class="k-bars" role="tabpanel" id="over-<?= $key ?>" aria-labelledby="tab-<?= $key ?>"<?= $key === $opened ? '' : ' hidden' ?>>
+                <?= $bars(...$left) ?>
+                <?= $bars(...$right) ?>
+                <?php if ($mayOpen): ?><a class="k-link" href="?page=<?= h($to) ?>">Open <?= h(strtolower($label)) ?> <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a><?php endif; ?>
+            </div>
             <?php endforeach; ?>
         </section>
     </div>

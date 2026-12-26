@@ -184,6 +184,7 @@ $adminPageMeta = [
     <link rel="stylesheet" href="../asset/css/admin/admin_parts.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_parts.css') ?>">
     <link rel="stylesheet" href="../asset/css/admin/admin_cards.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_cards.css') ?>">
     <link rel="stylesheet" href="../asset/css/admin/admin_windows.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_windows.css') ?>">
+    <link rel="stylesheet" href="../asset/css/admin/admin_classic.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/admin/admin_classic.css') ?>">
     <script src="../asset/js/admin/admin_windows.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/admin_windows.js') ?>"></script>
 </head>
 <body class="admin-portal">
@@ -321,7 +322,6 @@ endif;
 </div>
 
 <script src="../asset/js/admin/dashboard_base.js"></script>
-<script src="../asset/js/public/globe.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/public/globe.js') ?>"></script>
 <script src="../asset/js/admin/admin_parts.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/admin_parts.js') ?>"></script>
 <script src="../asset/js/admin/dashboard.js?v=<?= (int)@filemtime(__DIR__ . '/../asset/js/admin/dashboard.js') ?>"></script>
 </body>

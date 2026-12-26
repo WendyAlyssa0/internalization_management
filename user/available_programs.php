@@ -99,7 +99,7 @@ if ($apType === '')                                                  $profileGap
 <div class="content-card ap-page">
     <div class="e-title">
         <div>
-            <h2>Where do you want to go?</h2>
+            <h2>Available programs</h2>
             <p><?php if (!empty($programs)): ?><strong><?= (int)$openForYou ?></strong> <?= (int)$openForYou === 1 ? 'program is' : 'programs are' ?> open for you now. <?php endif; ?><?= h(site_text('portal_intro_programs')) ?></p>
         </div>
     </div>
@@ -155,19 +155,15 @@ if ($apType === '')                                                  $profileGap
                  data-search="<?= h(strtolower($p['program_name'] . ' ' . ($p['country_name'] ?? ''))) ?>"
                  data-start="<?= h($p['start_date'] ?? '') ?>"
                  data-end="<?= h($p['end_date'] ?? '') ?>">
-            <div class="pcard-top">
-                <span class="pcard-state"><?= $cLabel ?></span>
-                <strong><?= h(($p['country_name'] ?? '') ?: 'Country to be announced') ?></strong>
-                <i class="fa-solid fa-plane" aria-hidden="true"></i>
-            </div>
             <div class="pcard-body">
+                <div class="pcard-line"><span class="c-place"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= h(($p['country_name'] ?? '') ?: 'Country to be announced') ?></span><span class="e-tag <?= ['is-open' => 'is-ok', 'is-applied' => 'is-blue'][$cState] ?? '' ?>"><?= $cLabel ?></span></div>
                 <h3><?= h($p['program_name']) ?></h3>
                 <?php if ($forWho !== '' || $p['types']): ?><p class="pcard-who"><?= h(implode('. ', array_filter([$forWho, implode(', ', $p['types'])]))) ?></p><?php endif; ?>
                 <?php if (trim((string)$p['description']) !== ''): ?><p class="pcard-desc"><?= h(mb_strimwidth((string)$p['description'], 0, 140, '…')) ?></p><?php endif; ?>
                 <dl>
-                    <div><dt>Dates</dt><dd><?= $hasDates ? h(date('M j, Y', strtotime($p['start_date']))) . ' to ' . h(date('M j, Y', strtotime($p['end_date']))) : 'To be announced' ?></dd></div>
-                    <div><dt>Length</dt><dd class="ap-duration">To be announced</dd></div>
-                    <?php if ($p['slots_info'] !== null): ?><div><dt>Slots left</dt><dd><?= (int)$p['slots_info']['left'] ?> of <?= (int)$p['slots_info']['total'] ?></dd></div><?php endif; ?>
+                    <div><dt><i class="fa-solid fa-calendar" aria-hidden="true"></i> Dates</dt><dd><?= $hasDates ? h(date('M j, Y', strtotime($p['start_date']))) . ' to ' . h(date('M j, Y', strtotime($p['end_date']))) : 'To be announced' ?></dd></div>
+                    <div><dt><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Length</dt><dd class="ap-duration">To be announced</dd></div>
+                    <?php if ($p['slots_info'] !== null): ?><div><dt><i class="fa-solid fa-users" aria-hidden="true"></i> Slots left</dt><dd><?= (int)$p['slots_info']['left'] ?> of <?= (int)$p['slots_info']['total'] ?></dd></div><?php endif; ?>
                 </dl>
             </div>
             <div class="pcard-foot">

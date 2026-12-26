@@ -116,6 +116,7 @@ $lockedLink = static function (string $icon, string $label): void {
     </a>
 
     <nav class="sidebar-nav" aria-label="Main">
+        <div class="nav-section">Main</div>
         <a href="?page=home" class="nav-link <?= $currentPage === 'home' ? 'active' : '' ?>"<?= $ariaCurrent($gHome) ?>>
             <i class="fa-solid fa-house" aria-hidden="true"></i> <span>Home</span>
         </a>
@@ -129,6 +130,7 @@ $lockedLink = static function (string $icon, string $label): void {
             <i class="fa-solid fa-globe" aria-hidden="true"></i> <span>Available programs</span>
         </a>
 
+        <div class="nav-section">My application</div>
         <a href="?page=my_applications" class="nav-link <?= in_array($currentPage, $gApps, true) ? 'active' : '' ?>"<?= $ariaCurrent($gApps) ?>>
             <i class="fa-regular fa-file-lines" aria-hidden="true"></i> <span>My applications</span>
         </a>
@@ -139,7 +141,7 @@ $lockedLink = static function (string $icon, string $label): void {
             <i class="fa-solid fa-file-signature" aria-hidden="true"></i> <span>Forms &amp; templates</span>
         </a>
 
-        <hr class="nav-line">
+        <div class="nav-section">My mobility</div>
         <?php if ($hasApprovedApplication): ?>
         <a href="?page=travel_information" class="nav-link <?= $currentPage === 'travel_information' ? 'active' : '' ?>"<?= $ariaCurrent($gTravel) ?>>
             <i class="fa-solid fa-plane-departure" aria-hidden="true"></i> <span>Mobility &amp; travel</span>
@@ -156,11 +158,12 @@ $lockedLink = static function (string $icon, string $label): void {
         <?php endif; ?>
         <?php endif; ?>
 
-        <hr class="nav-line">
+        <div class="nav-section">Updates</div>
         <a href="?page=notifications" class="nav-link <?= $currentPage === 'notifications' ? 'active' : '' ?>"<?= $ariaCurrent(['notifications']) ?>>
             <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>Notifications</span>
             <?php if (!empty($unreadCount)): ?><em aria-label="<?= (int)$unreadCount ?> unread"><?= (int)$unreadCount ?></em><?php endif; ?>
         </a>
+        <div class="nav-section">Account</div>
         <a href="?page=profile" class="nav-link <?= $currentPage === 'profile' ? 'active' : '' ?>"<?= $ariaCurrent(['profile']) ?>>
             <i class="fa-regular fa-user" aria-hidden="true"></i> <span>My profile</span>
         </a>

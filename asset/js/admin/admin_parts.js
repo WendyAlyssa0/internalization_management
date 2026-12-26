@@ -6,6 +6,7 @@
     var page = document.querySelector('.apps-page');
     if (!page) return;
     var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    var wide = window.matchMedia('(min-width:901px)').matches;      // computers: the filters are always open
     var icon = function (name) { var i = el('i', 'fa-solid ' + name); i.setAttribute('aria-hidden', 'true'); return i; };
 
     /* ---------- 1. Filters ---------- */
@@ -39,7 +40,7 @@
                 dot.hidden = n === 0;
                 return n;
             };
-            open(count() > 0);
+            open(wide || count() > 0);
             button.addEventListener('click', function () { open(bar.hidden); });
             bar.addEventListener('change', count);
             bar.addEventListener('click', function () { setTimeout(count, 0); });    // Reset
@@ -161,11 +162,10 @@
     }
 })();
 
-/* 4. The "Add ..." button of a list page stands in the blue banner, the same on every page */
+/* 4. The "Add ..." button of a list page: the same on every page, beside the search. On phones only the plus shows */
 (function () {
-    var banner = document.querySelector('.container .u-ban.is-small');
     var tools = document.querySelector('.container :is(.a-tools, .apps-toolbar, .toolbar)');
-    if (!banner || !tools) return;
+    if (!tools) return;
     var plus = tools.querySelector('.fa-plus');
     var button = plus && plus.closest('button, a');
     if (!button || button.type === 'submit') return;
@@ -173,8 +173,7 @@
     words.textContent = button.textContent.trim();
     plus.className = 'fa-solid fa-plus';
     button.replaceChildren(plus, words);
-    button.className = 'u-btn is-white k-add';
-    banner.classList.add('has-add');
-    banner.appendChild(button);
-    if (!Array.prototype.some.call(tools.children, function (x) { return x.offsetParent; })) tools.hidden = true;
+    button.className = (tools.matches('.a-tools') ? 'u-btn' : 'apps-btn') + ' k-add';
+    button.title = words.textContent;
+    tools.appendChild(button);
 })();

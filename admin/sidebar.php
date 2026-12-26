@@ -147,6 +147,7 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
 
     <div class="sidebar-scroll">
     <ul class="sidebar-menu">
+        <li class="nav-section">Main</li>
         <li>
             <?= $sbLink('home', ['icon' => 'fa-solid fa-house', 'label' => 'Dashboard', 'title' => 'Dashboard: what needs your attention'], $page, $waiting, 'top-link') ?>
         </li>
@@ -156,6 +157,7 @@ $sbLink = static function (string $key, array $item, string $page, array $waitin
         </li>
         <?php endif; ?>
 
+        <li class="nav-section">Manage</li>
         <?php $g = 0; foreach ($sections as $label => $items):
             if (!$items) continue;
             $g++;

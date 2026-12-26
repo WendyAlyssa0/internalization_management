@@ -232,7 +232,8 @@ foreach (wfStages($status, ['done' => (int)$docProgress['done'], 'total' => (int
         <div class="u-head" style="margin-bottom:4px">
             <div><h3 id="ad-req">Program <em>requirements</em></h3>
                 <p class="u-s"><?= $status === 'rejected' ? 'Uploads are closed because this application was not approved.'
-                    : (wfDocumentsUnlocked($status) ? 'Upload each one on the Documents page.' : 'You can prepare these now. Uploading opens after approval.') ?></p></div>
+                    : (wfDocumentsUnlocked($status) ? 'Upload each one on the Documents page.'
+                    : (array_filter($requirements, static fn($r) => !empty($r['submit_with_application'])) ? 'Send the ones for the application now. The office opens them before approving. The others open after approval.' : 'You can prepare these now. Uploading opens after approval.')) ?></p></div>
             <?php if ($status !== 'rejected'): ?><a class="u-btn is-line is-small" href="<?= h($docsLink) ?>">Open documents</a><?php endif; ?>
         </div>
         <?php if ($showReqProgress): ?>
@@ -245,7 +246,7 @@ foreach (wfStages($status, ['done' => (int)$docProgress['done'], 'total' => (int
                 $rState  = (string)($requirement['state'] ?? '');
                 $hasTpl  = !empty($requirement['template_file']) && $status !== 'rejected';
                 $bits    = array_filter([
-                    !empty($requirement['submit_with_application']) ? 'Sent with the application' : 'Sent after approval',
+                    !empty($requirement['submit_with_application']) ? 'Send with the application' : 'Send after approval',
                     !empty($requirement['form_name']) ? 'Form: ' . $requirement['form_name'] : '',
                     !empty($requirement['uploaded_at']) && $rState !== 'missing' ? 'Uploaded ' . $niceDate($requirement['uploaded_at']) : '',
                 ]);

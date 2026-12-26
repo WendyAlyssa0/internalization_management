@@ -334,6 +334,8 @@ $personInitials = static function (string $name): string {
 <link rel="stylesheet" href="../asset/css/public/psu_lion.css">
 <link rel="stylesheet" href="../asset/css/shared/responsive.css">
 <link rel="stylesheet" href="../asset/css/public/website_clean.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_clean.css') ?>">
+<!-- The design: deep blue, lion in the middle, glass boxes, yellow lines. Must stay the last file -->
+<link rel="stylesheet" href="../asset/css/public/website_classic.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/public/website_classic.css') ?>">
 </head>
 <body>
 <a class="skip-link" href="#programs">Skip to programs</a>
@@ -474,7 +476,7 @@ if (!function_exists('ui_icon')) {
     <div class="hl-img hl-base"></div>
   </div>
   <!-- The moving globe of the login page (globe.js) -->
-  <canvas id="globeBg" data-place="banner" aria-hidden="true"></canvas>
+  <canvas id="globeBg" data-place="banner" data-side="edge" aria-hidden="true"></canvas>
   <?php endif; ?>
   <div class="hero-content">
     <div class="hero-eyebrow"><span><?= $h(site_text('web_hero_eyebrow')) ?></span></div>
@@ -502,6 +504,11 @@ if (!function_exists('ui_icon')) {
         </button>
       </div>
     </div>
+    <ul class="hero-stats">
+      <li><b><?= $totalAll ?></b><?= $totalAll === 1 ? 'Open program' : 'Open programs' ?></li>
+      <li><b><?= $totalCountries ?></b><?= $totalCountries === 1 ? 'Country' : 'Countries' ?></li>
+      <li><b><?= $totalInstitutions ?></b><?= $totalInstitutions === 1 ? 'Partner' : 'Partners' ?></li>
+    </ul>
     </div>
   </div>
 </section>

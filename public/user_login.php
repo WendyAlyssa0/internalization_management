@@ -198,6 +198,7 @@ $pageTitle = $pageTitles[$page];
     <canvas id="globeBg" aria-hidden="true"></canvas>
 
     <a class="skip-link" href="#username">Skip to login</a>
+    <a class="page-back" href="website.php"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Back to website</span></a>
     <div class="page">
         <!-- LOGO -->
         <header class="hero">
@@ -287,7 +288,6 @@ $pageTitle = $pageTitles[$page];
                 <?= account_help_html() ?>
                 <div class="login-footer">
                     By logging in, you agree to our <a href="legal.php?page=terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="legal.php?page=privacy" target="_blank" rel="noopener">Privacy Policy</a>.
-                    <div class="card-links"><a class="back-link" href="website.php"><span aria-hidden="true">&larr;</span> Back to programs</a></div>
                 </div>
             </div>
             <p class="account-foot">&copy; <?= date('Y') ?> Pangasinan State University &middot; Internationalization Office</p>

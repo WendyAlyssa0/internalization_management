@@ -23,22 +23,30 @@ $v = static fn(string $file): string => '../asset/' . $file . '?v=' . (int)@file
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $h($doc['title']) ?> · PSU Internationalization</title>
     <link rel="stylesheet" href="../asset/css/shared/font.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/shared/font.css') ?>">
-    <link rel="stylesheet" href="<?= $v('css/public/legal.css') ?>">
+    <link rel="stylesheet" href="<?= $v('css/public/account.css') ?>">
+    <link rel="stylesheet" href="<?= $v('css/public/account_globe.css') ?>">
+    <link rel="stylesheet" href="<?= $v('css/public/legal.css') ?>">   <!-- must stay last -->
 </head>
-<body>
-<header class="top">
-    <a class="brand" href="website.php"><img src="../asset/img/psu_logo.png" alt=""><span>PSU Internationalization</span></a>
-    <h1 id="docTitle"><?= $h($doc['title']) ?></h1>
-    <p id="docIntro"><?= $h($doc['intro']) ?></p>
+<body class="account has-globe legal">
+<canvas id="globeBg" aria-hidden="true"></canvas>
+<a class="page-back" href="website.php"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Back to website</span></a>
+<div class="page">
+<header class="hero">
+    <a class="brand" href="website.php"><span class="brand-logo"><img src="../asset/img/psu_logo.png" alt=""></span>PSU Internationalization</a>
 </header>
 
-<main class="sheet">
-    <nav class="tabs" aria-label="Pages">
+<main class="login-card sheet">
+    <nav class="switch tabs" aria-label="Pages">
         <?php foreach ($texts as $key => $t): ?>
         <a href="?page=<?= $h($key) ?>" data-doc="<?= $h($key) ?>"<?= $key === $page ? ' class="on" aria-current="page"' : '' ?>><?= $h($t['title']) ?></a>
         <?php endforeach; ?>
         <span class="line" aria-hidden="true"></span>
     </nav>
+
+    <div class="login-header">
+        <h1 id="docTitle"><?= $h($doc['title']) ?></h1>
+        <p id="docIntro"><?= $h($doc['intro']) ?></p>
+    </div>
 
     <?php if (LEGAL_IS_DRAFT): ?>
     <p class="draft" role="note"><strong>Draft.</strong> This is sample text. It is not official until the Internationalization Office approves it.</p>
@@ -69,9 +77,11 @@ $v = static fn(string $file): string => '../asset/' . $file . '?v=' . (int)@file
     </div>
 
     <?= account_help_html() ?>
-    <p class="back"><a href="user_login.php">Go to login</a><a href="website.php">Go to the website</a></p>
+    <div class="login-link"><a href="user_login.php">Go to login</a></div>
 </main>
-<p class="foot">© <?= date('Y') ?> Pangasinan State University</p>
+<p class="account-foot">© <?= date('Y') ?> Pangasinan State University · Internationalization Office</p>
+</div>
+<script src="<?= $v('js/public/globe.js') ?>"></script>
 <script src="<?= $v('js/public/legal.js') ?>"></script>
 </body>
 </html>

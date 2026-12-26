@@ -1,6 +1,7 @@
 /* Moving background: a dotted globe with flight lines from the Philippines, and small drifting dots.
    Draws on <canvas id="globeBg">. Used by public/register.php, user_login.php and user_forgot_pass.php,
    and by the top banner of public/website.php (<canvas id="globeBg" data-place="banner">).
+   data-side="edge" puts the globe at the right edge, so it does not cover text in the middle.
    Applicant portal (config/trip_ui.php): data-place="trip", and data-to="Thailand" draws one line to that country.
    - Stands still for people who turned off animations, and stops while the tab is hidden.
    - The globe shows only when there is room beside the card (GLOBE_MIN_WIDTH). */
@@ -87,7 +88,7 @@
     function drawGlobe(time) {
         const R = trip ? (W < 760 ? (goal ? 150 : 120) : (goal ? 212 : 150)) : banner ? Math.min(H * 0.36, W * 0.17, 250) : Math.min(H * 0.25, W * 0.14, 290);
         const phone = trip && W < 760;
-        const cx = trip ? (phone ? W - 66 : W - (canvas.parentElement.classList.contains('has-ring') ? 300 : (goal ? 200 : 150))) : banner ? W / 2 + Math.min(W / 2 - 24, 580) - R - 6 : W * 0.84, cy = trip ? H * 0.5 + (phone ? 26 : (goal ? 58 : 48)) : H * (banner ? 0.45 : 0.52);   // banner: lines up with the page's right edge
+        const cx = trip ? (phone ? W - 66 : W - (canvas.parentElement.classList.contains('has-ring') ? 300 : (goal ? 200 : 150))) : banner ? (canvas.dataset.side === 'edge' ? Math.max(W / 2 + 345 + R, Math.min(W - R * 0.78, W / 2 + 640)) : W / 2 + Math.min(W / 2 - 24, 580) - R - 6) : W * 0.84, cy = trip ? H * 0.5 + (phone ? 26 : (goal ? 58 : 48)) : H * (banner ? 0.45 : 0.52);   // banner: lines up with the page's right edge
         const middle = goal ? Math.max(76, Math.min(136, (HOME[0] + goal[0]) / 2)) : 106;   // turn a little to the country
         const lon0 = (middle + Math.sin(time / 9) * (trip ? 6 : 14)) * RAD, tilt = 4 * RAD;   // sways, so the Philippines is always in front
         const cl = Math.cos(lon0), sl = Math.sin(lon0), ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -139,7 +140,7 @@
             const x = p[0] + (right ? 1 : -1) * size * 7;
             ctx.strokeText(text, x, p[1]); ctx.fillText(text, x, p[1]);
         };
-        write('Philippines', h, west);
+        write('Philippines', h, west && h[0] + size * 7 + 96 < W);
         if (goal) { const e = view(flights[0].end); if (e[2] > 0.1) write(canvas.dataset.to, e, !west); }
     }
 

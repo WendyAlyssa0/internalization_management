@@ -31,6 +31,11 @@ try {
               WHERE ud.user_id = a.applicant_id AND pr2.program_id = a.program_id AND pr2.is_required = 1 AND $docTypePr2
                 AND (ud.application_id = a.id OR ud.application_id IS NULL)
                 AND COALESCE(ud.status, 'pending') <> 'rejected') AS req_done,
+            (SELECT COUNT(*) FROM program_requirements pr3
+              WHERE pr3.program_id = a.program_id AND pr3.is_required = 1 AND " . prCol('pr3', 'submit_with_application', '0') . " = 1
+                AND " . appDocTypeSql('pr3', $docTypeKey) . "
+                AND NOT EXISTS (SELECT 1 FROM user_documents ud3 WHERE ud3.requirement_id = pr3.id AND ud3.user_id = a.applicant_id
+                                AND (ud3.application_id = a.id OR ud3.application_id IS NULL) AND COALESCE(ud3.status, 'pending') <> 'rejected')) AS ask_now,
             p.program_name,
             p.start_date,
             p.end_date,
@@ -74,7 +79,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
 <section class="content-card apps-page" aria-labelledby="applications-title">
     <header class="e-title">
         <div>
-            <h2 id="applications-title">Your applications</h2>
+            <h2 id="applications-title">My applications</h2>
             <p><?= h(site_text('portal_intro_applications')) ?></p>
         </div>
         <?php if ($applications): ?><a class="e-btn" href="?page=available_programs"><i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Apply<span class="e-wide"> to a program</span></span></a><?php endif; ?>
@@ -122,6 +127,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
                 $reqTotal = (int)$application['req_total'];
                 $reqDone  = min($reqTotal, (int)$application['req_done']);
                 $docsLeft = $reqTotal - $reqDone;
+                $askNow   = in_array($s, ['submitted', 'under_review'], true) ? (int)$application['ask_now'] : 0;   // asked before approval, not sent yet
                 $appId    = (int)$application['id'];
                 /* Badge: [class, label] */
                 [$badge, $badgeText] = match ($s) {
@@ -140,6 +146,7 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
                     $s === 'traveling' => ['Next:', 'send your weekly report.', 'Open Post-program', '?page=post_program&application=' . $appId, true],
                     $s === 'completed' => ['Finished.', 'You completed this program.', '', '', false],
                     $s === 'rejected'  => ['Not approved.', 'You can apply to another program.', 'See programs', '?page=available_programs', false],
+                    $askNow > 0        => ['Next:', 'send ' . ($askNow === 1 ? '1 document' : $askNow . ' documents') . '. The office opens it before approving.', 'Upload documents', '?page=documents&application=' . $appId, true],
                     $reqTotal > 0      => ['Nothing to do now.', 'We will tell you when there is a decision.', "See requirements ({$reqTotal})", '?page=documents&application=' . $appId, false],
                     default            => ['Nothing to do now.', 'We will tell you when there is a decision.', '', '', false],
                 };
@@ -150,19 +157,22 @@ $fmtDay = static fn($d) => (!empty($d) && ($t = strtotime((string)$d)) > 0) ? da
                 $appliedDay  = $fmtDay($application['created_at'] ?? null);
             ?>
                 <article class="acard <?= $badge ?>" data-group="<?= h($appGroup($status)) ?>">
-                    <div class="acard-place"><strong><?= h($countryName ?: 'Your program') ?></strong><i class="fa-solid fa-plane" aria-hidden="true"></i></div>
                     <div class="acard-main">
                         <div class="acard-top">
                             <div>
                                 <h3><?= h($application['program_name'] ?? 'Program unavailable') ?></h3>
-                                <p><?= h(implode(' ', array_filter([$partnerInst ? $partnerInst . '.' : '', $startDay && $endDay ? $startDay . ' to ' . $endDay . '.' : '', $appliedDay ? 'Applied ' . $appliedDay . '.' : '']))) ?></p>
+                                <p class="c-tags">
+                                    <?php foreach ([['fa-building-columns', $partnerInst], ['fa-location-dot', $countryName], ['fa-calendar', $startDay && $endDay ? $startDay . ' to ' . $endDay : ''], ['fa-paper-plane', $appliedDay ? 'Applied ' . $appliedDay : '']] as [$tIcon, $tText]): if (!$tText) continue; ?>
+                                    <span><i class="fa-solid <?= $tIcon ?>" aria-hidden="true"></i> <?= h($tText) ?></span>
+                                    <?php endforeach; ?>
+                                </p>
                             </div>
                             <span class="e-tag <?= $badge ?>"><?= $badgeText ?></span>
                         </div>
                         <?php if ($at >= 0): ?>
-                        <ol class="acard-steps" aria-label="Progress">
-                            <?php foreach (['Sent', 'Review', 'Documents', 'Travel', 'Program'] as $si => $sl): ?>
-                                <li class="<?= $si < $at ? 'is-done' : ($si === $at ? 'is-now' : '') ?>"<?= $si === $at ? ' aria-current="step"' : '' ?>><?= $sl ?><?php if ($si < $at): ?><span class="sr-only"> (done)</span><?php endif; ?></li>
+                        <ol class="c-steps" aria-label="Progress">
+                            <?php foreach ([['Sent', 'fa-paper-plane'], ['Review', 'fa-magnifying-glass'], ['Documents', 'fa-folder-open'], ['Travel', 'fa-plane'], ['Program', 'fa-earth-asia']] as $si => [$sl, $sIcon]): ?>
+                                <li class="<?= $si < $at ? 'is-done' : ($si === $at ? 'is-now' : '') ?>"<?= $si === $at ? ' aria-current="step"' : '' ?>><span aria-hidden="true"><i class="fa-solid <?= $si < $at ? 'fa-check' : $sIcon ?>"></i></span><b><?= $sl ?></b><?php if ($si < $at): ?><span class="sr-only"> (done)</span><?php endif; ?></li>
                             <?php endforeach; ?>
                         </ol>
                         <?php endif; ?>

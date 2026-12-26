@@ -402,7 +402,7 @@ if (!$progressApps && empty($isInbound) && $profileMissing) {
     $nextStep = ['fa-circle-check', 'You are all set', 'Everything is up to date. Check back here for updates on your application and travel.', 'My applications', '?page=my_applications'];
 }
 /* =====================================================
-   THE TICKET: where the applicant is going and the six steps
+   MY PROGRESS: where the applicant is going and the six steps
    ===================================================== */
 $tripApp = $activeApp ?? ($latestApp && $latestStatus !== 'rejected' ? $latestApp : null);
 $tripStatus  = $tripApp ? strtolower(trim((string)$tripApp['status'])) : '';
@@ -467,46 +467,52 @@ $todoRow = static function (array $it, bool $later): void {
 <link rel="stylesheet" href="../asset/css/user/home.css?v=<?= (int)@filemtime(__DIR__ . '/../asset/css/user/home.css') ?>">
 
 <div class="home-e">
-    <div class="ho-hello">
-        <h2><?= h($greeting) ?>, <?= h($user['first_name'] ?? 'there') ?>!</h2>
-        <p><?= h($helloText) ?></p>
-    </div>
+    <header class="e-title">
+        <div>
+            <h2><?= h($greeting) ?>, <?= h($user['first_name'] ?? 'there') ?>!</h2>
+            <p><?= h($helloText) ?></p>
+        </div>
+        <span class="c-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= date('l, M j') ?></span>
+    </header>
 
-    <!-- The ticket -->
-    <section class="tk" aria-labelledby="next-title">
-        <div class="tk-main">
-            <div class="tk-route">
-                <div><small>From</small><b>PSU</b><span>Philippines</span></div>
-                <div class="tk-line" aria-hidden="true"><i class="fa-solid fa-plane"></i></div>
-                <div class="tk-to"><small>To</small><b><?= h($tripApp ? $tripPlace : 'Where next?') ?></b><span><?= h($tripApp ? ($tripApp['program_name'] ?? 'Your program') : 'Choose a program') ?></span></div>
-            </div>
-            <ol class="tk-steps" aria-label="Your progress">
-                <?php foreach ($steps as [$sLabel, $sState, $sIcon]): ?>
-                <li class="<?= $sState !== '' ? 'is-' . h($sState) : '' ?>"<?= $sState === 'now' ? ' aria-current="step"' : '' ?>>
-                    <span aria-hidden="true"><?php if ($sState !== ''): ?><i class="fa-solid <?= $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-exclamation' : h($sIcon)) ?>"></i><?php endif; ?></span>
-                    <b><?= h($sLabel) ?></b><?php if ($sState === 'done'): ?><span class="sr-only"> (done)</span><?php endif; ?>
-                </li>
-                <?php endforeach; ?>
-            </ol>
-        </div>
-        <div class="tk-stub">
-            <small><?= $stepNo ? 'Step ' . $stepNo . ' of ' . count($steps) : 'Next' ?></small>
-            <h3 id="next-title"><?= h($nextStep[1]) ?></h3>
-            <p><?= h($nextStep[2]) ?></p>
-            <a class="e-btn is-dark" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?></a>
-        </div>
+    <!-- The one thing to do now -->
+    <section class="c-next" aria-labelledby="next-title">
+        <span class="c-ico" aria-hidden="true"><i class="fa-solid <?= h($nextStep[0]) ?>"></i></span>
+        <div><small>Your next step</small><h3 id="next-title"><?= h($nextStep[1]) ?></h3><p><?= h($nextStep[2]) ?></p></div>
+        <a class="e-btn" href="<?= h($nextStep[4]) ?>"><?= h($nextStep[3]) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </section>
 
-    <?php if ($facts): ?>
-    <div class="ho-facts">
-        <?php foreach ($facts as [$fIcon, $fLabel, $fValue]): ?>
-        <div><i class="fa-regular <?= h($fIcon) ?>" aria-hidden="true"></i><p><small><?= h($fLabel) ?></small><b><?= h($fValue) ?></b></p></div>
+    <?php $byStatus = array_count_values(array_map(static fn($a) => wfNormalize($a['status'] ?? ''), $progressApps)); ?>
+    <div class="c-stats">
+        <?php foreach ([
+            ['fa-file-lines', count($progressApps), 'Applications', 'my_applications', ''],
+            ['fa-hourglass-half', ($byStatus['submitted'] ?? 0) + ($byStatus['under_review'] ?? 0), 'Waiting for review', 'my_applications', 'is-wait'],
+            ['fa-circle-check', ($byStatus['approved'] ?? 0) + ($byStatus['traveling'] ?? 0) + ($byStatus['completed'] ?? 0), 'Approved', 'my_applications', 'is-ok'],
+            ['fa-bell', $unreadCount, 'New updates', 'notifications', ''],
+        ] as [$cIcon, $cNumber, $cLabel, $cPage, $cClass]): ?>
+        <a class="c-stat <?= $cClass ?>" href="?page=<?= $cPage ?>"><span class="c-ico" aria-hidden="true"><i class="fa-solid <?= $cIcon ?>"></i></span><span><b><?= (int)$cNumber ?></b><small><?= $cLabel ?></small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
         <?php endforeach; ?>
     </div>
-    <?php endif; ?>
-    <?php if (count($progressApps) > 1): ?>
-        <p class="ho-more">You have <?= count($progressApps) ?> applications. <a href="?page=my_applications">See all of them</a></p>
-    <?php endif; ?>
+
+    <!-- Where the applicant is -->
+    <section class="e-card c-way" id="my-progress" aria-labelledby="way-title">
+        <div class="e-head"><h3 id="way-title"><?= $tripApp ? 'PSU to ' . h($tripPlace) : 'My progress' ?></h3><span><?= $tripApp ? h($tripApp['program_name'] ?? '') . ($stepNo ? ', ' : '') : '' ?><?= $stepNo ? 'step ' . $stepNo . ' of ' . count($steps) : '' ?></span></div>
+        <ol class="c-steps" aria-label="Your progress">
+            <?php foreach ($steps as [$sLabel, $sState, $sIcon]): ?>
+            <li class="<?= $sState !== '' ? 'is-' . h($sState) : '' ?>"<?= $sState === 'now' ? ' aria-current="step"' : '' ?>>
+                <span aria-hidden="true"><i class="fa-solid <?= $sState === 'done' ? 'fa-check' : ($sState === 'error' ? 'fa-exclamation' : h($sIcon)) ?>"></i></span>
+                <b><?= h($sLabel) ?></b><?php if ($sState === 'done'): ?><span class="sr-only"> (done)</span><?php endif; ?>
+            </li>
+            <?php endforeach; ?>
+        </ol>
+        <?php if ($facts): ?>
+        <div class="c-facts">
+            <?php foreach ($facts as [$fIcon, $fLabel, $fValue]): ?>
+            <span><i class="fa-regular <?= h($fIcon) ?>" aria-hidden="true"></i> <?= h($fLabel) ?> <b><?= h($fValue) ?></b></span>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+    </section>
 
     <?php if ($travelInfo):
         $tFrom   = trim((string)($travelInfo['departure_airport'] ?? ''));
@@ -554,7 +560,7 @@ $todoRow = static function (array $it, bool $later): void {
             </section>
         <?php endif; ?>
 
-        <?php if (count($todoNow) > 1): /* a single item is already on the ticket */ ?>
+        <?php if (count($todoNow) > 1): /* a single item is already in "Your next step" */ ?>
             <section class="e-card" aria-labelledby="todo-title">
                 <div class="e-head"><h3 id="todo-title">To do now</h3><span><?= count($todoNow) ?> left</span></div>
                 <ul class="e-list hd-scroll"><?php foreach ($todoNow as $it) $todoRow($it, false); ?></ul>
@@ -577,7 +583,7 @@ $todoRow = static function (array $it, bool $later): void {
             </section>
         <?php endif; ?>
         <?php if (!$openPrograms && count($todoNow) < 2 && !$todoLater && !$todoSent): ?>
-            <section class="e-card ho-clear"><span class="e-ico" aria-hidden="true"><i class="fa-solid fa-check"></i></span><div><b><?= $todoNow ? 'Only one thing to do' : 'Nothing else to do' ?></b><p><?= $todoNow ? 'It is on the yellow part of your ticket.' : 'New tasks and deadlines will show here.' ?></p></div></section>
+            <section class="e-card ho-clear"><span class="e-ico" aria-hidden="true"><i class="fa-solid fa-check"></i></span><div><b><?= $todoNow ? 'Only one thing to do' : 'Nothing else to do' ?></b><p><?= $todoNow ? 'It is in "Your next step" above.' : 'New tasks and deadlines will show here.' ?></p></div></section>
         <?php endif; ?>
         </div>
 
